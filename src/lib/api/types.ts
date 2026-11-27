@@ -177,7 +177,7 @@ export interface ApiItemVendor {
   slug: Slug
   name: string
   location: string | null
-  price: ApiIngredientCost[]
+  price: ApiCostLine[]
   is_rare: boolean
   wiki_url: string | null
 }
@@ -213,7 +213,7 @@ export interface ApiItemSource {
   is_rare: boolean
   tier: string | null
   character_level: number | null
-  price: ApiIngredientCost[]
+  price: ApiCostLine[]
   wiki_url: string | null
 }
 
@@ -310,8 +310,20 @@ export interface ApiAugmentDetail extends ApiAugment {
 
 export type ApiCraftingTier = 'heroic' | 'epic' | 'legendary' | 'any'
 
-export interface ApiIngredientCost {
-  ingredient: string
+export const API_COST_LINE_KINDS = [
+  'ingredient',
+  'item',
+  'item_list',
+  'item_rule',
+  'vendor_currency',
+] as const
+
+export type ApiCostLineKind = (typeof API_COST_LINE_KINDS)[number]
+
+export interface ApiCostLine {
+  kind: ApiCostLineKind
+  name: string
+  slug: Slug
   quantity: number
 }
 
@@ -319,7 +331,7 @@ export interface ApiCraftingRecipe {
   system: string
   tier: ApiCraftingTier
   option: string
-  cost: Array<ApiIngredientCost & { tier: string }>
+  cost: Array<ApiCostLine & { tier: string; from_step: boolean }>
 }
 
 export interface ApiAdventurePack {
@@ -337,7 +349,7 @@ export interface ApiSourceItem {
   minimum_level?: number | null
   is_rare?: boolean
   chest?: string | null
-  price?: ApiIngredientCost[]
+  price?: ApiCostLine[]
   tier?: string | null
   pack?: string | null
 }

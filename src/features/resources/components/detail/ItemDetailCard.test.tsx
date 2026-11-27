@@ -8,6 +8,7 @@ import capturedTwoSetItemResponse from '../../queries/fixtures/item-barbettes-br
 import capturedCaptainSetResponse from '../../queries/fixtures/set-captains-set.json'
 import capturedDevilSetResponse from '../../queries/fixtures/set-the-devils-handiwork.json'
 import pricedItemResponse from '../../queries/fixtures/item-barovian-handwraps.json'
+import shiningReliquaryResponse from '../../queries/fixtures/item-shining-reliquary-longsword.json'
 import { render } from '../../../../test/renderWithQueryClient'
 import { HoverCardProvider } from '../../../../components'
 import type { ApiItemDetail, ApiSetDetail, ApiWeaponStats } from '../../../../lib/api'
@@ -33,6 +34,7 @@ const capturedTwoSetItem = apiFixture(capturedTwoSetItemResponse)
 const capturedCaptainSet = apiFixture(capturedCaptainSetResponse)
 const capturedDevilSet = apiFixture(capturedDevilSetResponse)
 const pricedItem = apiFixture(pricedItemResponse)
+const pricedItems = [pricedItem, apiFixture(shiningReliquaryResponse)]
 const capturedWeapon = apiFixture(capturedWeaponResponse)
 const capturedRuneArm = apiFixture(capturedRuneArmResponse)
 const capturedArmor = apiFixture(capturedArmorResponse)
@@ -1334,7 +1336,9 @@ describe('ItemDetailCard sources beyond quests', () => {
           key: 'vendor-test-1',
           name: 'Morten Edgewright',
           vendorLocation: 'The Harbor',
-          price: [createCostLine('Token', 50)],
+          price: [
+            createCostLine('vendor_currency', slugFromPathSegment('test-token')!, 'Token', 50),
+          ],
         }),
       ],
     })
@@ -1698,11 +1702,19 @@ describe('ItemDetailCard action row', () => {
   })
 })
 
-it.each([ItemDetailCard, ItemHoverCard])(
-  'renders captured vendor prices through the shared card definition',
-  (Card) => {
-    render(<Card item={toItem(pricedItem as ApiItemDetail)} />)
-    expect(screen.getByText('40 × Vistani Talisman')).toBeInTheDocument()
+it.each(pricedItems)(
+  'renders every captured vendor price for $name in pane and hover',
+  (response) => {
+    for (const Card of [ItemDetailCard, ItemHoverCard]) {
+      const { container, unmount } = render(<Card item={toItem(response as ApiItemDetail)} />)
+      const lines = response.vendors.flatMap((vendor) => vendor.price)
+      expect(
+        Array.from(container.querySelectorAll('.cost-line'), (line) => line.textContent),
+      ).toEqual(lines.map((line) => `${line.quantity} × ${line.name}`))
+      for (const line of container.querySelectorAll('.cost-line'))
+        expect(line.querySelector('a, button')).toBeNull()
+      unmount()
+    }
   },
 )
 
@@ -1776,25 +1788,32 @@ it('keeps hover quest metadata on one descriptor line', () => {
   expect(row.querySelector('span:empty')).toBeNull()
 })
 
-it('keeps priced source details identical in pane and hover', () => {
-  const detailsByCard: string[][] = []
-  for (const Card of [ItemDetailCard, ItemHoverCard]) {
-    const { unmount } = render(<Card item={toItem(pricedItem as ApiItemDetail)} />)
-    const price = screen.getByText('40 × Vistani Talisman')
-    expect(price.closest('.resources-item-source-details')).not.toBeNull()
-    expect(
-      price.closest('.resources-item-source-brief-row')?.querySelector('span:empty') ?? null,
-    ).toBeNull()
-    const details = price.closest('.resources-item-source-left, .resources-item-source-brief-row')!
-    expect(details.textContent!.indexOf('Sold by')).toBeLessThan(
-      details.textContent!.indexOf('40 ×'),
-    )
-    detailsByCard.push(
-      Array.from(details.querySelectorAll('.resources-item-source-details'), (row) =>
-        (row.textContent ?? '').replace(/\s*·\s*/g, ' · '),
-      ),
-    )
-    unmount()
-  }
-  expect(detailsByCard[0]).toEqual(detailsByCard[1])
-})
+it.each(pricedItems)(
+  'keeps $name priced source details identical in pane and hover',
+  (response) => {
+    const firstLine = response.vendors[0].price[0]
+    const firstLabel = `${firstLine.quantity} × ${firstLine.name}`
+    const detailsByCard: string[][] = []
+    for (const Card of [ItemDetailCard, ItemHoverCard]) {
+      const { unmount } = render(<Card item={toItem(response as ApiItemDetail)} />)
+      const price = screen.getByText(firstLabel)
+      expect(price.closest('.resources-item-source-details')).not.toBeNull()
+      expect(
+        price.closest('.resources-item-source-brief-row')?.querySelector('span:empty') ?? null,
+      ).toBeNull()
+      const details = price.closest(
+        '.resources-item-source-left, .resources-item-source-brief-row',
+      )!
+      expect(details.textContent!.indexOf('Sold by')).toBeLessThan(
+        details.textContent!.indexOf(firstLabel),
+      )
+      detailsByCard.push(
+        Array.from(details.querySelectorAll('.resources-item-source-details'), (row) =>
+          (row.textContent ?? '').replace(/\s*·\s*/g, ' · '),
+        ),
+      )
+      unmount()
+    }
+    expect(detailsByCard[0]).toEqual(detailsByCard[1])
+  },
+)

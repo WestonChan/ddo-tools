@@ -405,7 +405,9 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
       {
         system: 'Cannith',
         tier: 'heroic',
-        costLines: [createCostLine('Cannith Essence', 3)],
+        costLines: [
+          createCostLine('ingredient', gallerySlug('cannith-essence'), 'Cannith Essence', 3),
+        ],
       },
     ],
     description: null,
@@ -683,7 +685,15 @@ export const GALLERY_ITEMS: readonly Item[] = [
     sourcesBeyondQuests: [
       itemSource('vendor', 'gallery-merchant', 'Raam Lukress', {
         vendorLocation: 'Blue Water Inn',
-        price: [createCostLine('Vistani Talisman', 40), createCostLine('Gallery Dust', 2)],
+        price: [
+          createCostLine(
+            'vendor_currency',
+            gallerySlug('vistani-talisman'),
+            'Vistani Talisman',
+            40,
+          ),
+          createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 2),
+        ],
       }),
       itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
         wikiUrl: 'https://ddowiki.com/page/Gallery_Forge',

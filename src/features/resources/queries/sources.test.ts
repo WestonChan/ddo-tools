@@ -1,4 +1,4 @@
-import { createCostLine } from '../../../lib/costLine'
+import type { ApiVendorDetail } from '../../../lib/api'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { slugFromPathSegment } from '../../../lib/api'
 import { apiFixture } from '../../../test/apiFixture'
@@ -118,7 +118,7 @@ describe('captured source detail responses', () => {
   })
 
   it('maps a vendor with location and items', () => {
-    const mappedVendor = toVendor(vendor)
+    const mappedVendor = toVendor(vendor as ApiVendorDetail)
     expect(mappedVendor).toMatchObject({
       kind: 'vendor',
       name: 'Morten Edgewright',
@@ -128,7 +128,12 @@ describe('captured source detail responses', () => {
       slug: vendor.items[0].slug,
       name: 'Epic Ethereal Bastard Sword',
       slot: 'Main Hand',
-      price: [createCostLine('Epic Ethereal Ingot', 1)],
+      price: vendor.items[0].price.map(({ kind, slug, name, quantity }) => ({
+        kind,
+        slug,
+        name,
+        quantity,
+      })),
     })
     expect(mappedVendor.items).toHaveLength(vendor.items.length)
   })
@@ -171,12 +176,11 @@ it.each([
   expect(source.slug).toBe(slug)
 })
 
-it('maps every Dragon Keeper ingredient in source order', () => {
-  expect(toVendor(vendor).items.find((item) => item.name === 'The Dragon Keeper')).toMatchObject({
-    price: [
-      createCostLine('Ethereal Ingot', 1),
-      createCostLine('Arcane Ingot', 1),
-      createCostLine('Silver Ingot', 1),
-    ],
-  })
+it('maps every captured vendor item price in source order', () => {
+  const mappedVendor = toVendor(vendor as ApiVendorDetail)
+  for (const capturedItem of vendor.items) {
+    expect(mappedVendor.items.find((item) => item.slug === capturedItem.slug)?.price).toEqual(
+      capturedItem.price.map(({ kind, slug, name, quantity }) => ({ kind, slug, name, quantity })),
+    )
+  }
 })

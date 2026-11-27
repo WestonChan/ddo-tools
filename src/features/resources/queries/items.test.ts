@@ -1,4 +1,3 @@
-import { createCostLine } from '../../../lib/costLine'
 import { fetchItemPage, DEFAULT_ITEM_MATCH_SOURCES, EMPTY_ITEM_FILTERS } from './itemList'
 import {
   fetchWeaponAbilities,
@@ -23,8 +22,9 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { slugFromPathSegment, type Slug } from '../../../lib/api'
 import { apiFixture } from '../../../test/apiFixture'
 import twoSetItemResponse from './fixtures/item-barbettes-bracers.json'
+import recipeAugmentResponse from './fixtures/augment-alluring-elocution.json'
 import pricedItemResponse from './fixtures/item-barovian-handwraps.json'
-import type { ApiAugment, ApiItemDetail, ApiItemRow } from '../../../lib/api'
+import type { ApiAugment, ApiCostLine, ApiItemDetail, ApiItemRow } from '../../../lib/api'
 import capturedItemResponse from './fixtures/item-stolen-necklace-level-25.json'
 import capturedWeaponResponse from './fixtures/item-greatsword-of-the-fallen-age.json'
 import capturedRuneArmResponse from './fixtures/item-rune-arm-of-the-great-decay.json'
@@ -489,7 +489,7 @@ describe('mappers', () => {
           slug: slugFromPathSegment('test-1')!,
           name: 'Morten Edgewright',
           location: 'The Harbor',
-          price: [{ ingredient: 'Token', quantity: 50 }],
+          price: pricedItem.vendors[0].price as ApiCostLine[],
           is_rare: false,
           wiki_url: null,
         },
@@ -535,7 +535,12 @@ describe('mappers', () => {
         key: 'vendor-test-1',
         name: 'Morten Edgewright',
         vendorLocation: 'The Harbor',
-        price: [createCostLine('Token', 50)],
+        price: pricedItem.vendors[0].price.map(({ kind, slug, name, quantity }) => ({
+          kind,
+          slug,
+          name,
+          quantity,
+        })),
         chest: null,
         characterLevel: null,
         isRareLoot: false,
@@ -630,39 +635,20 @@ describe('mappers', () => {
     })
   })
 
-  it('toAugmentSummary keeps each crafting recipe with its system, tier and ingredient quantities', () => {
-    const a: ApiAugment = {
-      slug: slugFromPathSegment('test-augment')!,
-
-      name: 'Melancholic Acid Spell Critical Damage (Legendary)',
-      family: 'Lamordia_Legendary',
-      description: null,
-      min_level: 31,
-      icon: null,
-      slots: ['lamordia: melancholic (accessory)'],
-      effects: [],
-      crafting: [
-        {
-          system: 'Viktranium Experiment Crafting',
-          tier: 'legendary',
-          option: 'Melancholic Acid Spell Crit Damage',
-          cost: [
-            { ingredient: 'Legendary Bleak Alternator', tier: 'legendary', quantity: 25 },
-            { ingredient: 'Legendary Bleak Conductor', tier: 'legendary', quantity: 25 },
-          ],
-        },
-      ],
-    }
-    expect(toAugmentSummary(a).recipes).toEqual([
-      {
-        system: 'Viktranium Experiment Crafting',
-        tier: 'legendary',
-        costLines: [
-          createCostLine('Legendary Bleak Alternator', 25),
-          createCostLine('Legendary Bleak Conductor', 25),
-        ],
-      },
-    ])
+  it('toAugmentSummary keeps each captured recipe with its system, tier and cost lines', () => {
+    const augment = apiFixture(recipeAugmentResponse)
+    expect(toAugmentSummary(augment as ApiAugment).recipes).toEqual(
+      augment.crafting.map((recipe) => ({
+        system: recipe.system,
+        tier: recipe.tier,
+        costLines: recipe.cost.map(({ kind, slug, name, quantity }) => ({
+          kind,
+          slug,
+          name,
+          quantity,
+        })),
+      })),
+    )
   })
 })
 
@@ -851,11 +837,16 @@ describe('schema 37 item fields', () => {
     expect(omittedSets).toHaveLength(2)
     expect(() => toItem(incompleteItem as unknown as ApiItemDetail)).toThrow(/sets/)
   })
-  it('maps vendor price rows without reading deprecated display text', () => {
+  it('maps every captured vendor price line', () => {
     expect(toItem(pricedItem as ApiItemDetail).sourcesBeyondQuests).toContainEqual(
       expect.objectContaining({
         kind: 'vendor',
-        price: [createCostLine('Vistani Talisman', 40)],
+        price: pricedItem.vendors[0].price.map(({ kind, slug, name, quantity }) => ({
+          kind,
+          slug,
+          name,
+          quantity,
+        })),
       }),
     )
   })

@@ -1,3 +1,4 @@
+import type { ApiVendorDetail } from '../../../../lib/api'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { JSX } from 'react'
@@ -178,7 +179,7 @@ vi.mock('../../queries/useItems', () => ({
   }),
   useVendor: () => ({
     isPending: pendingHoverKind === 'source',
-    data: pendingHoverKind === 'source' ? undefined : toVendor(vendor),
+    data: pendingHoverKind === 'source' ? undefined : toVendor(vendor as ApiVendorDetail),
   }),
   useEvent: () => ({
     isPending: pendingHoverKind === 'source',
@@ -804,8 +805,8 @@ it.each([
     (variant: 'pane' | 'hover') =>
       cardForVariant(
         variant,
-        <SourceDetailCard source={toVendor(vendor)} />,
-        <SourceHoverCard source={toVendor(vendor)} />,
+        <SourceDetailCard source={toVendor(vendor as ApiVendorDetail)} />,
+        <SourceHoverCard source={toVendor(vendor as ApiVendorDetail)} />,
       ),
     ['Pack', 'Location'],
     ['Items'],
@@ -1002,8 +1003,8 @@ it.each([
     (variant: 'pane' | 'hover') =>
       cardForVariant(
         variant,
-        <SourceDetailCard source={toVendor(vendor)} />,
-        <SourceHoverCard source={toVendor(vendor)} />,
+        <SourceDetailCard source={toVendor(vendor as ApiVendorDetail)} />,
+        <SourceHoverCard source={toVendor(vendor as ApiVendorDetail)} />,
       ),
   ],
   [
@@ -1076,10 +1077,10 @@ it('opens one bonus card contract from an item table and an augment row', () => 
 })
 
 it.each(['pane', 'hover'] as const)(
-  'renders the captured three-ingredient vendor price in the %s card',
+  'renders every captured vendor price in the %s card',
   (variant) => {
-    const source = toVendor(vendor)
-    render(
+    const source = toVendor(vendor as ApiVendorDetail)
+    const { container } = render(
       cardForVariant(
         variant,
         <SourceDetailCard source={source} />,
@@ -1088,12 +1089,18 @@ it.each(['pane', 'hover'] as const)(
     )
     const moreItems = screen.queryByRole('button', { name: /\+\d+ more/ })
     if (moreItems) fireEvent.click(moreItems)
-    const item = screen.getByRole('button', { name: /The Dragon Keeper/ })
-    expect(Array.from(item.querySelectorAll('.cost-line'), (line) => line.textContent)).toEqual([
-      '1 × Ethereal Ingot',
-      '1 × Arcane Ingot',
-      '1 × Silver Ingot',
-    ])
+    const rows = container.querySelectorAll('[data-section-key="items"] .resources-hover-row')
+    expect(
+      Array.from(rows, (row) => ({
+        name: row.firstElementChild?.textContent,
+        price: Array.from(row.querySelectorAll('.cost-line'), (line) => line.textContent),
+      })),
+    ).toEqual(
+      vendor.items.map((item) => ({
+        name: item.name,
+        price: item.price.map((line) => `${line.quantity} × ${line.name}`),
+      })),
+    )
   },
 )
 

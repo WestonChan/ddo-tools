@@ -32,3 +32,4 @@ export {
 export { matchableFilterParameters, singleValueFilterParameters } from './itemListParameters'
 export { SLUG_ADDRESS_PARAMETER } from './listAddressParameters'
 export type * from './types'
+export { API_COST_LINE_KINDS } from './types'

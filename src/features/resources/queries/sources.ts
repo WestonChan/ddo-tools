@@ -71,15 +71,17 @@ function sourceDetail(kind: SourceDetailKind, slug: Slug, name: string): SourceD
   }
 }
 
-function sourceItems(items: ApiSourceItem[]): SourceItem[] {
-  return items.map((item) => ({
+function sourceItems(items: ApiSourceItem[], path: string, collection = 'items'): SourceItem[] {
+  return items.map((item, itemIndex) => ({
     slug: item.slug,
     name: item.name,
     slot: item.slot,
     minimumLevel: item.minimum_level ?? null,
     isRareLoot: item.is_rare ?? false,
     chest: item.chest ?? null,
-    price: (item.price ?? []).map(toCostLine),
+    price: (item.price ?? []).map((line, lineIndex) =>
+      toCostLine(line, path, `${collection}[${itemIndex}].price[${lineIndex}].`),
+    ),
     tier: item.tier ?? null,
     pack: item.pack ?? null,
   }))
@@ -97,7 +99,7 @@ export function toAdventurePack(
   return {
     ...sourceDetail('adventurePack', response.slug, response.name),
     isFreeToPlay: response.is_free_to_play,
-    items: sourceItems(response.items),
+    items: sourceItems(response.items, path),
   }
 }
 
@@ -115,7 +117,7 @@ export function toQuestChain(
     ...sourceDetail('questChain', response.slug, response.name),
     pack: response.pack,
     quests: sourceQuests(response.quests),
-    items: sourceItems(response.rewards),
+    items: sourceItems(response.rewards, path, 'rewards'),
   }
 }
 
@@ -133,7 +135,7 @@ export function toSaga(
     ...sourceDetail('saga', response.slug, response.name),
     pack: response.pack,
     quests: sourceQuests(response.quests),
-    items: sourceItems(response.rewards),
+    items: sourceItems(response.rewards, path, 'rewards'),
   }
 }
 
@@ -166,7 +168,7 @@ export function toVendor(
     ...sourceDetail('vendor', response.slug, response.name),
     pack: response.pack,
     location: response.location,
-    items: sourceItems(response.items),
+    items: sourceItems(response.items, path),
   }
 }
 
@@ -177,7 +179,7 @@ export function toEvent(
   assertApiResponseFields(response, path, { slug: 'string', name: 'string', items: 'array' })
   return {
     ...sourceDetail('event', response.slug, response.name),
-    items: sourceItems(response.items),
+    items: sourceItems(response.items, path),
   }
 }
 

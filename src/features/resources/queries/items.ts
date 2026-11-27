@@ -420,7 +420,7 @@ export function toItem(
       key: `adventurePack-${p.slug}-${index}`,
       chest: p.chest,
     })),
-    sourcesBeyondQuests: toSourcesBeyondQuests(apiItemDetail),
+    sourcesBeyondQuests: toSourcesBeyondQuests(apiItemDetail, path),
   }
 }
 
@@ -447,14 +447,16 @@ function namedSource(
   }
 }
 
-function toSourcesBeyondQuests(apiItemDetail: ApiItemDetail): ItemSource[] {
+function toSourcesBeyondQuests(apiItemDetail: ApiItemDetail, path: string): ItemSource[] {
   return [
     ...apiItemDetail.crafting_systems.map((c) => namedSource('craftingSystem', c)),
     ...apiItemDetail.challenge_packs.map((c) => namedSource('challengePack', c)),
-    ...apiItemDetail.vendors.map((v) => ({
-      ...namedSource('vendor', v),
-      vendorLocation: v.location,
-      price: v.price.map(toCostLine),
+    ...apiItemDetail.vendors.map((vendor, vendorIndex) => ({
+      ...namedSource('vendor', vendor),
+      vendorLocation: vendor.location,
+      price: vendor.price.map((line, lineIndex) =>
+        toCostLine(line, path, `vendors[${vendorIndex}].price[${lineIndex}].`),
+      ),
     })),
     ...apiItemDetail.events.map((e) => namedSource('event', e)),
     ...apiItemDetail.starter_rewards.map((s) => ({
@@ -499,7 +501,8 @@ function toLootQuests(apiLootQuests: ApiLootQuest[]): LootQuest[] {
 }
 
 export function toAugmentSummary(apiAugment: ApiAugment): AugmentSummary {
-  assertApiResponseFields(apiAugment, apiResponseDiagnosticPath('augments', apiAugment?.slug), {
+  const path = apiResponseDiagnosticPath('augments', apiAugment?.slug)
+  assertApiResponseFields(apiAugment, path, {
     slug: 'string',
     name: 'string',
     min_level: 'nullable-number',
@@ -511,7 +514,9 @@ export function toAugmentSummary(apiAugment: ApiAugment): AugmentSummary {
     name: apiAugment.name,
     minimumLevel: apiAugment.min_level,
     slots: apiAugment.slots,
-    recipes: apiAugment.crafting.map(toCraftingRecipe),
+    recipes: apiAugment.crafting.map((recipe, index) =>
+      toCraftingRecipe(recipe, path, `crafting[${index}].`),
+    ),
   }
 }
 
@@ -593,16 +598,23 @@ export function toEffectDamage(damage: ApiEffectDamage): EffectDamage {
   }
 }
 
-function toCraftingRecipe(apiRecipe: ApiCraftingRecipe): CraftingRecipe {
-  assertApiResponseFields(apiRecipe, '/v1/augments', {
-    system: 'string',
-    tier: 'string',
-    cost: 'array',
-  })
+function toCraftingRecipe(
+  apiRecipe: ApiCraftingRecipe,
+  path: string,
+  prefix: string,
+): CraftingRecipe {
+  assertApiResponseFields(
+    apiRecipe,
+    path,
+    { system: 'string', tier: 'string', cost: 'array' },
+    prefix,
+  )
   return {
     system: apiRecipe.system,
     tier: apiRecipe.tier,
-    costLines: apiRecipe.cost.map(toCostLine),
+    costLines: apiRecipe.cost.map((line, index) =>
+      toCostLine(line, path, `${prefix}cost[${index}].`),
+    ),
   }
 }
 

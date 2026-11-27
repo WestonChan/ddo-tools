@@ -828,7 +828,6 @@
                     {
                       "character_level": null,
                       "chest": "end chest",
-                      "cost": null,
                       "id": 7826289367013418,
                       "is_rare": false,
                       "kind": "quest",
@@ -842,7 +841,6 @@
                     {
                       "character_level": null,
                       "chest": "optional chest",
-                      "cost": null,
                       "id": 4866425253067675,
                       "is_rare": false,
                       "kind": "quest",
@@ -856,7 +854,6 @@
                     {
                       "character_level": null,
                       "chest": "end chest",
-                      "cost": null,
                       "id": 2107131191139952,
                       "is_rare": false,
                       "kind": "quest",
@@ -1442,7 +1439,7 @@
                       "has_item_output": true,
                       "has_items": true,
                       "id": 4706586130038373,
-                      "ingredient_count": 3,
+                      "ingredient_count": 1,
                       "item_count": 22,
                       "name": "Augmentation Altar",
                       "npc": "Augmentation Altar, Temple of Silith-tar in the raid Den of Vipers",
@@ -1458,7 +1455,7 @@
                       "has_item_output": true,
                       "has_items": true,
                       "id": 6638433828303093,
-                      "ingredient_count": 8,
+                      "ingredient_count": 6,
                       "item_count": 84,
                       "name": "Catalyst Crafting",
                       "npc": "Strange Catalyst Forge, Gravenhollow",
@@ -1488,7 +1485,7 @@
       "get": {
         "tags": ["crafting"],
         "summary": "Get a crafting system",
-        "description": "Returns crafting stations, unlocks, steps, choices and effective recipe costs, with a non-legacy item count.",
+        "description": "Returns crafting stations, unlocks, steps and recipe costs, with definitions of the item lists and rules they accept.",
         "operationId": "crafting_system_detail",
         "parameters": [
           {
@@ -1540,6 +1537,8 @@
                     }
                   ],
                   "item_count": 27,
+                  "item_lists": [],
+                  "item_rules": [],
                   "name": "Slave Lords Crafting",
                   "npc": "Garvon, Forsaken Temple, just inside the entrance of the quest Slave Pits of the Undercity (Part 1), safely before any challenging encounter",
                   "pack": "Against the Slave Lords",
@@ -1571,13 +1570,11 @@
                       "cost": [
                         {
                           "from_step": true,
-                          "ingredient": "Broken Shackle",
-                          "ingredient_id": 6633144142108437,
-                          "ingredient_slug": "broken-shackle",
-                          "item": null,
-                          "item_id": null,
-                          "item_slug": null,
+                          "id": 6633144142108437,
+                          "kind": "ingredient",
+                          "name": "Broken Shackle",
                           "quantity": 50,
+                          "slug": "broken-shackle",
                           "tier": "heroic"
                         }
                       ],
@@ -1620,13 +1617,11 @@
                       "cost": [
                         {
                           "from_step": true,
-                          "ingredient": "Legendary Broken Shackle",
-                          "ingredient_id": 8411953115316319,
-                          "ingredient_slug": "legendary-broken-shackle",
-                          "item": null,
-                          "item_id": null,
-                          "item_slug": null,
+                          "id": 8411953115316319,
+                          "kind": "ingredient",
+                          "name": "Legendary Broken Shackle",
                           "quantity": 100,
+                          "slug": "legendary-broken-shackle",
                           "tier": "legendary"
                         }
                       ],
@@ -1657,13 +1652,11 @@
                       "cost": [
                         {
                           "from_step": true,
-                          "ingredient": "Broken Shackle",
-                          "ingredient_id": 6633144142108437,
-                          "ingredient_slug": "broken-shackle",
-                          "item": null,
-                          "item_id": null,
-                          "item_slug": null,
+                          "id": 6633144142108437,
+                          "kind": "ingredient",
+                          "name": "Broken Shackle",
                           "quantity": 50,
+                          "slug": "broken-shackle",
                           "tier": "heroic"
                         }
                       ],
@@ -1706,13 +1699,11 @@
                           "cost": [
                             {
                               "from_step": true,
-                              "ingredient": "Broken Shackle",
-                              "ingredient_id": 6633144142108437,
-                              "ingredient_slug": "broken-shackle",
-                              "item": null,
-                              "item_id": null,
-                              "item_slug": null,
+                              "id": 6633144142108437,
+                              "kind": "ingredient",
+                              "name": "Broken Shackle",
                               "quantity": 50,
+                              "slug": "broken-shackle",
                               "tier": "heroic"
                             }
                           ],
@@ -1739,13 +1730,11 @@
                           "cost": [
                             {
                               "from_step": true,
-                              "ingredient": "Chain Links",
-                              "ingredient_id": 5660664548441160,
-                              "ingredient_slug": "chain-links",
-                              "item": null,
-                              "item_id": null,
-                              "item_slug": null,
+                              "id": 5660664548441160,
+                              "kind": "ingredient",
+                              "name": "Chain Links",
                               "quantity": 50,
+                              "slug": "chain-links",
                               "tier": "heroic"
                             }
                           ],
@@ -1772,13 +1761,11 @@
                           "cost": [
                             {
                               "from_step": true,
-                              "ingredient": "Broken Collar",
-                              "ingredient_id": 4270561921186966,
-                              "ingredient_slug": "broken-collar",
-                              "item": null,
-                              "item_id": null,
-                              "item_slug": null,
+                              "id": 4270561921186966,
+                              "kind": "ingredient",
+                              "name": "Broken Collar",
                               "quantity": 50,
+                              "slug": "broken-collar",
                               "tier": "heroic"
                             }
                           ],
@@ -5274,7 +5261,6 @@
                             {
                               "character_level": null,
                               "chest": "valgrim forge-bound 's chest",
-                              "cost": null,
                               "id": 5370347279111863,
                               "is_rare": false,
                               "kind": "quest",
@@ -5288,7 +5274,6 @@
                             {
                               "character_level": null,
                               "chest": null,
-                              "cost": null,
                               "id": 7386339488196715,
                               "is_rare": false,
                               "kind": "quest",
@@ -5445,7 +5430,6 @@
                             {
                               "character_level": null,
                               "chest": "end chest",
-                              "cost": null,
                               "id": 6022778267697502,
                               "is_rare": false,
                               "kind": "quest",
@@ -5869,7 +5853,6 @@
                         {
                           "character_level": null,
                           "chest": "end chest",
-                          "cost": null,
                           "id": 1037314677748664,
                           "is_rare": false,
                           "kind": "quest",
@@ -5883,7 +5866,6 @@
                         {
                           "character_level": null,
                           "chest": null,
-                          "cost": null,
                           "id": 3230735725381711,
                           "is_rare": false,
                           "kind": "quest_chain",
@@ -6018,7 +6000,6 @@
                         {
                           "character_level": null,
                           "chest": null,
-                          "cost": null,
                           "id": 1381755449138499,
                           "is_rare": false,
                           "kind": "crafting_system",
@@ -8620,7 +8601,7 @@
       "get": {
         "tags": ["sources"],
         "summary": "Get a vendor",
-        "description": "Returns a vendor with its page, location and offered items.",
+        "description": "Returns a vendor and its offered items with structured prices and the item lists and rules those prices use.",
         "operationId": "vendor_detail",
         "parameters": [
           {
@@ -8640,34 +8621,57 @@
                 "example": {
                   "id": 6234245124529164,
                   "item_count": 181,
+                  "item_lists": [],
+                  "item_rules": [],
                   "items": [
                     {
-                      "cost": "1 Epic Ethereal Ingot",
                       "id": 3575227694034373,
                       "is_rare": false,
                       "minimum_level": 20,
                       "name": "Epic Ethereal Bastard Sword",
-                      "price": [{ "ingredient": "Epic Ethereal Ingot", "quantity": 1 }],
+                      "price": [
+                        {
+                          "id": 7879217732237633,
+                          "kind": "vendor_currency",
+                          "name": "Epic Ethereal Ingot",
+                          "quantity": 1,
+                          "slug": "epic-ethereal-ingot"
+                        }
+                      ],
                       "slot": "Main Hand",
                       "slug": "epic-ethereal-bastard-sword"
                     },
                     {
-                      "cost": "1 Epic Ethereal Ingot",
                       "id": 4631576927287034,
                       "is_rare": false,
                       "minimum_level": 20,
                       "name": "Epic Ethereal Battle Axe",
-                      "price": [{ "ingredient": "Epic Ethereal Ingot", "quantity": 1 }],
+                      "price": [
+                        {
+                          "id": 7879217732237633,
+                          "kind": "vendor_currency",
+                          "name": "Epic Ethereal Ingot",
+                          "quantity": 1,
+                          "slug": "epic-ethereal-ingot"
+                        }
+                      ],
                       "slot": "Main Hand",
                       "slug": "epic-ethereal-battle-axe"
                     },
                     {
-                      "cost": "1 Epic Ethereal Ingot",
                       "id": 3658449778994683,
                       "is_rare": false,
                       "minimum_level": 20,
                       "name": "Epic Ethereal Club",
-                      "price": [{ "ingredient": "Epic Ethereal Ingot", "quantity": 1 }],
+                      "price": [
+                        {
+                          "id": 7879217732237633,
+                          "kind": "vendor_currency",
+                          "name": "Epic Ethereal Ingot",
+                          "quantity": 1,
+                          "slug": "epic-ethereal-ingot"
+                        }
+                      ],
                       "slot": "Main Hand",
                       "slug": "epic-ethereal-club"
                     }
@@ -8711,11 +8715,11 @@
                     "challenge_rewards": 20,
                     "classes": 28,
                     "clickies": 219,
-                    "crafting_ingredients": 434,
-                    "crafting_recipes": 3693,
+                    "crafting_ingredients": 417,
+                    "crafting_recipes": 3742,
                     "crafting_stations": 97,
                     "crafting_steps": 240,
-                    "crafting_system_sources": 1854,
+                    "crafting_system_sources": 1855,
                     "crafting_systems": 53,
                     "effect_bonuses": 711,
                     "effects": 2181,
@@ -8727,17 +8731,17 @@
                     "feats": 1021,
                     "filigrees": 445,
                     "guild_buffs": 37,
-                    "item_effects": 28576,
-                    "items": 8729,
+                    "item_effects": 28579,
+                    "items": 8731,
                     "legacy_items": 686,
-                    "modifiers": 15036,
+                    "modifiers": 15038,
                     "optional_buffs": 138,
                     "pack_augment_loot": 0,
                     "pack_loot": 478,
                     "quest_augment_loot": 589,
                     "quest_chain_rewards": 243,
                     "quest_chains": 43,
-                    "quest_loot": 4946,
+                    "quest_loot": 4947,
                     "quests": 607,
                     "races": 30,
                     "requirements": 9855,
@@ -8748,20 +8752,20 @@
                     "set_bonuses": 328,
                     "socket_option_effects": 891,
                     "socket_option_sets": 524,
-                    "sources": 9495,
+                    "sources": 9497,
                     "spells": 706,
                     "starter_items": 174,
                     "vendor_items": 585,
                     "vendors": 13,
                     "wiki_augments": 4,
-                    "wiki_items": 150,
+                    "wiki_items": 152,
                     "wiki_quests": 4
                   },
                   "dataset": {
-                    "built_at": "2026-11-26T04:38:35Z",
+                    "built_at": "2026-11-27T06:41:03Z",
                     "upstream_sha": "d1350a0c6ec396a65dc02680fa9801a14a79ebf3"
                   },
-                  "schema_version": 51
+                  "schema_version": 52
                 }
               }
             }
@@ -8903,7 +8907,7 @@
                 "example": {
                   "limit": 100,
                   "offset": 0,
-                  "total": 48,
+                  "total": 49,
                   "weapon_types": [
                     {
                       "id": 7188259386155221,
@@ -9598,23 +9602,41 @@
           "slug": { "type": "string" }
         }
       },
-      "CraftingCost": {
+      "CostLine": {
         "type": "object",
-        "required": ["from_step", "quantity", "tier"],
+        "required": ["kind", "name", "id", "slug", "quantity"],
         "properties": {
-          "from_step": {
-            "type": "boolean",
-            "description": "Whether this cost line is charged by the crafting step."
+          "id": { "type": "integer", "format": "int64" },
+          "kind": {
+            "type": "string",
+            "description": "Kind of ingredient, currency or item reference accepted by the line.",
+            "enum": ["ingredient", "item", "item_list", "item_rule", "vendor_currency"]
           },
-          "ingredient": { "type": ["string", "null"] },
-          "ingredient_id": { "type": ["integer", "null"], "format": "int64" },
-          "ingredient_slug": { "type": ["string", "null"] },
-          "item": { "type": ["string", "null"] },
-          "item_id": { "type": ["integer", "null"], "format": "int64" },
-          "item_slug": { "type": ["string", "null"] },
-          "quantity": { "type": "integer", "format": "int64" },
-          "tier": { "type": "string" }
+          "name": { "type": "string" },
+          "quantity": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Number required. For a list or rule, choose this many accepted items.",
+            "minimum": 1
+          },
+          "slug": { "type": "string" }
         }
+      },
+      "CraftingCost": {
+        "allOf": [
+          { "$ref": "#/components/schemas/CostLine" },
+          {
+            "type": "object",
+            "required": ["from_step", "tier"],
+            "properties": {
+              "from_step": {
+                "type": "boolean",
+                "description": "Whether this cost line is charged by the crafting step."
+              },
+              "tier": { "type": "string" }
+            }
+          }
+        ]
       },
       "CraftingSetOptionResponse": {
         "type": "object",
@@ -9694,6 +9716,8 @@
           "families",
           "ingredient_count",
           "ingredients",
+          "item_lists",
+          "item_rules",
           "item_count",
           "has_items",
           "has_item_input",
@@ -9710,7 +9734,7 @@
         "properties": {
           "can_apply_to_any_item": {
             "type": "boolean",
-            "description": "Whether this system acts on any item of a kind rather than named items."
+            "description": "For a system with items, whether a recipe or step cost accepts items by rule; otherwise the system's stated fact."
           },
           "families": { "type": "array", "items": { "type": "string" } },
           "has_item_input": {
@@ -9737,6 +9761,75 @@
             "type": "integer",
             "format": "int64",
             "description": "Non-legacy items this system makes or upgrades in place."
+          },
+          "item_lists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "slug", "name", "items"],
+              "properties": {
+                "id": { "type": "integer", "format": "int64" },
+                "items": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ItemListMember" }
+                },
+                "name": { "type": "string" },
+                "slug": { "type": "string" }
+              }
+            },
+            "description": "Definitions of the item lists used by this detail's cost lines, each included once."
+          },
+          "item_rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "slug", "name", "requirement", "alternatives", "item_count"],
+              "properties": {
+                "alternatives": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["conditions"],
+                    "properties": {
+                      "conditions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": ["fact", "values"],
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "description": "Item fact tested by this condition; any listed value satisfies it.",
+                              "enum": ["category", "equipment_slot", "item_type"]
+                            },
+                            "values": {
+                              "type": "array",
+                              "items": { "type": "string" },
+                              "minItems": 1
+                            }
+                          }
+                        },
+                        "description": "Every condition must match; an empty alternative accepts every item."
+                      }
+                    }
+                  },
+                  "description": "An item must satisfy at least one alternative; no alternatives accept no items."
+                },
+                "id": { "type": "integer", "format": "int64" },
+                "item_count": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Number of distinct non-legacy items matching the modeled conditions; item state is not evaluated."
+                },
+                "name": { "type": "string" },
+                "requirement": {
+                  "oneOf": [{ "type": "null" }, { "type": "string" }],
+                  "description": "Required item state, such as Attuned, in addition to the modeled conditions; null when none is stated."
+                },
+                "slug": { "type": "string" }
+              }
+            },
+            "description": "Definitions of the item rules used by this detail's cost lines, each included once."
           },
           "name": { "type": "string" },
           "npc": {
@@ -9870,7 +9963,7 @@
         "properties": {
           "can_apply_to_any_item": {
             "type": "boolean",
-            "description": "Whether this system acts on any item of a kind rather than named items."
+            "description": "For a system with items, whether a recipe or step cost accepts items by rule; otherwise the system's stated fact."
           },
           "families": { "type": "array", "items": { "type": "string" } },
           "has_item_input": {
@@ -13374,6 +13467,25 @@
           "value": { "type": ["string", "null"] }
         }
       },
+      "ItemListDefinition": {
+        "type": "object",
+        "required": ["id", "slug", "name", "items"],
+        "properties": {
+          "id": { "type": "integer", "format": "int64" },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/ItemListMember" } },
+          "name": { "type": "string" },
+          "slug": { "type": "string" }
+        }
+      },
+      "ItemListMember": {
+        "type": "object",
+        "required": ["id", "slug", "name"],
+        "properties": {
+          "id": { "type": "integer", "format": "int64" },
+          "name": { "type": "string" },
+          "slug": { "type": "string" }
+        }
+      },
       "ItemMaterialsPageResponse": {
         "type": "object",
         "required": ["item_materials", "limit", "offset", "total"],
@@ -13394,6 +13506,84 @@
           "item_count": { "type": "integer", "format": "int64" },
           "name": { "type": "string" },
           "sort_order": { "type": "integer", "format": "int64" }
+        }
+      },
+      "ItemRuleAlternative": {
+        "type": "object",
+        "required": ["conditions"],
+        "properties": {
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["fact", "values"],
+              "properties": {
+                "fact": {
+                  "type": "string",
+                  "description": "Item fact tested by this condition; any listed value satisfies it.",
+                  "enum": ["category", "equipment_slot", "item_type"]
+                },
+                "values": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+              }
+            },
+            "description": "Every condition must match; an empty alternative accepts every item."
+          }
+        }
+      },
+      "ItemRuleCondition": {
+        "type": "object",
+        "required": ["fact", "values"],
+        "properties": {
+          "fact": {
+            "type": "string",
+            "description": "Item fact tested by this condition; any listed value satisfies it.",
+            "enum": ["category", "equipment_slot", "item_type"]
+          },
+          "values": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+        }
+      },
+      "ItemRuleDefinition": {
+        "type": "object",
+        "required": ["id", "slug", "name", "requirement", "alternatives", "item_count"],
+        "properties": {
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["conditions"],
+              "properties": {
+                "conditions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["fact", "values"],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "description": "Item fact tested by this condition; any listed value satisfies it.",
+                        "enum": ["category", "equipment_slot", "item_type"]
+                      },
+                      "values": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+                    }
+                  },
+                  "description": "Every condition must match; an empty alternative accepts every item."
+                }
+              }
+            },
+            "description": "An item must satisfy at least one alternative; no alternatives accept no items."
+          },
+          "id": { "type": "integer", "format": "int64" },
+          "item_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Number of distinct non-legacy items matching the modeled conditions; item state is not evaluated."
+          },
+          "name": { "type": "string" },
+          "requirement": {
+            "oneOf": [{ "type": "null" }, { "type": "string" }],
+            "description": "Required item state, such as Attuned, in addition to the modeled conditions; null when none is stated."
+          },
+          "slug": { "type": "string" }
         }
       },
       "ItemsDetailResponse": {
@@ -13901,19 +14091,11 @@
         "type": "object",
         "required": ["price", "id", "slug", "is_rare", "location", "name", "wiki_url"],
         "properties": {
-          "cost": {
-            "type": ["string", "null"],
-            "description": "Deprecated display text generated from price; use price for ingredients and quantities.",
-            "deprecated": true
-          },
           "id": { "type": "integer", "format": "int64" },
           "is_rare": { "type": "boolean" },
           "location": { "type": "string" },
           "name": { "type": "string" },
-          "price": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/VendorPriceEntry" }
-          },
+          "price": { "type": "array", "items": { "$ref": "#/components/schemas/CostLine" } },
           "slug": { "type": "string" },
           "wiki_url": { "type": "string" }
         }
@@ -14237,20 +14419,12 @@
         "properties": {
           "character_level": { "type": ["integer", "null"], "format": "int64" },
           "chest": { "type": ["string", "null"] },
-          "cost": {
-            "type": ["string", "null"],
-            "description": "Deprecated display text generated from price; use price for ingredients and quantities.",
-            "deprecated": true
-          },
           "id": { "type": ["integer", "null"], "format": "int64" },
           "is_rare": { "type": "boolean" },
           "kind": { "type": "string" },
           "loot_type": { "type": ["string", "null"] },
           "name": { "type": "string" },
-          "price": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/VendorPriceEntry" }
-          },
+          "price": { "type": "array", "items": { "$ref": "#/components/schemas/CostLine" } },
           "slug": { "type": ["string", "null"] },
           "tier": { "type": ["string", "null"] },
           "wiki_url": { "type": ["string", "null"] }
@@ -15539,20 +15713,91 @@
           "value": { "type": ["string", "null"] }
         }
       },
-      "VendorPriceEntry": {
-        "type": "object",
-        "required": ["ingredient", "quantity"],
-        "properties": {
-          "ingredient": { "type": "string" },
-          "quantity": { "type": "integer", "format": "int64" }
-        }
-      },
       "VendorsDetailResponse": {
         "type": "object",
-        "required": ["id", "slug", "item_count", "items", "location", "name", "wiki_url"],
+        "required": [
+          "id",
+          "slug",
+          "item_count",
+          "items",
+          "item_lists",
+          "item_rules",
+          "location",
+          "name",
+          "wiki_url"
+        ],
         "properties": {
           "id": { "type": "integer", "format": "int64" },
           "item_count": { "type": "integer", "format": "int64" },
+          "item_lists": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "slug", "name", "items"],
+              "properties": {
+                "id": { "type": "integer", "format": "int64" },
+                "items": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/ItemListMember" }
+                },
+                "name": { "type": "string" },
+                "slug": { "type": "string" }
+              }
+            },
+            "description": "Definitions of the item lists used by this detail's cost lines, each included once."
+          },
+          "item_rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "slug", "name", "requirement", "alternatives", "item_count"],
+              "properties": {
+                "alternatives": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["conditions"],
+                    "properties": {
+                      "conditions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "required": ["fact", "values"],
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "description": "Item fact tested by this condition; any listed value satisfies it.",
+                              "enum": ["category", "equipment_slot", "item_type"]
+                            },
+                            "values": {
+                              "type": "array",
+                              "items": { "type": "string" },
+                              "minItems": 1
+                            }
+                          }
+                        },
+                        "description": "Every condition must match; an empty alternative accepts every item."
+                      }
+                    }
+                  },
+                  "description": "An item must satisfy at least one alternative; no alternatives accept no items."
+                },
+                "id": { "type": "integer", "format": "int64" },
+                "item_count": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Number of distinct non-legacy items matching the modeled conditions; item state is not evaluated."
+                },
+                "name": { "type": "string" },
+                "requirement": {
+                  "oneOf": [{ "type": "null" }, { "type": "string" }],
+                  "description": "Required item state, such as Attuned, in addition to the modeled conditions; null when none is stated."
+                },
+                "slug": { "type": "string" }
+              }
+            },
+            "description": "Definitions of the item rules used by this detail's cost lines, each included once."
+          },
           "items": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/VendorsDetailResponseItemsEntry" }
@@ -15568,19 +15813,11 @@
         "type": "object",
         "required": ["price", "id", "slug", "is_rare", "minimum_level", "name", "slot"],
         "properties": {
-          "cost": {
-            "type": ["string", "null"],
-            "description": "Deprecated display text generated from price; use price for ingredients and quantities.",
-            "deprecated": true
-          },
           "id": { "type": "integer", "format": "int64" },
           "is_rare": { "type": "boolean" },
           "minimum_level": { "type": "integer", "format": "int64" },
           "name": { "type": "string" },
-          "price": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/VendorPriceEntry" }
-          },
+          "price": { "type": "array", "items": { "$ref": "#/components/schemas/CostLine" } },
           "slot": { "type": "string" },
           "slug": { "type": "string" }
         }

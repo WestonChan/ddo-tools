@@ -64,8 +64,12 @@ export const manifest = {
     '/v1/adventure-packs/magic-of-myth-drannor?items_limit=200',
   'src/features/resources/queries/fixtures/crafting-system-slave-lords-crafting.json':
     '/v1/crafting-systems/slave-lords-crafting',
+  'src/features/resources/queries/fixtures/crafting-system-stone-of-change.json':
+    '/v1/crafting-systems/stone-of-change',
   'src/features/resources/queries/fixtures/item-barovian-handwraps.json':
     '/v1/items/barovian-handwraps',
+  'src/features/resources/queries/fixtures/item-shining-reliquary-longsword.json':
+    '/v1/items/shining-reliquary-longsword',
   'src/features/resources/queries/fixtures/effect-curse-of-weakness.json':
     '/v1/effects/curse-of-weakness?items_limit=1&augments_limit=1&set_tiers_limit=1',
   'src/features/resources/queries/fixtures/effect-charisma-skills.json':
@@ -76,6 +80,8 @@ export const manifest = {
     '/v1/effects/charisma?items_limit=1&augments_limit=1&set_tiers_limit=1',
   'src/features/resources/queries/fixtures/augment-eldritch-rune-of-skill--charisma.json':
     '/v1/augments/eldritch-rune-of-skill--charisma',
+  'src/features/resources/queries/fixtures/augment-alluring-elocution.json':
+    '/v1/augments/alluring-elocution',
   'src/features/resources/queries/fixtures/augment-martial--shocking-burst-stunning-10-heightened-awareness-4.json':
     '/v1/augments/martial--shocking-burst-stunning-10-heightened-awareness-4',
   'src/features/resources/queries/fixtures/augment-solar-gem-of-physical-resistance-rating-heroic.json':
