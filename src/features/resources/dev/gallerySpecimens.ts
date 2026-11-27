@@ -220,7 +220,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     section: 'sources',
     title: 'Vendor, crafting, challenge, event and starter',
     branch:
-      'Vendor with location and priced ingredients, crafting system, challenge pack and starter hints, event',
+      'Vendor with location and currency, ingredient and item-list prices, crafting system, challenge pack and starter hints, event',
     itemSlug: gallerySlug('vendor-and-crafted'),
   },
   {

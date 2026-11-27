@@ -5,7 +5,10 @@ import { HoverCardProvider } from '../../../components'
 import { render as renderWithQueryClient } from '../../../test/renderWithQueryClient'
 import type { Slug } from '../../../lib/api'
 import { ITEM_DETAIL_SECTION_KEYS } from '../components/detail/itemDetailSections'
+import { ItemDetailCard, ItemHoverCard } from '../components/detail/ItemDetailCard'
+import { SourceDetailCard, SourceHoverCard } from '../components/detail/ResourceHoverCards'
 import type { Item, ItemSourceKind } from '../queries/items'
+import type { SourceDetail } from '../queries/sources'
 import type { NoteKind } from '../queries/notes'
 import {
   augmentDetailQueryOptions,
@@ -20,13 +23,21 @@ import {
 } from '../queries/useItems'
 import { COMPONENT_GALLERY_SECTIONS } from './componentGallerySections'
 import { ComponentGalleryView } from './ComponentGalleryView'
-import { GALLERY_AUGMENTS, GALLERY_ITEMS, GALLERY_SETS, galleryItemBySlug } from './galleryItems'
+import {
+  GALLERY_AUGMENTS,
+  GALLERY_ITEMS,
+  GALLERY_SETS,
+  galleryItemBySlug,
+  gallerySlug,
+} from './galleryItems'
 import { seedGalleryQueries } from './gallerySeed'
 import { GALLERY_SPECIMENS } from './gallerySpecimens'
 import { StrictMode } from 'react'
 import userEvent from '@testing-library/user-event'
 import { ITEM_LIST_FILTERS } from '../queries/itemList'
 import { seedGalleryFilterVocabularies } from './galleryFilters'
+
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 
 vi.mock('../../../hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../hooks')>()),
@@ -48,6 +59,44 @@ const EVERY_ITEM_SOURCE_KIND: Record<ItemSourceKind, true> = {
 }
 
 describe('gallery specimens', () => {
+  it('shows every seeded vendor price on item and vendor cards in pane and hover', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const item = galleryItemBySlug(gallerySlug('vendor-and-crafted'))
+    expect(
+      GALLERY_SPECIMENS.some(
+        (specimen) => specimen.section === 'sources' && specimen.itemSlug === item.slug,
+      ),
+    ).toBe(true)
+    const vendor = item.sourcesBeyondQuests.find((source) => source.kind === 'vendor')!
+    expect
+      .soft(vendor.price.some((line) => line.kind === 'item_list' && line.quantity === 2))
+      .toBe(true)
+    const queryClient = new QueryClient()
+    seedGalleryQueries(queryClient)
+    const source = queryClient.getQueryData<SourceDetail>(
+      sourceDetailQueryOptions('vendor', vendor.slug!).queryKey,
+    )!
+    const expectedPrices = vendor.price.map((line) => `${line.quantity} × ${line.name}`)
+    for (const card of [
+      <ItemDetailCard item={item} />,
+      <ItemHoverCard item={item} />,
+      <SourceDetailCard source={source} />,
+      <SourceHoverCard source={source} />,
+    ]) {
+      const { container, unmount } = render(
+        <QueryClientProvider client={queryClient}>
+          <HoverCardProvider>{card}</HoverCardProvider>
+        </QueryClientProvider>,
+      )
+      expect
+        .soft(Array.from(container.querySelectorAll('.cost-line'), (line) => line.textContent))
+        .toEqual(expectedPrices)
+      unmount()
+    }
+    expect(fetchSpy).not.toHaveBeenCalled()
+    queryClient.clear()
+  })
+
   it('makes augment entity and line notes and set tier notes reachable from named specimens', () => {
     const augment = GALLERY_AUGMENTS.find(
       (augment) =>

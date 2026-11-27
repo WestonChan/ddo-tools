@@ -693,6 +693,12 @@ export const GALLERY_ITEMS: readonly Item[] = [
             40,
           ),
           createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 2),
+          createCostLine(
+            'item_list',
+            gallerySlug('heroic-shining-reliquary-weapons'),
+            'Heroic Shining Reliquary Weapons',
+            2,
+          ),
         ],
       }),
       itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
@@ -742,11 +748,12 @@ export function gallerySourceDetail(
   slug: Slug,
   name: string,
 ): SourceDetail {
-  const carriers = GALLERY_ITEMS.filter((item) =>
-    [...item.adventurePackDrops, ...item.sourcesBeyondQuests].some(
-      (source) => source.slug === slug,
-    ),
-  )
+  const carriers = GALLERY_ITEMS.flatMap((item) => {
+    const source = [...item.adventurePackDrops, ...item.sourcesBeyondQuests].find(
+      (source) => source.kind === kind && source.slug === slug,
+    )
+    return source ? [{ item, source }] : []
+  })
   return {
     kind,
     slug,
@@ -756,14 +763,14 @@ export function gallerySourceDetail(
     npc: kind === 'vendor' ? 'Raam Lukress' : null,
     location: kind === 'vendor' ? 'Blue Water Inn' : null,
     ingredientCount: kind === 'craftingSystem' ? 4 : null,
-    items: carriers.map((item) => ({
+    items: carriers.map(({ item, source }) => ({
       slug: item.slug,
       name: item.name,
       slot: item.equipmentSlot,
       minimumLevel: item.minimumLevel,
       isRareLoot: false,
       chest: null,
-      price: [],
+      price: source.price,
       tier: null,
       pack: null,
     })),

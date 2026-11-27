@@ -17,6 +17,28 @@ test('every gallery section uses seeded data without requesting the API', async 
       page.getByRole('heading', { name: section.label, exact: true, level: 2 }),
     ).toBeInViewport()
   }
+  await page
+    .getByRole('link', {
+      name: COMPONENT_GALLERY_SECTIONS.find((section) => section.id === 'sources')!.label,
+      exact: true,
+    })
+    .click()
+  const pricedSpecimen = page.locator('.component-gallery__specimen').filter({
+    has: page.getByRole('heading', {
+      name: 'Vendor, crafting, challenge, event and starter',
+      exact: true,
+    }),
+  })
+  const listPrice = '2 × Heroic Shining Reliquary Weapons'
+  for (const variant of ['pane', 'hover']) {
+    const card = pricedSpecimen.locator(`.detail-card--${variant}`)
+    await expect(card.getByText(listPrice, { exact: true })).toBeVisible()
+  }
+  await pricedSpecimen.getByText('Raam Lukress', { exact: true }).first().hover()
+  const vendorCard = page.getByRole('dialog').filter({
+    has: page.getByRole('heading', { name: 'Raam Lukress', exact: true }),
+  })
+  await expect(vendorCard.getByText(listPrice, { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Item filters', exact: true }).click()
   const appliedSpecimen = page.locator('.component-gallery__specimen').filter({
     has: page.getByRole('heading', { name: 'Applied with match modes', exact: true }),
