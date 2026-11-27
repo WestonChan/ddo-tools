@@ -1,3 +1,4 @@
+import { createCostLine } from '../../../../lib/costLine'
 import { slugFromPathSegment, type Slug } from '../../../../lib/api'
 import { apiFixture } from '../../../../test/apiFixture'
 import { describe, it, expect, afterEach, vi } from 'vitest'
@@ -1333,7 +1334,7 @@ describe('ItemDetailCard sources beyond quests', () => {
           key: 'vendor-test-1',
           name: 'Morten Edgewright',
           vendorLocation: 'The Harbor',
-          price: [{ ingredient: 'Token', quantity: 50 }],
+          price: [createCostLine('Token', 50)],
         }),
       ],
     })

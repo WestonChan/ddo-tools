@@ -12,7 +12,8 @@ import {
   type ApiVendorDetail,
   type ApiEventDetail,
 } from '../../../lib/api'
-import type { IngredientCost } from '../../../lib/ingredientCost'
+import type { CostLine } from '../../../lib/costLine'
+import { toCostLine } from './costLines'
 
 export interface SourceItem {
   slug: Slug
@@ -21,7 +22,7 @@ export interface SourceItem {
   minimumLevel: number | null
   isRareLoot: boolean
   chest: string | null
-  price: IngredientCost[]
+  price: CostLine[]
   tier: string | null
   pack: string | null
 }
@@ -78,7 +79,7 @@ function sourceItems(items: ApiSourceItem[]): SourceItem[] {
     minimumLevel: item.minimum_level ?? null,
     isRareLoot: item.is_rare ?? false,
     chest: item.chest ?? null,
-    price: item.price ?? [],
+    price: (item.price ?? []).map(toCostLine),
     tier: item.tier ?? null,
     pack: item.pack ?? null,
   }))

@@ -1,5 +1,5 @@
 export { ConfirmModal } from './ConfirmModal'
-export { IngredientCostList } from './IngredientCostList'
+export { CostLineList } from './CostLineList'
 export { EditableText } from './EditableText'
 export {
   HoverCardProvider,

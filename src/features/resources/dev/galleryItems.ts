@@ -1,3 +1,4 @@
+import { createCostLine } from '../../../lib/costLine'
 import { slugFromPathSegment, type Slug } from '../../../lib/api'
 import type {
   AugmentDetail,
@@ -404,7 +405,7 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
       {
         system: 'Cannith',
         tier: 'heroic',
-        ingredientCosts: [{ ingredient: 'Cannith Essence', quantity: 3 }],
+        costLines: [createCostLine('Cannith Essence', 3)],
       },
     ],
     description: null,
@@ -682,10 +683,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
     sourcesBeyondQuests: [
       itemSource('vendor', 'gallery-merchant', 'Raam Lukress', {
         vendorLocation: 'Blue Water Inn',
-        price: [
-          { ingredient: 'Vistani Talisman', quantity: 40 },
-          { ingredient: 'Gallery Dust', quantity: 2 },
-        ],
+        price: [createCostLine('Vistani Talisman', 40), createCostLine('Gallery Dust', 2)],
       }),
       itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
         wikiUrl: 'https://ddowiki.com/page/Gallery_Forge',

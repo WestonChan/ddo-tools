@@ -2,7 +2,7 @@ import { Fragment, useId, useLayoutEffect, useRef, useState, type JSX, type Reac
 import type { Slug } from '../../../../lib/api'
 import {
   StructuredDetailCard,
-  IngredientCostList,
+  CostLineList,
   DetailMoreButton,
   type DetailCardDefinition,
   type DetailCardFact,
@@ -31,7 +31,7 @@ import type {
   ItemWeaponStats,
   ItemArmorStats,
 } from '../../queries/items'
-import type { IngredientCost } from '../../../../lib/ingredientCost'
+import type { CostLine } from '../../../../lib/costLine'
 
 const ITEM_SOURCE_LABELS: Record<ItemSourceKind, string | null> = {
   adventurePack: 'Anywhere in the pack',
@@ -59,14 +59,14 @@ function ItemSourceDetails({
   price,
 }: {
   children: ReactNode
-  price: IngredientCost[]
+  price: CostLine[]
 }): JSX.Element {
   return (
     <>
       {children && <div className="resources-item-source-details">{children}</div>}
       {price.length > 0 && (
         <div className="resources-item-source-details resources-item-source-price">
-          <IngredientCostList costs={price} />
+          <CostLineList costs={price} />
         </div>
       )}
     </>
@@ -90,7 +90,7 @@ function ObtainedFromRow({
   wikiPageName?: string
   wikiUrl?: string | null
   descriptorParts: ReactNode[]
-  price: IngredientCost[]
+  price: CostLine[]
   isRaid?: boolean
   isRareLoot?: boolean
   level?: number | null
@@ -353,7 +353,7 @@ interface ItemSourceEntry {
   key: string
   name: string
   descriptorParts: string[]
-  price: IngredientCost[]
+  price: CostLine[]
   chests: string[]
   hasWikiPage: boolean
   isRaid: boolean

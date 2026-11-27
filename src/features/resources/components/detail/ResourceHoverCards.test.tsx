@@ -1089,9 +1089,11 @@ it.each(['pane', 'hover'] as const)(
     const moreItems = screen.queryByRole('button', { name: /\+\d+ more/ })
     if (moreItems) fireEvent.click(moreItems)
     const item = screen.getByRole('button', { name: /The Dragon Keeper/ })
-    expect(
-      Array.from(item.querySelectorAll('.ingredient-cost-line'), (line) => line.textContent),
-    ).toEqual(['1 × Ethereal Ingot', '1 × Arcane Ingot', '1 × Silver Ingot'])
+    expect(Array.from(item.querySelectorAll('.cost-line'), (line) => line.textContent)).toEqual([
+      '1 × Ethereal Ingot',
+      '1 × Arcane Ingot',
+      '1 × Silver Ingot',
+    ])
   },
 )
 

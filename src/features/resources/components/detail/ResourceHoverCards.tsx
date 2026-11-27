@@ -7,7 +7,7 @@ import {
   ApiErrorNotice,
   AugmentSlotDisplay,
   StructuredDetailCard,
-  IngredientCostList,
+  CostLineList,
   detailCardSection,
   type DetailCardDefinition,
   type DetailCardFact,
@@ -52,7 +52,7 @@ import { EffectRowLabel } from './EffectRowLabel'
 import { NoteBadges } from './NoteMarker'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
 import { DamageView, DescriptionView } from './ResourceCardViews'
-import type { IngredientCost } from '../../../../lib/ingredientCost'
+import type { CostLine } from '../../../../lib/costLine'
 
 type OpenItem = (slug: Slug, name: string) => void
 
@@ -315,7 +315,7 @@ type LinkedItem = {
   minimumLevel?: number | null
   isRareLoot?: boolean
   chest?: string | null
-  price?: IngredientCost[]
+  price?: CostLine[]
   tier?: string | null
   pack?: string | null
   onOpenItem: OpenItem
@@ -377,7 +377,7 @@ function LinkedItemRow({
           ]
             .filter(Boolean)
             .join(' · ')}
-          <IngredientCostList costs={price} />
+          <CostLineList costs={price} />
         </span>
       )}
     </button>

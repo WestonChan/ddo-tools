@@ -38,9 +38,10 @@ import {
 } from '../../../lib/api'
 import { fetchFilterOptionPage } from '../filters/filterOptionRequests'
 import type { FilterOptionRequest } from '../filters/filterOptionSources'
-import type { IngredientCost } from '../../../lib/ingredientCost'
+import type { CostLine } from '../../../lib/costLine'
 import { toNotes, type Note } from './notes'
 import { detailBatchFetcher } from './fetchDetailBatch'
+import { toCostLine } from './costLines'
 
 export interface ItemSummary {
   slug: Slug
@@ -116,7 +117,7 @@ export interface ItemAugmentSlot {
 export interface CraftingRecipe {
   system: string
   tier: ApiCraftingTier
-  ingredientCosts: IngredientCost[]
+  costLines: CostLine[]
 }
 
 export interface AugmentSummary {
@@ -229,7 +230,7 @@ export interface ItemSource {
   key: string
   name: string
   vendorLocation: string | null
-  price: IngredientCost[]
+  price: CostLine[]
   chest: string | null
   characterLevel: number | null
   isRareLoot: boolean
@@ -453,7 +454,7 @@ function toSourcesBeyondQuests(apiItemDetail: ApiItemDetail): ItemSource[] {
     ...apiItemDetail.vendors.map((v) => ({
       ...namedSource('vendor', v),
       vendorLocation: v.location,
-      price: v.price,
+      price: v.price.map(toCostLine),
     })),
     ...apiItemDetail.events.map((e) => namedSource('event', e)),
     ...apiItemDetail.starter_rewards.map((s) => ({
@@ -601,10 +602,7 @@ function toCraftingRecipe(apiRecipe: ApiCraftingRecipe): CraftingRecipe {
   return {
     system: apiRecipe.system,
     tier: apiRecipe.tier,
-    ingredientCosts: apiRecipe.cost.map((c) => ({
-      ingredient: c.ingredient,
-      quantity: c.quantity,
-    })),
+    costLines: apiRecipe.cost.map(toCostLine),
   }
 }
 

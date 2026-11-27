@@ -1,3 +1,4 @@
+import { createCostLine } from '../../../lib/costLine'
 import { fetchItemPage, DEFAULT_ITEM_MATCH_SOURCES, EMPTY_ITEM_FILTERS } from './itemList'
 import {
   fetchWeaponAbilities,
@@ -534,7 +535,7 @@ describe('mappers', () => {
         key: 'vendor-test-1',
         name: 'Morten Edgewright',
         vendorLocation: 'The Harbor',
-        price: [{ ingredient: 'Token', quantity: 50 }],
+        price: [createCostLine('Token', 50)],
         chest: null,
         characterLevel: null,
         isRareLoot: false,
@@ -656,9 +657,9 @@ describe('mappers', () => {
       {
         system: 'Viktranium Experiment Crafting',
         tier: 'legendary',
-        ingredientCosts: [
-          { ingredient: 'Legendary Bleak Alternator', quantity: 25 },
-          { ingredient: 'Legendary Bleak Conductor', quantity: 25 },
+        costLines: [
+          createCostLine('Legendary Bleak Alternator', 25),
+          createCostLine('Legendary Bleak Conductor', 25),
         ],
       },
     ])
@@ -854,7 +855,7 @@ describe('schema 37 item fields', () => {
     expect(toItem(pricedItem as ApiItemDetail).sourcesBeyondQuests).toContainEqual(
       expect.objectContaining({
         kind: 'vendor',
-        price: [{ ingredient: 'Vistani Talisman', quantity: 40 }],
+        price: [createCostLine('Vistani Talisman', 40)],
       }),
     )
   })

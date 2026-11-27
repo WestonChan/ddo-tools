@@ -1,3 +1,4 @@
+import { createCostLine } from '../../../lib/costLine'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { slugFromPathSegment } from '../../../lib/api'
 import { apiFixture } from '../../../test/apiFixture'
@@ -127,7 +128,7 @@ describe('captured source detail responses', () => {
       slug: vendor.items[0].slug,
       name: 'Epic Ethereal Bastard Sword',
       slot: 'Main Hand',
-      price: [{ ingredient: 'Epic Ethereal Ingot', quantity: 1 }],
+      price: [createCostLine('Epic Ethereal Ingot', 1)],
     })
     expect(mappedVendor.items).toHaveLength(vendor.items.length)
   })
@@ -173,9 +174,9 @@ it.each([
 it('maps every Dragon Keeper ingredient in source order', () => {
   expect(toVendor(vendor).items.find((item) => item.name === 'The Dragon Keeper')).toMatchObject({
     price: [
-      { ingredient: 'Ethereal Ingot', quantity: 1 },
-      { ingredient: 'Arcane Ingot', quantity: 1 },
-      { ingredient: 'Silver Ingot', quantity: 1 },
+      createCostLine('Ethereal Ingot', 1),
+      createCostLine('Arcane Ingot', 1),
+      createCostLine('Silver Ingot', 1),
     ],
   })
 })
