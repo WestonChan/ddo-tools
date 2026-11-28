@@ -1,13 +1,8 @@
-import { DeclaredFilterChipRow } from '../filters/DeclaredFilterChipRow'
-import { FilteredListErrorNotice } from '../filters/FilteredListErrorNotice'
-import { locallySearched } from '../filters/filterOptionSources'
-import { EMPTY_ITEM_FILTERS, declaredItemFilters } from '../queries/itemList'
-import { seedGalleryFilterVocabularies } from './galleryFilters'
 import { useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react'
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { ApiErrorNotice, HoverCardPreview, PageSection } from '../../../components'
 import { useSectionScrollSpy } from '../../../hooks'
-import { API_HTTP_ERROR, API_NETWORK_ERROR, ApiError, apiDetailPath } from '../../../lib/api'
+import { API_NETWORK_ERROR, ApiError, apiDetailPath } from '../../../lib/api'
 import { ItemDetailCard, ItemHoverCard } from '../components/detail/ItemDetailCard'
 import { SourceDetailCard, SourceHoverCard } from '../components/detail/ResourceHoverCards'
 import '../ResourcesView.css'
@@ -15,6 +10,7 @@ import './ComponentGalleryView.css'
 import { COMPONENT_GALLERY_SECTIONS } from './componentGallerySections'
 import { GALLERY_SETS, gallerySlug, galleryItemBySlug, gallerySourceDetail } from './galleryItems'
 import { removeGalleryQueries, seedGalleryQueries } from './gallerySeed'
+import { GalleryFilterSpecimen } from './GalleryFilterSpecimen'
 import {
   GALLERY_SECTION_SUBTITLES,
   GALLERY_SPECIMENS,
@@ -121,46 +117,6 @@ function CardSpecimen({ pane, hover }: { pane: ReactNode; hover: ReactNode }): J
   )
 }
 
-const GALLERY_FILTER_DECLARATIONS = locallySearched(declaredItemFilters({ canListWeapons: true }))
-
-function FilterSpecimen({
-  specimen,
-}: {
-  specimen: Extract<GallerySpecimen, { kind: 'item-filters' }>
-}): JSX.Element {
-  const [filters, setFilters] = useState(specimen.filters)
-  const responseErrorText = specimen.rejectedValue
-    ? `unknown ${specimen.rejectedValue.parameter} ${JSON.stringify(specimen.rejectedValue.value)}`
-    : null
-  const rejectedValueError =
-    responseErrorText === null
-      ? null
-      : new ApiError(API_HTTP_ERROR, 400, responseErrorText, { responseErrorText })
-  const [queryClient] = useState(() => {
-    const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } })
-    seedGalleryFilterVocabularies(client)
-    return client
-  })
-  return (
-    <QueryClientProvider client={queryClient}>
-      <DeclaredFilterChipRow
-        declarations={GALLERY_FILTER_DECLARATIONS}
-        values={filters}
-        onChange={setFilters}
-        onClearAll={() => setFilters(EMPTY_ITEM_FILTERS)}
-      />
-      <FilteredListErrorNotice
-        error={rejectedValueError}
-        declarations={GALLERY_FILTER_DECLARATIONS}
-        values={filters}
-        onChange={setFilters}
-      >
-        {null}
-      </FilteredListErrorNotice>
-    </QueryClientProvider>
-  )
-}
-
 export function ComponentGalleryView(): JSX.Element {
   const pageEndRef = useRef<HTMLDivElement | null>(null)
   useSeededGalleryQueries()
@@ -192,7 +148,7 @@ export function ComponentGalleryView(): JSX.Element {
                       <p className="component-gallery__specimen-branch">{specimen.branch}</p>
                     </header>
                     {specimen.section === 'filters' ? (
-                      <FilterSpecimen specimen={specimen} />
+                      <GalleryFilterSpecimen specimen={specimen} />
                     ) : specimen.section === 'source-cards' ? (
                       <SourceSpecimen specimen={specimen} />
                     ) : (

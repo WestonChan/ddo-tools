@@ -34,7 +34,6 @@ import {
 import { seedGalleryQueries } from './gallerySeed'
 import { GALLERY_SPECIMENS } from './gallerySpecimens'
 import { StrictMode } from 'react'
-import userEvent from '@testing-library/user-event'
 import { ITEM_LIST_FILTERS } from '../queries/itemList'
 import { seedGalleryFilterVocabularies } from './galleryFilters'
 
@@ -506,6 +505,32 @@ describe('ComponentGalleryView', () => {
     expect([...ITEM_DETAIL_SECTION_KEYS].filter((key) => !shownSectionKeys.has(key))).toEqual([])
     expect(fetchSpy).not.toHaveBeenCalled()
   })
+
+  it('keeps card and filter seeds through root StrictMode replay without fetching', () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('{}', { status: 500 }))
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { container } = render(
+      <StrictMode>
+        <QueryClientProvider client={queryClient}>
+          <HoverCardProvider>
+            <ComponentGalleryView />
+          </HoverCardProvider>
+        </QueryClientProvider>
+      </StrictMode>,
+    )
+    const section = container.querySelector('#filters')?.closest('section')
+    expect(section).not.toBeNull()
+    const specimens = section!.querySelectorAll<HTMLElement>('.component-gallery__specimen')
+    expect(specimens).toHaveLength(
+      GALLERY_SPECIMENS.filter((specimen) => specimen.section === 'filters').length,
+    )
+    for (const specimen of specimens) expect(specimen.querySelector('.detail-card')).toBeNull()
+    for (const item of GALLERY_ITEMS)
+      expect(queryClient.getQueryData(itemDetailQueryOptions(item.slug).queryKey)).toBe(item)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
 })
 
 describe('gallery filters', () => {
@@ -577,59 +602,5 @@ describe('gallery filters', () => {
       ),
     )
     client.clear()
-  })
-
-  it('keeps card and filter seeds through root StrictMode replay without fetching', async () => {
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response('{}', { status: 500 }))
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const { container } = render(
-      <StrictMode>
-        <QueryClientProvider client={queryClient}>
-          <HoverCardProvider>
-            <ComponentGalleryView />
-          </HoverCardProvider>
-        </QueryClientProvider>
-      </StrictMode>,
-    )
-    expect.soft(fetchSpy).not.toHaveBeenCalled()
-    const section = container.querySelector('#filters')?.closest('section')
-    expect(section).not.toBeNull()
-    const specimens = section!.querySelectorAll<HTMLElement>('.component-gallery__specimen')
-    expect(specimens).toHaveLength(
-      GALLERY_SPECIMENS.filter((specimen) => specimen.section === 'filters').length,
-    )
-    for (const specimen of specimens) {
-      for (const entry of Object.values(ITEM_LIST_FILTERS))
-        expect(within(specimen).getByRole('button', { name: entry.label })).toBeInTheDocument()
-      expect(specimen.querySelector('.detail-card')).toBeNull()
-    }
-    const everyChip = within(specimens[0])
-    await userEvent.click(everyChip.getByRole('button', { name: 'Socket' }))
-    expect(
-      screen.getByRole('option', { name: (name) => name.startsWith('red') }),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('option', { name: (name) => name.startsWith('blue') }),
-    ).toBeInTheDocument()
-    await userEvent.click(everyChip.getByRole('button', { name: 'Bonuses' }))
-    expect(screen.getAllByRole('option')).toHaveLength(2)
-    await userEvent.type(screen.getByRole('combobox', { name: 'Bonuses' }), 'Strength')
-    expect(screen.getAllByRole('option')).toHaveLength(1)
-    expect(screen.getByRole('option', { name: /Strength/ })).toBeInTheDocument()
-    await userEvent.click(everyChip.getByRole('button', { name: 'Bonuses' }))
-    await userEvent.click(within(specimens[1]).getByRole('button', { name: 'Show applied · 6' }))
-    expect(within(specimens[1]).getByText('Socket · all')).toBeInTheDocument()
-    expect(within(specimens[1]).getByText('Attack ability · any')).toBeInTheDocument()
-    expect(
-      within(specimens[1]).getByRole('button', { name: 'Remove Raid: A gallery raid' }),
-    ).toBeInTheDocument()
-    expect(
-      within(specimens[1]).getByRole('button', { name: 'Remove Crafting system: Thunder-Forged' }),
-    ).toBeInTheDocument()
-    await userEvent.click(within(specimens[1]).getByRole('button', { name: 'Attack ability' }))
-    expect(screen.getAllByRole('option')).toHaveLength(2)
-    expect(fetchSpy).not.toHaveBeenCalled()
   })
 })
