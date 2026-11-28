@@ -1,6 +1,7 @@
 import { useOpenItemFromCard, type OpenItem } from './useOpenItemFromCard'
 import { ResourceHoverAnchor } from './ResourceHoverAnchor'
-import type { JSX, ReactNode } from 'react'
+import { ItemDefinitionHoverAnchor } from './ItemDefinitionHoverAnchor'
+import type { ComponentProps, JSX, ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { apiDetailPath, type Slug } from '../../../../lib/api'
 import {
@@ -527,6 +528,33 @@ function useSourceDetailDefinition(props: SourceDetailCardProps): DetailCardDefi
       briefEntryLimit: 5,
     }),
     detailCardSection({
+      key: 'accepted-items',
+      heading: 'Accepted items',
+      entries:
+        source.kind === 'vendor'
+          ? [
+              ...source.itemLists.map((list) => ({
+                target: 'itemList' as const,
+                slug: list.slug,
+                name: list.name,
+                count: `${list.items.length.toLocaleString('en-US')} items`,
+              })),
+              ...source.itemRules.map((rule) => ({
+                target: 'itemRule' as const,
+                slug: rule.slug,
+                name: rule.name,
+                count: `matches ${rule.itemCount.toLocaleString('en-US')} items`,
+              })),
+            ].map((definition) => ({
+              ...definition,
+              owner: { kind: 'vendor' as const, slug: source.slug },
+              onOpenItem: openItem,
+              hasInlineText: false,
+            }))
+          : [],
+      FullView: AcceptedItemsView,
+    }),
+    detailCardSection({
       key: 'items',
       heading: source.kind === 'questChain' || source.kind === 'saga' ? 'Rewards' : 'Items',
       entries: source.items.map((item) => ({ ...item, onOpenItem: openItem })),
@@ -600,6 +628,26 @@ function SourceQuestsView({
             {quest.name}
           </QuestHoverAnchor>
           <span>{quest.level === null ? '' : `Level ${quest.level}`}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function AcceptedItemsView({
+  entries,
+}: {
+  entries: readonly (ComponentProps<typeof ItemDefinitionHoverAnchor> & { count: string })[]
+}): JSX.Element {
+  return (
+    <div className="resources-hover-rows">
+      {entries.map(({ count, ...definition }) => (
+        <div
+          key={`${definition.target}-${definition.slug}`}
+          className="resources-hover-row hover-card-row"
+        >
+          <ItemDefinitionHoverAnchor {...definition} />
+          <span>{count}</span>
         </div>
       ))}
     </div>

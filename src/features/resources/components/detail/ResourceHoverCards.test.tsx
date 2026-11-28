@@ -1,4 +1,5 @@
 import type { ApiVendorDetail } from '../../../../lib/api'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { JSX } from 'react'
@@ -40,6 +41,7 @@ import questChainResponse from '../../queries/fixtures/quest-chain-the-lost-seek
 import sagaResponse from '../../queries/fixtures/saga-the-haunting-of-saltmarsh.json'
 import craftingSystemResponse from '../../queries/fixtures/crafting-system-slave-lords-crafting.json'
 import vendorResponse from '../../../../test/fixtures/vendor-morten-edgewright.json'
+import stepsVendorResponse from '../../queries/fixtures/vendor-steps-obliss.json'
 import eventResponse from '../../queries/fixtures/event-treasure-of-crystal-cove.json'
 import augmentResponse from '../../queries/fixtures/augment-martial--shocking-burst-stunning-10-heightened-awareness-4.json'
 import capturedAugmentResponse from '../../queries/fixtures/augment-solar-gem-of-physical-resistance-rating-heroic.json'
@@ -68,6 +70,7 @@ const questChain = apiFixture(questChainResponse)
 const saga = apiFixture(sagaResponse)
 const craftingSystem = apiFixture(craftingSystemResponse)
 const vendor = apiFixture(vendorResponse)
+const stepsVendor = apiFixture(stepsVendorResponse)
 const event = apiFixture(eventResponse)
 const augment = apiFixture(augmentResponse)
 const capturedAugment = apiFixture(capturedAugmentResponse)
@@ -1077,6 +1080,52 @@ it('opens one bonus card contract from an item table and an augment row', () => 
 })
 
 it.each(['pane', 'hover'] as const)(
+  'opens each accepted list once outside the item buttons in the %s vendor card',
+  (variant) => {
+    vi.useFakeTimers()
+    const source = toVendor(stepsVendor as ApiVendorDetail)
+    const client = new QueryClient()
+    client.setQueryData(['sources', 'vendor', source.slug], source)
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <HoverCardProvider>
+          {cardForVariant(
+            variant,
+            <SourceDetailCard source={source} />,
+            <SourceHoverCard source={source} />,
+          )}
+        </HoverCardProvider>
+      </QueryClientProvider>,
+    )
+    const section = screen.getByText('Accepted items').closest('.detail-card__section')!
+    const rows = [...section.querySelectorAll('.resources-hover-row')]
+    expect(rows.map((row) => [...row.children].map((cell) => cell.textContent))).toEqual(
+      stepsVendor.item_lists.map((list) => [list.name, `${list.items.length} items`]),
+    )
+    expect(section.querySelectorAll('.resources-hover-anchor')).toHaveLength(
+      stepsVendor.item_lists.length,
+    )
+    expect(container.querySelector('button .resources-hover-anchor, button a')).toBeNull()
+    rows.forEach((row, index) => {
+      const anchor = row.querySelector<HTMLElement>('.resources-hover-anchor')!
+      expect(anchor).toHaveAttribute('tabindex', '0')
+      fireEvent.keyDown(document, { key: 'Tab' })
+      act(() => anchor.focus())
+      act(() => vi.advanceTimersByTime(120))
+      const card = screen.getByRole('dialog')
+      expect(card.querySelector('.detail-card__name')).toHaveTextContent(
+        stepsVendor.item_lists[index].name,
+      )
+      expect(card.querySelector('.detail-card__fact')).toHaveTextContent(
+        `Items${stepsVendor.item_lists[index].items.length}`,
+      )
+      fireEvent.keyDown(anchor, { key: 'Escape' })
+      act(() => anchor.blur())
+    })
+  },
+)
+
+it.each(['pane', 'hover'] as const)(
   'renders every captured vendor price in the %s card',
   (variant) => {
     const source = toVendor(vendor as ApiVendorDetail)
@@ -1089,6 +1138,7 @@ it.each(['pane', 'hover'] as const)(
     )
     const moreItems = screen.queryByRole('button', { name: /\+\d+ more/ })
     if (moreItems) fireEvent.click(moreItems)
+    expect(screen.queryByText('Accepted items')).not.toBeInTheDocument()
     const rows = container.querySelectorAll('[data-section-key="items"] .resources-hover-row')
     expect(
       Array.from(rows, (row) => ({
