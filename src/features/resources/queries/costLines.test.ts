@@ -9,7 +9,7 @@ import augmentResponse from './fixtures/augment-alluring-elocution.json'
 import craftingSystemResponse from './fixtures/crafting-system-stone-of-change.json'
 import { toCostLine } from './costLines'
 import { fetchAugment, fetchItem } from './items'
-import { fetchVendor } from './sources'
+import { fetchCraftingSystem, fetchVendor } from './sources'
 
 const item = apiFixture(itemResponse)
 const vendor = apiFixture(vendorResponse)
@@ -70,6 +70,14 @@ const costLineReaders = [
     fetch: fetchAugment,
     path: `/v1/augments/${augment.slug}`,
     fieldPrefix: 'crafting[0].cost[0].',
+  },
+  {
+    name: 'crafting system recipes',
+    response: craftingSystem,
+    line: craftingSystem.recipes[0].cost[0],
+    fetch: fetchCraftingSystem,
+    path: `/v1/crafting-systems/${craftingSystem.slug}`,
+    fieldPrefix: 'recipes[0].cost[0].',
   },
 ]
 

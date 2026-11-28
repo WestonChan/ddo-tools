@@ -1,4 +1,4 @@
-import type { ApiVendorDetail } from '../../../../lib/api'
+import type { ApiCraftingSystemDetail, ApiVendorDetail } from '../../../../lib/api'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -178,7 +178,10 @@ vi.mock('../../queries/useItems', () => ({
   }),
   useCraftingSystem: () => ({
     isPending: pendingHoverKind === 'source',
-    data: pendingHoverKind === 'source' ? undefined : toCraftingSystem(craftingSystem),
+    data:
+      pendingHoverKind === 'source'
+        ? undefined
+        : toCraftingSystem(craftingSystem as ApiCraftingSystemDetail),
   }),
   useVendor: () => ({
     isPending: pendingHoverKind === 'source',
@@ -797,8 +800,8 @@ it.each([
     (variant: 'pane' | 'hover') =>
       cardForVariant(
         variant,
-        <SourceDetailCard source={toCraftingSystem(craftingSystem)} />,
-        <SourceHoverCard source={toCraftingSystem(craftingSystem)} />,
+        <SourceDetailCard source={toCraftingSystem(craftingSystem as ApiCraftingSystemDetail)} />,
+        <SourceHoverCard source={toCraftingSystem(craftingSystem as ApiCraftingSystemDetail)} />,
       ),
     ['Pack', 'NPC', 'Ingredients'],
     ['Recipes'],
@@ -997,8 +1000,8 @@ it.each([
     (variant: 'pane' | 'hover') =>
       cardForVariant(
         variant,
-        <SourceDetailCard source={toCraftingSystem(craftingSystem)} />,
-        <SourceHoverCard source={toCraftingSystem(craftingSystem)} />,
+        <SourceDetailCard source={toCraftingSystem(craftingSystem as ApiCraftingSystemDetail)} />,
+        <SourceHoverCard source={toCraftingSystem(craftingSystem as ApiCraftingSystemDetail)} />,
       ),
   ],
   [

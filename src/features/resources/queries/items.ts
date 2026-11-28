@@ -16,8 +16,6 @@ import {
   type ApiCraftingSystemRow,
   type ApiAugment,
   type ApiAugmentDetail,
-  type ApiCraftingRecipe,
-  type ApiCraftingTier,
   type ApiEffect,
   type ApiEffectBonusGroup,
   type ApiEffectDetail,
@@ -42,6 +40,7 @@ import type { CostLine } from '../../../lib/costLine'
 import { toNotes, type Note } from './notes'
 import { detailBatchFetcher } from './fetchDetailBatch'
 import { toCostLine } from './costLines'
+import { toAugmentCraftingRecipe, type Recipe } from './recipes'
 
 export interface ItemSummary {
   slug: Slug
@@ -114,18 +113,12 @@ export interface ItemAugmentSlot {
   options: ItemAugmentSlotOption[]
 }
 
-export interface CraftingRecipe {
-  system: string
-  tier: ApiCraftingTier
-  costLines: CostLine[]
-}
-
 export interface AugmentSummary {
   slug: Slug
   name: string
   minimumLevel: number | null
   slots: string[]
-  recipes: CraftingRecipe[]
+  recipes: Recipe[]
 }
 
 export interface EffectBonus {
@@ -515,7 +508,7 @@ export function toAugmentSummary(apiAugment: ApiAugment): AugmentSummary {
     minimumLevel: apiAugment.min_level,
     slots: apiAugment.slots,
     recipes: apiAugment.crafting.map((recipe, index) =>
-      toCraftingRecipe(recipe, path, `crafting[${index}].`),
+      toAugmentCraftingRecipe(recipe, path, `crafting[${index}].`),
     ),
   }
 }
@@ -595,26 +588,6 @@ export function toEffectDamage(damage: ApiEffectDamage): EffectDamage {
     diceBonus: damage.dice_bonus,
     amountFrom: damage.amount_from,
     scale: damage.scale,
-  }
-}
-
-function toCraftingRecipe(
-  apiRecipe: ApiCraftingRecipe,
-  path: string,
-  prefix: string,
-): CraftingRecipe {
-  assertApiResponseFields(
-    apiRecipe,
-    path,
-    { system: 'string', tier: 'string', cost: 'array' },
-    prefix,
-  )
-  return {
-    system: apiRecipe.system,
-    tier: apiRecipe.tier,
-    costLines: apiRecipe.cost.map((line, index) =>
-      toCostLine(line, path, `${prefix}cost[${index}].`),
-    ),
   }
 }
 

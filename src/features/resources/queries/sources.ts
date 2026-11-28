@@ -16,6 +16,7 @@ import {
 } from '../../../lib/api'
 import type { CostLine } from '../../../lib/costLine'
 import { toCostLine } from './costLines'
+import { toCraftingSystemRecipe, type Recipe } from './recipes'
 
 export interface SourceItem {
   slug: Slug
@@ -33,11 +34,6 @@ export interface SourceQuest {
   slug: Slug
   name: string
   level: number | null
-}
-
-export interface SourceRecipe {
-  name: string
-  outputs: string[]
 }
 
 export interface ItemListDefinition {
@@ -68,7 +64,7 @@ export interface SourceDetail {
   ingredientCount: number | null
   items: SourceItem[]
   quests: SourceQuest[]
-  recipes: SourceRecipe[]
+  recipes: Recipe[]
   itemLists: ItemListDefinition[]
   itemRules: ItemRuleDefinition[]
 }
@@ -231,19 +227,15 @@ export function toCraftingSystem(
   path = apiResponseDiagnosticPath('crafting-systems', response?.slug),
 ): SourceDetail {
   assertApiResponseFields(response, path, { slug: 'string', name: 'string', recipes: 'array' })
-  response.recipes.forEach((recipe, index) => {
-    assertApiResponseFields(recipe, path, { augments: 'array' }, `recipes[${index}].`)
-  })
   return {
     ...sourceDetail('craftingSystem', response.slug, response.name),
     ...sourceItemDefinitions(response, path),
     pack: response.pack,
     npc: response.npc,
     ingredientCount: response.ingredient_count,
-    recipes: response.recipes.map((recipe) => ({
-      name: recipe.option,
-      outputs: recipe.augments.map((augment) => augment.name),
-    })),
+    recipes: response.recipes.map((recipe, index) =>
+      toCraftingSystemRecipe(recipe, path, `recipes[${index}].`),
+    ),
   }
 }
 

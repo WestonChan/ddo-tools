@@ -1,6 +1,11 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { ApiItemDetail, ApiVendorDetail, Slug } from '../../../../lib/api'
+import type {
+  ApiCraftingSystemDetail,
+  ApiItemDetail,
+  ApiVendorDetail,
+  Slug,
+} from '../../../../lib/api'
 import { HoverCardProvider } from '../../../../components'
 import { render } from '../../../../test/renderWithQueryClient'
 import { apiFixture } from '../../../../test/apiFixture'
@@ -23,7 +28,7 @@ const vendor = apiFixture(vendorResponse)
 const system = apiFixture(systemResponse)
 const item = apiFixture(itemResponse)
 const lists = toVendor(vendor as ApiVendorDetail).itemLists
-const rules = toCraftingSystem(system).itemRules
+const rules = toCraftingSystem(system as ApiCraftingSystemDetail).itemRules
 const navigate = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }))

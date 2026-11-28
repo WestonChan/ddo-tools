@@ -639,14 +639,28 @@ describe('mappers', () => {
     const augment = apiFixture(recipeAugmentResponse)
     expect(toAugmentSummary(augment as ApiAugment).recipes).toEqual(
       augment.crafting.map((recipe) => ({
-        system: recipe.system,
+        name: recipe.option,
+        systemName: recipe.system,
         tier: recipe.tier,
-        costLines: recipe.cost.map(({ kind, slug, name, quantity }) => ({
-          kind,
-          slug,
-          name,
-          quantity,
-        })),
+        step: recipe.step,
+        outputs: [],
+        consumedOutputs: recipe.consumed_outputs,
+        ownCostLines: recipe.cost
+          .filter((line) => !line.from_step)
+          .map(({ kind, slug, name, quantity }) => ({
+            kind,
+            slug,
+            name,
+            quantity,
+          })),
+        stepCostLines: recipe.cost
+          .filter((line) => line.from_step)
+          .map(({ kind, slug, name, quantity }) => ({
+            kind,
+            slug,
+            name,
+            quantity,
+          })),
       })),
     )
   })

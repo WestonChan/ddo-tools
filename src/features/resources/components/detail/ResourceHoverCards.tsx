@@ -1,3 +1,4 @@
+import type { Recipe } from '../../queries/recipes'
 import { useOpenItemFromCard, type OpenItem } from './useOpenItemFromCard'
 import { ResourceHoverAnchor } from './ResourceHoverAnchor'
 import { ItemDefinitionHoverAnchor } from './ItemDefinitionHoverAnchor'
@@ -35,12 +36,7 @@ import {
   questDetailQueryOptions,
   sourceDetailQueryOptions,
 } from '../../queries/useItems'
-import type {
-  SourceDetail,
-  SourceDetailKind,
-  SourceQuest,
-  SourceRecipe,
-} from '../../queries/sources'
+import type { SourceDetail, SourceDetailKind, SourceQuest } from '../../queries/sources'
 import type { Effect } from '../../queries/items'
 import type { SetTier } from '../../queries/sets'
 import { effectDamageText, effectValue, damageExpression } from './structuredRows'
@@ -654,13 +650,18 @@ function AcceptedItemsView({
   )
 }
 
-function SourceRecipesView({ entries }: { entries: readonly SourceRecipe[] }): JSX.Element {
+function SourceRecipesView({ entries }: { entries: readonly Recipe[] }): JSX.Element {
   return (
     <div className="resources-hover-rows">
       {entries.map((recipe, index) => (
         <div key={`${recipe.name}-${index}`} className="resources-hover-row hover-card-row">
           <span>{recipe.name}</span>
-          <span>{recipe.outputs.join(' · ')}</span>
+          <span>
+            {recipe.outputs
+              .filter((output) => output.kind === 'augment')
+              .map((output) => output.name)
+              .join(' · ')}
+          </span>
         </div>
       ))}
     </div>

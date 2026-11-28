@@ -1,3 +1,4 @@
+import type { Recipe } from '../queries/recipes'
 import { createCostLine } from '../../../lib/costLine'
 import { slugFromPathSegment, type Slug } from '../../../lib/api'
 import type {
@@ -15,7 +16,7 @@ import type {
 } from '../queries/items'
 import type { Note, NoteKind } from '../queries/notes'
 import type { SetDetail } from '../queries/sets'
-import type { SourceDetail, SourceRecipe } from '../queries/sources'
+import type { SourceDetail } from '../queries/sources'
 
 export function gallerySlug(text: string): Slug {
   const slug = slugFromPathSegment(`gallery-${text}`)
@@ -403,9 +404,14 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     slots: ['blue', 'colorless'],
     recipes: [
       {
-        system: 'Cannith',
+        name: 'Blue Warding Gem',
+        systemName: 'Cannith',
+        step: null,
+        consumedOutputs: null,
+        outputs: [],
+        stepCostLines: [],
         tier: 'heroic',
-        costLines: [
+        ownCostLines: [
           createCostLine('ingredient', gallerySlug('cannith-essence'), 'Cannith Essence', 3),
         ],
       },
@@ -733,8 +739,19 @@ const GALLERY_ITEM_BY_SLUG: ReadonlyMap<Slug, Item> = new Map(
   GALLERY_ITEMS.map((item) => [item.slug, item]),
 )
 
-const RECIPES_BY_SOURCE_NAME: Record<string, SourceRecipe[]> = {
-  'Gallery Forge': [{ name: 'Gallery Ring Recipe', outputs: ['Legacy Craftable Ring'] }],
+const RECIPES_BY_SOURCE_NAME: Record<string, Recipe[]> = {
+  'Gallery Forge': [
+    {
+      name: 'Gallery Ring Recipe',
+      tier: 'any',
+      step: null,
+      systemName: null,
+      outputs: [{ kind: 'augment', name: 'Legacy Craftable Ring' }],
+      ownCostLines: [],
+      stepCostLines: [],
+      consumedOutputs: null,
+    },
+  ],
 }
 
 export function galleryItemBySlug(slug: Slug): Item {

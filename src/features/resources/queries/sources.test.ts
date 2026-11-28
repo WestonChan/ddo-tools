@@ -156,22 +156,15 @@ describe('captured source detail responses', () => {
   })
 
   it('maps crafting recipes and ingredient count', () => {
-    const system = toCraftingSystem(craftingSystem)
+    const system = toCraftingSystem(craftingSystem as ApiCraftingSystemDetail)
     expect(system).toMatchObject({
       kind: 'craftingSystem',
-      name: 'Slave Lords Crafting',
-      ingredientCount: 16,
+      name: craftingSystem.name,
+      ingredientCount: craftingSystem.ingredient_count,
     })
-    expect(system.recipes[0]).toEqual({
-      name: 'Attributes +5',
-      outputs: [
-        'Charisma +5',
-        'Constitution +5',
-        'Dexterity +5',
-        'Intelligence +5',
-        'Strength +5',
-        'Wisdom +5',
-      ],
+    expect(system.recipes[0]).toMatchObject({
+      name: craftingSystem.recipes[0].option,
+      outputs: craftingSystem.recipes[0].augments.map(({ name }) => ({ kind: 'augment', name })),
     })
     expect(system.recipes).toHaveLength(craftingSystem.recipes.length)
   })

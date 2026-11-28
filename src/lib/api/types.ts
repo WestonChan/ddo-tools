@@ -298,7 +298,7 @@ export interface ApiAugment {
   icon: string | null
   slots: string[]
   effects: ApiEffect[]
-  crafting: ApiCraftingRecipe[]
+  crafting: ApiAugmentCraftingEntry[]
 }
 
 export interface ApiAugmentDetail extends ApiAugment {
@@ -327,11 +327,19 @@ export interface ApiCostLine {
   quantity: number
 }
 
-export interface ApiCraftingRecipe {
+export interface ApiCraftingCost extends ApiCostLine {
+  tier: string
+  from_step: boolean
+}
+
+export interface ApiAugmentCraftingEntry {
   system: string
   tier: ApiCraftingTier
   option: string
-  cost: Array<ApiCostLine & { tier: string; from_step: boolean }>
+  step?: string | null
+  consumed_outputs?: number | null
+  cost_from_step: boolean
+  cost: ApiCraftingCost[]
 }
 
 export interface ApiAdventurePack {
@@ -399,7 +407,31 @@ export interface ApiCraftingSystemDetail {
   ingredient_count: number
   item_lists: ApiItemListDefinition[]
   item_rules: ApiItemRuleDefinition[]
-  recipes: Array<{ option: string; augments: Array<{ slug: Slug; name: string }> }>
+  recipes: ApiCraftingSystemRecipe[]
+}
+
+export interface ApiCraftingSystemRecipe {
+  option: string
+  tier: ApiCraftingTier
+  step?: string | null
+  consumed_outputs?: number | null
+  augments: Array<{ slug: Slug; name: string; min_level: number | null }>
+  set_options: Array<{ set: string; set_slug: Slug; name: string }>
+  grants_sockets: Array<{
+    label: string
+    family: string
+    variant: string
+    qualifier: string | null
+    slot_type_slug: Slug
+  }>
+  yields_ingredient?: string | null
+  yields_ingredient_slug?: Slug | null
+  cost: ApiCraftingCost[]
+  cost_from_step: boolean
+  grants_slot?: string | null
+  slot?: string | null
+  note?: string | null
+  unlocks: unknown[]
 }
 
 export interface ApiVendorDetail {

@@ -66,6 +66,16 @@ export const manifest = {
     '/v1/crafting-systems/slave-lords-crafting',
   'src/features/resources/queries/fixtures/crafting-system-stone-of-change.json':
     '/v1/crafting-systems/stone-of-change',
+  'src/features/resources/queries/fixtures/crafting-system-dampened.json':
+    '/v1/crafting-systems/dampened',
+  'src/features/resources/queries/fixtures/crafting-system-zhentarim-attuned.json':
+    '/v1/crafting-systems/zhentarim-attuned',
+  'src/features/resources/queries/fixtures/crafting-system-tome-of-untold-legends.json':
+    '/v1/crafting-systems/tome-of-untold-legends',
+  'src/features/resources/queries/fixtures/crafting-system-weaponry-of-the-golden-age.json':
+    '/v1/crafting-systems/weaponry-of-the-golden-age',
+  'src/features/resources/queries/fixtures/crafting-system-alchemical-crafting.json':
+    '/v1/crafting-systems/alchemical-crafting',
   'src/features/resources/queries/fixtures/item-barovian-handwraps.json':
     '/v1/items/barovian-handwraps',
   'src/features/resources/queries/fixtures/item-shining-reliquary-longsword.json':

@@ -1,3 +1,4 @@
+import type { ApiCraftingSystemDetail } from '../../../../lib/api'
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -123,7 +124,9 @@ it.each(['item_list', 'item_rule'] as const)(
     vi.useFakeTimers()
     const client = new QueryClient()
     const owner =
-      kind === 'item_list' ? toVendor(vendor as ApiVendorDetail) : toCraftingSystem(system)
+      kind === 'item_list'
+        ? toVendor(vendor as ApiVendorDetail)
+        : toCraftingSystem(system as ApiCraftingSystemDetail)
     client.setQueryData(sourceDetailQueryOptions(owner.kind, owner.slug).queryKey, owner)
     const captured = lines.find((line) => line.kind === kind)!
     const line = toCostLine(
