@@ -1,4 +1,5 @@
 import { useOpenItemFromCard, type OpenItem } from './useOpenItemFromCard'
+import { ResourceHoverAnchor } from './ResourceHoverAnchor'
 import type { JSX, ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { apiDetailPath, type Slug } from '../../../../lib/api'
@@ -225,11 +226,7 @@ export function QuestHoverAnchor({
     isReady: () => isDetailQueryReady(queryClient, questDetailQueryOptions(questSlug)),
     render: () => <QuestHoverCard questSlug={questSlug} onOpenItem={onOpenItem} />,
   })
-  return (
-    <span className="resources-hover-anchor" tabIndex={0} {...anchor}>
-      {children}
-    </span>
-  )
+  return <ResourceHoverAnchor anchor={anchor}>{children}</ResourceHoverAnchor>
 }
 
 function useQuestDetailDefinition({
@@ -419,11 +416,7 @@ export function SourceHoverAnchor({
         <SourceHoverContent kind={kind} slug={slug} name={name} onOpenItem={onOpenItem} />
       ),
   })
-  return (
-    <span className="resources-hover-anchor" tabIndex={0} {...anchor}>
-      {children}
-    </span>
-  )
+  return <ResourceHoverAnchor anchor={anchor}>{children}</ResourceHoverAnchor>
 }
 
 function SourceHoverContent({
