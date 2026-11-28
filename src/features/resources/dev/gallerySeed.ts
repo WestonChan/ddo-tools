@@ -1,4 +1,5 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
+import { GALLERY_SPECIMENS } from './gallerySpecimens'
 import type { ApiEffectDetail, ApiNote, Slug } from '../../../lib/api'
 import type { Effect, Item, ItemSource } from '../queries/items'
 import type { QuestDetail } from '../queries/quests'
@@ -163,6 +164,21 @@ function galleryQueryEntries(): GalleryQueryEntry[] {
       queryKey: sourceDetailQueryOptions(kind, slug).queryKey,
       data: gallerySourceDetail(kind, slug, name),
     })),
+    ...GALLERY_SPECIMENS.flatMap((specimen) =>
+      specimen.section === 'source-cards'
+        ? [
+            {
+              queryKey: sourceDetailQueryOptions(specimen.source.kind, specimen.source.slug)
+                .queryKey,
+              data: gallerySourceDetail(
+                specimen.source.kind,
+                specimen.source.slug,
+                specimen.source.name,
+              ),
+            },
+          ]
+        : [],
+    ),
     ...[...slotLabels].map((label) => ({
       queryKey: fittingAugmentsQueryKey(label),
       data: GALLERY_AUGMENTS.filter((augment) => augment.slots.includes(label)).map(

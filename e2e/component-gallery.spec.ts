@@ -29,11 +29,37 @@ test('every gallery section uses seeded data without requesting the API', async 
       exact: true,
     }),
   })
-  const listPrice = '2 × Heroic Shining Reliquary Weapons'
+  const { listLine, definition } = await page.evaluate(async () => {
+    const modulePath = '/src/features/resources/dev/galleryItems.ts'
+    const { galleryItemBySlug, gallerySlug, gallerySourceDetail } = (await import(
+      modulePath
+    )) as typeof import('../src/features/resources/dev/galleryItems')
+    const item = galleryItemBySlug(gallerySlug('vendor-and-crafted'))
+    const vendor = item.sourcesBeyondQuests.find((source) => source.kind === 'vendor')!
+    const listLine = vendor.price.find((line) => line.kind === 'item_list')!
+    return {
+      listLine,
+      definition: gallerySourceDetail('vendor', vendor.slug!, vendor.name).itemLists.find(
+        (list) => list.slug === listLine.slug,
+      ),
+    }
+  })
+  const listPrice = `${listLine.quantity} × ${listLine.name}`
   for (const variant of ['pane', 'hover']) {
     const card = pricedSpecimen.locator(`.detail-card--${variant}`)
-    await expect(card.getByText(listPrice, { exact: true })).toBeVisible()
+    await expect(card.locator('.cost-line').filter({ hasText: listPrice })).toBeVisible()
   }
+  await pricedSpecimen
+    .locator('.detail-card--pane .cost-line .resources-hover-anchor')
+    .filter({ hasText: listLine.name })
+    .hover()
+  const listCard = page.locator('.hover-card[data-kind="itemList"]')
+  await expect(listCard.locator('.detail-card__name')).toHaveText(listLine.name)
+  expect(definition).toBeDefined()
+  await expect(
+    listCard.getByText(`+${definition!.items.length - 5} more`, { exact: true }),
+  ).toBeVisible()
+  await expect(listCard.locator('.resources-hover-row')).toHaveCount(5)
   await pricedSpecimen.getByText('Raam Lukress', { exact: true }).first().hover()
   const vendorCard = page.getByRole('dialog').filter({
     has: page.getByRole('heading', { name: 'Raam Lukress', exact: true }),

@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { HoverCardProvider } from '../../../components'
 import { render as renderWithQueryClient } from '../../../test/renderWithQueryClient'
-import type { Slug } from '../../../lib/api'
+import { API_COST_LINE_KINDS, type Slug } from '../../../lib/api'
+import { RECIPE_ROW_PARTS } from '../components/detail/recipeRowParts'
 import { ITEM_DETAIL_SECTION_KEYS } from '../components/detail/itemDetailSections'
 import { ItemDetailCard, ItemHoverCard } from '../components/detail/ItemDetailCard'
 import { SourceDetailCard, SourceHoverCard } from '../components/detail/ResourceHoverCards'
@@ -59,6 +60,169 @@ const EVERY_ITEM_SOURCE_KIND: Record<ItemSourceKind, true> = {
 }
 
 describe('gallery specimens', () => {
+  it('seeds every recipe output and cost variant and every cost line kind', () => {
+    const client = new QueryClient()
+    seedGalleryQueries(client)
+    const source = client.getQueryData<SourceDetail>(
+      sourceDetailQueryOptions('craftingSystem', gallerySlug('gallery-forge')).queryKey,
+    )!
+    const makes = new Set(
+      source.recipes.flatMap((recipe) =>
+        recipe.outputs.length ? recipe.outputs.map((output) => output.kind) : ['none'],
+      ),
+    )
+    const costs = new Set(
+      source.recipes.flatMap((recipe) => [
+        ...(recipe.consumedOutputs ? ['consumedOutputs'] : []),
+        recipe.ownCostLines.length && recipe.stepCostLines.length
+          ? 'both'
+          : recipe.ownCostLines.length
+            ? 'own'
+            : recipe.stepCostLines.length
+              ? 'step'
+              : 'none',
+      ]),
+    )
+    const kinds = new Set(
+      [
+        ...source.recipes.flatMap((recipe) => [...recipe.ownCostLines, ...recipe.stepCostLines]),
+        ...GALLERY_ITEMS.flatMap((item) =>
+          item.sourcesBeyondQuests.flatMap((source) => source.price),
+        ),
+      ].map((line) => line.kind),
+    )
+    expect.soft([...makes].sort()).toEqual([...RECIPE_ROW_PARTS.makes.variants].sort())
+    expect.soft([...costs].sort()).toEqual([...RECIPE_ROW_PARTS.costs.variants].sort())
+    expect.soft([...kinds].sort()).toEqual([...API_COST_LINE_KINDS].sort())
+    expect.soft(source.itemRules).toHaveLength(3)
+    expect.soft(source.itemRules.some((rule) => rule.alternatives.length > 1)).toBe(true)
+    expect
+      .soft(
+        source.itemRules.some(
+          (rule) =>
+            rule.requirement === null &&
+            rule.alternatives.some((alternative) => alternative.conditions.length === 0),
+        ),
+      )
+      .toBe(true)
+    client.clear()
+  })
+
+  it('resolves every seeded price and recipe line through its owner without fetching', () => {
+    const client = new QueryClient()
+    seedGalleryQueries(client)
+    let definitionLines = 0
+    const references = [
+      ...GALLERY_ITEMS.flatMap((item) =>
+        item.sourcesBeyondQuests.flatMap((reference) =>
+          reference.kind === 'vendor' || reference.kind === 'craftingSystem'
+            ? [
+                {
+                  kind: reference.kind,
+                  slug: reference.slug!,
+                  price: reference.price,
+                },
+              ]
+            : [],
+        ),
+      ),
+      ...GALLERY_SPECIMENS.flatMap((specimen) =>
+        specimen.section === 'source-cards'
+          ? [
+              {
+                ...specimen.source,
+                price: [],
+              },
+            ]
+          : [],
+      ),
+    ]
+    for (const reference of references) {
+      const owner = client.getQueryData<SourceDetail>(
+        sourceDetailQueryOptions(reference.kind, reference.slug!).queryKey,
+      )!
+      expect(owner).toBeDefined()
+      const lines = [
+        ...reference.price,
+        ...owner.items.flatMap((item) => item.price),
+        ...owner.recipes.flatMap((recipe) => [...recipe.ownCostLines, ...recipe.stepCostLines]),
+      ]
+      for (const line of lines) {
+        if (line.kind === 'item') {
+          expect(
+            client.getQueryData(itemDetailQueryOptions(line.slug).queryKey),
+            line.name,
+          ).toBeDefined()
+        } else if (line.kind === 'item_list' || line.kind === 'item_rule') {
+          definitionLines++
+          const definition = (line.kind === 'item_list' ? owner.itemLists : owner.itemRules).find(
+            (definition) => definition.slug === line.slug,
+          )
+          expect.soft(definition, `${owner.name}: ${line.name}`).toBeDefined()
+        }
+      }
+      for (const list of owner.itemLists)
+        for (const member of list.items)
+          expect(
+            client.getQueryData(itemDetailQueryOptions(member.slug).queryKey),
+            member.name,
+          ).toBeDefined()
+    }
+    expect(definitionLines).toBeGreaterThan(0)
+    client.clear()
+  })
+
+  it('exhibits source cards and every seeded recipe in both card variants', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const client = new QueryClient()
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <HoverCardProvider>
+          <ComponentGalleryView />
+        </HoverCardProvider>
+      </QueryClientProvider>,
+    )
+    const specimens = [...container.querySelectorAll('.component-gallery__specimen')]
+    for (const [title, kind, slug] of [
+      ['Vendor accepted items', 'vendor', 'gallery-merchant'],
+      ['Recipe outputs and costs', 'craftingSystem', 'gallery-forge'],
+    ] as const) {
+      const specimen = specimens.find(
+        (specimen) => specimen.querySelector('h3')?.textContent === title,
+      )
+      expect(specimen, title).toBeDefined()
+      const source = client.getQueryData<SourceDetail>(
+        sourceDetailQueryOptions(kind, gallerySlug(slug)).queryKey,
+      )!
+      for (const variant of ['pane', 'hover']) {
+        const card = specimen!.querySelector(`.detail-card--${variant}`)!
+        expect(card.querySelector('.detail-card__name')).toHaveTextContent(source.name)
+        const more = card.querySelector('[data-section-key="recipes"] button')
+        if (more) fireEvent.click(more)
+        expect(
+          [...card.querySelectorAll('.resources-recipe-row__name')].map((row) => row.textContent),
+        ).toEqual(source.recipes.map((recipe) => recipe.name))
+        expect(
+          [...card.querySelectorAll('[data-section-key="recipes"] .cost-line')].map(
+            (line) => line.textContent,
+          ),
+        ).toEqual(
+          source.recipes.flatMap((recipe) =>
+            [...recipe.ownCostLines, ...recipe.stepCostLines].map(
+              (line) => `${line.quantity} × ${line.name}`,
+            ),
+          ),
+        )
+        if (kind === 'vendor')
+          expect(card.querySelector('[data-section-key="accepted-items"]')).toHaveTextContent(
+            source.itemLists[0].name,
+          )
+      }
+    }
+    expect(fetchSpy).not.toHaveBeenCalled()
+    client.clear()
+  })
+
   it('shows every seeded vendor price on item and vendor cards in pane and hover', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const item = galleryItemBySlug(gallerySlug('vendor-and-crafted'))
@@ -130,9 +294,7 @@ describe('gallery specimens', () => {
   it('shows every note kind on a line and an entity in named specimens', () => {
     const kinds = { game_bug: true, unverified: true } satisfies Record<NoteKind, true>
     const items = GALLERY_SPECIMENS.flatMap((specimen) =>
-      specimen.section !== 'filters' && specimen.itemSlug
-        ? [galleryItemBySlug(specimen.itemSlug)]
-        : [],
+      'itemSlug' in specimen && specimen.itemSlug ? [galleryItemBySlug(specimen.itemSlug)] : [],
     )
     expect(
       [...new Set(items.flatMap((item) => item.notes?.map((note) => note.kind) ?? []))].sort(),
@@ -156,6 +318,7 @@ describe('gallery specimens', () => {
       ).toBe(true)
     for (const specimen of GALLERY_SPECIMENS) {
       if (specimen.section === 'filters') expect(specimen.kind).toBe('item-filters')
+      else if (specimen.section === 'source-cards') expect(specimen.kind).toBe('source-card')
       else if (specimen.itemSlug !== null)
         expect(() => galleryItemBySlug(specimen.itemSlug!)).not.toThrow()
     }

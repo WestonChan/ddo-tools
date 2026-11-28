@@ -16,7 +16,7 @@ import type {
 } from '../queries/items'
 import type { Note, NoteKind } from '../queries/notes'
 import type { SetDetail } from '../queries/sets'
-import type { SourceDetail } from '../queries/sources'
+import type { SourceDetail, ItemListDefinition, ItemRuleDefinition } from '../queries/sources'
 
 export function gallerySlug(text: string): Slug {
   const slug = slugFromPathSegment(`gallery-${text}`)
@@ -739,20 +739,107 @@ const GALLERY_ITEM_BY_SLUG: ReadonlyMap<Slug, Item> = new Map(
   GALLERY_ITEMS.map((item) => [item.slug, item]),
 )
 
-const RECIPES_BY_SOURCE_NAME: Record<string, Recipe[]> = {
-  'Gallery Forge': [
-    {
-      name: 'Gallery Ring Recipe',
-      tier: 'any',
-      step: null,
-      systemName: null,
-      outputs: [{ kind: 'augment', name: 'Legacy Craftable Ring' }],
-      ownCostLines: [],
-      stepCostLines: [],
-      consumedOutputs: null,
-    },
-  ],
+const GALLERY_ITEM_LIST: ItemListDefinition = {
+  slug: gallerySlug('heroic-shining-reliquary-weapons'),
+  name: 'Heroic Shining Reliquary Weapons',
+  items: GALLERY_ITEMS.map(({ slug, name }) => ({ slug, name })),
 }
+
+const GALLERY_ITEM_RULES: ItemRuleDefinition[] = [
+  {
+    slug: gallerySlug('attuned-weapons'),
+    name: 'Gallery Attuned Weapons',
+    requirement: 'Attuned',
+    alternatives: [{ conditions: [{ fact: 'category', values: ['Weapon'] }] }],
+    itemCount: 50,
+  },
+  {
+    slug: gallerySlug('attuned-shields-or-orbs'),
+    name: 'Gallery Attuned Shields or Orbs',
+    requirement: 'Attuned',
+    alternatives: [
+      { conditions: [{ fact: 'category', values: ['Shield'] }] },
+      { conditions: [{ fact: 'item_type', values: ['Orb'] }] },
+    ],
+    itemCount: 12,
+  },
+  {
+    slug: gallerySlug('equipable-items'),
+    name: 'Gallery Equipable Items',
+    requirement: null,
+    alternatives: [{ conditions: [] }],
+    itemCount: 100,
+  },
+]
+
+const GALLERY_RECIPE_BASE: Recipe = {
+  name: '',
+  tier: 'any',
+  step: null,
+  systemName: null,
+  outputs: [],
+  ownCostLines: [],
+  stepCostLines: [],
+  consumedOutputs: null,
+}
+
+const GALLERY_RECIPES: Recipe[] = [
+  {
+    ...GALLERY_RECIPE_BASE,
+    name: 'Gallery Augment Recipe',
+    tier: 'heroic',
+    step: 'Prefix',
+    outputs: [{ kind: 'augment', name: GALLERY_AUGMENTS[0].name }],
+    ownCostLines: [
+      createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 2),
+      createCostLine('item_rule', GALLERY_ITEM_RULES[0].slug, GALLERY_ITEM_RULES[0].name, 1),
+    ],
+  },
+  {
+    ...GALLERY_RECIPE_BASE,
+    name: 'Gallery Set Recipe',
+    tier: 'legendary',
+    step: 'Set bonus',
+    outputs: [{ kind: 'setOption', setName: GALLERY_SETS[0].name, name: 'Gallery Warding' }],
+    ownCostLines: [
+      createCostLine(
+        'item',
+        galleryItemBySlug(gallerySlug('legacy-craftable-ring')).slug,
+        galleryItemBySlug(gallerySlug('legacy-craftable-ring')).name,
+        1,
+      ),
+      createCostLine('vendor_currency', gallerySlug('tokens'), 'Gallery Tokens', 10),
+    ],
+    stepCostLines: [createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 5)],
+  },
+  {
+    ...GALLERY_RECIPE_BASE,
+    name: 'Gallery Socket Recipe',
+    outputs: [{ kind: 'socket', label: 'purple' }],
+    stepCostLines: [
+      createCostLine('item_rule', GALLERY_ITEM_RULES[1].slug, GALLERY_ITEM_RULES[1].name, 1),
+    ],
+  },
+  {
+    ...GALLERY_RECIPE_BASE,
+    name: 'Gallery Ingredient Recipe',
+    outputs: [{ kind: 'ingredient', name: 'Gallery Ingot' }],
+    ownCostLines: [
+      createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 3),
+      createCostLine('item_list', GALLERY_ITEM_LIST.slug, GALLERY_ITEM_LIST.name, 2),
+      createCostLine('vendor_currency', gallerySlug('tokens'), 'Gallery Tokens', 10),
+    ],
+  },
+  { ...GALLERY_RECIPE_BASE, name: 'Gallery Reset Recipe' },
+  { ...GALLERY_RECIPE_BASE, name: 'Gallery Combined Outputs Recipe', consumedOutputs: 2 },
+  {
+    ...GALLERY_RECIPE_BASE,
+    name: 'Gallery Unrestricted Recipe',
+    ownCostLines: [
+      createCostLine('item_rule', GALLERY_ITEM_RULES[2].slug, GALLERY_ITEM_RULES[2].name, 1),
+    ],
+  },
+]
 
 export function galleryItemBySlug(slug: Slug): Item {
   const item = GALLERY_ITEM_BY_SLUG.get(slug)
@@ -795,9 +882,15 @@ export function gallerySourceDetail(
       kind === 'questChain' || kind === 'saga'
         ? [{ slug: gallerySlug('delvers-hollow'), name: "Delver's Hollow", level: 12 }]
         : [],
-    recipes: RECIPES_BY_SOURCE_NAME[name] ?? [],
-    itemLists: [],
-    itemRules: [],
+    recipes:
+      kind === 'craftingSystem' && slug === gallerySlug('gallery-forge') ? GALLERY_RECIPES : [],
+    itemLists:
+      (kind === 'vendor' && slug === gallerySlug('gallery-merchant')) ||
+      (kind === 'craftingSystem' && slug === gallerySlug('gallery-forge'))
+        ? [GALLERY_ITEM_LIST]
+        : [],
+    itemRules:
+      kind === 'craftingSystem' && slug === gallerySlug('gallery-forge') ? GALLERY_ITEM_RULES : [],
   }
 }
 

@@ -3,16 +3,17 @@ import { FilteredListErrorNotice } from '../filters/FilteredListErrorNotice'
 import { locallySearched } from '../filters/filterOptionSources'
 import { EMPTY_ITEM_FILTERS, declaredItemFilters } from '../queries/itemList'
 import { seedGalleryFilterVocabularies } from './galleryFilters'
-import { useLayoutEffect, useRef, useState, type JSX } from 'react'
+import { useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query'
 import { ApiErrorNotice, HoverCardPreview, PageSection } from '../../../components'
 import { useSectionScrollSpy } from '../../../hooks'
 import { API_HTTP_ERROR, API_NETWORK_ERROR, ApiError, apiDetailPath } from '../../../lib/api'
 import { ItemDetailCard, ItemHoverCard } from '../components/detail/ItemDetailCard'
+import { SourceDetailCard, SourceHoverCard } from '../components/detail/ResourceHoverCards'
 import '../ResourcesView.css'
 import './ComponentGalleryView.css'
 import { COMPONENT_GALLERY_SECTIONS } from './componentGallerySections'
-import { GALLERY_SETS, gallerySlug, galleryItemBySlug } from './galleryItems'
+import { GALLERY_SETS, gallerySlug, galleryItemBySlug, gallerySourceDetail } from './galleryItems'
 import { removeGalleryQueries, seedGalleryQueries } from './gallerySeed'
 import {
   GALLERY_SECTION_SUBTITLES,
@@ -79,22 +80,42 @@ function ItemSpecimen({ specimen }: { specimen: GalleryItemSpecimen }): JSX.Elem
     onOpenItem: () => {},
   }
   return (
+    <CardSpecimen
+      pane={<ItemDetailCard {...cardProps} />}
+      hover={<ItemHoverCard {...cardProps} />}
+    />
+  )
+}
+
+function SourceSpecimen({
+  specimen,
+}: {
+  specimen: Extract<GallerySpecimen, { kind: 'source-card' }>
+}): JSX.Element {
+  const { kind, slug, name } = specimen.source
+  const source = gallerySourceDetail(kind, slug, name)
+  return (
+    <CardSpecimen
+      pane={<SourceDetailCard source={source} onOpenItem={() => {}} />}
+      hover={<SourceHoverCard source={source} onOpenItem={() => {}} />}
+    />
+  )
+}
+
+function CardSpecimen({ pane, hover }: { pane: ReactNode; hover: ReactNode }): JSX.Element {
+  return (
     <div className="component-gallery__pair">
       <figure className="component-gallery__figure">
         <figcaption className="section-label">Detail pane</figcaption>
         <section className="resources-detail-pane">
           <div className="resources-detail-pane-body">
-            <div className="resources-detail">
-              <ItemDetailCard {...cardProps} />
-            </div>
+            <div className="resources-detail">{pane}</div>
           </div>
         </section>
       </figure>
       <figure className="component-gallery__figure component-gallery__figure--tooltip">
         <figcaption className="section-label">Tooltip</figcaption>
-        <HoverCardPreview>
-          <ItemHoverCard {...cardProps} />
-        </HoverCardPreview>
+        <HoverCardPreview>{hover}</HoverCardPreview>
       </figure>
     </div>
   )
@@ -150,7 +171,7 @@ export function ComponentGalleryView(): JSX.Element {
         <header className="component-gallery__header">
           <h1 className="component-gallery__title">Interface components</h1>
           <p className="component-gallery__note">
-            Development only. Item cards show the detail pane and tooltip side by side, and filter
+            Development only. Cards show the detail pane and tooltip side by side, and filter
             specimens use the Resources controls. Every specimen uses static data; nothing calls the
             API. Add a specimen here whenever a component gains a branch.
           </p>
@@ -172,6 +193,8 @@ export function ComponentGalleryView(): JSX.Element {
                     </header>
                     {specimen.section === 'filters' ? (
                       <FilterSpecimen specimen={specimen} />
+                    ) : specimen.section === 'source-cards' ? (
+                      <SourceSpecimen specimen={specimen} />
                     ) : (
                       <ItemSpecimen specimen={specimen} />
                     )}

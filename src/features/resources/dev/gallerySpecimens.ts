@@ -1,12 +1,13 @@
 import { EMPTY_ITEM_FILTERS, type ItemListFilters } from '../queries/itemList'
 import type { Slug } from '../../../lib/api'
+import type { SourceDetail } from '../queries/sources'
 import { gallerySlug } from './galleryItems'
 import type { ComponentGallerySectionId } from './componentGallerySections'
 
 export type GalleryItemState = 'loading' | 'unavailable' | 'item-error' | 'set-error'
 
 export interface GalleryItemSpecimen {
-  section: Exclude<ComponentGallerySectionId, 'filters'>
+  section: Exclude<ComponentGallerySectionId, 'filters' | 'source-cards'>
   title: string
   branch: string
   itemSlug: Slug | null
@@ -16,6 +17,13 @@ export interface GalleryItemSpecimen {
 
 export type GallerySpecimen =
   | GalleryItemSpecimen
+  | {
+      section: 'source-cards'
+      kind: 'source-card'
+      title: string
+      branch: string
+      source: Pick<SourceDetail, 'kind' | 'slug' | 'name'>
+    }
   | {
       section: 'filters'
       kind: 'item-filters'
@@ -34,6 +42,7 @@ export const GALLERY_SECTION_SUBTITLES: Record<ComponentGallerySectionId, string
   sets: 'set bands, tiers, two sets on one item',
   augments: 'every socket family and its candidate list',
   sources: 'every way an item is obtained',
+  'source-cards': 'accepted items, recipe outputs and every kind of cost',
   clickies: 'display under review',
   status: 'loading, missing and failed',
 }
@@ -228,6 +237,21 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     title: 'Drop location text only',
     branch: 'No structured source: the free-text drop location stands in',
     itemSlug: gallerySlug('drop-location-only'),
+  },
+  {
+    section: 'source-cards',
+    kind: 'source-card',
+    title: 'Vendor accepted items',
+    branch: 'An item list opens from Accepted items; prices inside item buttons remain text',
+    source: { kind: 'vendor', slug: gallerySlug('gallery-merchant'), name: 'Raam Lukress' },
+  },
+  {
+    section: 'source-cards',
+    kind: 'source-card',
+    title: 'Recipe outputs and costs',
+    branch:
+      'Every Makes and cost variant, every cost kind, and rules with one condition, alternatives or no condition; expand the tooltip for consumed outputs and the unrestricted rule',
+    source: { kind: 'craftingSystem', slug: gallerySlug('gallery-forge'), name: 'Gallery Forge' },
   },
   {
     section: 'clickies',

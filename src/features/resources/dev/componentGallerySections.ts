@@ -1,5 +1,6 @@
 import {
   Gem,
+  Hammer,
   ListFilter,
   Layers,
   MapPin,
@@ -21,6 +22,7 @@ export type ComponentGallerySectionId =
   | 'sets'
   | 'augments'
   | 'sources'
+  | 'source-cards'
   | 'clickies'
   | 'status'
 
@@ -39,6 +41,7 @@ export const COMPONENT_GALLERY_SECTIONS: readonly ComponentGallerySection[] = [
   { id: 'sets', label: 'Sets', Icon: Layers },
   { id: 'augments', label: 'Augment slots', Icon: Gem },
   { id: 'sources', label: 'Obtained from', Icon: MapPin },
+  { id: 'source-cards', label: 'Source cards', Icon: Hammer },
   { id: 'clickies', label: 'Clickies', Icon: MousePointerClick },
   { id: 'status', label: 'Loading and errors', Icon: TriangleAlert },
 ]
