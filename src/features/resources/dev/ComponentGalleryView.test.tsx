@@ -67,9 +67,10 @@ describe('gallery specimens', () => {
       sourceDetailQueryOptions('craftingSystem', gallerySlug('gallery-forge')).queryKey,
     )!
     const makes = new Set(
-      source.recipes.flatMap((recipe) =>
-        recipe.outputs.length ? recipe.outputs.map((output) => output.kind) : ['none'],
-      ),
+      source.recipes.flatMap((recipe) => {
+        const outputs = recipe.outputs.filter((output) => output.kind !== 'socket')
+        return outputs.length ? outputs.map((output) => output.kind) : ['none']
+      }),
     )
     const costs = new Set(
       source.recipes.flatMap((recipe) => [
@@ -92,6 +93,28 @@ describe('gallery specimens', () => {
       ].map((line) => line.kind),
     )
     expect.soft([...makes].sort()).toEqual([...RECIPE_ROW_PARTS.makes.variants].sort())
+    const adds = new Set(
+      source.recipes.map((recipe) =>
+        recipe.outputs.some((output) => output.kind === 'socket') ? 'socket' : 'none',
+      ),
+    )
+    expect.soft([...adds].sort()).toEqual([...RECIPE_ROW_PARTS.adds.variants].sort())
+    expect
+      .soft(
+        source.recipes.some(
+          (recipe) =>
+            recipe.outputs.some((output) => output.kind === 'socket') &&
+            recipe.outputs.some((output) => output.kind !== 'socket'),
+        ),
+      )
+      .toBe(true)
+    expect
+      .soft(
+        source.recipes.some(
+          (recipe) => recipe.outputs.filter((output) => output.kind === 'socket').length > 1,
+        ),
+      )
+      .toBe(true)
     expect.soft([...costs].sort()).toEqual([...RECIPE_ROW_PARTS.costs.variants].sort())
     expect.soft([...kinds].sort()).toEqual([...API_COST_LINE_KINDS].sort())
     expect.soft(source.itemRules).toHaveLength(3)
@@ -202,6 +225,23 @@ describe('gallery specimens', () => {
         expect(
           [...card.querySelectorAll('.resources-recipe-row__name')].map((row) => row.textContent),
         ).toEqual(source.recipes.map((recipe) => recipe.name))
+        expect(
+          [...card.querySelectorAll('.resources-recipe-row__adds')].map((row) => row.textContent),
+        ).toEqual(
+          source.recipes.flatMap((recipe) => {
+            const sockets = recipe.outputs.filter((output) => output.kind === 'socket')
+            return sockets.length
+              ? [
+                  `Adds ${sockets
+                    .map(
+                      (socket) =>
+                        `a ${socket.label[0].toUpperCase() + socket.label.slice(1)} socket`,
+                    )
+                    .join(' · ')}`,
+                ]
+              : []
+          }),
+        )
         expect(
           [...card.querySelectorAll('[data-section-key="recipes"] .cost-line')].map(
             (line) => line.textContent,

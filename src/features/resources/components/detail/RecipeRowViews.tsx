@@ -30,23 +30,32 @@ export function RecipeSystem({ recipe }: RecipeRowProps): JSX.Element | null {
   )
 }
 
-function recipeOutputLabel(output: RecipeOutput): string {
+function recipeOutputLabel(output: Exclude<RecipeOutput, { kind: 'socket' }>): string {
   switch (output.kind) {
     case 'augment':
     case 'ingredient':
       return output.name
     case 'setOption':
       return `${output.setName}: ${output.name}`
-    case 'socket':
-      return `adds a ${titleCasedSlotLabel(output.label)} socket`
   }
 }
 
 export function RecipeMakes({ recipe }: RecipeRowProps): JSX.Element | null {
-  return recipe.outputs.length === 0 ? null : (
+  const outputs = recipe.outputs.filter((output) => output.kind !== 'socket')
+  return outputs.length === 0 ? null : (
     <div className="resources-recipe-row__makes">
       <span>Makes </span>
-      {recipe.outputs.map(recipeOutputLabel).join(' · ')}
+      {outputs.map(recipeOutputLabel).join(' · ')}
+    </div>
+  )
+}
+
+export function RecipeAdds({ recipe }: RecipeRowProps): JSX.Element | null {
+  const sockets = recipe.outputs.filter((output) => output.kind === 'socket')
+  return sockets.length === 0 ? null : (
+    <div className="resources-recipe-row__adds">
+      <span>Adds </span>
+      {sockets.map((socket) => `a ${titleCasedSlotLabel(socket.label)} socket`).join(' · ')}
     </div>
   )
 }

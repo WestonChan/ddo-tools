@@ -789,7 +789,10 @@ const GALLERY_RECIPES: Recipe[] = [
     name: 'Gallery Augment Recipe',
     tier: 'heroic',
     step: 'Prefix',
-    outputs: [{ kind: 'augment', name: GALLERY_AUGMENTS[0].name }],
+    outputs: [
+      { kind: 'augment', name: GALLERY_AUGMENTS[0].name },
+      { kind: 'socket', label: 'purple' },
+    ],
     ownCostLines: [
       createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 2),
       createCostLine('item_rule', GALLERY_ITEM_RULES[0].slug, GALLERY_ITEM_RULES[0].name, 1),
@@ -815,7 +818,10 @@ const GALLERY_RECIPES: Recipe[] = [
   {
     ...GALLERY_RECIPE_BASE,
     name: 'Gallery Socket Recipe',
-    outputs: [{ kind: 'socket', label: 'purple' }],
+    outputs: [
+      { kind: 'socket', label: 'purple' },
+      { kind: 'socket', label: 'blue' },
+    ],
     stepCostLines: [
       createCostLine('item_rule', GALLERY_ITEM_RULES[1].slug, GALLERY_ITEM_RULES[1].name, 1),
     ],

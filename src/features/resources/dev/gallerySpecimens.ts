@@ -250,7 +250,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     kind: 'source-card',
     title: 'Recipe outputs and costs',
     branch:
-      'Every Makes and cost variant, every cost kind, and rules with one condition, alternatives or no condition; expand the tooltip for consumed outputs and the unrestricted rule',
+      'Every Makes, Adds and cost variant, every cost kind, and rules with one condition, alternatives or no condition; expand the tooltip for consumed outputs and the unrestricted rule',
     source: { kind: 'craftingSystem', slug: gallerySlug('gallery-forge'), name: 'Gallery Forge' },
   },
   {

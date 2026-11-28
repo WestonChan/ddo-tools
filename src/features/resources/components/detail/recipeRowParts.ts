@@ -4,6 +4,7 @@ import {
   RecipeHeading,
   RecipeSystem,
   RecipeMakes,
+  RecipeAdds,
   RecipeCosts,
   type RecipeRowProps,
 } from './RecipeRowViews'
@@ -27,10 +28,16 @@ export const RECIPE_ROW_PARTS = {
     View: RecipeSystem,
   },
   makes: {
-    systemKeys: ['augments', 'set_options', 'grants_sockets', 'yields_ingredient'],
+    systemKeys: ['augments', 'set_options', 'yields_ingredient'],
     augmentKeys: [],
-    variants: ['augment', 'setOption', 'socket', 'ingredient', 'none'],
+    variants: ['augment', 'setOption', 'ingredient', 'none'],
     View: RecipeMakes,
+  },
+  adds: {
+    systemKeys: ['grants_sockets'],
+    augmentKeys: [],
+    variants: ['socket', 'none'],
+    View: RecipeAdds,
   },
   costs: {
     systemKeys: ['cost', 'consumed_outputs'],

@@ -109,15 +109,24 @@ for (const [variant, Card] of [
       const outputs = [
         ...recipe.augments.map((augment) => augment.name),
         ...recipe.set_options.map((option) => `${option.set}: ${option.name}`),
-        ...recipe.grants_sockets.map(
-          (socket) => `adds a ${socket.label[0].toUpperCase() + socket.label.slice(1)} socket`,
-        ),
         ...(recipe.yields_ingredient ? [recipe.yields_ingredient] : []),
       ]
       const makes = row.querySelector('.resources-recipe-row__makes')
-      if (outputs.length) expect(makes).toHaveTextContent(`Makes ${outputs.join(' · ')}`)
+      if (outputs.length) expect(makes?.textContent).toBe(`Makes ${outputs.join(' · ')}`)
       else expect(makes).toBeNull()
-      expect(row.querySelector('.resources-recipe-row__makes .resources-hover-anchor')).toBeNull()
+      const sockets = recipe.grants_sockets.map(
+        (socket) => `a ${socket.label[0].toUpperCase() + socket.label.slice(1)} socket`,
+      )
+      const adds = row.querySelector('.resources-recipe-row__adds')
+      if (sockets.length) expect(adds?.textContent).toBe(`Adds ${sockets.join(' · ')}`)
+      else expect(adds).toBeNull()
+      if (makes && adds)
+        expect(makes.compareDocumentPosition(adds) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(
+        row.querySelector(
+          '.resources-recipe-row__makes .resources-hover-anchor, .resources-recipe-row__adds .resources-hover-anchor',
+        ),
+      ).toBeNull()
       expect([...row.querySelectorAll('.cost-line')].map((line) => line.textContent)).toEqual(
         recipe.cost.map((line) => `${line.quantity} × ${line.name}`),
       )

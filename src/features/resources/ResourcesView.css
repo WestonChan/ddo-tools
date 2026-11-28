@@ -744,7 +744,8 @@
 }
 
 .resources-recipe-row__system,
-.resources-recipe-row__makes > span {
+.resources-recipe-row__makes > span,
+.resources-recipe-row__adds > span {
   color: var(--text-muted);
 }
 
