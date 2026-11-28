@@ -76,6 +76,8 @@ export const manifest = {
     '/v1/crafting-systems/weaponry-of-the-golden-age',
   'src/features/resources/queries/fixtures/crafting-system-alchemical-crafting.json':
     '/v1/crafting-systems/alchemical-crafting',
+  'src/features/resources/queries/fixtures/crafting-system-rune-arm-reset.json':
+    '/v1/crafting-systems/rune-arm-reset',
   'src/features/resources/queries/fixtures/item-barovian-handwraps.json':
     '/v1/items/barovian-handwraps',
   'src/features/resources/queries/fixtures/item-shining-reliquary-longsword.json':

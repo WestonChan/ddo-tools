@@ -720,6 +720,42 @@
   color: var(--text-body);
 }
 
+.resources-recipe-row {
+  display: block;
+  color: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.resources-recipe-row__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.resources-recipe-row__name {
+  min-width: 0;
+}
+
+.resources-recipe-row__tier-step {
+  max-width: 50%;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.resources-recipe-row__system,
+.resources-recipe-row__makes > span {
+  color: var(--text-muted);
+}
+
+.resources-recipe-row__costs {
+  margin-block: calc(var(--space-0-5) + var(--space-px));
+}
+
+.resources-recipe-row__consumed:not(:first-child) {
+  margin-top: calc(var(--space-0-5) + var(--space-px));
+}
+
 .resources-item-source-brief-row > span:first-child {
   overflow: visible;
   text-overflow: clip;

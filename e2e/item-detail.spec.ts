@@ -9,6 +9,29 @@ import capturedSet from '../src/features/resources/queries/fixtures/set-adherent
 import charismaDetail from '../src/features/resources/queries/fixtures/effect-charisma.json' with { type: 'json' }
 import capturedLegacyItem from '../src/features/resources/queries/fixtures/item-legendary-bracers-of-the-demons-consort.json' with { type: 'json' }
 import capturedLegacySet from '../src/features/resources/queries/fixtures/set-the-legendary-deserts-starless-nights.json' with { type: 'json' }
+import capturedDampened from '../src/features/resources/queries/fixtures/crafting-system-dampened.json' with { type: 'json' }
+
+test('a crafting recipe item cost opens its item card', async ({ page }) => {
+  const line = capturedDampened.recipes[0].cost.find((line) => line.kind === 'item')!
+  await page.setViewportSize({ width: 375, height: 900 })
+  await page.goto('/resources/items/cacophonic-verge')
+  const systemAnchor = page
+    .locator('.resources-detail-pane .resources-hover-anchor')
+    .filter({ hasText: new RegExp(`^${capturedDampened.name}$`) })
+  await expect(systemAnchor).toBeVisible()
+  await systemAnchor.hover()
+  const systemCard = page.locator('.hover-card[data-kind="craftingSystem"]')
+  const costAnchor = systemCard
+    .locator('.cost-line .resources-hover-anchor')
+    .filter({ hasText: new RegExp(`^${line.name}$`) })
+  await expect(costAnchor).toBeVisible()
+  await page.keyboard.press('t')
+  await expect(systemCard).toHaveClass(/hover-card--pinned/)
+  await costAnchor.hover()
+  await expect(page.locator('.hover-card[data-kind="item"] .detail-card__name')).toHaveText(
+    line.name,
+  )
+})
 
 for (const requestedSegment of ['6263613332164767', 'former-bracers']) {
   test(`${requestedSegment} canonicalizes without adding a history entry`, async ({ page }) => {

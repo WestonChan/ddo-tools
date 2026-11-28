@@ -1,4 +1,5 @@
-import type { Recipe } from '../../queries/recipes'
+import { RecipeRow } from './RecipeRow'
+import type { RecipeRowProps } from './RecipeRowViews'
 import { useOpenItemFromCard, type OpenItem } from './useOpenItemFromCard'
 import { ResourceHoverAnchor } from './ResourceHoverAnchor'
 import { ItemDefinitionHoverAnchor } from './ItemDefinitionHoverAnchor'
@@ -560,7 +561,11 @@ function useSourceDetailDefinition(props: SourceDetailCardProps): DetailCardDefi
     detailCardSection({
       key: 'recipes',
       heading: 'Recipes',
-      entries: source.recipes,
+      entries: source.recipes.map((recipe) => ({
+        recipe,
+        owner: source.kind === 'craftingSystem' ? { kind: source.kind, slug: source.slug } : null,
+        onOpenItem: openItem,
+      })),
       FullView: SourceRecipesView,
       briefEntryLimit: 5,
     }),
@@ -650,19 +655,11 @@ function AcceptedItemsView({
   )
 }
 
-function SourceRecipesView({ entries }: { entries: readonly Recipe[] }): JSX.Element {
+function SourceRecipesView({ entries }: { entries: readonly RecipeRowProps[] }): JSX.Element {
   return (
     <div className="resources-hover-rows">
-      {entries.map((recipe, index) => (
-        <div key={`${recipe.name}-${index}`} className="resources-hover-row hover-card-row">
-          <span>{recipe.name}</span>
-          <span>
-            {recipe.outputs
-              .filter((output) => output.kind === 'augment')
-              .map((output) => output.name)
-              .join(' · ')}
-          </span>
-        </div>
+      {entries.map((entry, index) => (
+        <RecipeRow key={index} {...entry} />
       ))}
     </div>
   )

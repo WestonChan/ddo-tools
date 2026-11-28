@@ -9,6 +9,7 @@ import zhentarimResponse from './fixtures/crafting-system-zhentarim-attuned.json
 import tomeResponse from './fixtures/crafting-system-tome-of-untold-legends.json'
 import weaponryResponse from './fixtures/crafting-system-weaponry-of-the-golden-age.json'
 import alchemicalResponse from './fixtures/crafting-system-alchemical-crafting.json'
+import runeArmResetResponse from './fixtures/crafting-system-rune-arm-reset.json'
 import augmentResponse from './fixtures/augment-alluring-elocution.json'
 import { toCraftingSystem } from './sources'
 import { toAugmentSummary } from './items'
@@ -21,6 +22,7 @@ const systems = [
   tomeResponse,
   weaponryResponse,
   alchemicalResponse,
+  runeArmResetResponse,
 ].map(apiFixture)
 const augment = apiFixture(augmentResponse)
 
