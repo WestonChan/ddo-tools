@@ -1,3 +1,21 @@
 .cost-line {
   display: block;
 }
+
+.cost-line--named {
+  display: flex;
+  align-items: baseline;
+}
+
+.cost-line--named + .cost-line--named {
+  margin-top: calc(var(--space-0-5) + var(--space-px));
+}
+
+.cost-line__quantity {
+  flex: none;
+  white-space: pre;
+}
+
+.cost-line__name {
+  min-width: 0;
+}

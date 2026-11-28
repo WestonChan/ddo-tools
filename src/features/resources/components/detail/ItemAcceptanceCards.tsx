@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { JSX, ReactNode } from 'react'
 import type { ItemListDefinition, ItemRuleDefinition } from '../../queries/sources'
 import type { Slug } from '../../../../lib/api'
 import {
@@ -9,16 +9,27 @@ import {
 import { LinkedItemsView } from './ResourceHoverCards'
 import { useOpenItemFromCard } from './useOpenItemFromCard'
 import { itemRuleAlternativeLabel } from './itemRuleConditions'
+import { resourceStatusDefinition } from './resourceStatusDefinition'
 
-type ItemListCardProps = {
-  list: ItemListDefinition
+type ItemListCardProps = (
+  { list: ItemListDefinition } | { list: null; name: string; status: ReactNode }
+) & {
   onOpenItem?: (slug: Slug, name: string) => void
 }
 
-type ItemRuleCardProps = { rule: ItemRuleDefinition }
+type ItemRuleCardProps =
+  { rule: ItemRuleDefinition } | { rule: null; name: string; status: ReactNode }
 
-function useItemListDefinition({ list, onOpenItem }: ItemListCardProps): DetailCardDefinition {
-  const openItem = useOpenItemFromCard(onOpenItem)
+function useItemListDefinition(props: ItemListCardProps): DetailCardDefinition {
+  const openItem = useOpenItemFromCard(props.onOpenItem)
+  if (props.list === null)
+    return resourceStatusDefinition({
+      kicker: 'Item list',
+      name: props.name,
+      status: props.status,
+      facts: [],
+    })
+  const list = props.list
   return {
     kicker: 'Item list',
     name: list.name,
@@ -45,7 +56,15 @@ export function ItemListHoverCard(props: ItemListCardProps): JSX.Element {
   return <StructuredDetailCard variant="hover" {...definition} />
 }
 
-function useItemRuleDefinition({ rule }: ItemRuleCardProps): DetailCardDefinition {
+function useItemRuleDefinition(props: ItemRuleCardProps): DetailCardDefinition {
+  if (props.rule === null)
+    return resourceStatusDefinition({
+      kicker: 'Item rule',
+      name: props.name,
+      status: props.status,
+      facts: [],
+    })
+  const rule = props.rule
   return {
     kicker: 'Item rule',
     name: rule.name,

@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test'
 import capturedArmor from '../src/features/resources/queries/fixtures/item-beholder-plate-armor.json' with { type: 'json' }
 import capturedRing from '../src/features/resources/queries/fixtures/item-adversion.json' with { type: 'json' }
 import capturedSet from '../src/features/resources/queries/fixtures/set-adherent-of-the-mists-set-heroic.json' with { type: 'json' }
+import capturedPricedItem from '../src/features/resources/queries/fixtures/item-shining-reliquary-longsword.json' with { type: 'json' }
+import capturedVendor from '../src/features/resources/queries/fixtures/vendor-steps-obliss.json' with { type: 'json' }
 
 const focusedRoutes = [
   '/',
@@ -1488,6 +1490,109 @@ test('source title ring clears the chest line and centres on its lettering', asy
     .soft(focusedRing.issues.filter((issue) => issue.startsWith('too close to text')))
     .toEqual([])
 })
+
+for (const viewportWidth of viewportWidths) {
+  test(`every gallery hover anchor following text keeps a clear ring and box at ${viewportWidth}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: viewportWidth, height: 900 })
+    await page.goto('/dev/components')
+    const anchors = page.locator('.component-gallery__figure .resources-hover-anchor')
+    await expect(anchors.first()).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const anchorCount = await anchors.count()
+    const precedingTextCounts = { pane: 0, tooltip: 0 }
+    const tabStopLimit =
+      (await page.locator('a[href], button, input, select, textarea, [tabindex]').count()) + 1
+    for (let index = 0; index < anchorCount; index++) {
+      const anchor = anchors.nth(index)
+      const position = await anchor.evaluate((element) => {
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+        const text = walker.nextNode()!
+        const range = document.createRange()
+        range.selectNodeContents(text)
+        const firstLine = range.getClientRects()[0]
+        let hasPrecedingText = false
+        for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
+          const siblings = document.createTreeWalker(ancestor, NodeFilter.SHOW_TEXT)
+          let hasOtherText = false
+          for (let node = siblings.nextNode(); node; node = siblings.nextNode()) {
+            if (element.contains(node) || !node.textContent?.trim()) continue
+            hasOtherText = true
+            const siblingRange = document.createRange()
+            const content = node.textContent
+            siblingRange.setStart(node, content.search(/\S/))
+            siblingRange.setEnd(node, content.trimEnd().length)
+            if (
+              [...siblingRange.getClientRects()].some(
+                (rect) =>
+                  Math.abs(rect.bottom - firstLine.bottom) <= 1 && rect.right <= firstLine.left,
+              )
+            )
+              hasPrecedingText = true
+          }
+          if (hasOtherText) break
+        }
+        return {
+          hasPrecedingText,
+          figure: element.closest('.component-gallery__figure--tooltip')
+            ? ('tooltip' as const)
+            : ('pane' as const),
+        }
+      })
+      if (!position.hasPrecedingText) continue
+      precedingTextCounts[position.figure]++
+      for (let tabIndex = 0; tabIndex < tabStopLimit; tabIndex++) {
+        if (await anchor.evaluate((element) => element === document.activeElement)) break
+        await page.evaluate(captureRestGeometry)
+        await page.keyboard.press('Tab')
+      }
+      await expect(anchor).toBeFocused()
+      const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+      expect
+        .soft(focusedRing.issues, `${position.figure}: ${await anchor.textContent()}`)
+        .toEqual([])
+      const bounds = await anchor.boundingBox()
+      await anchor.press('t')
+      await expect(anchor).toHaveAttribute('data-hover-card-pinned')
+      expect.soft(await anchor.boundingBox()).toEqual(bounds)
+      await anchor.press('Escape')
+      await expect(anchor).not.toHaveAttribute('data-hover-card-pinned')
+    }
+    expect(precedingTextCounts.pane).toBeGreaterThan(0)
+    expect(precedingTextCounts.tooltip).toBeGreaterThan(0)
+  })
+
+  test(`cost-line name ring clears its price and keeps its layout at ${viewportWidth}px`, async ({
+    page,
+  }) => {
+    await page.route(`**/v1/items/${capturedPricedItem.slug}`, (route) =>
+      route.fulfill({ json: capturedPricedItem }),
+    )
+    await page.route(`**/v1/vendors/${capturedVendor.slug}`, (route) =>
+      route.fulfill({ json: capturedVendor }),
+    )
+    await page.setViewportSize({ width: viewportWidth, height: 900 })
+    await page.goto(`/resources/items/${capturedPricedItem.slug}`)
+    const link = page.locator('.resources-detail-pane .cost-line .resources-hover-anchor')
+    await expect(link).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    for (let tabIndex = 0; tabIndex < 100; tabIndex++) {
+      if (await link.evaluate((element) => element === document.activeElement)) break
+      await page.evaluate(captureRestGeometry)
+      await page.keyboard.press('Tab')
+    }
+    await expect(link).toBeFocused()
+    const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+    expect(focusedRing.hasOpticalAudit).toBe(true)
+    expect(focusedRing.issues).toEqual([])
+    const focusedGeometry = await link.boundingBox()
+    await link.press('t')
+    await expect(link).toHaveAttribute('data-hover-card-pinned')
+    await expect(page.locator('.hover-card--pinned[data-kind="itemList"]')).toBeVisible()
+    expect(await link.boundingBox()).toEqual(focusedGeometry)
+  })
+}
 
 test('brief Drops from link ring clears its descriptor and centres on its lettering', async ({
   page,

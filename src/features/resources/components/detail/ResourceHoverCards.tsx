@@ -226,7 +226,11 @@ export function QuestHoverAnchor({
     isReady: () => isDetailQueryReady(queryClient, questDetailQueryOptions(questSlug)),
     render: () => <QuestHoverCard questSlug={questSlug} onOpenItem={onOpenItem} />,
   })
-  return <ResourceHoverAnchor anchor={anchor}>{children}</ResourceHoverAnchor>
+  return (
+    <ResourceHoverAnchor anchor={anchor} hasInlineText={false}>
+      {children}
+    </ResourceHoverAnchor>
+  )
 }
 
 function useQuestDetailDefinition({
@@ -416,7 +420,11 @@ export function SourceHoverAnchor({
         <SourceHoverContent kind={kind} slug={slug} name={name} onOpenItem={onOpenItem} />
       ),
   })
-  return <ResourceHoverAnchor anchor={anchor}>{children}</ResourceHoverAnchor>
+  return (
+    <ResourceHoverAnchor anchor={anchor} hasInlineText={false}>
+      {children}
+    </ResourceHoverAnchor>
+  )
 }
 
 function SourceHoverContent({

@@ -1343,7 +1343,7 @@ describe('ItemDetailCard sources beyond quests', () => {
       ],
     })
     expect(rowDescriptorText(container)).toEqual(['Sold by · The Harbor'])
-    expect(screen.getByText('50 × Token')).toBeInTheDocument()
+    expect(container.querySelector('.cost-line')).toHaveTextContent('50 × Token')
   })
 
   it('lists a vendor with no location or cost as Sold by alone', () => {
@@ -1795,8 +1795,10 @@ it.each(pricedItems)(
     const firstLabel = `${firstLine.quantity} × ${firstLine.name}`
     const detailsByCard: string[][] = []
     for (const Card of [ItemDetailCard, ItemHoverCard]) {
-      const { unmount } = render(<Card item={toItem(response as ApiItemDetail)} />)
-      const price = screen.getByText(firstLabel)
+      const { container, unmount } = render(<Card item={toItem(response as ApiItemDetail)} />)
+      const price = [...container.querySelectorAll('.cost-line')].find(
+        (line) => line.textContent === firstLabel,
+      )!
       expect(price.closest('.resources-item-source-details')).not.toBeNull()
       expect(
         price.closest('.resources-item-source-brief-row')?.querySelector('span:empty') ?? null,

@@ -30,3 +30,15 @@ it('renders no element for an empty cost list', () => {
   const { container } = render(<CostLineList costs={[]} />)
   expect(container).toBeEmptyDOMElement()
 })
+
+it('fills only the name slot while keeping the captured quantity', () => {
+  const cost = vendor.items[0].price[0] as ApiCostLine
+  const { container } = render(
+    <CostLineList
+      costs={[createCostLine(cost.kind, cost.slug, cost.name, cost.quantity)]}
+      name={(line) => <strong>{line.name}</strong>}
+    />,
+  )
+  expect(container.querySelector('.cost-line')).toHaveTextContent(`${cost.quantity} × ${cost.name}`)
+  expect(container.querySelector('strong')).toHaveTextContent(cost.name)
+})

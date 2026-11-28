@@ -615,6 +615,18 @@
   border-radius: var(--radius-xs);
 }
 
+.resources-hover-anchor--inline {
+  --focus-ring-proxy-top: calc(-1 * (var(--space-0-5) + var(--space-px)));
+  --focus-ring-proxy-right: calc(-1 * var(--space-1-5));
+  --focus-ring-proxy-bottom: calc(-1 * (var(--space-0-5) + var(--space-px)));
+  --focus-ring-proxy-left: calc(-1 * var(--space-1-5));
+
+  display: inline-block;
+  max-width: calc(100% - 2 * (var(--space-1-5) + var(--space-px)));
+  margin-inline: calc(var(--space-1-5) + var(--space-px));
+  overflow-wrap: anywhere;
+}
+
 .resources-item-source-title .resources-hover-anchor,
 .resources-item-source-brief-title .resources-hover-anchor {
   outline-color: transparent;
