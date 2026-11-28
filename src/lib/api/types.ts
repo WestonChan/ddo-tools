@@ -377,12 +377,28 @@ export interface ApiQuestSeriesDetail {
   rewards: ApiSourceItem[]
 }
 
+export interface ApiItemListDefinition {
+  slug: Slug
+  name: string
+  items: Array<{ slug: Slug; name: string }>
+}
+
+export interface ApiItemRuleDefinition {
+  slug: Slug
+  name: string
+  requirement: string | null
+  alternatives: Array<{ conditions: Array<{ fact: string; values: string[] }> }>
+  item_count: number
+}
+
 export interface ApiCraftingSystemDetail {
   slug: Slug
   name: string
   pack: string | null
   npc: string | null
   ingredient_count: number
+  item_lists: ApiItemListDefinition[]
+  item_rules: ApiItemRuleDefinition[]
   recipes: Array<{ option: string; augments: Array<{ slug: Slug; name: string }> }>
 }
 
@@ -391,6 +407,8 @@ export interface ApiVendorDetail {
   name: string
   pack: string | null
   location: string | null
+  item_lists: ApiItemListDefinition[]
+  item_rules: ApiItemRuleDefinition[]
   items: ApiSourceItem[]
 }
 

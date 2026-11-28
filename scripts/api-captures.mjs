@@ -129,4 +129,5 @@ export const manifest = {
   'src/lib/api/fixtures/adventure-packs.json': '/v1/adventure-packs?limit=67',
   'src/lib/api/fixtures/optional-buffs.json': '/v1/optional-buffs?limit=50',
   'src/test/fixtures/vendor-morten-edgewright.json': '/v1/vendors/morten-edgewright',
+  'src/features/resources/queries/fixtures/vendor-steps-obliss.json': '/v1/vendors/steps-obliss',
 }

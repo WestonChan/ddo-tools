@@ -11,6 +11,8 @@ import {
   type ApiCraftingSystemDetail,
   type ApiVendorDetail,
   type ApiEventDetail,
+  type ApiItemListDefinition,
+  type ApiItemRuleDefinition,
 } from '../../../lib/api'
 import type { CostLine } from '../../../lib/costLine'
 import { toCostLine } from './costLines'
@@ -38,6 +40,20 @@ export interface SourceRecipe {
   outputs: string[]
 }
 
+export interface ItemListDefinition {
+  slug: Slug
+  name: string
+  items: Array<Pick<SourceItem, 'slug' | 'name'>>
+}
+
+export interface ItemRuleDefinition {
+  slug: Slug
+  name: string
+  requirement: string | null
+  alternatives: Array<{ conditions: Array<{ fact: string; values: string[] }> }>
+  itemCount: number
+}
+
 export type SourceDetailKind =
   'adventurePack' | 'questChain' | 'saga' | 'craftingSystem' | 'vendor' | 'event'
 
@@ -53,6 +69,8 @@ export interface SourceDetail {
   items: SourceItem[]
   quests: SourceQuest[]
   recipes: SourceRecipe[]
+  itemLists: ItemListDefinition[]
+  itemRules: ItemRuleDefinition[]
 }
 
 function sourceDetail(kind: SourceDetailKind, slug: Slug, name: string): SourceDetail {
@@ -68,6 +86,8 @@ function sourceDetail(kind: SourceDetailKind, slug: Slug, name: string): SourceD
     items: [],
     quests: [],
     recipes: [],
+    itemLists: [],
+    itemRules: [],
   }
 }
 
@@ -89,6 +109,73 @@ function sourceItems(items: ApiSourceItem[], path: string, collection = 'items')
 
 function sourceQuests(quests: ApiSourceQuest[]): SourceQuest[] {
   return quests.map(({ slug, name, level }) => ({ slug, name, level }))
+}
+
+function sourceItemDefinitions(
+  response: { item_lists: ApiItemListDefinition[]; item_rules: ApiItemRuleDefinition[] },
+  path: string,
+): Pick<SourceDetail, 'itemLists' | 'itemRules'> {
+  assertApiResponseFields(response, path, { item_lists: 'array', item_rules: 'array' })
+  return {
+    itemLists: response.item_lists.map((list, listIndex) => {
+      const prefix = `item_lists[${listIndex}].`
+      assertApiResponseFields(
+        list,
+        path,
+        { slug: 'string', name: 'string', items: 'array' },
+        prefix,
+      )
+      return {
+        slug: list.slug,
+        name: list.name,
+        items: list.items.map((item, itemIndex) => {
+          assertApiResponseFields(
+            item,
+            path,
+            { slug: 'string', name: 'string' },
+            `${prefix}items[${itemIndex}].`,
+          )
+          return { slug: item.slug, name: item.name }
+        }),
+      }
+    }),
+    itemRules: response.item_rules.map((rule, ruleIndex) => {
+      const prefix = `item_rules[${ruleIndex}].`
+      assertApiResponseFields(
+        rule,
+        path,
+        {
+          slug: 'string',
+          name: 'string',
+          requirement: 'nullable-string',
+          alternatives: 'array',
+          item_count: 'number',
+        },
+        prefix,
+      )
+      return {
+        slug: rule.slug,
+        name: rule.name,
+        requirement: rule.requirement,
+        itemCount: rule.item_count,
+        alternatives: rule.alternatives.map((alternative, alternativeIndex) => {
+          const alternativePrefix = `${prefix}alternatives[${alternativeIndex}].`
+          assertApiResponseFields(alternative, path, { conditions: 'array' }, alternativePrefix)
+          return {
+            conditions: alternative.conditions.map((condition, conditionIndex) => {
+              assertApiResponseFields(
+                condition,
+                path,
+                { fact: 'string', values: 'array' },
+                `${alternativePrefix}conditions[${conditionIndex}].`,
+              )
+              return { fact: condition.fact, values: condition.values }
+            }),
+          }
+        }),
+      }
+    }),
+  }
 }
 
 export function toAdventurePack(
@@ -149,6 +236,7 @@ export function toCraftingSystem(
   })
   return {
     ...sourceDetail('craftingSystem', response.slug, response.name),
+    ...sourceItemDefinitions(response, path),
     pack: response.pack,
     npc: response.npc,
     ingredientCount: response.ingredient_count,
@@ -166,6 +254,7 @@ export function toVendor(
   assertApiResponseFields(response, path, { slug: 'string', name: 'string', items: 'array' })
   return {
     ...sourceDetail('vendor', response.slug, response.name),
+    ...sourceItemDefinitions(response, path),
     pack: response.pack,
     location: response.location,
     items: sourceItems(response.items, path),

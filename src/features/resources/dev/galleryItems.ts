@@ -779,6 +779,8 @@ export function gallerySourceDetail(
         ? [{ slug: gallerySlug('delvers-hollow'), name: "Delver's Hollow", level: 12 }]
         : [],
     recipes: RECIPES_BY_SOURCE_NAME[name] ?? [],
+    itemLists: [],
+    itemRules: [],
   }
 }
 

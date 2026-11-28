@@ -1,4 +1,4 @@
-import type { ApiVendorDetail } from '../../../lib/api'
+import type { ApiVendorDetail, ApiCraftingSystemDetail } from '../../../lib/api'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { slugFromPathSegment } from '../../../lib/api'
 import { apiFixture } from '../../../test/apiFixture'
@@ -6,6 +6,8 @@ import adventurePackResponse from './fixtures/adventure-pack-magic-of-myth-drann
 import questChainResponse from './fixtures/quest-chain-the-lost-seekers.json'
 import sagaResponse from './fixtures/saga-the-haunting-of-saltmarsh.json'
 import craftingSystemResponse from './fixtures/crafting-system-slave-lords-crafting.json'
+import stoneOfChangeResponse from './fixtures/crafting-system-stone-of-change.json'
+import stepsOblissResponse from './fixtures/vendor-steps-obliss.json'
 import vendorResponse from '../../../test/fixtures/vendor-morten-edgewright.json'
 import eventResponse from './fixtures/event-treasure-of-crystal-cove.json'
 import {
@@ -29,10 +31,67 @@ const saga = apiFixture(sagaResponse)
 const craftingSystem = apiFixture(craftingSystemResponse)
 const vendor = apiFixture(vendorResponse)
 const event = apiFixture(eventResponse)
+const definitionSources = [
+  {
+    response: apiFixture(stepsOblissResponse),
+    map: (response: unknown) => toVendor(response as ApiVendorDetail),
+  },
+  {
+    response: apiFixture(stoneOfChangeResponse),
+    map: (response: unknown) => toCraftingSystem(response as ApiCraftingSystemDetail),
+  },
+]
 
 afterEach(() => vi.restoreAllMocks())
 
 describe('captured source detail responses', () => {
+  for (const { response, map } of definitionSources) {
+    it(`maps every list and rule owned by ${response.name}`, () => {
+      const source = map(response)
+      expect(source.itemLists).toEqual(
+        response.item_lists.map((list) => ({
+          slug: list.slug,
+          name: list.name,
+          items: list.items.map(({ slug, name }) => ({ slug, name })),
+        })),
+      )
+      expect(source.itemRules).toEqual(
+        response.item_rules.map((rule) => ({
+          slug: rule.slug,
+          name: rule.name,
+          requirement: rule.requirement,
+          alternatives: rule.alternatives,
+          itemCount: rule.item_count,
+        })),
+      )
+    })
+
+    it.each(['item_lists', 'item_rules'] as const)(
+      `rejects missing %s on ${response.name}`,
+      (field) => {
+        expect(() => map({ ...response, [field]: undefined })).toThrow(
+          `Invalid response for /v1/${response === definitionSources[0].response ? 'vendors' : 'crafting-systems'}/${response.slug}: ${field}`,
+        )
+      },
+    )
+
+    for (const collection of ['item_lists', 'item_rules'] as const) {
+      const field = collection === 'item_lists' ? 'items' : 'alternatives'
+      for (const [index, definition] of response[collection].entries()) {
+        it(`rejects missing ${field} on ${definition.slug}`, () => {
+          const invalid = structuredClone({ response, definition })
+          Object.assign(invalid.definition, { [field]: undefined })
+          expect(() => map(invalid.response)).toThrow(
+            expect.objectContaining({
+              kind: 'api-response',
+              message: expect.stringContaining(`${collection}[${index}].${field}`),
+            }),
+          )
+        })
+      }
+    }
+  }
+
   it('reports a malformed source list with its path and field', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ ...adventurePack, items: null })),
