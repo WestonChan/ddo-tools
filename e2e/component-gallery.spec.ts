@@ -1,6 +1,44 @@
 import { expect, test } from '@playwright/test'
 import { COMPONENT_GALLERY_SECTIONS } from '../src/features/resources/dev/componentGallerySections'
 
+test('recipe boundaries are stronger than cost line spacing in pane and tooltip', async ({
+  page,
+}) => {
+  await page.goto('/dev/components')
+  const specimen = page.locator('.component-gallery__specimen').filter({
+    has: page.getByRole('heading', { name: 'Recipe outputs and costs', exact: true }),
+  })
+  await expect(specimen).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  for (const variant of ['pane', 'hover']) {
+    const spacing = await specimen.locator(`.detail-card--${variant}`).evaluate((card) => {
+      const rows = [...card.querySelectorAll('.resources-recipe-row')]
+      return {
+        costs: rows.flatMap((row) => {
+          const lines = [...row.querySelectorAll('.cost-line')]
+          return lines
+            .slice(1)
+            .map(
+              (line, index) =>
+                line.getBoundingClientRect().top - lines[index].getBoundingClientRect().bottom,
+            )
+        }),
+        recipes: rows.slice(1).map((row, index) => ({
+          name: row.querySelector('.resources-recipe-row__name')!.textContent,
+          gap:
+            row.firstElementChild!.getBoundingClientRect().top -
+            rows[index].lastElementChild!.getBoundingClientRect().bottom,
+        })),
+      }
+    })
+    expect(spacing.costs.length).toBeGreaterThan(0)
+    for (const gap of spacing.costs) expect(gap, `${variant} cost lines`).toBeCloseTo(3)
+    expect(spacing.recipes.length).toBeGreaterThan(1)
+    for (const { name, gap } of spacing.recipes)
+      expect.soft(gap, `${variant}: before ${name}`).toBeGreaterThan(Math.max(...spacing.costs))
+  }
+})
+
 test('every gallery section uses seeded data without requesting the API', async ({ page }) => {
   const apiRequests: string[] = []
   await page.route('**/v1/**', async (route) => {

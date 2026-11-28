@@ -722,6 +722,8 @@
 
 .resources-recipe-row {
   display: block;
+  padding-block: var(--space-0-5);
+  border-bottom: 1px solid var(--border-hairline);
   color: var(--text-body);
   overflow-wrap: anywhere;
 }
