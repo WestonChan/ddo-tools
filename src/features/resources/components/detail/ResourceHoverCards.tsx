@@ -1,7 +1,6 @@
+import { useOpenItemFromCard, type OpenItem } from './useOpenItemFromCard'
 import type { JSX, ReactNode } from 'react'
-import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { resourcePath } from '../../../../lib/resourcePaths'
 import { apiDetailPath, type Slug } from '../../../../lib/api'
 import {
   ApiErrorNotice,
@@ -13,7 +12,6 @@ import {
   type DetailCardFact,
   DetailValueRow,
   WikiLinkIcon,
-  useClearHoverCards,
   useHoverCard,
   NESTED_CARD_OPEN_DELAY_MS,
 } from '../../../../components'
@@ -53,18 +51,6 @@ import { NoteBadges } from './NoteMarker'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
 import { DamageView, DescriptionView } from './ResourceCardViews'
 import type { CostLine } from '../../../../lib/costLine'
-
-type OpenItem = (slug: Slug, name: string) => void
-
-function useOpenItemFromCard(onOpenItem?: OpenItem): OpenItem {
-  const navigate = useNavigate()
-  const clearCards = useClearHoverCards()
-  return (slug, name) => {
-    clearCards()
-    if (onOpenItem) onOpenItem(slug, name)
-    else void navigate({ to: resourcePath('items', slug) })
-  }
-}
 
 export function ItemHoverContent({
   itemSlug,
@@ -311,7 +297,7 @@ export function QuestHoverCard(props: { questSlug: Slug; onOpenItem?: OpenItem }
 type LinkedItem = {
   slug: Slug
   name: string
-  slot: string
+  slot?: string
   minimumLevel?: number | null
   isRareLoot?: boolean
   chest?: string | null
@@ -321,7 +307,7 @@ type LinkedItem = {
   onOpenItem: OpenItem
 }
 
-function LinkedItemsView({ entries }: { entries: readonly LinkedItem[] }): JSX.Element {
+export function LinkedItemsView({ entries }: { entries: readonly LinkedItem[] }): JSX.Element {
   return (
     <div className="resources-hover-rows">
       {entries.map((item) => (
@@ -360,7 +346,7 @@ function LinkedItemRow({
       {...anchor}
     >
       <span>{name}</span>
-      <span>{slot}</span>
+      {slot && <span>{slot}</span>}
       {((minimumLevel !== undefined && minimumLevel !== null) ||
         isRareLoot ||
         chest ||

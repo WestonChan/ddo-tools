@@ -689,7 +689,7 @@
   --focus-ring-proxy-left: calc(-1 * var(--space-1-5));
 }
 
-.resources-hover-row > span:last-child {
+.resources-hover-row > span:last-child:not(:first-child) {
   flex: 0 1 auto;
   min-width: 0;
   color: var(--text-muted);
@@ -702,6 +702,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.resources-item-rule-alternative {
+  color: var(--text-body);
 }
 
 .resources-item-source-brief-row > span:first-child {
