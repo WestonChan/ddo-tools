@@ -20,6 +20,7 @@ export const RECIPE_ROW_PARTS = {
   heading: {
     systemKeys: ['option', 'tier', 'step'],
     augmentKeys: ['option', 'tier', 'step'],
+    variants: ['stepNamesTier', 'tierAndStep', 'tier', 'step', 'none'],
     View: RecipeHeading,
   },
   system: {

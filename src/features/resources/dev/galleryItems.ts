@@ -802,7 +802,7 @@ const GALLERY_RECIPES: Recipe[] = [
     ...GALLERY_RECIPE_BASE,
     name: 'Gallery Set Recipe',
     tier: 'legendary',
-    step: 'Set bonus',
+    step: 'Legendary set bonus',
     outputs: [{ kind: 'setOption', setName: GALLERY_SETS[0].name, name: 'Gallery Warding' }],
     ownCostLines: [
       createCostLine(
@@ -818,6 +818,7 @@ const GALLERY_RECIPES: Recipe[] = [
   {
     ...GALLERY_RECIPE_BASE,
     name: 'Gallery Socket Recipe',
+    tier: 'heroic',
     outputs: [
       { kind: 'socket', label: 'purple' },
       { kind: 'socket', label: 'blue' },
@@ -829,6 +830,7 @@ const GALLERY_RECIPES: Recipe[] = [
   {
     ...GALLERY_RECIPE_BASE,
     name: 'Gallery Ingredient Recipe',
+    step: 'Ingredient',
     outputs: [{ kind: 'ingredient', name: 'Gallery Ingot' }],
     ownCostLines: [
       createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 3),

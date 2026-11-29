@@ -5,6 +5,7 @@ import { HoverCardProvider } from '../../../components'
 import { render as renderWithQueryClient } from '../../../test/renderWithQueryClient'
 import { API_COST_LINE_KINDS, type Slug } from '../../../lib/api'
 import { RECIPE_ROW_PARTS } from '../components/detail/recipeRowParts'
+import { recipeHeading } from '../components/detail/recipeHeading'
 import { ITEM_DETAIL_SECTION_KEYS } from '../components/detail/itemDetailSections'
 import { ItemDetailCard, ItemHoverCard } from '../components/detail/ItemDetailCard'
 import { SourceDetailCard, SourceHoverCard } from '../components/detail/ResourceHoverCards'
@@ -59,12 +60,15 @@ const EVERY_ITEM_SOURCE_KIND: Record<ItemSourceKind, true> = {
 }
 
 describe('gallery specimens', () => {
-  it('seeds every recipe output and cost variant and every cost line kind', () => {
+  it('seeds every recipe heading, output and cost variant and every cost line kind', () => {
     const client = new QueryClient()
     seedGalleryQueries(client)
     const source = client.getQueryData<SourceDetail>(
       sourceDetailQueryOptions('craftingSystem', gallerySlug('gallery-forge')).queryKey,
     )!
+    expect
+      .soft([...new Set(source.recipes.map((recipe) => recipeHeading(recipe).shape))].sort())
+      .toEqual([...RECIPE_ROW_PARTS.heading.variants].sort())
     const makes = new Set(
       source.recipes.flatMap((recipe) => {
         const outputs = recipe.outputs.filter((output) => output.kind !== 'socket')

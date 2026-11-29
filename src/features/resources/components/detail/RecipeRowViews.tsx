@@ -3,7 +3,7 @@ import type { Recipe, RecipeOutput } from '../../queries/recipes'
 import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
 import type { OpenItem } from './useOpenItemFromCard'
 import { ResourceCostLineList } from './ResourceCostLineList'
-import { sentenceCased } from './sentenceCased'
+import { recipeHeading } from './recipeHeading'
 import { titleCasedSlotLabel } from './titleCasedSlotLabel'
 
 export interface RecipeRowProps {
@@ -13,13 +13,11 @@ export interface RecipeRowProps {
 }
 
 export function RecipeHeading({ recipe }: RecipeRowProps): JSX.Element {
-  const tierStep = [recipe.tier === 'any' ? null : sentenceCased(recipe.tier), recipe.step]
-    .filter(Boolean)
-    .join(' · ')
+  const { text } = recipeHeading(recipe)
   return (
     <div className="resources-recipe-row__heading">
       <span className="resources-recipe-row__name">{recipe.name}</span>
-      {tierStep && <span className="resources-recipe-row__tier-step">{tierStep}</span>}
+      {text && <span className="resources-recipe-row__tier-step">{text}</span>}
     </div>
   )
 }

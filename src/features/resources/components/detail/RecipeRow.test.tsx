@@ -14,12 +14,14 @@ import tomeResponse from '../../queries/fixtures/crafting-system-tome-of-untold-
 import weaponryResponse from '../../queries/fixtures/crafting-system-weaponry-of-the-golden-age.json'
 import alchemicalResponse from '../../queries/fixtures/crafting-system-alchemical-crafting.json'
 import runeArmResetResponse from '../../queries/fixtures/crafting-system-rune-arm-reset.json'
+import nearlyCompleteResponse from '../../queries/fixtures/crafting-system-nearly-complete.json'
 import augmentResponse from '../../queries/fixtures/augment-alluring-elocution.json'
 import { toCraftingSystem } from '../../queries/sources'
 import { toAugmentSummary } from '../../queries/items'
 import { sourceDetailQueryOptions } from '../../queries/useItems'
 import { SourceDetailCard, SourceHoverCard } from './ResourceHoverCards'
 import { RecipeRow } from './RecipeRow'
+import { recipeHeading } from './recipeHeading'
 import { RECIPE_ROW_PARTS, RECIPE_UNSHOWN_KEYS } from './recipeRowParts'
 
 const slaveLords = apiFixture(slaveLordsResponse)
@@ -30,7 +32,14 @@ const tome = apiFixture(tomeResponse)
 const weaponry = apiFixture(weaponryResponse)
 const alchemical = apiFixture(alchemicalResponse)
 const runeArmReset = apiFixture(runeArmResetResponse)
+const nearlyComplete = apiFixture(nearlyCompleteResponse)
 const augment = apiFixture(augmentResponse)
+const tierLabels = new Map([
+  ['heroic', 'Heroic'],
+  ['epic', 'Epic'],
+  ['legendary', 'Legendary'],
+  ['any', ''],
+])
 const socketArticles = new Map([
   ['red', 'a'],
   ['orange', 'an'],
@@ -57,7 +66,24 @@ const recipeCases = [
     system: tome,
     index: tome.recipes.findIndex((recipe) => recipe.yields_ingredient !== null),
   },
-  { variant: 'consumed outputs without lines', system: weaponry, index: 0 },
+  {
+    variant: 'consumed outputs and a step starting with its tier',
+    system: weaponry,
+    index: weaponry.recipes.findIndex((recipe) =>
+      recipe.step?.toLowerCase().startsWith(recipe.tier),
+    ),
+    doesStepNameTier: true,
+  },
+  {
+    variant: 'a step naming its tier in the middle',
+    system: nearlyComplete,
+    index: nearlyComplete.recipes.findIndex(
+      (recipe) =>
+        recipe.step?.toLowerCase().includes(recipe.tier) &&
+        !recipe.step.toLowerCase().startsWith(recipe.tier),
+    ),
+    doesStepNameTier: true,
+  },
   {
     variant: 'set option',
     system: alchemical,
@@ -93,13 +119,23 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+it.each([
+  ['Heroic', 'Heroic'],
+  ['Upgrade (HEROIC)', 'Upgrade (HEROIC)'],
+  ['Legendary upgrade', 'Heroic · Legendary upgrade'],
+  ['Preheroic upgrade', 'Heroic · Preheroic upgrade'],
+])('preserves the step %s and suppresses only its own whole tier word', (step, text) => {
+  const recipe = toCraftingSystem(slaveLords as ApiCraftingSystemDetail).recipes[0]
+  expect(recipeHeading({ ...recipe, tier: 'heroic', step }).text).toBe(text)
+})
+
 for (const [variant, Card] of [
   ['pane', SourceDetailCard],
   ['hover', SourceHoverCard],
 ] as const) {
   it.each(recipeCases)(
     `shows every part of $variant in the ${variant} card`,
-    ({ system, index }) => {
+    ({ system, index, doesStepNameTier }) => {
       expect(index).toBeGreaterThanOrEqual(0)
       const { container } = render(
         <Card source={toCraftingSystem(system as ApiCraftingSystemDetail)} />,
@@ -107,18 +143,25 @@ for (const [variant, Card] of [
       const section = container.querySelector('[data-section-key="recipes"]')!
       const more = section.querySelector('button')
       if (more) fireEvent.click(more)
-      const row = section.querySelectorAll('.resources-recipe-row')[index]
+      const rows = section.querySelectorAll('.resources-recipe-row')
+      const row = rows[index]
       expect(row).toBeDefined()
       const recipe = system.recipes[index]
       expect(row.querySelector('.resources-recipe-row__name')).toHaveTextContent(recipe.option)
-      expect(row.querySelector('.resources-recipe-row__tier-step')?.textContent ?? '').toBe(
-        [
-          recipe.tier === 'any' ? null : recipe.tier[0].toUpperCase() + recipe.tier.slice(1),
-          recipe.step,
-        ]
-          .filter(Boolean)
-          .join(' · '),
-      )
+      if (doesStepNameTier)
+        expect(row.querySelector('.resources-recipe-row__tier-step')?.textContent).toBe(recipe.step)
+      system.recipes.forEach((captured, index) => {
+        const heading =
+          rows[index].querySelector('.resources-recipe-row__tier-step')?.textContent ?? ''
+        const tierLabel = tierLabels.get(captured.tier)
+        expect(tierLabel).toBeDefined()
+        if (captured.step) expect(heading).toContain(captured.step)
+        else expect(heading).toBe(tierLabel)
+        if (tierLabel) {
+          const tierWords = heading.match(new RegExp(`\\b${tierLabel}\\b`, 'gi')) ?? []
+          expect(tierWords, `${captured.option}: ${heading}`).toHaveLength(1)
+        } else expect(heading).toBe(captured.step ?? '')
+      })
       const outputs = [
         ...recipe.augments.map((augment) => augment.name),
         ...recipe.set_options.map((option) => `${option.set}: ${option.name}`),

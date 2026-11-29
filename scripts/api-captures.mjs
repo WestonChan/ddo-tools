@@ -78,6 +78,8 @@ export const manifest = {
     '/v1/crafting-systems/alchemical-crafting',
   'src/features/resources/queries/fixtures/crafting-system-rune-arm-reset.json':
     '/v1/crafting-systems/rune-arm-reset',
+  'src/features/resources/queries/fixtures/crafting-system-nearly-complete.json':
+    '/v1/crafting-systems/nearly-complete',
   'src/features/resources/queries/fixtures/item-barovian-handwraps.json':
     '/v1/items/barovian-handwraps',
   'src/features/resources/queries/fixtures/item-shining-reliquary-longsword.json':
