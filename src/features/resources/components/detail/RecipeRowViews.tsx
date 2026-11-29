@@ -55,7 +55,12 @@ export function RecipeAdds({ recipe }: RecipeRowProps): JSX.Element | null {
   return sockets.length === 0 ? null : (
     <div className="resources-recipe-row__adds">
       <span>Adds </span>
-      {sockets.map((socket) => `a ${titleCasedSlotLabel(socket.label)} socket`).join(' · ')}
+      {sockets
+        .map((socket) => {
+          const label = titleCasedSlotLabel(socket.label)
+          return `${/^[aeiou]/i.test(label) ? 'an' : 'a'} ${label} socket`
+        })
+        .join(' · ')}
     </div>
   )
 }

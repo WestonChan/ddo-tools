@@ -31,6 +31,12 @@ const weaponry = apiFixture(weaponryResponse)
 const alchemical = apiFixture(alchemicalResponse)
 const runeArmReset = apiFixture(runeArmResetResponse)
 const augment = apiFixture(augmentResponse)
+const socketArticles = new Map([
+  ['red', 'a'],
+  ['orange', 'an'],
+  ['purple', 'a'],
+  ['green', 'a'],
+])
 const recipeCases = [
   { variant: 'augments and step cost', system: slaveLords, index: 0 },
   {
@@ -62,6 +68,13 @@ const recipeCases = [
     system: alchemical,
     index: alchemical.recipes.findIndex(
       (recipe) => recipe.augments.length > 0 && recipe.grants_sockets.length > 0,
+    ),
+  },
+  {
+    variant: 'orange socket',
+    system: alchemical,
+    index: alchemical.recipes.findIndex((recipe) =>
+      recipe.grants_sockets.some((socket) => socket.label === 'orange'),
     ),
   },
   {
@@ -114,9 +127,10 @@ for (const [variant, Card] of [
       const makes = row.querySelector('.resources-recipe-row__makes')
       if (outputs.length) expect(makes?.textContent).toBe(`Makes ${outputs.join(' · ')}`)
       else expect(makes).toBeNull()
-      const sockets = recipe.grants_sockets.map(
-        (socket) => `a ${socket.label[0].toUpperCase() + socket.label.slice(1)} socket`,
-      )
+      const sockets = recipe.grants_sockets.map((socket) => {
+        expect(socketArticles.has(socket.label), socket.label).toBe(true)
+        return `${socketArticles.get(socket.label)} ${socket.label[0].toUpperCase() + socket.label.slice(1)} socket`
+      })
       const adds = row.querySelector('.resources-recipe-row__adds')
       if (sockets.length) expect(adds?.textContent).toBe(`Adds ${sockets.join(' · ')}`)
       else expect(adds).toBeNull()
