@@ -5,6 +5,13 @@ export interface PatchNote {
 
 export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
+    date: '2026-11-29',
+    changes: [
+      'Bonuses and Set also find items that can get a bonus or set through crafting, such as a Lamordia or Green Steel socket or an upgrade option, with Include crafting options on by default',
+      'Include color augments, off by default, also finds items whose colored, Sun or Moon sockets take an augment with the bonus or set',
+    ],
+  },
+  {
     date: '2026-11-28',
     changes: [
       'Keyboard focus rings in item details, hover cards, filter chips and the side menu clear the text around them and are never cut off, at desktop and phone widths',

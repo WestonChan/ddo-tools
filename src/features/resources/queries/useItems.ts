@@ -28,6 +28,7 @@ import {
   type ItemListSort,
   type ItemPage,
   type ItemListScope,
+  type ItemMatchSources,
   ITEM_PAGE_SIZE,
 } from './itemList'
 import { fetchSet, type SetDetail } from './sets'
@@ -52,14 +53,14 @@ const resourceQueryKeys = {
   itemPage: (
     filters: ItemListFilters,
     searchQuery: string,
-    includesSetBonuses: boolean,
+    matchSources: ItemMatchSources,
     sort: ItemListSort | null,
     scope: ItemListScope,
   ) =>
     [
       'items',
       'page',
-      itemListParameters(filters, searchQuery, includesSetBonuses, 0, sort, scope),
+      itemListParameters(filters, searchQuery, matchSources, 0, sort, scope),
       scope,
     ] as const,
   item: (slug: Slug | null) => ['items', 'detail', slug] as const,
@@ -202,14 +203,14 @@ export function isEffectReady(queryClient: QueryClient, slug: Slug): boolean {
 export function useItemPage(
   filters: ItemListFilters,
   searchQuery: string,
-  includesSetBonuses: boolean,
+  matchSources: ItemMatchSources,
   sort: ItemListSort | null = null,
   scope: ItemListScope = { canListWeapons: true },
 ): UseInfiniteQueryResult<InfiniteData<ItemPage, number>> {
   return useInfiniteQuery({
-    queryKey: resourceQueryKeys.itemPage(filters, searchQuery, includesSetBonuses, sort, scope),
+    queryKey: resourceQueryKeys.itemPage(filters, searchQuery, matchSources, sort, scope),
     queryFn: ({ pageParam }) =>
-      fetchItemPage(filters, searchQuery, includesSetBonuses, pageParam, sort, scope),
+      fetchItemPage(filters, searchQuery, matchSources, pageParam, sort, scope),
     initialPageParam: 0,
     getNextPageParam: (lastPage, pages) => {
       const loadedCount = pages.reduce((count, page) => count + page.items.length, 0)

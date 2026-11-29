@@ -35,9 +35,14 @@ import { hasAppliedFilters } from '../filters/filterModel'
 import { type ItemSummary } from '../queries/items'
 import {
   declaredItemFilters,
+  DEFAULT_ITEM_MATCH_SOURCES,
   EMPTY_ITEM_FILTERS,
+  ITEM_MATCH_SOURCES,
+  itemMatchSourcesFor,
   type ItemColumnKey,
   type ItemListFilters,
+  type ItemMatchSource,
+  type ItemMatchSources,
 } from '../queries/itemList'
 import {
   useItemPage,
@@ -151,8 +156,23 @@ export function ItemPicker({
 }: ItemPickerProps): JSX.Element {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { filters, searchQuery, selectedSort, includesSetBonuses, scrollTop } =
-    useResourceListState(category)
+  const {
+    filters,
+    searchQuery,
+    selectedSort,
+    includesSetBonuses,
+    includesCraftingOptions,
+    includesColorAugments,
+    scrollTop,
+  } = useResourceListState(category)
+  const matchSources = useMemo(
+    (): ItemMatchSources => ({
+      includesSetBonuses,
+      includesCraftingOptions,
+      includesColorAugments,
+    }),
+    [includesSetBonuses, includesCraftingOptions, includesColorAugments],
+  )
   const columnLayout = useResourceListColumnLayout(category)
   const setFilters = (filters: ItemListFilters): void => {
     setResourceListState(category, { filters })
@@ -163,8 +183,8 @@ export function ItemPicker({
   const setSelectedSort = (selectedSort: LedgerSort | null): void => {
     setResourceListState(category, { selectedSort })
   }
-  const setIncludesSetBonuses = (includesSetBonuses: boolean): void => {
-    setResourceListState(category, { includesSetBonuses })
+  const setMatchSources = (change: Partial<ItemMatchSources>): void => {
+    setResourceListState(category, change)
   }
   const pickerRootRef = useRef<HTMLDivElement>(null)
   const ownSearchInputRef = useRef<HTMLInputElement>(null)
@@ -181,7 +201,7 @@ export function ItemPicker({
   const itemPageQuery = useItemPage(
     filters,
     activeSearchQuery,
-    includesSetBonuses,
+    matchSources,
     effectiveSort,
     ITEM_LIST_SCOPE,
   )
@@ -232,13 +252,7 @@ export function ItemPicker({
   const rowAt = useCallback((index: number) => itemsToShow[index], [itemsToShow])
   const rowKey = useCallback((item: ItemSummary) => item.slug, [])
   const pageQueryKey = JSON.stringify(
-    itemPageQueryKey(
-      filters,
-      activeSearchQuery,
-      includesSetBonuses,
-      effectiveSort,
-      ITEM_LIST_SCOPE,
-    ),
+    itemPageQueryKey(filters, activeSearchQuery, matchSources, effectiveSort, ITEM_LIST_SCOPE),
   )
   const fetchNextPageNearEnd = useCallback(() => {
     if (
@@ -305,7 +319,7 @@ export function ItemPicker({
 
   function clearAll(): void {
     setFilters(EMPTY_ITEM_FILTERS)
-    setIncludesSetBonuses(false)
+    setMatchSources(DEFAULT_ITEM_MATCH_SOURCES)
     queueMicrotask(() => effectiveSearchInputRef.current?.focus())
   }
 
@@ -384,20 +398,18 @@ export function ItemPicker({
         }
         extraControls={{
           bonuses: (
-            <label
-              className="resources-include-sets focus-ring-proxy focus-ring-proxy--container"
-              data-tip="Also match items whose set bonuses grant these"
-            >
-              <input
-                type="checkbox"
-                checked={includesSetBonuses}
-                onChange={(event) => setIncludesSetBonuses(event.target.checked)}
-              />
-              <span className="resources-include-sets-box" aria-hidden>
-                {includesSetBonuses && <Check size={10} />}
-              </span>
-              Include set bonuses
-            </label>
+            <MatchSourceCheckboxes
+              sources={itemMatchSourcesFor('bonuses')}
+              matchSources={matchSources}
+              onChange={setMatchSources}
+            />
+          ),
+          set: (
+            <MatchSourceCheckboxes
+              sources={itemMatchSourcesFor('set')}
+              matchSources={matchSources}
+              onChange={setMatchSources}
+            />
           ),
         }}
       />
@@ -500,6 +512,40 @@ export function ItemPicker({
           </FilteredListErrorNotice>
         </div>
       )}
+    </div>
+  )
+}
+
+interface MatchSourceCheckboxesProps {
+  sources: ItemMatchSource[]
+  matchSources: ItemMatchSources
+  onChange: (change: Partial<ItemMatchSources>) => void
+}
+
+function MatchSourceCheckboxes({
+  sources,
+  matchSources,
+  onChange,
+}: MatchSourceCheckboxesProps): JSX.Element {
+  return (
+    <div className="resources-match-sources">
+      {sources.map((source) => (
+        <label
+          key={source}
+          className="resources-match-source focus-ring-proxy focus-ring-proxy--container"
+          data-tip={ITEM_MATCH_SOURCES[source].hint}
+        >
+          <input
+            type="checkbox"
+            checked={matchSources[source]}
+            onChange={(event) => onChange({ [source]: event.target.checked })}
+          />
+          <span className="resources-match-source-box" aria-hidden>
+            {matchSources[source] && <Check size={10} />}
+          </span>
+          {ITEM_MATCH_SOURCES[source].label}
+        </label>
+      ))}
     </div>
   )
 }

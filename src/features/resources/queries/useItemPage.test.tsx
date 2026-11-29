@@ -16,7 +16,7 @@ import {
   isItemCardReady,
   setDetailQueryOptions,
 } from './useItems'
-import { EMPTY_ITEM_FILTERS } from './itemList'
+import { DEFAULT_ITEM_MATCH_SOURCES, EMPTY_ITEM_FILTERS } from './itemList'
 import adventurePackResponse from './fixtures/adventure-pack-magic-of-myth-drannor.json'
 import capturedRingResponse from './fixtures/item-adversion.json'
 import capturedSetResponse from './fixtures/set-adherent-of-the-mists-set-heroic.json'
@@ -172,7 +172,7 @@ describe('useItemPage', () => {
       return Promise.resolve(apiPage(`${params.get('sort') ?? 'default'} at ${offset}`, 201))
     })
     const { result, rerender } = renderHook(
-      ({ sort }) => useItemPage(EMPTY_ITEM_FILTERS, '', false, sort),
+      ({ sort }) => useItemPage(EMPTY_ITEM_FILTERS, '', DEFAULT_ITEM_MATCH_SOURCES, sort),
       {
         initialProps: { sort: null as { key: string; direction: 'asc' | 'desc' } | null },
         wrapper: QueryWrapper,
@@ -207,10 +207,13 @@ describe('useItemPage', () => {
       }
       return Promise.resolve(apiPage('Old item', 40))
     })
-    const { result, rerender } = renderHook(({ filters }) => useItemPage(filters, '', false), {
-      initialProps: { filters: EMPTY_ITEM_FILTERS },
-      wrapper: QueryWrapper,
-    })
+    const { result, rerender } = renderHook(
+      ({ filters }) => useItemPage(filters, '', DEFAULT_ITEM_MATCH_SOURCES),
+      {
+        initialProps: { filters: EMPTY_ITEM_FILTERS },
+        wrapper: QueryWrapper,
+      },
+    )
     await waitFor(() => expect(result.current.data?.pages[0].total).toBe(40))
     expect(fetchMock).toHaveBeenCalledOnce()
     rerender({ filters: { ...EMPTY_ITEM_FILTERS, isRareOnly: true } })
@@ -237,10 +240,13 @@ describe('useItemPage', () => {
       }
       return Promise.resolve(apiPage('Old item', 201))
     })
-    const { result, rerender } = renderHook(({ filters }) => useItemPage(filters, '', false), {
-      initialProps: { filters: EMPTY_ITEM_FILTERS },
-      wrapper: QueryWrapper,
-    })
+    const { result, rerender } = renderHook(
+      ({ filters }) => useItemPage(filters, '', DEFAULT_ITEM_MATCH_SOURCES),
+      {
+        initialProps: { filters: EMPTY_ITEM_FILTERS },
+        wrapper: QueryWrapper,
+      },
+    )
     await waitFor(() => expect(result.current.data?.pages[0].items[0].name).toBe('Old item'))
     void result.current.fetchNextPage()
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
@@ -250,14 +256,20 @@ describe('useItemPage', () => {
     expect(result.current.data?.pages.map((page) => page.items[0].name)).toEqual(['Rare item'])
   })
 
-  it('does not request set bonuses without a bonus selection', async () => {
+  it('does not request again for a match source without a bonus or set selection', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(apiPage('One item'))
     const { result, rerender } = renderHook(
-      ({ includesSetBonuses }) => useItemPage(EMPTY_ITEM_FILTERS, '', includesSetBonuses),
-      { initialProps: { includesSetBonuses: false }, wrapper: QueryWrapper },
+      ({ matchSources }) => useItemPage(EMPTY_ITEM_FILTERS, '', matchSources),
+      { initialProps: { matchSources: DEFAULT_ITEM_MATCH_SOURCES }, wrapper: QueryWrapper },
     )
     await waitFor(() => expect(result.current.data?.pages[0].total).toBe(1))
-    rerender({ includesSetBonuses: true })
+    rerender({
+      matchSources: {
+        includesSetBonuses: true,
+        includesCraftingOptions: false,
+        includesColorAugments: true,
+      },
+    })
     expect(fetchMock).toHaveBeenCalledOnce()
   })
 
@@ -273,9 +285,12 @@ describe('useItemPage', () => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
       .mockImplementation(() => Promise.resolve(new Response(body, { status })))
-    const { result } = renderHook(() => useItemPage(EMPTY_ITEM_FILTERS, '', false), {
-      wrapper: QueryWrapper,
-    })
+    const { result } = renderHook(
+      () => useItemPage(EMPTY_ITEM_FILTERS, '', DEFAULT_ITEM_MATCH_SOURCES),
+      {
+        wrapper: QueryWrapper,
+      },
+    )
     await waitFor(() => expect(result.current.error).toMatchObject({ name: 'ApiError', kind }))
     expect(fetchMock).toHaveBeenCalledTimes(kind === 'api-response' ? 2 : 1)
   })
@@ -291,9 +306,12 @@ describe('useItemPage', () => {
       .spyOn(globalThis, 'fetch')
       .mockImplementationOnce(failure)
       .mockResolvedValue(apiPage('Recovered item'))
-    const { result } = renderHook(() => useItemPage(EMPTY_ITEM_FILTERS, '', false), {
-      wrapper: QueryWrapper,
-    })
+    const { result } = renderHook(
+      () => useItemPage(EMPTY_ITEM_FILTERS, '', DEFAULT_ITEM_MATCH_SOURCES),
+      {
+        wrapper: QueryWrapper,
+      },
+    )
     await waitFor(
       () => expect(result.current.data?.pages[0].items[0].name).toBe('Recovered item'),
       {

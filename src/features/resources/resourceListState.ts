@@ -2,12 +2,14 @@ import { useMemo } from 'react'
 import type { LedgerColumnLayout, LedgerSort } from '../../components'
 import { usePersistedState } from '../../hooks'
 import { isRecord } from '../../lib/isRecord'
-import { createPersistedRecordFamily } from '../../lib/persistedState'
+import { createPersistedRecordFamily, type PersistedRecordField } from '../../lib/persistedState'
 import {
+  DEFAULT_ITEM_MATCH_SOURCES,
   EMPTY_ITEM_FILTERS,
   ITEM_LIST_FILTERS,
   isItemSortColumn,
   type ItemListFilters,
+  type ItemMatchSources,
 } from './queries/itemList'
 import type { ResourceCategory } from '../../lib/resourcePaths'
 
@@ -21,10 +23,9 @@ type ResourceFiltersByCategory = { items: ItemListFilters } & Record<
   OtherResourceFilters
 >
 
-export interface ResourceListState<Category extends ResourceCategory> {
+export interface ResourceListState<Category extends ResourceCategory> extends ItemMatchSources {
   filters: ResourceFiltersByCategory[Category]
   selectedSort: LedgerSort | null
-  includesSetBonuses: boolean
   columnOrder: string[]
   columnWidths: Record<string, number>
   searchQuery: string
@@ -118,6 +119,16 @@ function validatedSort(
   return candidate
 }
 
+function storedMatchSource(
+  source: keyof ItemMatchSources,
+): PersistedRecordField<ResourceCategory, boolean> {
+  return {
+    storageArea: 'localStorage',
+    defaultValue: () => DEFAULT_ITEM_MATCH_SOURCES[source],
+    validatedValue: (candidate) => (typeof candidate === 'boolean' ? candidate : undefined),
+  }
+}
+
 function validatedColumnWidths(candidate: unknown): Record<string, number> | undefined {
   if (!isRecord(candidate)) return undefined
   return Object.fromEntries(
@@ -146,11 +157,9 @@ const resourceListStateFamily = createPersistedRecordFamily<
       defaultValue: () => null,
       validatedValue: validatedSort,
     },
-    includesSetBonuses: {
-      storageArea: 'localStorage',
-      defaultValue: () => false,
-      validatedValue: (candidate) => (typeof candidate === 'boolean' ? candidate : undefined),
-    },
+    includesSetBonuses: storedMatchSource('includesSetBonuses'),
+    includesCraftingOptions: storedMatchSource('includesCraftingOptions'),
+    includesColorAugments: storedMatchSource('includesColorAugments'),
     columnOrder: {
       storageArea: 'localStorage',
       defaultValue: () => [],

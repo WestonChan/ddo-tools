@@ -2,6 +2,7 @@ import { slugFromPathSegment, WHOLE_LIST_PAGE_LIMIT, type ApiItemRow } from '../
 import { describe, expect, it, afterEach, vi } from 'vitest'
 import {
   EMPTY_ITEM_FILTERS,
+  DEFAULT_ITEM_MATCH_SOURCES,
   itemListParameters,
   fetchItemPage,
   ITEM_LIST_FILTERS,
@@ -31,10 +32,84 @@ describe('item list filters', () => {
     ['pack', 'pack', 'Ravenloft'],
     ['raid', 'quest', 'caught-in-the-web'],
   ] as const)('sends %s through its API parameter', (key, parameter, value) => {
-    expect(itemListParameters({ ...EMPTY_ITEM_FILTERS, [key]: [value] }, '', false)).toHaveProperty(
-      parameter,
-      [value],
+    expect(
+      itemListParameters({ ...EMPTY_ITEM_FILTERS, [key]: [value] }, '', DEFAULT_ITEM_MATCH_SOURCES),
+    ).toHaveProperty(parameter, [value])
+  })
+})
+
+describe('item match sources', () => {
+  const everySource = {
+    includesSetBonuses: true,
+    includesCraftingOptions: true,
+    includesColorAugments: true,
+  }
+
+  it('counts crafting options by default and set bonuses and color augments only when chosen', () => {
+    expect(DEFAULT_ITEM_MATCH_SOURCES).toEqual({
+      includesSetBonuses: false,
+      includesCraftingOptions: true,
+      includesColorAugments: false,
+    })
+  })
+
+  it.each([
+    ['a bonus', { bonuses: ['Strength'] }],
+    ['a set', { set: ['Perfect Silence'] }],
+  ])('sends the default crafting reach with %s', (_, chosen) => {
+    expect(
+      itemListParameters({ ...EMPTY_ITEM_FILTERS, ...chosen }, '', DEFAULT_ITEM_MATCH_SOURCES),
+    ).toMatchObject({
+      include_crafting: true,
+      include_color_augments: false,
+      include_set_bonuses: false,
+    })
+  })
+
+  it('sends set bonuses only with a bonus, and the socket sources with a bonus or a set', () => {
+    expect(
+      itemListParameters({ ...EMPTY_ITEM_FILTERS, bonuses: ['Strength'] }, '', everySource),
+    ).toMatchObject({
+      include_crafting: true,
+      include_color_augments: true,
+      include_set_bonuses: true,
+    })
+    expect(
+      itemListParameters({ ...EMPTY_ITEM_FILTERS, set: ['Perfect Silence'] }, '', everySource),
+    ).toMatchObject({
+      include_crafting: true,
+      include_color_augments: true,
+      include_set_bonuses: false,
+    })
+    expect(itemListParameters(EMPTY_ITEM_FILTERS, '', everySource)).toMatchObject({
+      include_crafting: false,
+      include_color_augments: false,
+      include_set_bonuses: false,
+    })
+  })
+
+  it('sends only parameters the API declares for /v1/items', () => {
+    const declared = new Set(
+      openapi.paths['/v1/items'].get.parameters.map((parameter) => parameter.name),
     )
+    const sent = Object.keys(
+      itemListParameters(
+        {
+          ...EMPTY_ITEM_FILTERS,
+          bonuses: ['Strength'],
+          bonusMatch: 'all',
+          set: ['Perfect Silence'],
+          ml: { min: '1', max: '30' },
+          isRareOnly: true,
+          isRaidOnly: true,
+        },
+        'torc',
+        everySource,
+        0,
+        { key: 'name', direction: 'asc' },
+      ),
+    )
+    expect(sent.filter((name) => !declared.has(name))).toEqual([])
   })
 })
 
@@ -101,17 +176,21 @@ describe('ITEM_LIST_FILTERS and declaredItemFilters', () => {
     'serializes %s values and only active All modes',
     (key, entry) => {
       const values = { ...EMPTY_ITEM_FILTERS, [key]: ['first', 'second'] }
-      const any = itemListParameters(values, '', false)
+      const any = itemListParameters(values, '', DEFAULT_ITEM_MATCH_SOURCES)
       expect(any[entry.parameter]).toEqual(['first', 'second'])
       expect(any[entry.parameter + '_match']).toBeUndefined()
       if (entry.matchKey) values[entry.matchKey] = 'all'
-      const all = itemListParameters(values, '', false)
+      const all = itemListParameters(values, '', DEFAULT_ITEM_MATCH_SOURCES)
       expect(all[entry.parameter + '_match']).toBe(entry.matchKey ? 'all' : undefined)
       expect(
-        itemListParameters({ ...values, [key]: [] }, '', false)[entry.parameter],
+        itemListParameters({ ...values, [key]: [] }, '', DEFAULT_ITEM_MATCH_SOURCES)[
+          entry.parameter
+        ],
       ).toBeUndefined()
       expect(
-        itemListParameters({ ...values, [key]: [] }, '', false)[entry.parameter + '_match'],
+        itemListParameters({ ...values, [key]: [] }, '', DEFAULT_ITEM_MATCH_SOURCES)[
+          entry.parameter + '_match'
+        ],
       ).toBeUndefined()
     },
   )
@@ -123,7 +202,7 @@ describe('ITEM_LIST_FILTERS and declaredItemFilters', () => {
       const values = { ...EMPTY_ITEM_FILTERS } as ItemListFilters
       for (const key of Object.keys(ITEM_LIST_FILTERS) as Array<keyof typeof ITEM_LIST_FILTERS>)
         values[key] = ['selected']
-      const parameters = itemListParameters(values, '', false, 0, null, scope)
+      const parameters = itemListParameters(values, '', DEFAULT_ITEM_MATCH_SOURCES, 0, null, scope)
       const keys = declaredItemFilters(scope).map((row) => row.key)
       for (const [key, entry] of Object.entries(ITEM_LIST_FILTERS)) {
         const isVisible = canListWeapons || !entry.isWeaponOnly
@@ -294,7 +373,10 @@ describe('item page requests', () => {
     'sends the %s column sort as %s through the API',
     async (column, direction, apiField) => {
       mockFetchResponse({ total: 0, limit: 200, offset: 200, items: [] })
-      await fetchItemPage(EMPTY_ITEM_FILTERS, '', false, 200, { key: column, direction })
+      await fetchItemPage(EMPTY_ITEM_FILTERS, '', DEFAULT_ITEM_MATCH_SOURCES, 200, {
+        key: column,
+        direction,
+      })
       const parameters = new URL(vi.mocked(fetch).mock.calls[0][0] as string).searchParams
       expect(parameters.get('limit')).toBe('200')
       expect(parameters.get('offset')).toBe('200')
@@ -330,7 +412,7 @@ describe('item page requests', () => {
         isRaidOnly: false,
       },
       'torc',
-      true,
+      { ...DEFAULT_ITEM_MATCH_SOURCES, includesSetBonuses: true },
       200,
     )
     const url = new URL(vi.mocked(fetch).mock.calls[0][0] as string)
@@ -347,6 +429,7 @@ describe('item page requests', () => {
       bonus_match: 'all',
       set_match: 'all',
       include_set_bonuses: 'true',
+      include_crafting: 'true',
       rare: 'true',
       limit: '200',
       offset: '200',
@@ -386,7 +469,7 @@ describe('item page requests', () => {
         isRaidOnly: true,
       },
       '  ',
-      true,
+      { ...DEFAULT_ITEM_MATCH_SOURCES, includesSetBonuses: true, includesColorAugments: true },
     )
     const url = new URL(vi.mocked(fetch).mock.calls[0][0] as string)
     expect(Object.fromEntries(url.searchParams)).toEqual({
@@ -400,7 +483,11 @@ describe('item page requests', () => {
 
   it('omits the match parameter in Any mode while keeping repeated bonuses', async () => {
     mockFetchResponse({ total: 0, limit: 200, offset: 0, items: [] })
-    await fetchItemPage({ ...EMPTY_ITEM_FILTERS, bonuses: ['Strength', 'Vorpal'] }, '', false)
+    await fetchItemPage(
+      { ...EMPTY_ITEM_FILTERS, bonuses: ['Strength', 'Vorpal'] },
+      '',
+      DEFAULT_ITEM_MATCH_SOURCES,
+    )
     const parameters = new URL(String(vi.mocked(fetch).mock.calls[0][0])).searchParams
     expect(parameters.getAll('bonus')).toEqual(['Strength', 'Vorpal'])
     expect(parameters.has('bonus_match')).toBe(false)
@@ -408,14 +495,20 @@ describe('item page requests', () => {
 
   it('omits All mode until a bonus is selected', async () => {
     mockFetchResponse({ total: 0, limit: 200, offset: 0, items: [] })
-    await fetchItemPage({ ...EMPTY_ITEM_FILTERS, bonusMatch: 'all' }, '', false)
+    await fetchItemPage(
+      { ...EMPTY_ITEM_FILTERS, bonusMatch: 'all' },
+      '',
+      DEFAULT_ITEM_MATCH_SOURCES,
+    )
     const parameters = new URL(String(vi.mocked(fetch).mock.calls[0][0])).searchParams
     expect(parameters.has('bonus_match')).toBe(false)
     expect(parameters.has('bonus')).toBe(false)
   })
   it('rejects a wrong list key with a tagged API error', async () => {
     mockFetchResponse({ total: 0, limit: 200, offset: 0, augments: [] })
-    await expect(fetchItemPage(EMPTY_ITEM_FILTERS, '', false)).rejects.toMatchObject({
+    await expect(
+      fetchItemPage(EMPTY_ITEM_FILTERS, '', DEFAULT_ITEM_MATCH_SOURCES),
+    ).rejects.toMatchObject({
       name: 'ApiError',
       kind: 'api-response',
     })

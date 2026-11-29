@@ -18,9 +18,11 @@ import * as vocabularies from '../queries/itemFilterVocabularies'
 import {
   ITEM_LIST_FILTERS,
   EMPTY_ITEM_FILTERS,
+  DEFAULT_ITEM_MATCH_SOURCES,
   ITEM_COLUMN_KEYS,
   itemListParameters,
   type ItemListFilters,
+  type ItemMatchSources,
 } from '../queries/itemList'
 import abilitiesResponse from '../queries/fixtures/weapon-abilities.json'
 import materialsResponse from '../queries/fixtures/item-materials.json'
@@ -85,10 +87,12 @@ let pageState: {
   isFetchNextPageError?: boolean
   isFetchingNextPage?: boolean
 } = { data: { total: 93, items: SAMPLE_ITEMS }, isPending: false, isFetching: false, error: null }
-const useItemPageMock = vi.fn((...request: [ItemListFilters, string, boolean, unknown]) => {
-  void request
-  return pageState
-})
+const useItemPageMock = vi.fn(
+  (...request: [ItemListFilters, string, ItemMatchSources, unknown]) => {
+    void request
+    return pageState
+  },
+)
 const fetchNextPageMock = vi.fn()
 const EFFECT_ROWS: EffectVocabularyRow[] = [
   {
@@ -155,10 +159,10 @@ vi.mock('../queries/useItems', async (importOriginal) => ({
   useItemPage: (
     filters: ItemListFilters,
     query: string,
-    includesSetBonuses: boolean,
+    matchSources: ItemMatchSources,
     sort: unknown,
   ) => {
-    const state = useItemPageMock(filters, query, includesSetBonuses, sort)
+    const state = useItemPageMock(filters, query, matchSources, sort)
     return {
       ...state,
       data: state.data ? { pages: [state.data], pageParams: [0] } : undefined,
@@ -476,7 +480,7 @@ describe('ItemPicker server-backed filters', () => {
       isRareOnly: true,
       isRaidOnly: false,
     })
-    expect(useItemPageMock.mock.lastCall?.[2]).toBe(true)
+    expect(useItemPageMock.mock.lastCall?.[2]).toMatchObject({ includesSetBonuses: true })
     await user.click(screen.getByRole('button', { name: 'Show applied · 7' }))
     expect(
       Array.from(document.querySelectorAll('.filter-applied-label'), (label) => label.textContent),
@@ -521,7 +525,9 @@ describe('ItemPicker server-backed filters', () => {
     )
     await user.click(screen.getByRole('option', { name: /Charisma · Insightful/ }))
     expect(latestFilters().bonuses).toEqual(['Charisma:Insightful'])
-    expect(itemListParameters(latestFilters(), '', false).bonus).toEqual(['Charisma:Insightful'])
+    expect(itemListParameters(latestFilters(), '', DEFAULT_ITEM_MATCH_SOURCES).bonus).toEqual([
+      'Charisma:Insightful',
+    ])
     await user.click(screen.getByRole('option', { name: /Charisma.*Stat/ }))
     expect(latestFilters().bonuses).toEqual(['Charisma'])
   })
@@ -542,7 +548,9 @@ describe('ItemPicker server-backed filters', () => {
         name: (name) => name.startsWith(group!.name) && name.includes('Group'),
       }),
     )
-    expect(itemListParameters(latestFilters(), '', false).bonus).toEqual([group!.name])
+    expect(itemListParameters(latestFilters(), '', DEFAULT_ITEM_MATCH_SOURCES).bonus).toEqual([
+      group!.name,
+    ])
   })
 
   it.each([
@@ -580,7 +588,9 @@ describe('ItemPicker server-backed filters', () => {
       await user.click(
         screen.getByRole('option', { name: (name) => name.startsWith(captured.name) }),
       )
-      expect(itemListParameters(latestFilters(), '', false).bonus).toEqual([captured.name])
+      expect(itemListParameters(latestFilters(), '', DEFAULT_ITEM_MATCH_SOURCES).bonus).toEqual([
+        captured.name,
+      ])
     },
   )
 
@@ -609,7 +619,9 @@ describe('ItemPicker server-backed filters', () => {
     expect(screen.queryByRole('option', { name: /Constitution · Insight/ })).toBeNull()
     await user.click(within(constitutionRow).getByText('Stat · Any type'))
     await user.click(screen.getByRole('option', { name: /Constitution · Insight/ }))
-    expect(itemListParameters(latestFilters(), '', false).bonus).toEqual(['Constitution:Insight'])
+    expect(itemListParameters(latestFilters(), '', DEFAULT_ITEM_MATCH_SOURCES).bonus).toEqual([
+      'Constitution:Insight',
+    ])
   })
 
   it('keeps selected type labels during remote search and counts the full vocabulary', async () => {
@@ -709,6 +721,37 @@ describe('ItemPicker server-backed filters', () => {
     }
   })
 
+  it('shares the crafting and color augment sources between the Bonuses and Set menus and restores their defaults', async () => {
+    const user = userEvent.setup()
+    renderItemPicker()
+    const latestMatchSources = (): ItemMatchSources => useItemPageMock.mock.lastCall![2]
+    expect(latestMatchSources()).toEqual(DEFAULT_ITEM_MATCH_SOURCES)
+    await user.click(screen.getByRole('button', { name: 'Bonuses' }))
+    expect(screen.getByRole('checkbox', { name: 'Include crafting options' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Include color augments' })).not.toBeChecked()
+    await user.click(screen.getByRole('checkbox', { name: 'Include color augments' }))
+    expect(latestMatchSources()).toEqual({
+      ...DEFAULT_ITEM_MATCH_SOURCES,
+      includesColorAugments: true,
+    })
+    await user.click(screen.getByRole('button', { name: 'Bonuses' }))
+
+    await user.click(screen.getByRole('button', { name: 'Set' }))
+    expect(screen.queryByRole('checkbox', { name: 'Include set bonuses' })).toBeNull()
+    expect(screen.getByRole('checkbox', { name: 'Include color augments' })).toBeChecked()
+    await user.click(screen.getByRole('checkbox', { name: 'Include crafting options' }))
+    expect(latestMatchSources()).toEqual({
+      ...DEFAULT_ITEM_MATCH_SOURCES,
+      includesCraftingOptions: false,
+      includesColorAugments: true,
+    })
+    await user.click(screen.getByRole('option', { name: capturedSetPage.sets[0].name }))
+    await user.click(screen.getByRole('button', { name: 'Set' }))
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(latestMatchSources()).toEqual(DEFAULT_ITEM_MATCH_SOURCES)
+  })
+
   it('picks multiple sets by name and sends Set All through the item query', async () => {
     const user = userEvent.setup()
     renderItemPicker()
@@ -718,7 +761,7 @@ describe('ItemPicker server-backed filters', () => {
     await user.click(screen.getByRole('button', { name: 'All' }))
     expect(latestFilters().set).toEqual(setNames)
     expect(latestFilters().setMatch).toBe('all')
-    const parameters = itemListParameters(latestFilters(), '', false)
+    const parameters = itemListParameters(latestFilters(), '', DEFAULT_ITEM_MATCH_SOURCES)
     expect(parameters.set).toEqual(setNames)
     expect(parameters.set_match).toBe('all')
     await user.type(screen.getByRole('combobox', { name: 'Set' }), 'Legendary')
@@ -970,7 +1013,9 @@ describe('every declared filter control', () => {
       screen.getByRole('option', { name: (name) => name.startsWith('Dexterity') }),
     )
     expect(latestFilters().attackAbility).toEqual(['Dexterity'])
-    expect(itemListParameters(latestFilters(), '', false).attack_ability).toEqual(['Dexterity'])
+    expect(
+      itemListParameters(latestFilters(), '', DEFAULT_ITEM_MATCH_SOURCES).attack_ability,
+    ).toEqual(['Dexterity'])
   })
 
   it.each(Object.entries(ITEM_LIST_FILTERS))(

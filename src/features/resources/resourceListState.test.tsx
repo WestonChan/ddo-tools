@@ -2,7 +2,12 @@ import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resetPersistedStateForTests } from '../../lib/persistedState'
 import type { ResourceCategory } from '../../lib/resourcePaths'
-import { EMPTY_ITEM_FILTERS, itemListParameters } from './queries/itemList'
+import {
+  DEFAULT_ITEM_MATCH_SOURCES,
+  EMPTY_ITEM_FILTERS,
+  itemListParameters,
+  type ItemMatchSources,
+} from './queries/itemList'
 import { setResourceListState, useResourceListState } from './resourceListState'
 
 const ITEMS_PREFERENCES_KEY = 'ddo-tools:resource-list-preferences:items'
@@ -32,6 +37,8 @@ function writeSampleStates(): void {
       searchQuery: 'stone',
       selectedSort: { key: 'name', direction: 'asc' },
       includesSetBonuses: true,
+      includesCraftingOptions: false,
+      includesColorAugments: true,
       scrollTop: 120,
     })
     setResourceListState('feats', {
@@ -53,6 +60,8 @@ interface StoredPreferences {
   filters: StoredEntry<Record<string, unknown>>
   selectedSort: StoredEntry<Record<string, unknown>>
   includesSetBonuses: StoredEntry<unknown>
+  includesCraftingOptions: StoredEntry<unknown>
+  includesColorAugments: StoredEntry<unknown>
 }
 
 function startNewTab(): void {
@@ -137,13 +146,15 @@ describe('resource list state', () => {
       searchQuery: 'stone',
       selectedSort: { key: 'name', direction: 'asc' },
       includesSetBonuses: true,
+      includesCraftingOptions: false,
+      includesColorAugments: true,
       scrollTop: 120,
     })
     expect(
       itemListParameters(
         restoredItems.result.current.filters,
         restoredItems.result.current.searchQuery,
-        restoredItems.result.current.includesSetBonuses,
+        restoredItems.result.current,
         0,
         restoredItems.result.current.selectedSort,
       ),
@@ -154,6 +165,9 @@ describe('resource list state', () => {
       slot: ['Back'],
       pack: ['Ravenloft', 'Sharn'],
       sort: ['name'],
+      include_set_bonuses: true,
+      include_crafting: false,
+      include_color_augments: true,
     })
     expect(restoredFeats.result.current).toMatchObject({
       filters: { tier: 'legendary' },
@@ -172,6 +186,8 @@ describe('resource list state', () => {
       filters: { ml: { min: '20', max: '32' }, slot: ['Back'] },
       selectedSort: { key: 'name', direction: 'asc' },
       includesSetBonuses: true,
+      includesCraftingOptions: false,
+      includesColorAugments: true,
       searchQuery: '',
       scrollTop: 0,
     })
@@ -234,7 +250,9 @@ describe('resource list state', () => {
     })
     const { result } = renderHook(() => useResourceListState('items'))
     expect(result.current.filters.raid).toEqual([])
-    expect(itemListParameters(result.current.filters, '', false).quest).toBeUndefined()
+    expect(
+      itemListParameters(result.current.filters, '', DEFAULT_ITEM_MATCH_SOURCES).quest,
+    ).toBeUndefined()
     expect(result.current.selectedSort).toEqual({ key: 'name', direction: 'asc' })
   })
 
@@ -264,13 +282,22 @@ describe('resource list state', () => {
     expect(result.current.selectedSort).toBeNull()
   })
 
-  it('uses the default toggle for a value that is not a boolean', () => {
-    corruptedPreferences((stored) => {
-      stored.includesSetBonuses.value = 'yes'
-    })
+  it('starts every match source at its declared default', () => {
     const { result } = renderHook(() => useResourceListState('items'))
-    expect(result.current.includesSetBonuses).toBe(false)
+    expect(result.current).toMatchObject(DEFAULT_ITEM_MATCH_SOURCES)
+    expect(result.current.includesCraftingOptions).toBe(true)
   })
+
+  it.each(Object.keys(DEFAULT_ITEM_MATCH_SOURCES) as (keyof ItemMatchSources)[])(
+    'uses the default %s for a stored value that is not a boolean',
+    (source) => {
+      corruptedPreferences((stored) => {
+        stored[source].value = 'yes'
+      })
+      const { result } = renderHook(() => useResourceListState('items'))
+      expect(result.current[source]).toBe(DEFAULT_ITEM_MATCH_SOURCES[source])
+    },
+  )
 
   it('keeps valid column widths and drops entries that are not positive finite numbers', () => {
     act(() =>
@@ -345,7 +372,7 @@ describe('resource list state', () => {
     expect(result.current).toMatchObject({
       filters: { bonuses: [], bonusMatch: 'any', set: [], setMatch: 'any' },
       selectedSort: null,
-      includesSetBonuses: false,
+      ...DEFAULT_ITEM_MATCH_SOURCES,
       searchQuery: 'stone',
       scrollTop: 120,
     })

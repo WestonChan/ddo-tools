@@ -1,4 +1,4 @@
-import { fetchItemPage, EMPTY_ITEM_FILTERS } from './itemList'
+import { fetchItemPage, DEFAULT_ITEM_MATCH_SOURCES, EMPTY_ITEM_FILTERS } from './itemList'
 import {
   fetchWeaponAbilities,
   fetchItemMaterials,
@@ -225,7 +225,9 @@ describe('mappers', () => {
         }),
       ),
     )
-    await expect(fetchItemPage(EMPTY_ITEM_FILTERS, '', false)).rejects.toMatchObject({
+    await expect(
+      fetchItemPage(EMPTY_ITEM_FILTERS, '', DEFAULT_ITEM_MATCH_SOURCES),
+    ).rejects.toMatchObject({
       kind: 'api-response',
       message: expect.stringContaining('/v1/items: items[0].name'),
     })

@@ -4644,8 +4644,8 @@
             "description": "Unsupported because an item has one slot; this parameter returns 400.",
             "required": false,
             "schema": { "type": "string" },
-            "x-match-key": "slot",
-            "x-single-value": true
+            "x-single-value": true,
+            "x-match-key": "slot"
           },
           {
             "name": "category_match",
@@ -4882,6 +4882,20 @@
             "name": "include_set_bonuses",
             "in": "query",
             "description": "Use true to match effects through the item's set tiers too.",
+            "required": false,
+            "schema": { "type": "boolean" }
+          },
+          {
+            "name": "include_crafting",
+            "in": "query",
+            "description": "Use true to also match bonuses and sets the item's crafting and upgrade sockets can take.",
+            "required": false,
+            "schema": { "type": "boolean" }
+          },
+          {
+            "name": "include_color_augments",
+            "in": "query",
+            "description": "Use true to also match bonuses and sets from augments for the item's colored, Sun and Moon sockets.",
             "required": false,
             "schema": { "type": "boolean" }
           },

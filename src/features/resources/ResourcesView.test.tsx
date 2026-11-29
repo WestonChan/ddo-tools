@@ -234,7 +234,7 @@ describe('resource list sessions', () => {
       bonuses: ['Acid Absorption'],
       bonusMatch: 'all',
     })
-    expect(requestBeforeLeaving?.[2]).toBe(true)
+    expect(requestBeforeLeaving?.[2]).toMatchObject({ includesSetBonuses: true })
     expect(requestBeforeLeaving?.[3]).toEqual({ key: 'name', direction: 'asc' })
 
     view.unmount()

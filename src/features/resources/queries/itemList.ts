@@ -104,6 +104,60 @@ export const EMPTY_ITEM_FILTERS: ItemListFilters = {
   isRaidOnly: false,
 }
 
+interface ItemMatchSourceDeclaration {
+  parameter: 'include_set_bonuses' | 'include_crafting' | 'include_color_augments'
+  appliesTo: readonly ('bonuses' | 'set')[]
+  isIncludedByDefault: boolean
+  label: string
+  hint: string
+}
+
+export const ITEM_MATCH_SOURCES = {
+  includesSetBonuses: {
+    parameter: 'include_set_bonuses',
+    appliesTo: ['bonuses'],
+    isIncludedByDefault: false,
+    label: 'Include set bonuses',
+    hint: 'Also match items whose set bonuses grant these',
+  },
+  includesCraftingOptions: {
+    parameter: 'include_crafting',
+    appliesTo: ['bonuses', 'set'],
+    isIncludedByDefault: true,
+    label: 'Include crafting options',
+    hint: "Also match what the item's crafting and upgrade sockets can take",
+  },
+  includesColorAugments: {
+    parameter: 'include_color_augments',
+    appliesTo: ['bonuses', 'set'],
+    isIncludedByDefault: false,
+    label: 'Include color augments',
+    hint: "Also match augments for the item's colored, Sun and Moon sockets",
+  },
+} as const satisfies Record<string, ItemMatchSourceDeclaration>
+
+export type ItemMatchSource = keyof typeof ITEM_MATCH_SOURCES
+
+export type ItemMatchSources = Record<ItemMatchSource, boolean>
+
+const ITEM_MATCH_SOURCE_ENTRIES = Object.entries(ITEM_MATCH_SOURCES) as [
+  ItemMatchSource,
+  ItemMatchSourceDeclaration,
+][]
+
+export const DEFAULT_ITEM_MATCH_SOURCES = Object.fromEntries(
+  ITEM_MATCH_SOURCE_ENTRIES.map(([source, declaration]) => [
+    source,
+    declaration.isIncludedByDefault,
+  ]),
+) as ItemMatchSources
+
+export function itemMatchSourcesFor(filterKey: 'bonuses' | 'set'): ItemMatchSource[] {
+  return ITEM_MATCH_SOURCE_ENTRIES.filter(([, declaration]) =>
+    declaration.appliesTo.includes(filterKey),
+  ).map(([source]) => source)
+}
+
 export interface ItemPage {
   total: number
   items: ItemSummary[]
@@ -439,7 +493,7 @@ export function declaredItemFilters(scope: ItemListScope): DeclaredFilter<ItemLi
 export function itemListParameters(
   filters: ItemListFilters,
   searchQuery: string,
-  includesSetBonuses: boolean,
+  matchSources: ItemMatchSources,
   offset = 0,
   sort: ItemListSort | null = null,
   scope: ItemListScope = { canListWeapons: true },
@@ -457,12 +511,16 @@ export function itemListParameters(
         : matchableFilterParameters(entry.parameter, values, filters[entry.matchKey]),
     )
   }
+  for (const [source, declaration] of ITEM_MATCH_SOURCE_ENTRIES) {
+    parameters[declaration.parameter] =
+      declaration.appliesTo.some((filterKey) => filters[filterKey].length > 0) &&
+      matchSources[source]
+  }
   return {
     ...parameters,
     q: searchQuery.trim() || undefined,
     min_level: filters.ml.min || undefined,
     max_level: filters.ml.max || undefined,
-    include_set_bonuses: filters.bonuses.length > 0 && includesSetBonuses,
     rare: filters.isRareOnly,
     raid: filters.isRaidOnly,
     sort: sortField
@@ -479,7 +537,7 @@ export function itemListParameters(
 export async function fetchItemPage(
   filters: ItemListFilters,
   searchQuery: string,
-  includesSetBonuses: boolean,
+  matchSources: ItemMatchSources,
   offset = 0,
   sort: ItemListSort | null = null,
   scope: ItemListScope = { canListWeapons: true },
@@ -487,7 +545,7 @@ export async function fetchItemPage(
   const page = await fetchApiPage<ApiItemRow, 'items'>(
     '/v1/items',
     'items',
-    itemListParameters(filters, searchQuery, includesSetBonuses, offset, sort, scope),
+    itemListParameters(filters, searchQuery, matchSources, offset, sort, scope),
   )
   return { total: page.total, items: page.rows.map((row, index) => toItemSummary(row, index)) }
 }

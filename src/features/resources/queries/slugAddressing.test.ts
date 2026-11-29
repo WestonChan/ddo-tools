@@ -7,7 +7,7 @@ import capturedSetResponse from './fixtures/set-devoted-heart.json'
 import capturedEffectResponse from './fixtures/effect-strength.json'
 import capturedPackResponse from './fixtures/adventure-pack-magic-of-myth-drannor.json'
 import { fetchItem, fetchAugment, fetchEffectDetail } from './items'
-import { itemListParameters, EMPTY_ITEM_FILTERS } from './itemList'
+import { itemListParameters, DEFAULT_ITEM_MATCH_SOURCES, EMPTY_ITEM_FILTERS } from './itemList'
 import { fetchSet } from './sets'
 import { fetchAdventurePack } from './sources'
 
@@ -52,7 +52,8 @@ it.each([
 
 it('sends raid slugs through the quest filter', () => {
   const raid = slugFromPathSegment('the-vault-of-night')!
-  expect(itemListParameters({ ...EMPTY_ITEM_FILTERS, raid: [raid] }, '', false).quest).toEqual([
-    raid,
-  ])
+  expect(
+    itemListParameters({ ...EMPTY_ITEM_FILTERS, raid: [raid] }, '', DEFAULT_ITEM_MATCH_SOURCES)
+      .quest,
+  ).toEqual([raid])
 })
