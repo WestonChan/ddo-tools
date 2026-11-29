@@ -1,12 +1,13 @@
 import type { JSX } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiErrorNotice, useHoverCard, NESTED_CARD_OPEN_DELAY_MS } from '../../../../components'
+import { useHoverCard, NESTED_CARD_OPEN_DELAY_MS } from '../../../../components'
 import { apiDetailPath, type Slug } from '../../../../lib/api'
 import { sourceDetailQueryOptions, isDetailQueryReady } from '../../queries/useItems'
 import type { OpenItem } from './useOpenItemFromCard'
 import type { CostLineTarget } from './costLineTargets'
 import { ResourceHoverAnchor } from './ResourceHoverAnchor'
 import { ItemListHoverCard, ItemRuleHoverCard } from './ItemAcceptanceCards'
+import { itemDefinitionStatus } from './itemDefinitionStatus'
 
 export type ItemDefinitionOwner = { kind: 'vendor' | 'craftingSystem'; slug: Slug }
 
@@ -47,18 +48,16 @@ function OwnedItemDefinitionCard({
   onOpenItem,
 }: ItemDefinitionAnchorProps): JSX.Element {
   const query = useQuery(sourceDetailQueryOptions(owner.kind, owner.slug))
-  const label = target === 'itemList' ? 'Item list' : 'Item rule'
-  const status = query.error ? (
-    <ApiErrorNotice
-      error={query.error}
-      path={apiDetailPath(owner.kind === 'vendor' ? 'vendors' : 'crafting-systems', owner.slug)}
-      onRetry={() => void query.refetch()}
-      missingResourceName="source"
-    />
-  ) : query.isPending ? (
-    `Loading ${label.toLowerCase()}…`
-  ) : (
-    `${label} unavailable`
+  const status = itemDefinitionStatus(
+    target,
+    query.error
+      ? {
+          state: 'failed',
+          error: query.error,
+          path: apiDetailPath(owner.kind === 'vendor' ? 'vendors' : 'crafting-systems', owner.slug),
+          onRetry: () => void query.refetch(),
+        }
+      : { state: query.isPending ? 'loading' : 'unavailable' },
   )
   if (target === 'itemList') {
     const list = query.data?.itemLists.find((list) => list.slug === slug)

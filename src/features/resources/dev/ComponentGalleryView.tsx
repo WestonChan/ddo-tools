@@ -5,6 +5,13 @@ import { useSectionScrollSpy } from '../../../hooks'
 import { API_NETWORK_ERROR, ApiError, apiDetailPath } from '../../../lib/api'
 import { ItemDetailCard, ItemHoverCard } from '../components/detail/ItemDetailCard'
 import { SourceDetailCard, SourceHoverCard } from '../components/detail/ResourceHoverCards'
+import {
+  ItemListDetailCard,
+  ItemListHoverCard,
+  ItemRuleDetailCard,
+  ItemRuleHoverCard,
+} from '../components/detail/ItemAcceptanceCards'
+import { itemDefinitionStatus } from '../components/detail/itemDefinitionStatus'
 import '../ResourcesView.css'
 import './ComponentGalleryView.css'
 import { COMPONENT_GALLERY_SECTIONS } from './componentGallerySections'
@@ -98,6 +105,40 @@ function SourceSpecimen({
   )
 }
 
+function ItemDefinitionStatusSpecimen({
+  specimen,
+}: {
+  specimen: Extract<GallerySpecimen, { kind: 'item-definition-status' }>
+}): JSX.Element {
+  const vendor = galleryItemBySlug(gallerySlug('vendor-and-crafted')).sourcesBeyondQuests.find(
+    (source) => source.kind === 'vendor',
+  )!
+  const owner = gallerySourceDetail('vendor', vendor.slug!, vendor.name)
+  const name = specimen.target === 'itemList' ? owner.itemLists[0].name : owner.itemRules[0].name
+  const status = itemDefinitionStatus(
+    specimen.target,
+    specimen.state === 'failed'
+      ? {
+          state: specimen.state,
+          error: new ApiError(API_NETWORK_ERROR, 0, 'Failed to fetch'),
+          path: apiDetailPath('vendors', owner.slug),
+          onRetry: () => {},
+        }
+      : { state: specimen.state },
+  )
+  return specimen.target === 'itemList' ? (
+    <CardSpecimen
+      pane={<ItemListDetailCard list={null} name={name} status={status} />}
+      hover={<ItemListHoverCard list={null} name={name} status={status} />}
+    />
+  ) : (
+    <CardSpecimen
+      pane={<ItemRuleDetailCard rule={null} name={name} status={status} />}
+      hover={<ItemRuleHoverCard rule={null} name={name} status={status} />}
+    />
+  )
+}
+
 function CardSpecimen({ pane, hover }: { pane: ReactNode; hover: ReactNode }): JSX.Element {
   return (
     <div className="component-gallery__pair">
@@ -151,6 +192,8 @@ export function ComponentGalleryView(): JSX.Element {
                       <GalleryFilterSpecimen specimen={specimen} />
                     ) : specimen.section === 'source-cards' ? (
                       <SourceSpecimen specimen={specimen} />
+                    ) : 'kind' in specimen ? (
+                      <ItemDefinitionStatusSpecimen specimen={specimen} />
                     ) : (
                       <ItemSpecimen specimen={specimen} />
                     )}

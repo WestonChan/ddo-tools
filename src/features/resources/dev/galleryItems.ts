@@ -898,7 +898,11 @@ export function gallerySourceDetail(
         ? [GALLERY_ITEM_LIST]
         : [],
     itemRules:
-      kind === 'craftingSystem' && slug === gallerySlug('gallery-forge') ? GALLERY_ITEM_RULES : [],
+      kind === 'craftingSystem' && slug === gallerySlug('gallery-forge')
+        ? GALLERY_ITEM_RULES
+        : kind === 'vendor' && slug === gallerySlug('gallery-merchant')
+          ? [GALLERY_ITEM_RULES[0]]
+          : [],
   }
 }
 

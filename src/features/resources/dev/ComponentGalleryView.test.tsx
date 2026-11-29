@@ -3,9 +3,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { HoverCardProvider } from '../../../components'
 import { render as renderWithQueryClient } from '../../../test/renderWithQueryClient'
-import { API_COST_LINE_KINDS, type Slug } from '../../../lib/api'
+import { API_COST_LINE_KINDS, API_NETWORK_ERROR, ApiError, type Slug } from '../../../lib/api'
 import { RECIPE_ROW_PARTS } from '../components/detail/recipeRowParts'
 import { recipeHeading } from '../components/detail/recipeHeading'
+import { COST_LINE_TARGETS } from '../components/detail/costLineTargets'
+import {
+  ITEM_DEFINITION_STATES,
+  itemDefinitionStatus,
+} from '../components/detail/itemDefinitionStatus'
+import { itemCountLabel } from '../components/detail/itemCountLabel'
 import { ITEM_DETAIL_SECTION_KEYS } from '../components/detail/itemDetailSections'
 import { ItemDetailCard, ItemHoverCard } from '../components/detail/ItemDetailCard'
 import { SourceDetailCard, SourceHoverCard } from '../components/detail/ResourceHoverCards'
@@ -256,10 +262,23 @@ describe('gallery specimens', () => {
             ),
           ),
         )
-        if (kind === 'vendor')
-          expect(card.querySelector('[data-section-key="accepted-items"]')).toHaveTextContent(
-            source.itemLists[0].name,
-          )
+        if (kind === 'vendor') {
+          const section = card.querySelector('[data-section-key="accepted-items"]')!
+          for (const target of new Set(Object.values(COST_LINE_TARGETS))) {
+            if (target === null || target === 'item') continue
+            const definitions = target === 'itemList' ? source.itemLists : source.itemRules
+            expect(definitions.length, target).toBeGreaterThan(0)
+            for (const definition of definitions) {
+              const anchor = within(section as HTMLElement).getByText(definition.name, {
+                exact: true,
+              })
+              expect(anchor).toHaveClass('resources-hover-anchor')
+              expect(anchor.closest('.resources-hover-row')).toHaveTextContent(
+                `${definition.name}${'items' in definition ? itemCountLabel(definition.items.length) : `matches ${itemCountLabel(definition.itemCount)}`}`,
+              )
+            }
+          }
+        }
       }
     }
     expect(fetchSpy).not.toHaveBeenCalled()
@@ -362,6 +381,7 @@ describe('gallery specimens', () => {
     for (const specimen of GALLERY_SPECIMENS) {
       if (specimen.section === 'filters') expect(specimen.kind).toBe('item-filters')
       else if (specimen.section === 'source-cards') expect(specimen.kind).toBe('source-card')
+      else if ('kind' in specimen) expect(specimen.kind).toBe('item-definition-status')
       else if (specimen.itemSlug !== null)
         expect(() => galleryItemBySlug(specimen.itemSlug!)).not.toThrow()
     }
@@ -481,6 +501,50 @@ describe('ComponentGalleryView', () => {
     for (const slug of effectSlugs) await prefetchEffect(client, slug, effectSlugs)
     expect(fetchSpy).not.toHaveBeenCalled()
     client.clear()
+  })
+
+  it('exhibits every item definition status with the production text in both variants', () => {
+    const { container } = renderWithQueryClient(
+      <HoverCardProvider>
+        <ComponentGalleryView />
+      </HoverCardProvider>,
+    )
+    for (const target of new Set(Object.values(COST_LINE_TARGETS))) {
+      if (target === null || target === 'item') continue
+      for (const state of ITEM_DEFINITION_STATES) {
+        const specimen = GALLERY_SPECIMENS.find(
+          (specimen) =>
+            'target' in specimen && specimen.target === target && specimen.state === state,
+        )
+        expect(specimen, `${target}: ${state}`).toBeDefined()
+        const article = [...container.querySelectorAll('.component-gallery__specimen')].find(
+          (article) => article.querySelector('h3')?.textContent === specimen!.title,
+        )!
+        const expected = renderWithQueryClient(
+          <>
+            {itemDefinitionStatus(
+              target,
+              state === 'failed'
+                ? {
+                    state,
+                    error: new ApiError(API_NETWORK_ERROR, 0, 'Failed to fetch'),
+                    path: '/v1/vendors/gallery-merchant',
+                    onRetry: () => {},
+                  }
+                : { state },
+            )}
+          </>,
+        )
+        for (const variant of ['pane', 'hover']) {
+          const card = article.querySelector(`.detail-card--${variant}`)!
+          expect(card).toHaveTextContent(expected.container.textContent!)
+          expect(
+            within(card as HTMLElement).queryAllByRole('button', { name: 'Retry' }),
+          ).toHaveLength(state === 'failed' ? 1 : 0)
+        }
+        expected.unmount()
+      }
+    }
   })
 
   it('shows one titled section per rail entry and a pane and tooltip per specimen', () => {

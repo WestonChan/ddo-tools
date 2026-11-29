@@ -3,6 +3,8 @@ import type { Slug } from '../../../lib/api'
 import type { SourceDetail } from '../queries/sources'
 import { gallerySlug } from './galleryItems'
 import type { ComponentGallerySectionId } from './componentGallerySections'
+import type { CostLineTarget } from '../components/detail/costLineTargets'
+import type { ItemDefinitionState } from '../components/detail/itemDefinitionStatus'
 
 export type GalleryItemState = 'loading' | 'unavailable' | 'item-error' | 'set-error'
 
@@ -17,6 +19,14 @@ export interface GalleryItemSpecimen {
 
 export type GallerySpecimen =
   | GalleryItemSpecimen
+  | {
+      section: 'status'
+      kind: 'item-definition-status'
+      title: string
+      branch: string
+      target: Exclude<CostLineTarget, 'item'>
+      state: ItemDefinitionState
+    }
   | {
       section: 'source-cards'
       kind: 'source-card'
@@ -242,7 +252,8 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     section: 'source-cards',
     kind: 'source-card',
     title: 'Vendor accepted items',
-    branch: 'An item list opens from Accepted items; prices inside item buttons remain text',
+    branch:
+      'An item list and rule open from Accepted items; prices inside item buttons remain text',
     source: { kind: 'vendor', slug: gallerySlug('gallery-merchant'), name: 'Raam Lukress' },
   },
   {
@@ -279,5 +290,53 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     branch: 'The item request failed, with a retry control',
     itemSlug: null,
     state: 'item-error',
+  },
+  {
+    section: 'status',
+    kind: 'item-definition-status',
+    title: 'Loading item list',
+    branch: 'The list owner has not arrived yet',
+    target: 'itemList',
+    state: 'loading',
+  },
+  {
+    section: 'status',
+    kind: 'item-definition-status',
+    title: 'Unavailable item list',
+    branch: 'The owner does not serve this list',
+    target: 'itemList',
+    state: 'unavailable',
+  },
+  {
+    section: 'status',
+    kind: 'item-definition-status',
+    title: 'Failed item list',
+    branch: 'The list owner request failed, with Retry',
+    target: 'itemList',
+    state: 'failed',
+  },
+  {
+    section: 'status',
+    kind: 'item-definition-status',
+    title: 'Loading item rule',
+    branch: 'The rule owner has not arrived yet',
+    target: 'itemRule',
+    state: 'loading',
+  },
+  {
+    section: 'status',
+    kind: 'item-definition-status',
+    title: 'Unavailable item rule',
+    branch: 'The owner does not serve this rule',
+    target: 'itemRule',
+    state: 'unavailable',
+  },
+  {
+    section: 'status',
+    kind: 'item-definition-status',
+    title: 'Failed item rule',
+    branch: 'The rule owner request failed, with Retry',
+    target: 'itemRule',
+    state: 'failed',
   },
 ]
