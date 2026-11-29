@@ -63,9 +63,10 @@ function ItemSourceDetails({
 }: {
   children: ReactNode
   price: CostLine[]
-} & Pick<ItemSourceEntry, 'sourceKind' | 'sourceSlug' | 'onOpenItem'>): JSX.Element {
+} & Pick<ItemSourceEntry, 'sourceKind' | 'sourceSlug' | 'onOpenItem'>): JSX.Element | null {
+  if (!children && price.length === 0) return null
   return (
-    <>
+    <div className="resources-item-source-details-group">
       {children && <div className="resources-item-source-details">{children}</div>}
       {price.length > 0 && (
         <div className="resources-item-source-details resources-item-source-price">
@@ -80,7 +81,7 @@ function ItemSourceDetails({
           />
         </div>
       )}
-    </>
+    </div>
   )
 }
 

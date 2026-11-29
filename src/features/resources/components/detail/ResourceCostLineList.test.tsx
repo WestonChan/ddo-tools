@@ -59,16 +59,19 @@ it('keeps an unknown kind as a plain captured label', () => {
   expect(container.querySelector('.cost-line__name')?.children).toHaveLength(0)
 })
 
-it('wraps every plain name only when the list has a resolved linked name', () => {
+it('keeps plain name cells as text whether or not the list has a resolved linked name', () => {
   const costs = item.vendors[0].price.map((line) => toCostLine(line as ApiCostLine, '/v1/items'))
   const { container, rerender } = render(
     <ResourceCostLineList costs={costs} owner={{ kind: 'vendor', slug: vendor.slug }} />,
   )
   const plain = costs.filter((line) => line.kind === 'ingredient')
   expect(plain.length).toBeGreaterThan(0)
-  expect(
-    [...container.querySelectorAll('.resources-cost-line-name')].map((name) => name.textContent),
-  ).toEqual(plain.map((line) => line.name))
+  for (const line of plain) {
+    const name = [...container.querySelectorAll('.cost-line__name')].find(
+      (name) => name.textContent === line.name,
+    )!
+    expect(name.children).toHaveLength(0)
+  }
   rerender(<ResourceCostLineList costs={costs} owner={null} />)
   expect(container.querySelector('.resources-hover-anchor')).toBeNull()
   for (const name of container.querySelectorAll('.cost-line__name'))

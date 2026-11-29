@@ -1,21 +1,40 @@
+:root {
+  --linked-name-row-gap: calc(var(--space-1) + var(--space-px));
+}
+
+.cost-line-list {
+  display: grid;
+  grid-template-columns: max-content max-content minmax(0, 1fr);
+  align-items: start;
+  row-gap: var(--linked-name-row-gap);
+  line-height: 1.5em;
+}
+
 .cost-line {
-  display: block;
-}
-
-.cost-line--named {
-  display: flex;
-  align-items: baseline;
-}
-
-.cost-line--named + .cost-line--named {
-  margin-top: calc(var(--space-0-5) + var(--space-px));
+  display: contents;
 }
 
 .cost-line__quantity {
-  flex: none;
-  white-space: pre;
+  text-align: right;
+}
+
+.cost-line__digits {
+  display: inline-block;
+  min-width: 4ch;
+  color: var(--text-numeric);
+  font-family: var(--font-mono);
+  font-size: 0.96em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  vertical-align: baseline;
+}
+
+.cost-line__separator {
+  padding-inline: var(--space-1) calc(var(--space-2) + var(--space-px));
+  color: var(--text-faint);
 }
 
 .cost-line__name {
   min-width: 0;
+  text-align: left;
 }

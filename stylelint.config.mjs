@@ -24,10 +24,11 @@ const HIDDEN_OUTLINE_PATTERN = '/^(?:none|0(?:px)?)(?:\\s|$)/'
 const SPACE_TOKEN = 'var\\(--space-[a-z0-9-]+\\)'
 const DETAIL_CARD_SPACING_TOKEN =
   'var\\(--detail-card-(?:header-padding|body-padding|header-body-gap|pin-reserve)\\)'
+const LINKED_NAME_SPACING_TOKEN = 'var\\(--linked-name-row-gap\\)'
 const DETAIL_CARD_FONT_TOKEN = 'var\\(--detail-card-(?:title-size|fact-size)\\)'
 const SPACE_CALCULATION_TERMS = `(?:[\\s*+()/\\-]|\\d+(?:\\.\\d+)?|${SPACE_TOKEN})+`
 const CALC_OF_SPACE_TOKENS = `calc\\(${SPACE_CALCULATION_TERMS}\\)`
-const SPACING_VALUE_PATTERN = `/^(?:(?:${SPACE_TOKEN}|${DETAIL_CARD_SPACING_TOKEN}|0|auto|${CALC_OF_SPACE_TOKENS})(?:\\s+|$))+$/`
+const SPACING_VALUE_PATTERN = `/^(?:(?:${SPACE_TOKEN}|${DETAIL_CARD_SPACING_TOKEN}|${LINKED_NAME_SPACING_TOKEN}|0|auto|${CALC_OF_SPACE_TOKENS})(?:\\s+|$))+$/`
 const FOCUS_RING_CALC_OF_SPACE_TOKENS = `calc\\((?=[\\s\\S]*${SPACE_TOKEN})${SPACE_CALCULATION_TERMS}\\)`
 const FOCUS_RING_SPACING_VALUE_PATTERN = `/^(?:${SPACE_TOKEN}|0|${FOCUS_RING_CALC_OF_SPACE_TOKENS})$/`
 const FOCUS_RING_SELECTOR_RULE = 'ddo/focus-ring-selector'

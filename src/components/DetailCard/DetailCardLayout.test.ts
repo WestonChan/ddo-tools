@@ -4,7 +4,7 @@ import stylelint from 'stylelint'
 import { expect, it } from 'vitest'
 
 const sharedCardClass =
-  /\.(?:detail-card(?:__[-\w]+)?|detail-fact-grid(?:__[-\w]+)?|detail-stats(?:__[-\w]+)?|detail-dr-bypass(?:__[-\w]+)?|detail-extras(?:__[-\w]+)?|detail-value-row(?:__[-\w]+)?|augment-slot-word(?:__[-\w]+)?|resources-(?:detail-description|augment-candidates|augment-slot-display|effect-ledger|effect-bonus-group|effect-group-member|effect-ungrouped-bonus|effect-damage|item-source-[-\w]+|clicky-[-\w]+|hover-row|hover-rows|hover-definition|hover-origin|source-item-details|set-tier))\b/
+  /\.(?:cost-line(?:-list|__[-\w]+)?|detail-card(?:__[-\w]+)?|detail-fact-grid(?:__[-\w]+)?|detail-stats(?:__[-\w]+)?|detail-dr-bypass(?:__[-\w]+)?|detail-extras(?:__[-\w]+)?|detail-value-row(?:__[-\w]+)?|augment-slot-word(?:__[-\w]+)?|resources-(?:detail-description|augment-candidates|augment-slot-display|effect-ledger|effect-bonus-group|effect-group-member|effect-ungrouped-bonus|effect-damage|item-source-[-\w]+|clicky-[-\w]+|hover-row|hover-rows|hover-definition|hover-origin|source-item-details|set-tier))\b/
 
 function cssFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -63,6 +63,10 @@ async function auditedCss(
 }
 
 it('finds direct and nested hover layout overrides in any stylesheet', async () => {
+  for (const className of ['cost-line-list', 'cost-line', 'cost-line__name'])
+    expect(
+      (await auditedCss(`.hover-card .${className} { display: block }`)).layoutDeclarations,
+    ).toEqual([`.hover-card .${className}: display`])
   expect(
     (await auditedCss('.hover-card .detail-card__facts { flex-direction: column }'))
       .layoutDeclarations,

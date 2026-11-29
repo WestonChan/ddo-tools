@@ -2,7 +2,8 @@ import type { JSX } from 'react'
 import type { Recipe, RecipeOutput } from '../../queries/recipes'
 import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
 import type { OpenItem } from './useOpenItemFromCard'
-import { ResourceCostLineList } from './ResourceCostLineList'
+import { CostLineList } from '../../../../components'
+import { ResourceCostLineName } from './ResourceCostLineList'
 import { recipeHeading } from './recipeHeading'
 import { titleCasedSlotLabel } from './titleCasedSlotLabel'
 
@@ -68,12 +69,24 @@ export function RecipeCosts({ recipe, owner, onOpenItem }: RecipeRowProps): JSX.
   if (costs.length === 0 && !recipe.consumedOutputs) return null
   return (
     <div className="resources-recipe-row__costs">
-      <ResourceCostLineList costs={costs} owner={owner} onOpenItem={onOpenItem} />
-      {!!recipe.consumedOutputs && (
-        <div className="resources-recipe-row__consumed">
-          {recipe.consumedOutputs} × items this system makes
-        </div>
-      )}
+      <CostLineList
+        lines={[
+          ...costs.map((line, index) => ({
+            key: index,
+            quantity: line.quantity,
+            name: <ResourceCostLineName line={line} owner={owner} onOpenItem={onOpenItem} />,
+          })),
+          ...(recipe.consumedOutputs
+            ? [
+                {
+                  key: 'consumed-outputs',
+                  quantity: recipe.consumedOutputs,
+                  name: 'items this system makes',
+                },
+              ]
+            : []),
+        ]}
+      />
     </div>
   )
 }

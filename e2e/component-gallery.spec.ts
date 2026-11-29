@@ -2,98 +2,211 @@ import { expect, test } from '@playwright/test'
 import { COMPONENT_GALLERY_SECTIONS } from '../src/features/resources/dev/componentGallerySections'
 
 for (const width of [1440, 375]) {
-  test(`mixed cost lists keep equal name gaps in both card variants at ${width}px`, async ({
+  test(`cost lists align quantities, names and wrapped lines in both card variants at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/dev/components')
-    await expect(page.locator('.cost-line--named').first()).toBeVisible()
+    await expect(page.locator('.cost-line').first()).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     for (const variant of ['pane', 'hover']) {
-      const lists = await page
-        .locator(`.component-gallery__figure .detail-card--${variant}`)
-        .evaluateAll((cards) =>
-          cards.flatMap((card) =>
-            [...card.querySelectorAll('.resources-item-source-price, .resources-recipe-row__costs')]
-              .filter(
-                (list) =>
-                  list.querySelector('.resources-hover-anchor') &&
-                  [...list.querySelectorAll('.cost-line__name')].some(
-                    (name) => !name.querySelector('.resources-hover-anchor'),
-                  ),
-              )
-              .map((list) =>
-                [...list.querySelectorAll('.cost-line--named')].map((line) => {
-                  const quantity = line.querySelector('.cost-line__quantity')!
-                  const name = line.querySelector('.cost-line__name')!
-                  const quantityRange = document.createRange()
-                  quantityRange.selectNodeContents(quantity)
-                  quantityRange.setEnd(
-                    quantity.lastChild!,
-                    quantity.lastChild!.textContent!.trimEnd().length,
-                  )
-                  const text = document.createTreeWalker(name, NodeFilter.SHOW_TEXT).nextNode()!
-                  const firstGlyph = document.createRange()
-                  firstGlyph.setStart(text, 0)
-                  firstGlyph.setEnd(text, 1)
-                  return {
-                    text: line.textContent,
-                    gap:
-                      firstGlyph.getBoundingClientRect().left -
-                      quantityRange.getBoundingClientRect().right,
-                  }
-                }),
-              ),
+      const priceGaps = await page
+        .locator(`.detail-card--${variant} .resources-item-source-price`)
+        .evaluateAll((prices) =>
+          prices.map(
+            (price) =>
+              price.getBoundingClientRect().top -
+              price.previousElementSibling!.getBoundingClientRect().bottom,
           ),
         )
+      expect(priceGaps.length).toBeGreaterThan(0)
+      for (const gap of priceGaps) expect.soft(gap, `${variant} price block`).toBeCloseTo(5)
+      const lists = await page
+        .locator(`.component-gallery__figure .detail-card--${variant}`)
+        .evaluateAll((cards) => {
+          type TextLineBounds = {
+            left: number
+            right: number
+            top: number
+            bottom: number
+            baseline: number
+          }
+          const textLines = (element: Element): TextLineBounds[] => {
+            const context = document.createElement('canvas').getContext('2d')!
+            const glyphs: TextLineBounds[] = []
+            const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              const style = getComputedStyle(node.parentElement!)
+              context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+              const metrics = context.measureText(node.textContent!)
+              for (let index = 0; index < node.textContent!.length; index++) {
+                if (/\s/.test(node.textContent![index])) continue
+                const range = document.createRange()
+                range.setStart(node, index)
+                range.setEnd(node, index + 1)
+                const rect = range.getBoundingClientRect()
+                glyphs.push({
+                  left: rect.left,
+                  right: rect.right,
+                  top: rect.top,
+                  bottom: rect.bottom,
+                  baseline:
+                    rect.top +
+                    (rect.height - metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) /
+                      2 +
+                    metrics.fontBoundingBoxAscent,
+                })
+              }
+            }
+            return glyphs.reduce<typeof glyphs>((lines, glyph) => {
+              const line = lines.find((line) => Math.abs(line.baseline - glyph.baseline) < 0.5)
+              if (line) {
+                line.left = Math.min(line.left, glyph.left)
+                line.right = Math.max(line.right, glyph.right)
+              } else lines.push({ ...glyph })
+              return lines
+            }, [])
+          }
+          return cards.flatMap((card) =>
+            [
+              ...new Set(
+                [...card.querySelectorAll('.cost-line')].map(
+                  (line) => line.closest('.cost-line-list') ?? line.parentElement!,
+                ),
+              ),
+            ].map((list) => ({
+              specimen: list.closest('.component-gallery__specimen')!.querySelector('h3')!
+                .textContent,
+              rows: [...list.querySelectorAll('.cost-line')].map((line) => {
+                const quantity = line.querySelector('.cost-line__quantity')
+                const name = line.querySelector('.cost-line__name')
+                if (!quantity || !name) return null
+                const cells = [...line.children].map((cell) => cell.getBoundingClientRect())
+                return {
+                  text: line.textContent,
+                  quantity: textLines(quantity)[0],
+                  name: textLines(name),
+                  hasLink: Boolean(name.querySelector('.resources-hover-anchor')),
+                  top: Math.min(...cells.map((cell) => cell.top)),
+                  bottom: Math.max(...cells.map((cell) => cell.bottom)),
+                }
+              }),
+            })),
+          )
+        })
       expect(lists.length).toBeGreaterThan(0)
       for (const list of lists) {
-        const gaps = list.map((line) => line.gap)
+        expect(
+          list.rows.every((row) => row !== null),
+          `${variant}: ${list.specimen}`,
+        ).toBe(true)
+        const rows = list.rows.filter((row) => row !== null)
+        const nameStarts = rows.map((row) => row.name[0].left)
+        const quantityEnds = rows.map((row) => row.quantity.right)
         expect
-          .soft(Math.max(...gaps) - Math.min(...gaps), `${variant}: ${JSON.stringify(list)}`)
+          .soft(
+            Math.max(...nameStarts) - Math.min(...nameStarts),
+            `${variant}: ${list.specimen} names`,
+          )
           .toBeLessThanOrEqual(0.5)
+        expect
+          .soft(
+            Math.max(...quantityEnds) - Math.min(...quantityEnds),
+            `${variant}: ${list.specimen} quantities`,
+          )
+          .toBeLessThanOrEqual(0.5)
+        for (const [index, row] of rows.entries()) {
+          expect
+            .soft(
+              Math.abs(row.quantity.baseline - row.name[0].baseline),
+              `${variant}: ${row.text} baseline`,
+            )
+            .toBeLessThanOrEqual(0.5)
+          for (const continuation of row.name.slice(1))
+            expect
+              .soft(Math.abs(continuation.left - row.name[0].left), `${variant}: ${row.text} wrap`)
+              .toBeLessThanOrEqual(0.5)
+          if (index > 0)
+            expect
+              .soft(Math.abs(row.top - rows[index - 1].bottom - 5), `${variant}: ${row.text} gap`)
+              .toBeLessThanOrEqual(0.25)
+        }
+        if (width === 375 && list.specimen === 'Mixed prices and wrapped names') {
+          expect(rows.some((row) => row.hasLink && row.name.length > 1)).toBe(true)
+          expect(rows.some((row) => !row.hasLink && row.name.length > 1)).toBe(true)
+        }
       }
     }
   })
 }
 
-test('recipe boundaries are stronger than cost line spacing in pane and tooltip', async ({
-  page,
-}) => {
+test('every gallery cost line uses the shared cost list', async ({ page }) => {
   await page.goto('/dev/components')
-  const specimen = page.locator('.component-gallery__specimen').filter({
-    has: page.getByRole('heading', { name: 'Recipe outputs and costs', exact: true }),
-  })
-  await expect(specimen).toBeVisible()
-  await page.evaluate(() => document.fonts.ready)
-  for (const variant of ['pane', 'hover']) {
-    const spacing = await specimen.locator(`.detail-card--${variant}`).evaluate((card) => {
-      const rows = [...card.querySelectorAll('.resources-recipe-row')]
-      return {
-        costs: rows.flatMap((row) => {
-          const lines = [...row.querySelectorAll('.cost-line')]
-          return lines
-            .slice(1)
-            .map(
-              (line, index) =>
-                line.getBoundingClientRect().top - lines[index].getBoundingClientRect().bottom,
-            )
-        }),
-        recipes: rows.slice(1).map((row, index) => ({
-          name: row.querySelector('.resources-recipe-row__name')!.textContent,
-          gap:
-            row.firstElementChild!.getBoundingClientRect().top -
-            rows[index].lastElementChild!.getBoundingClientRect().bottom,
-        })),
-      }
-    })
-    expect(spacing.costs.length).toBeGreaterThan(0)
-    for (const gap of spacing.costs) expect(gap, `${variant} cost lines`).toBeCloseTo(3)
-    expect(spacing.recipes.length).toBeGreaterThan(1)
-    for (const { name, gap } of spacing.recipes)
-      expect.soft(gap, `${variant}: before ${name}`).toBeGreaterThan(Math.max(...spacing.costs))
-  }
+  await expect(page.locator('.cost-line').first()).toBeVisible()
+  const bypasses = await page.locator('.component-gallery__figure *').evaluateAll((elements) =>
+    elements
+      .filter(
+        (element) =>
+          /^\d+ × \S/.test(element.textContent ?? '') &&
+          ![...element.children].some((child) => /^\d+ × \S/.test(child.textContent ?? '')),
+      )
+      .filter((element) => !element.matches('.cost-line-list .cost-line'))
+      .map((element) => ({
+        tag: element.tagName,
+        className: element.className,
+        text: element.textContent,
+      })),
+  )
+  expect(bypasses).toEqual([])
 })
+
+for (const width of [1440, 375]) {
+  test(`recipe boundaries are stronger than cost line spacing in pane and tooltip at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/dev/components')
+    const specimen = page.locator('.component-gallery__specimen').filter({
+      has: page.getByRole('heading', { name: 'Recipe outputs and costs', exact: true }),
+    })
+    await expect(specimen).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const moreRecipes = specimen.locator(
+      '[data-section-key="recipes"] .detail-card__more[aria-expanded="false"]',
+    )
+    for (const button of await moreRecipes.all()) await button.click()
+    for (const variant of ['pane', 'hover']) {
+      const spacing = await specimen.locator(`.detail-card--${variant}`).evaluate((card) => {
+        const rows = [...card.querySelectorAll('.resources-recipe-row')]
+        const lineBounds = (line: Element): { top: number; bottom: number } => {
+          const cells = [...line.children].map((cell) => cell.getBoundingClientRect())
+          return {
+            top: Math.min(...cells.map((cell) => cell.top)),
+            bottom: Math.max(...cells.map((cell) => cell.bottom)),
+          }
+        }
+        return {
+          costs: rows.flatMap((row) => {
+            const lines = [...row.querySelectorAll('.cost-line')]
+            return lines
+              .slice(1)
+              .map((line, index) => lineBounds(line).top - lineBounds(lines[index]).bottom)
+          }),
+          recipes: rows.slice(1).map((row, index) => ({
+            name: row.querySelector('.resources-recipe-row__name')!.textContent,
+            gap:
+              row.firstElementChild!.getBoundingClientRect().top -
+              rows[index].lastElementChild!.getBoundingClientRect().bottom,
+          })),
+        }
+      })
+      expect(spacing.costs.length).toBeGreaterThan(0)
+      expect(spacing.recipes.length).toBeGreaterThan(1)
+      for (const { name, gap } of spacing.recipes)
+        expect.soft(gap, `${variant}: before ${name}`).toBeGreaterThan(Math.max(...spacing.costs))
+    }
+  })
+}
 
 test('every gallery section uses seeded data without requesting the API', async ({ page }) => {
   const apiRequests: string[] = []

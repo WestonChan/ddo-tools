@@ -244,6 +244,18 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
   },
   {
     section: 'sources',
+    title: 'Plain prices',
+    branch: 'Ingredient and currency names without card links',
+    itemSlug: gallerySlug('plain-costs'),
+  },
+  {
+    section: 'sources',
+    title: 'Mixed prices and wrapped names',
+    branch: 'Quantities 1, 10, 400 and 2500, with a long plain name and a long linked name',
+    itemSlug: gallerySlug('mixed-costs'),
+  },
+  {
+    section: 'sources',
     title: 'Drop location text only',
     branch: 'No structured source: the free-text drop location stands in',
     itemSlug: gallerySlug('drop-location-only'),
@@ -261,7 +273,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     kind: 'source-card',
     title: 'Recipe outputs and costs',
     branch:
-      'Every heading variant, including a step that names its tier, every Makes, Adds and cost variant, every cost kind, and rules with one condition, alternatives or acceptance of any item; expand the tooltip for consumed outputs and the unrestricted rule',
+      'Quantities 1, 10, 400 and 2500 with wrapped names, every heading, Makes, Adds and cost variant, every cost kind, and rules with one condition, alternatives or acceptance of any item; expand the tooltip for consumed outputs and the unrestricted rule',
     source: { kind: 'craftingSystem', slug: gallerySlug('gallery-forge'), name: 'Gallery Forge' },
   },
   {

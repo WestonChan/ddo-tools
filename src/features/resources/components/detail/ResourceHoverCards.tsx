@@ -363,7 +363,13 @@ function LinkedItemRow({
           ]
             .filter(Boolean)
             .join(' · ')}
-          <CostLineList costs={price} />
+          <CostLineList
+            lines={price.map((line, index) => ({
+              key: index,
+              quantity: line.quantity,
+              name: line.name,
+            }))}
+          />
         </span>
       )}
     </button>

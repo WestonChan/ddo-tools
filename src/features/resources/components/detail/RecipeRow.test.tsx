@@ -184,12 +184,12 @@ for (const [variant, Card] of [
           '.resources-recipe-row__makes .resources-hover-anchor, .resources-recipe-row__adds .resources-hover-anchor',
         ),
       ).toBeNull()
-      expect([...row.querySelectorAll('.cost-line')].map((line) => line.textContent)).toEqual(
-        recipe.cost.map((line) => `${line.quantity} × ${line.name}`),
-      )
-      expect(row.querySelector('.resources-recipe-row__consumed')?.textContent ?? null).toBe(
-        recipe.consumed_outputs ? `${recipe.consumed_outputs} × items this system makes` : null,
-      )
+      expect([...row.querySelectorAll('.cost-line')].map((line) => line.textContent)).toEqual([
+        ...recipe.cost.map((line) => `${line.quantity} × ${line.name}`),
+        ...(recipe.consumed_outputs
+          ? [`${recipe.consumed_outputs} × items this system makes`]
+          : []),
+      ])
       expect(row.querySelector('.resources-recipe-row__system')).toBeNull()
       if (recipe.cost.length === 0 && recipe.consumed_outputs === null)
         expect(row.querySelector('.resources-recipe-row__costs')).toBeNull()

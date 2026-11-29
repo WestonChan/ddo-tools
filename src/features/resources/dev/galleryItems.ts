@@ -435,7 +435,25 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
   },
 ]
 
+const GALLERY_LONG_COST_ITEM = galleryItem(
+  'long-cost-item',
+  'Gallery Weapon with a Long Linked Name for Testing Wrapped Price and Recipe Lines',
+)
+
+const GALLERY_MIXED_COSTS = [
+  createCostLine('vendor_currency', gallerySlug('tokens'), 'Gallery Tokens', 1),
+  createCostLine(
+    'ingredient',
+    gallerySlug('concentrated-dust'),
+    'Concentrated Gallery Dust with a Long Plain Name for Testing Wrapped Cost Lines',
+    10,
+  ),
+  createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 400),
+  createCostLine('item', GALLERY_LONG_COST_ITEM.slug, GALLERY_LONG_COST_ITEM.name, 2500),
+]
+
 export const GALLERY_ITEMS: readonly Item[] = [
+  GALLERY_LONG_COST_ITEM,
   galleryItem('noted-augment', 'Noted Gem Carrier', {
     augmentSlots: [augmentSlot(0, 'blue', 'standard')],
   }),
@@ -715,6 +733,21 @@ export const GALLERY_ITEMS: readonly Item[] = [
       itemSource('starter', null, 'Starting gear'),
     ],
   }),
+  galleryItem('plain-costs', 'Gallery Plain Prices', {
+    sourcesBeyondQuests: [
+      itemSource('vendor', 'gallery-merchant', 'Raam Lukress', {
+        price: [
+          createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 1),
+          createCostLine('vendor_currency', gallerySlug('tokens'), 'Gallery Tokens', 10),
+        ],
+      }),
+    ],
+  }),
+  galleryItem('mixed-costs', 'Gallery Mixed Prices', {
+    sourcesBeyondQuests: [
+      itemSource('vendor', 'gallery-merchant', 'Raam Lukress', { price: GALLERY_MIXED_COSTS }),
+    ],
+  }),
   galleryItem('drop-location-only', 'Gallery Drop Location', {
     dropLocation: 'Dropped by the gallery guardian in the Hollow Vault.',
   }),
@@ -784,6 +817,11 @@ const GALLERY_RECIPE_BASE: Recipe = {
 }
 
 const GALLERY_RECIPES: Recipe[] = [
+  {
+    ...GALLERY_RECIPE_BASE,
+    name: 'Gallery Mixed Costs Recipe',
+    ownCostLines: GALLERY_MIXED_COSTS,
+  },
   {
     ...GALLERY_RECIPE_BASE,
     name: 'Gallery Augment Recipe',

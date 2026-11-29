@@ -66,6 +66,40 @@ const EVERY_ITEM_SOURCE_KIND: Record<ItemSourceKind, true> = {
 }
 
 describe('gallery specimens', () => {
+  it('shows plain and mixed prices and a recipe with one- through four-digit quantities', () => {
+    const client = new QueryClient()
+    seedGalleryQueries(client)
+    const prices = GALLERY_SPECIMENS.flatMap((specimen) =>
+      specimen.section === 'sources' && specimen.itemSlug
+        ? galleryItemBySlug(specimen.itemSlug).sourcesBeyondQuests.map((source) => source.price)
+        : [],
+    )
+    expect(
+      prices.some(
+        (price) => price.length > 0 && price.every((line) => COST_LINE_TARGETS[line.kind] === null),
+      ),
+    ).toBe(true)
+    const mixedPrice = prices.find((price) =>
+      [1, 10, 400, 2500].every((quantity) => price.some((line) => line.quantity === quantity)),
+    )
+    expect(mixedPrice).toBeDefined()
+    expect(mixedPrice?.some((line) => COST_LINE_TARGETS[line.kind] === null)).toBe(true)
+    expect(mixedPrice?.some((line) => COST_LINE_TARGETS[line.kind] !== null)).toBe(true)
+    const source = client.getQueryData<SourceDetail>(
+      sourceDetailQueryOptions('craftingSystem', gallerySlug('gallery-forge')).queryKey,
+    )!
+    expect(
+      source.recipes.some((recipe) =>
+        [1, 10, 400, 2500].every((quantity) =>
+          [...recipe.ownCostLines, ...recipe.stepCostLines].some(
+            (line) => line.quantity === quantity,
+          ),
+        ),
+      ),
+    ).toBe(true)
+    client.clear()
+  })
+
   it('seeds every recipe heading, output and cost variant and every cost line kind', () => {
     const client = new QueryClient()
     seedGalleryQueries(client)
@@ -256,11 +290,14 @@ describe('gallery specimens', () => {
             (line) => line.textContent,
           ),
         ).toEqual(
-          source.recipes.flatMap((recipe) =>
-            [...recipe.ownCostLines, ...recipe.stepCostLines].map(
+          source.recipes.flatMap((recipe) => [
+            ...[...recipe.ownCostLines, ...recipe.stepCostLines].map(
               (line) => `${line.quantity} × ${line.name}`,
             ),
-          ),
+            ...(recipe.consumedOutputs
+              ? [`${recipe.consumedOutputs} × items this system makes`]
+              : []),
+          ]),
         )
         if (kind === 'vendor') {
           const section = card.querySelector('[data-section-key="accepted-items"]')!
@@ -302,12 +339,17 @@ describe('gallery specimens', () => {
     const source = queryClient.getQueryData<SourceDetail>(
       sourceDetailQueryOptions('vendor', vendor.slug!).queryKey,
     )!
-    const expectedPrices = vendor.price.map((line) => `${line.quantity} × ${line.name}`)
-    for (const card of [
-      <ItemDetailCard item={item} />,
-      <ItemHoverCard item={item} />,
-      <SourceDetailCard source={source} />,
-      <SourceHoverCard source={source} />,
+    for (const { card, prices } of [
+      { card: <ItemDetailCard item={item} />, prices: vendor.price },
+      { card: <ItemHoverCard item={item} />, prices: vendor.price },
+      {
+        card: <SourceDetailCard source={source} />,
+        prices: source.items.flatMap((item) => item.price),
+      },
+      {
+        card: <SourceHoverCard source={source} />,
+        prices: source.items.flatMap((item) => item.price),
+      },
     ]) {
       const { container, unmount } = render(
         <QueryClientProvider client={queryClient}>
@@ -316,7 +358,7 @@ describe('gallery specimens', () => {
       )
       expect
         .soft(Array.from(container.querySelectorAll('.cost-line'), (line) => line.textContent))
-        .toEqual(expectedPrices)
+        .toEqual(prices.map((line) => `${line.quantity} × ${line.name}`))
       unmount()
     }
     expect(fetchSpy).not.toHaveBeenCalled()

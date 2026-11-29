@@ -11,8 +11,6 @@ import { ItemDefinitionHoverAnchor, type ItemDefinitionOwner } from './ItemDefin
 
 type CostLineNameProps = {
   line: CostLine
-  target: CostLineTarget | null
-  hasLinkedName: boolean
   owner: ItemDefinitionOwner | null
   onOpenItem?: OpenItem
 }
@@ -31,38 +29,21 @@ export function ResourceCostLineList({
   owner: ItemDefinitionOwner | null
   onOpenItem?: OpenItem
 }): JSX.Element {
-  const targets = new Map(costs.map((line) => [line, costLineTarget(line, owner)]))
-  const hasLinkedName = [...targets.values()].some((target) => target !== null)
   return (
     <CostLineList
-      costs={costs}
-      name={(line) => (
-        <CostLineName
-          line={line}
-          target={targets.get(line) ?? null}
-          hasLinkedName={hasLinkedName}
-          owner={owner}
-          onOpenItem={onOpenItem}
-        />
-      )}
+      lines={costs.map((line, index) => ({
+        key: index,
+        quantity: line.quantity,
+        name: <ResourceCostLineName line={line} owner={owner} onOpenItem={onOpenItem} />,
+      }))}
     />
   )
 }
 
-function CostLineName({
-  line,
-  target,
-  hasLinkedName,
-  owner,
-  onOpenItem,
-}: CostLineNameProps): JSX.Element {
+export function ResourceCostLineName({ line, owner, onOpenItem }: CostLineNameProps): JSX.Element {
+  const target = costLineTarget(line, owner)
   if (target === 'item') return <ItemCostLineHoverAnchor line={line} onOpenItem={onOpenItem} />
-  if (!target || owner === null)
-    return hasLinkedName ? (
-      <span className="resources-cost-line-name">{line.name}</span>
-    ) : (
-      <>{line.name}</>
-    )
+  if (!target || owner === null) return <>{line.name}</>
   return (
     <ItemDefinitionHoverAnchor
       target={target}

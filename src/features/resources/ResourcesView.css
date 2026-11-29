@@ -622,14 +622,8 @@
   --focus-ring-proxy-left: calc(-1 * var(--space-1-5));
 
   display: inline-block;
-  max-width: calc(100% - 2 * (var(--space-1-5) + var(--space-px)));
-  margin-inline-end: calc(var(--space-1-5) + var(--space-px));
+  max-width: 100%;
   overflow-wrap: anywhere;
-}
-
-.resources-hover-anchor--inline,
-.resources-cost-line-name {
-  margin-inline-start: calc(var(--space-1-5) + var(--space-px));
 }
 
 .resources-item-source-title .resources-hover-anchor,
@@ -727,7 +721,7 @@
 
 .resources-recipe-row {
   display: block;
-  padding-block: var(--space-0-5);
+  padding-block: calc(var(--space-0-5) + var(--space-px));
   border-bottom: 1px solid var(--border-hairline);
   color: var(--text-body);
   overflow-wrap: anywhere;
@@ -757,11 +751,8 @@
 }
 
 .resources-recipe-row__costs {
-  margin-block: calc(var(--space-0-5) + var(--space-px));
-}
-
-.resources-recipe-row__consumed:not(:first-child) {
-  margin-top: calc(var(--space-0-5) + var(--space-px));
+  margin-top: var(--linked-name-row-gap);
+  margin-bottom: calc(var(--space-0-5) + var(--space-px));
 }
 
 .resources-item-source-brief-row > span:first-child {
@@ -1038,6 +1029,12 @@ button.resources-hover-row {
   text-overflow: ellipsis;
   vertical-align: top;
   scroll-margin: var(--space-2-5);
+}
+
+.resources-item-source-details-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--linked-name-row-gap);
 }
 
 .resources-item-source-details {
