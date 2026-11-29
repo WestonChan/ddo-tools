@@ -56,7 +56,7 @@ export function ItemListHoverCard(props: ItemListCardProps): JSX.Element {
   return <StructuredDetailCard variant="hover" {...definition} />
 }
 
-function useItemRuleDefinition(props: ItemRuleCardProps): DetailCardDefinition {
+function itemRuleDefinition(props: ItemRuleCardProps): DetailCardDefinition {
   if (props.rule === null)
     return resourceStatusDefinition({
       kicker: 'Item rule',
@@ -104,11 +104,11 @@ function RuleAlternativesView({
 }
 
 export function ItemRuleDetailCard(props: ItemRuleCardProps): JSX.Element {
-  const definition = useItemRuleDefinition(props)
+  const definition = itemRuleDefinition(props)
   return <StructuredDetailCard variant="pane" {...definition} />
 }
 
 export function ItemRuleHoverCard(props: ItemRuleCardProps): JSX.Element {
-  const definition = useItemRuleDefinition(props)
+  const definition = itemRuleDefinition(props)
   return <StructuredDetailCard variant="hover" {...definition} />
 }
