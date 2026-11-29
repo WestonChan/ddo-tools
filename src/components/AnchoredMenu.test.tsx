@@ -19,7 +19,7 @@ function MenuWithToggle({
   const anchorRef = useRef<HTMLButtonElement | null>(null)
   const [isOpen, setIsOpen] = useState(true)
   return (
-    <>
+    <div tabIndex={-1}>
       <button ref={anchorRef} type="button" onClick={() => setIsOpen((wasOpen) => !wasOpen)}>
         Toggle menu
       </button>
@@ -47,9 +47,10 @@ function MenuWithToggle({
           <button type="button" className="anchored-menu-row" onClick={() => setIsOpen(false)}>
             Pick and close
           </button>
+          <p>Menu note</p>
         </AnchoredMenu>
       )}
-    </>
+    </div>
   )
 }
 
@@ -122,6 +123,15 @@ describe('AnchoredMenu focus', () => {
 
     expect(exampleMenu()).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Toggle menu' })).toHaveFocus()
+  })
+
+  it('keeps focus where it was, and stays open, when a part of the menu that takes no focus is pressed', async () => {
+    render(<MenuWithToggle />)
+
+    await userEvent.click(screen.getByText('Menu note'))
+
+    expect(exampleMenu()).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'First row' })).toHaveFocus()
   })
 
   it('closes when focus leaves for an element outside the menu and the anchor', () => {

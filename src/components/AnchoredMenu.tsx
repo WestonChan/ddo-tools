@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, type JSX, type ReactNode, type RefObject } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type JSX,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import './AnchoredMenu.css'
 
 export type AnchoredMenuPlacement = 'below' | 'above'
@@ -48,6 +56,15 @@ function placeMenuAgainstAnchor(
     menu.style.bottom = `${window.innerHeight - anchorRect.top + ANCHOR_GAP_PX}px`
     menu.style.top = ''
   }
+}
+
+const MOUSE_FOCUSABLE_SELECTOR =
+  'input, select, textarea, button, a[href], [tabindex], [contenteditable=""], [contenteditable="true"]'
+
+function keepFocusWhenPressingWhatTakesNoFocus(event: ReactMouseEvent<HTMLElement>): void {
+  const focusTarget =
+    event.target instanceof Element ? event.target.closest(MOUSE_FOCUSABLE_SELECTOR) : null
+  if (!focusTarget || !event.currentTarget.contains(focusTarget)) event.preventDefault()
 }
 
 function rowToFocusIn(menu: HTMLElement): HTMLElement | null {
@@ -137,6 +154,7 @@ export function AnchoredMenu({
       aria-label={label}
       className={`anchored-menu${className ? ` ${className}` : ''}`}
       style={{ width: `min(${widthPx}px, calc(100vw - ${ANCHOR_GAP_PX * 2}px))` }}
+      onMouseDown={keepFocusWhenPressingWhatTakesNoFocus}
     >
       {children}
     </div>

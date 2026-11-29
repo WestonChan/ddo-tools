@@ -9,6 +9,7 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
     changes: [
       'Bonuses and Set also find items that can get a bonus or set through crafting, such as a Lamordia or Green Steel socket or an upgrade option, with Include crafting options on by default',
       'Include color augments, off by default, also finds items whose colored, Sun or Moon sockets take an augment with the bonus or set',
+      "Dragging a filter menu's scrollbar no longer closes the menu",
     ],
   },
   {
