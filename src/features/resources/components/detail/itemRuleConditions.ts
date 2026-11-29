@@ -6,10 +6,21 @@ export const ITEM_RULE_FACT_LABELS = {
   item_type: 'Item type',
 }
 
-export function itemRuleAlternativeLabel(
-  alternative: ItemRuleDefinition['alternatives'][number],
-): string {
-  if (alternative.conditions.length === 0) return 'Any item'
+export function itemRuleConditionSection(alternatives: ItemRuleDefinition['alternatives']): {
+  heading: string
+  entries: string[]
+} {
+  if (alternatives.some((alternative) => alternative.conditions.length === 0))
+    return { heading: 'Accepts', entries: ['Any item'] }
+  return {
+    heading: 'Any item that is',
+    entries: alternatives.map(
+      (alternative, index) => `${index === 0 ? '' : 'or '}${itemRuleAlternativeLabel(alternative)}`,
+    ),
+  }
+}
+
+function itemRuleAlternativeLabel(alternative: ItemRuleDefinition['alternatives'][number]): string {
   return alternative.conditions
     .map(({ fact, values }) => {
       const label = Object.hasOwn(ITEM_RULE_FACT_LABELS, fact)

@@ -127,7 +127,14 @@ for (const [variant, Card] of [
         ...(captured.requirement === null ? [] : [`Requires${captured.requirement}`]),
         `Matches${captured.item_count.toLocaleString('en-US')} items`,
       ])
-      expect(screen.getByRole('heading', { name: 'Any item that is' })).toBeInTheDocument()
+      const hasUnrestrictedAlternative = captured.alternatives.some(
+        (alternative) => alternative.conditions.length === 0,
+      )
+      expect(
+        screen.getByRole('heading', {
+          name: hasUnrestrictedAlternative ? 'Accepts' : 'Any item that is',
+        }),
+      ).toBeInTheDocument()
       const alternatives = captured.alternatives.map((alternative, index) => {
         const conditions = alternative.conditions.map(({ fact, values }) => {
           const joined =
@@ -138,9 +145,22 @@ for (const [variant, Card] of [
       })
       expect(
         [...container.querySelectorAll('.resources-hover-row')].map((row) => row.textContent),
-      ).toEqual(alternatives)
+      ).toEqual(hasUnrestrictedAlternative ? ['Any item'] : alternatives)
     })
   }
+
+  it(`shows one unrestricted acceptance row beside a conditioned alternative in ${variant}`, () => {
+    const rule = rules.find((rule) =>
+      rule.alternatives.some((alternative) => alternative.conditions.length > 0),
+    )!
+    const { container } = render(
+      <Card rule={{ ...rule, alternatives: [...rule.alternatives, { conditions: [] }] }} />,
+    )
+    expect(screen.getByRole('heading', { name: 'Accepts' })).toBeInTheDocument()
+    expect(
+      [...container.querySelectorAll('.resources-hover-row')].map((row) => row.textContent),
+    ).toEqual(['Any item'])
+  })
 
   it(`preserves an unknown rule fact and joins conditions in ${variant}`, () => {
     const captured = system.item_rules.find((rule) =>

@@ -8,7 +8,7 @@ import {
 } from '../../../../components'
 import { LinkedItemsView } from './ResourceHoverCards'
 import { useOpenItemFromCard } from './useOpenItemFromCard'
-import { itemRuleAlternativeLabel } from './itemRuleConditions'
+import { itemRuleConditionSection } from './itemRuleConditions'
 import { formattedItemCount, itemCountLabel } from './itemCountLabel'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
 
@@ -66,6 +66,7 @@ function itemRuleDefinition(props: ItemRuleCardProps): DetailCardDefinition {
       facts: [],
     })
   const rule = props.rule
+  const conditions = itemRuleConditionSection(rule.alternatives)
   return {
     kicker: 'Item rule',
     name: rule.name,
@@ -76,19 +77,14 @@ function itemRuleDefinition(props: ItemRuleCardProps): DetailCardDefinition {
     sections: [
       detailCardSection({
         key: 'alternatives',
-        heading: 'Any item that is',
-        entries: rule.alternatives,
+        ...conditions,
         FullView: RuleAlternativesView,
       }),
     ],
   }
 }
 
-function RuleAlternativesView({
-  entries,
-}: {
-  entries: readonly ItemRuleDefinition['alternatives'][number][]
-}): JSX.Element {
+function RuleAlternativesView({ entries }: { entries: readonly string[] }): JSX.Element {
   return (
     <div className="resources-hover-rows">
       {entries.map((alternative, index) => (
@@ -96,8 +92,7 @@ function RuleAlternativesView({
           key={index}
           className="resources-hover-row hover-card-row resources-item-rule-alternative"
         >
-          {index === 0 ? '' : 'or '}
-          {itemRuleAlternativeLabel(alternative)}
+          {alternative}
         </div>
       ))}
     </div>
