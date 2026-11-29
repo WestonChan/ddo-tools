@@ -1302,14 +1302,26 @@ test('focusing the last rail row scrolls the rail without counting as a moved si
   const githubLink = rail.getByRole('link', { name: 'GitHub', exact: true })
   await expect(githubLink).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
-  let previousScrollTop = await rail.evaluate((element) => element.scrollTop)
   const railStopCount = await rail.locator('a[href], button, [tabindex]').count()
   for (let tabIndex = 0; tabIndex <= railStopCount; tabIndex += 1) {
-    if (await githubLink.evaluate((element) => element === document.activeElement)) break
-    previousScrollTop = await rail.evaluate((element) => element.scrollTop)
-    await page.evaluate(captureRestGeometry)
+    if (
+      await githubLink.evaluate(
+        (element) => element.previousElementSibling === document.activeElement,
+      )
+    )
+      break
     await page.keyboard.press('Tab')
   }
+  await rail.evaluate((element) => {
+    element.scrollTop = 0
+  })
+  const railBottom = await rail.evaluate((element) => element.getBoundingClientRect().bottom)
+  expect(
+    await githubLink.evaluate((element) => element.getBoundingClientRect().top),
+  ).toBeGreaterThan(railBottom)
+  const previousScrollTop = await rail.evaluate((element) => element.scrollTop)
+  await page.evaluate(captureRestGeometry)
+  await page.keyboard.press('Tab')
   await expect(githubLink).toBeFocused()
   expect(await rail.evaluate((element) => element.scrollTop)).toBeGreaterThan(previousScrollTop)
   const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
