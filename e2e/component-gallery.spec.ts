@@ -1,6 +1,62 @@
 import { expect, test } from '@playwright/test'
 import { COMPONENT_GALLERY_SECTIONS } from '../src/features/resources/dev/componentGallerySections'
 
+for (const width of [1440, 375]) {
+  test(`mixed cost lists keep equal name gaps in both card variants at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/dev/components')
+    await expect(page.locator('.cost-line--named').first()).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    for (const variant of ['pane', 'hover']) {
+      const lists = await page
+        .locator(`.component-gallery__figure .detail-card--${variant}`)
+        .evaluateAll((cards) =>
+          cards.flatMap((card) =>
+            [...card.querySelectorAll('.resources-item-source-price, .resources-recipe-row__costs')]
+              .filter(
+                (list) =>
+                  list.querySelector('.resources-hover-anchor') &&
+                  [...list.querySelectorAll('.cost-line__name')].some(
+                    (name) => !name.querySelector('.resources-hover-anchor'),
+                  ),
+              )
+              .map((list) =>
+                [...list.querySelectorAll('.cost-line--named')].map((line) => {
+                  const quantity = line.querySelector('.cost-line__quantity')!
+                  const name = line.querySelector('.cost-line__name')!
+                  const quantityRange = document.createRange()
+                  quantityRange.selectNodeContents(quantity)
+                  quantityRange.setEnd(
+                    quantity.lastChild!,
+                    quantity.lastChild!.textContent!.trimEnd().length,
+                  )
+                  const text = document.createTreeWalker(name, NodeFilter.SHOW_TEXT).nextNode()!
+                  const firstGlyph = document.createRange()
+                  firstGlyph.setStart(text, 0)
+                  firstGlyph.setEnd(text, 1)
+                  return {
+                    text: line.textContent,
+                    gap:
+                      firstGlyph.getBoundingClientRect().left -
+                      quantityRange.getBoundingClientRect().right,
+                  }
+                }),
+              ),
+          ),
+        )
+      expect(lists.length).toBeGreaterThan(0)
+      for (const list of lists) {
+        const gaps = list.map((line) => line.gap)
+        expect
+          .soft(Math.max(...gaps) - Math.min(...gaps), `${variant}: ${JSON.stringify(list)}`)
+          .toBeLessThanOrEqual(0.5)
+      }
+    }
+  })
+}
+
 test('recipe boundaries are stronger than cost line spacing in pane and tooltip', async ({
   page,
 }) => {

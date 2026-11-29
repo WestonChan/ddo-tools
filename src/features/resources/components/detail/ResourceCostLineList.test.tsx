@@ -56,6 +56,23 @@ it('keeps an unknown kind as a plain captured label', () => {
   )
   expect(container.textContent).toBe(`${captured.quantity} × ${captured.name}`)
   expect(container.querySelector('.resources-hover-anchor')).toBeNull()
+  expect(container.querySelector('.cost-line__name')?.children).toHaveLength(0)
+})
+
+it('wraps every plain name only when the list has a resolved linked name', () => {
+  const costs = item.vendors[0].price.map((line) => toCostLine(line as ApiCostLine, '/v1/items'))
+  const { container, rerender } = render(
+    <ResourceCostLineList costs={costs} owner={{ kind: 'vendor', slug: vendor.slug }} />,
+  )
+  const plain = costs.filter((line) => line.kind === 'ingredient')
+  expect(plain.length).toBeGreaterThan(0)
+  expect(
+    [...container.querySelectorAll('.resources-cost-line-name')].map((name) => name.textContent),
+  ).toEqual(plain.map((line) => line.name))
+  rerender(<ResourceCostLineList costs={costs} owner={null} />)
+  expect(container.querySelector('.resources-hover-anchor')).toBeNull()
+  for (const name of container.querySelectorAll('.cost-line__name'))
+    expect(name.children).toHaveLength(0)
 })
 
 it.each(API_COST_LINE_KINDS)(
@@ -74,6 +91,8 @@ it.each(API_COST_LINE_KINDS)(
     expect(container.querySelectorAll('.resources-hover-anchor')).toHaveLength(
       ['item', 'item_list', 'item_rule'].includes(kind) ? 1 : 0,
     )
+    if (kind === 'ingredient' || kind === 'vendor_currency')
+      expect(container.querySelector('.cost-line__name')?.children).toHaveLength(0)
   },
 )
 

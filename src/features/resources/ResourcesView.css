@@ -623,8 +623,13 @@
 
   display: inline-block;
   max-width: calc(100% - 2 * (var(--space-1-5) + var(--space-px)));
-  margin-inline: calc(var(--space-1-5) + var(--space-px));
+  margin-inline-end: calc(var(--space-1-5) + var(--space-px));
   overflow-wrap: anywhere;
+}
+
+.resources-hover-anchor--inline,
+.resources-cost-line-name {
+  margin-inline-start: calc(var(--space-1-5) + var(--space-px));
 }
 
 .resources-item-source-title .resources-hover-anchor,
