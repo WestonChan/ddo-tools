@@ -14,7 +14,10 @@ import {
 import { itemDefinitionStatus } from '../components/detail/itemDefinitionStatus'
 import '../ResourcesView.css'
 import './ComponentGalleryView.css'
-import { COMPONENT_GALLERY_SECTIONS } from './componentGallerySections'
+import {
+  COMPONENT_GALLERY_SECTIONS,
+  type ComponentGallerySection,
+} from './componentGallerySections'
 import { GALLERY_SETS, gallerySlug, galleryItemBySlug, gallerySourceDetail } from './galleryItems'
 import { removeGalleryQueries, seedGalleryQueries } from './gallerySeed'
 import { GalleryFilterSpecimen } from './GalleryFilterSpecimen'
@@ -158,9 +161,50 @@ function CardSpecimen({ pane, hover }: { pane: ReactNode; hover: ReactNode }): J
   )
 }
 
+export function GallerySections({
+  sections,
+}: {
+  sections: readonly ComponentGallerySection[]
+}): JSX.Element {
+  useSeededGalleryQueries()
+  return (
+    <>
+      {sections.map((section) => (
+        <PageSection
+          key={section.id}
+          id={section.id}
+          title={section.label}
+          subtitle={GALLERY_SECTION_SUBTITLES[section.id]}
+        >
+          <div className="component-gallery__specimens">
+            {GALLERY_SPECIMENS.filter((specimen) => specimen.section === section.id).map(
+              (specimen) => (
+                <article key={specimen.title} className="component-gallery__specimen">
+                  <header className="component-gallery__specimen-header">
+                    <h3 className="component-gallery__specimen-title">{specimen.title}</h3>
+                    <p className="component-gallery__specimen-branch">{specimen.branch}</p>
+                  </header>
+                  {specimen.section === 'filters' ? (
+                    <GalleryFilterSpecimen specimen={specimen} />
+                  ) : specimen.section === 'source-cards' ? (
+                    <SourceSpecimen specimen={specimen} />
+                  ) : 'kind' in specimen ? (
+                    <ItemDefinitionStatusSpecimen specimen={specimen} />
+                  ) : (
+                    <ItemSpecimen specimen={specimen} />
+                  )}
+                </article>
+              ),
+            )}
+          </div>
+        </PageSection>
+      ))}
+    </>
+  )
+}
+
 export function ComponentGalleryView(): JSX.Element {
   const pageEndRef = useRef<HTMLDivElement | null>(null)
-  useSeededGalleryQueries()
   useSectionScrollSpy('/dev/components', SECTION_IDS, pageEndRef)
   return (
     <div className="page">
@@ -173,36 +217,7 @@ export function ComponentGalleryView(): JSX.Element {
             API. Add a specimen here whenever a component gains a branch.
           </p>
         </header>
-        {COMPONENT_GALLERY_SECTIONS.map((section) => (
-          <PageSection
-            key={section.id}
-            id={section.id}
-            title={section.label}
-            subtitle={GALLERY_SECTION_SUBTITLES[section.id]}
-          >
-            <div className="component-gallery__specimens">
-              {GALLERY_SPECIMENS.filter((specimen) => specimen.section === section.id).map(
-                (specimen) => (
-                  <article key={specimen.title} className="component-gallery__specimen">
-                    <header className="component-gallery__specimen-header">
-                      <h3 className="component-gallery__specimen-title">{specimen.title}</h3>
-                      <p className="component-gallery__specimen-branch">{specimen.branch}</p>
-                    </header>
-                    {specimen.section === 'filters' ? (
-                      <GalleryFilterSpecimen specimen={specimen} />
-                    ) : specimen.section === 'source-cards' ? (
-                      <SourceSpecimen specimen={specimen} />
-                    ) : 'kind' in specimen ? (
-                      <ItemDefinitionStatusSpecimen specimen={specimen} />
-                    ) : (
-                      <ItemSpecimen specimen={specimen} />
-                    )}
-                  </article>
-                ),
-              )}
-            </div>
-          </PageSection>
-        ))}
+        <GallerySections sections={COMPONENT_GALLERY_SECTIONS} />
       </div>
       <div ref={pageEndRef} aria-hidden />
     </div>

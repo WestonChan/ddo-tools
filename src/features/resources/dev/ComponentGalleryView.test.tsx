@@ -30,7 +30,7 @@ import {
   prefetchEffect,
 } from '../queries/useItems'
 import { COMPONENT_GALLERY_SECTIONS } from './componentGallerySections'
-import { ComponentGalleryView } from './ComponentGalleryView'
+import { ComponentGalleryView, GallerySections } from './ComponentGalleryView'
 import {
   GALLERY_AUGMENTS,
   GALLERY_ITEMS,
@@ -574,31 +574,38 @@ describe('ComponentGalleryView', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
-  it('keeps card and filter seeds through root StrictMode replay without fetching', () => {
-    const fetchSpy = vi
-      .spyOn(globalThis, 'fetch')
-      .mockResolvedValue(new Response('{}', { status: 500 }))
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    const { container } = render(
-      <StrictMode>
-        <QueryClientProvider client={queryClient}>
-          <HoverCardProvider>
-            <ComponentGalleryView />
-          </HoverCardProvider>
-        </QueryClientProvider>
-      </StrictMode>,
-    )
-    const section = container.querySelector('#filters')?.closest('section')
-    expect(section).not.toBeNull()
-    const specimens = section!.querySelectorAll<HTMLElement>('.component-gallery__specimen')
-    expect(specimens).toHaveLength(
-      GALLERY_SPECIMENS.filter((specimen) => specimen.section === 'filters').length,
-    )
-    for (const specimen of specimens) expect(specimen.querySelector('.detail-card')).toBeNull()
-    for (const item of GALLERY_ITEMS)
-      expect(queryClient.getQueryData(itemDetailQueryOptions(item.slug).queryKey)).toBe(item)
-    expect(fetchSpy).not.toHaveBeenCalled()
-  })
+  it.each(COMPONENT_GALLERY_SECTIONS)(
+    'keeps $label seeds through root StrictMode replay without fetching',
+    (section) => {
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(new Response('{}', { status: 500 }))
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      const { container } = render(
+        <StrictMode>
+          <QueryClientProvider client={queryClient}>
+            <HoverCardProvider>
+              <GallerySections sections={[section]} />
+            </HoverCardProvider>
+          </QueryClientProvider>
+        </StrictMode>,
+      )
+      expect(screen.getByRole('heading', { level: 2, name: section.label })).toBeInTheDocument()
+      expect(
+        [...container.querySelectorAll('.component-gallery__specimen-title')].map(
+          (heading) => heading.textContent,
+        ),
+      ).toEqual(
+        GALLERY_SPECIMENS.filter((specimen) => specimen.section === section.id).map(
+          (specimen) => specimen.title,
+        ),
+      )
+      if (section.id === 'filters') expect(container.querySelector('.detail-card')).toBeNull()
+      for (const item of GALLERY_ITEMS)
+        expect(queryClient.getQueryData(itemDetailQueryOptions(item.slug).queryKey)).toBe(item)
+      expect(fetchSpy).not.toHaveBeenCalled()
+    },
+  )
 })
 
 describe('gallery filters', () => {
