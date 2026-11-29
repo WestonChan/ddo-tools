@@ -10,11 +10,25 @@ import charismaDetail from '../src/features/resources/queries/fixtures/effect-ch
 import capturedLegacyItem from '../src/features/resources/queries/fixtures/item-legendary-bracers-of-the-demons-consort.json' with { type: 'json' }
 import capturedLegacySet from '../src/features/resources/queries/fixtures/set-the-legendary-deserts-starless-nights.json' with { type: 'json' }
 import capturedDampened from '../src/features/resources/queries/fixtures/crafting-system-dampened.json' with { type: 'json' }
+import capturedCacophonic from '../src/features/resources/queries/fixtures/item-cacophonic-verge.json' with { type: 'json' }
+import capturedDampenedCacophonic from '../src/features/resources/queries/fixtures/item-dampened-cacophonic-verge.json' with { type: 'json' }
 
 test('a crafting recipe item cost opens its item card', async ({ page }) => {
+  const captures = new Map<string, unknown>([
+    [`/v1/items/${capturedCacophonic.slug}`, capturedCacophonic],
+    [`/v1/items/${capturedDampenedCacophonic.slug}`, capturedDampenedCacophonic],
+    [`/v1/crafting-systems/${capturedDampened.slug}`, capturedDampened],
+  ])
+  await page.route('**/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    const response =
+      path === '/v1/items' ? { total: 0, limit: 200, offset: 0, items: [] } : captures.get(path)
+    expect(response, `Unexpected API request: ${path}`).toBeDefined()
+    await route.fulfill({ json: response })
+  })
   const line = capturedDampened.recipes[0].cost.find((line) => line.kind === 'item')!
   await page.setViewportSize({ width: 375, height: 900 })
-  await page.goto('/resources/items/cacophonic-verge')
+  await page.goto(`/resources/items/${capturedCacophonic.slug}`)
   const systemAnchor = page
     .locator('.resources-detail-pane .resources-hover-anchor')
     .filter({ hasText: new RegExp(`^${capturedDampened.name}$`) })

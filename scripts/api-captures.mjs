@@ -84,6 +84,10 @@ export const manifest = {
     '/v1/items/barovian-handwraps',
   'src/features/resources/queries/fixtures/item-shining-reliquary-longsword.json':
     '/v1/items/shining-reliquary-longsword',
+  'src/features/resources/queries/fixtures/item-cacophonic-verge.json':
+    '/v1/items/cacophonic-verge',
+  'src/features/resources/queries/fixtures/item-dampened-cacophonic-verge.json':
+    '/v1/items/dampened-cacophonic-verge',
   'src/features/resources/queries/fixtures/effect-curse-of-weakness.json':
     '/v1/effects/curse-of-weakness?items_limit=1&augments_limit=1&set_tiers_limit=1',
   'src/features/resources/queries/fixtures/effect-charisma-skills.json':
