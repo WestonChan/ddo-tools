@@ -309,7 +309,7 @@ type LinkedItem = {
 
 export function LinkedItemsView({ entries }: { entries: readonly LinkedItem[] }): JSX.Element {
   return (
-    <div className="resources-hover-rows">
+    <div className="resources-hover-rows resources-linked-items">
       {entries.map((item) => (
         <LinkedItemRow key={item.slug} {...item} />
       ))}
@@ -341,7 +341,7 @@ function LinkedItemRow({
   return (
     <button
       type="button"
-      className="resources-hover-row hover-card-row focus-ring-row focus-ring-proxy"
+      className="resources-hover-row resources-source-item-row hover-card-row focus-ring-row focus-ring-proxy"
       onClick={() => onOpenItem(slug, name)}
       {...anchor}
     >
@@ -350,7 +350,6 @@ function LinkedItemRow({
       {((minimumLevel !== undefined && minimumLevel !== null) ||
         isRareLoot ||
         chest ||
-        price.length > 0 ||
         tier ||
         pack) && (
         <span className="resources-source-item-details">
@@ -363,15 +362,15 @@ function LinkedItemRow({
           ]
             .filter(Boolean)
             .join(' · ')}
-          <CostLineList
-            lines={price.map((line, index) => ({
-              key: index,
-              quantity: line.quantity,
-              name: line.name,
-            }))}
-          />
         </span>
       )}
+      <CostLineList
+        lines={price.map((line, index) => ({
+          key: index,
+          quantity: line.quantity,
+          name: line.name,
+        }))}
+      />
     </button>
   )
 }

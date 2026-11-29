@@ -1129,6 +1129,38 @@ it.each(['pane', 'hover'] as const)(
 )
 
 it.each(['pane', 'hover'] as const)(
+  'puts each captured Steps Obliss price below its item details in the %s card',
+  (variant) => {
+    const source = toVendor(stepsVendor as ApiVendorDetail)
+    const { container } = render(
+      cardForVariant(
+        variant,
+        <SourceDetailCard source={source} />,
+        <SourceHoverCard source={source} />,
+      ),
+    )
+    const moreItems = screen.queryByRole('button', { name: /\+\d+ more/ })
+    if (moreItems) fireEvent.click(moreItems)
+    const rows = container.querySelectorAll('[data-section-key="items"] button.resources-hover-row')
+    expect(rows).toHaveLength(stepsVendor.items.length)
+    rows.forEach((row, index) => {
+      const price = row.querySelector('.cost-line-list')
+      if (stepsVendor.items[index].price.length === 0) {
+        expect(price).toBeNull()
+      } else {
+        expect(price?.parentElement).toBe(row)
+        expect(row.lastElementChild).toBe(price)
+        expect(
+          Array.from(price!.querySelectorAll('.cost-line'), (line) => line.textContent),
+        ).toEqual(stepsVendor.items[index].price.map((line) => `${line.quantity} × ${line.name}`))
+      }
+      expect(row.querySelector('.resources-source-item-details .cost-line-list')).toBeNull()
+      expect(row.querySelector('a')).toBeNull()
+    })
+  },
+)
+
+it.each(['pane', 'hover'] as const)(
   'renders every captured vendor price in the %s card',
   (variant) => {
     const source = toVendor(vendor as ApiVendorDetail)

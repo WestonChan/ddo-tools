@@ -160,6 +160,73 @@ test('every gallery cost line uses the shared cost list', async ({ page }) => {
   expect(bypasses).toEqual([])
 })
 
+for (const width of [1440, 375]) {
+  test(`vendor prices use full-width cost lists below item names at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/dev/components')
+    const specimen = page.locator('.component-gallery__specimen').filter({
+      has: page.getByRole('heading', { name: 'Vendor accepted items', exact: true }),
+    })
+    await expect(specimen).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const more = specimen.locator(
+      '[data-section-key="items"] .detail-card__more[aria-expanded="false"]',
+    )
+    while (await more.count()) await more.first().click()
+    for (const variant of ['pane', 'hover']) {
+      const rows = await specimen
+        .locator(`.detail-card--${variant} [data-section-key="items"] button.resources-hover-row`)
+        .evaluateAll((buttons) =>
+          buttons
+            .filter((button) => button.querySelector('.cost-line-list'))
+            .map((button) => {
+              const name = button.firstElementChild!.getBoundingClientRect()
+              const price = button.querySelector('.cost-line-list')!.getBoundingClientRect()
+              const row = button.getBoundingClientRect()
+              const style = getComputedStyle(button)
+              return {
+                name: button.firstElementChild!.textContent,
+                nameWidth: name.width,
+                gap: price.top - name.bottom,
+                leftGap:
+                  price.left -
+                  row.left -
+                  parseFloat(style.paddingLeft) -
+                  parseFloat(style.borderLeftWidth),
+                rightGap:
+                  row.right -
+                  price.right -
+                  parseFloat(style.paddingRight) -
+                  parseFloat(style.borderRightWidth),
+                wrapped: [...button.querySelectorAll('.cost-line__name')].some(
+                  (cell) =>
+                    cell.getBoundingClientRect().height >
+                    parseFloat(getComputedStyle(cell).lineHeight) + 0.5,
+                ),
+              }
+            }),
+        )
+      expect(rows.length, variant).toBeGreaterThan(0)
+      for (const row of rows) {
+        expect.soft(row.gap, `${variant}: ${row.name}`).toBeCloseTo(5)
+        expect.soft(Math.abs(row.leftGap), `${variant}: ${row.name} left`).toBeLessThanOrEqual(0.5)
+        expect
+          .soft(Math.abs(row.rightGap), `${variant}: ${row.name} right`)
+          .toBeLessThanOrEqual(0.5)
+        if (width === 1440)
+          expect.soft(row.nameWidth, `${variant}: ${row.name}`).toBeGreaterThanOrEqual(200)
+      }
+      if (width === 375)
+        expect(
+          rows.some((row) => row.wrapped),
+          variant,
+        ).toBe(true)
+    }
+  })
+}
+
 test('long Accepted items names wrap from the same left edge in both card variants', async ({
   page,
 }) => {
