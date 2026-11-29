@@ -160,6 +160,38 @@ test('every gallery cost line uses the shared cost list', async ({ page }) => {
   expect(bypasses).toEqual([])
 })
 
+test('long Accepted items names wrap from the same left edge in both card variants', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 900 })
+  await page.goto('/dev/components')
+  await expect(page.locator('.resources-accepted-items').first()).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  for (const variant of ['pane', 'hover']) {
+    const names = await page
+      .locator(`.detail-card--${variant} .resources-accepted-items .resources-hover-anchor`)
+      .evaluateAll((anchors) =>
+        anchors.map((anchor) => {
+          const range = document.createRange()
+          range.selectNodeContents(anchor)
+          const lines = new Map<number, number>()
+          for (const rect of range.getClientRects())
+            lines.set(rect.top, Math.min(lines.get(rect.top) ?? Infinity, rect.left))
+          return { name: anchor.textContent, lines: [...lines.values()] }
+        }),
+      )
+    expect(
+      names.some((name) => name.lines.length > 1),
+      variant,
+    ).toBe(true)
+    for (const name of names)
+      expect(
+        Math.max(...name.lines) - Math.min(...name.lines),
+        name.name ?? variant,
+      ).toBeLessThanOrEqual(0.5)
+  }
+})
+
 for (const width of [1440, 375]) {
   test(`recipe boundaries are stronger than cost line spacing in pane and tooltip at ${width}px`, async ({
     page,

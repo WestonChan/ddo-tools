@@ -452,6 +452,19 @@ const GALLERY_MIXED_COSTS = [
   createCostLine('item', GALLERY_LONG_COST_ITEM.slug, GALLERY_LONG_COST_ITEM.name, 2500),
 ]
 
+const GALLERY_ATTUNED_ARMOR: ItemRuleDefinition = {
+  slug: gallerySlug('attuned-armor'),
+  name: 'Attuned Armor',
+  requirement: 'Attuned',
+  alternatives: [{ conditions: [{ fact: 'category', values: ['Armor'] }] }],
+  itemCount: 20,
+}
+
+const GALLERY_LONG_ITEM_LIST = {
+  slug: gallerySlug('accepted-weapons-and-armor'),
+  name: 'Gallery Weapons and Armor Accepted for Shining Reliquary Trades',
+}
+
 export const GALLERY_ITEMS: readonly Item[] = [
   GALLERY_LONG_COST_ITEM,
   galleryItem('noted-augment', 'Noted Gem Carrier', {
@@ -723,6 +736,8 @@ export const GALLERY_ITEMS: readonly Item[] = [
             'Heroic Shining Reliquary Weapons',
             2,
           ),
+          createCostLine('item_rule', GALLERY_ATTUNED_ARMOR.slug, GALLERY_ATTUNED_ARMOR.name, 1),
+          createCostLine('item_list', GALLERY_LONG_ITEM_LIST.slug, GALLERY_LONG_ITEM_LIST.name, 2),
         ],
       }),
       itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
@@ -803,6 +818,7 @@ const GALLERY_ITEM_RULES: ItemRuleDefinition[] = [
     alternatives: [{ conditions: [] }],
     itemCount: 100,
   },
+  GALLERY_ATTUNED_ARMOR,
 ]
 
 const GALLERY_RECIPE_BASE: Recipe = {
@@ -834,6 +850,7 @@ const GALLERY_RECIPES: Recipe[] = [
     ownCostLines: [
       createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 2),
       createCostLine('item_rule', GALLERY_ITEM_RULES[0].slug, GALLERY_ITEM_RULES[0].name, 1),
+      createCostLine('item_rule', GALLERY_ATTUNED_ARMOR.slug, GALLERY_ATTUNED_ARMOR.name, 1),
     ],
   },
   {
@@ -931,15 +948,16 @@ export function gallerySourceDetail(
     recipes:
       kind === 'craftingSystem' && slug === gallerySlug('gallery-forge') ? GALLERY_RECIPES : [],
     itemLists:
-      (kind === 'vendor' && slug === gallerySlug('gallery-merchant')) ||
-      (kind === 'craftingSystem' && slug === gallerySlug('gallery-forge'))
-        ? [GALLERY_ITEM_LIST]
-        : [],
+      kind === 'vendor' && slug === gallerySlug('gallery-merchant')
+        ? [GALLERY_ITEM_LIST, { ...GALLERY_LONG_ITEM_LIST, items: GALLERY_ITEM_LIST.items }]
+        : kind === 'craftingSystem' && slug === gallerySlug('gallery-forge')
+          ? [GALLERY_ITEM_LIST]
+          : [],
     itemRules:
       kind === 'craftingSystem' && slug === gallerySlug('gallery-forge')
         ? GALLERY_ITEM_RULES
         : kind === 'vendor' && slug === gallerySlug('gallery-merchant')
-          ? [GALLERY_ITEM_RULES[0]]
+          ? [GALLERY_ITEM_RULES[0], GALLERY_ATTUNED_ARMOR]
           : [],
   }
 }

@@ -239,7 +239,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     section: 'sources',
     title: 'Vendor, crafting, challenge, event and starter',
     branch:
-      'Vendor with location and currency, ingredient and item-list prices, crafting system, challenge pack and starter hints, event',
+      'Vendor with location and currency, ingredient, item-list and item-rule prices, linked names with and without descenders, crafting system, challenge pack and starter hints, event',
     itemSlug: gallerySlug('vendor-and-crafted'),
   },
   {
@@ -265,7 +265,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     kind: 'source-card',
     title: 'Vendor accepted items',
     branch:
-      'An item list and rule open from Accepted items; prices inside item buttons remain text',
+      'Item lists and rules open from Accepted items, including a long name that wraps; prices inside item buttons remain text',
     source: { kind: 'vendor', slug: gallerySlug('gallery-merchant'), name: 'Raam Lukress' },
   },
   {
@@ -273,7 +273,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     kind: 'source-card',
     title: 'Recipe outputs and costs',
     branch:
-      'Quantities 1, 10, 400 and 2500 with wrapped names, every heading, Makes, Adds and cost variant, every cost kind, and rules with one condition, alternatives or acceptance of any item; expand the tooltip for consumed outputs and the unrestricted rule',
+      'Quantities 1, 10, 400 and 2500 with wrapped names, linked names with and without descenders, every heading, Makes, Adds and cost variant, every cost kind, and rules with one condition, alternatives or acceptance of any item; expand the tooltip for consumed outputs and the unrestricted rule',
     source: { kind: 'craftingSystem', slug: gallerySlug('gallery-forge'), name: 'Gallery Forge' },
   },
   {

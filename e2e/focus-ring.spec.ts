@@ -1504,75 +1504,83 @@ test('source title ring clears the chest line and centres on its lettering', asy
 })
 
 for (const viewportWidth of viewportWidths) {
-  test(`every gallery hover anchor following text keeps a clear ring and box at ${viewportWidth}px`, async ({
+  test(`inline cost name rings cover each font and lettering shape at ${viewportWidth}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: viewportWidth, height: 900 })
     await page.goto('/dev/components')
-    const anchors = page.locator('.component-gallery__figure .resources-hover-anchor')
-    await expect(anchors.first()).toBeVisible()
+    await expect(page.locator('.cost-line').first()).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
-    const anchorCount = await anchors.count()
-    const precedingTextCounts = { pane: 0, tooltip: 0 }
-    const tabStopLimit =
-      (await page.locator('a[href], button, input, select, textarea, [tabindex]').count()) + 1
-    for (let index = 0; index < anchorCount; index++) {
-      const anchor = anchors.nth(index)
-      const position = await anchor.evaluate((element) => {
-        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
-        const text = walker.nextNode()!
-        const range = document.createRange()
-        range.selectNodeContents(text)
-        const firstLine = range.getClientRects()[0]
-        let hasPrecedingText = false
-        for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
-          const siblings = document.createTreeWalker(ancestor, NodeFilter.SHOW_TEXT)
-          let hasOtherText = false
-          for (let node = siblings.nextNode(); node; node = siblings.nextNode()) {
-            if (element.contains(node) || !node.textContent?.trim()) continue
-            hasOtherText = true
-            const siblingRange = document.createRange()
-            const content = node.textContent
-            siblingRange.setStart(node, content.search(/\S/))
-            siblingRange.setEnd(node, content.trimEnd().length)
-            if (
-              [...siblingRange.getClientRects()].some(
-                (rect) =>
-                  Math.abs(rect.bottom - firstLine.bottom) <= 1 && rect.right <= firstLine.left,
-              )
-            )
-              hasPrecedingText = true
-          }
-          if (hasOtherText) break
-        }
-        return {
-          hasPrecedingText,
-          figure: element.closest('.component-gallery__figure--tooltip')
-            ? ('tooltip' as const)
-            : ('pane' as const),
-        }
-      })
-      if (!position.hasPrecedingText) continue
-      precedingTextCounts[position.figure]++
-      for (let tabIndex = 0; tabIndex < tabStopLimit; tabIndex++) {
-        if (await anchor.evaluate((element) => element === document.activeElement)) break
+    for (const [variant, blockClass, fontSize] of [
+      ['pane', 'resources-item-source-price', '12px'],
+      ['hover', 'resources-item-source-price', '12px'],
+      ['pane', 'resources-recipe-row__costs', '14px'],
+      ['hover', 'resources-recipe-row__costs', '12.5px'],
+    ] as const) {
+      const anchors = page.locator(
+        `.component-gallery__figure .detail-card--${variant} .${blockClass} .resources-hover-anchor`,
+      )
+      for (const hasDescender of [true, false]) {
+        const index = await anchors.evaluateAll(
+          (elements, hasDescender) =>
+            elements.findIndex(
+              (element) =>
+                /[gjpqy]/.test(element.textContent ?? '') === hasDescender &&
+                element.getBoundingClientRect().height <=
+                  Number.parseFloat(getComputedStyle(element).lineHeight) + 0.5,
+            ),
+          hasDescender,
+        )
+        expect(
+          index,
+          `${variant} ${blockClass}, descender: ${hasDescender}`,
+        ).toBeGreaterThanOrEqual(0)
+        const anchor = anchors.nth(index)
+        await anchor.focus()
+        await page.keyboard.press('Shift+Tab')
+        await expect(anchor).not.toBeFocused()
         await page.evaluate(captureRestGeometry)
         await page.keyboard.press('Tab')
+        await expect(anchor).toBeFocused()
+        expect(await anchor.evaluate((element) => getComputedStyle(element).fontSize)).toBe(
+          fontSize,
+        )
+        const ring = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+        expect(ring.hasVerticalCenteringCheck).toBe(true)
+        expect
+          .soft(ring.issues, `${variant} ${fontSize}: ${await anchor.textContent()}`)
+          .toEqual([])
+        await anchor.evaluate((element) => {
+          const top = Number.parseFloat(getComputedStyle(element, '::after').top)
+          ;(element as HTMLElement).style.setProperty('--focus-ring-proxy-top', `${top + 2}px`)
+        })
+        const wrongTop = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+        expect(
+          wrongTop.issues.some((issue) => issue.startsWith('text ink off centre vertically')),
+        ).toBe(true)
+        console.info(`${variant} ${fontSize} wrong top: ${wrongTop.issues.join('; ')}`)
+        await anchor.evaluate((element) =>
+          (element as HTMLElement).style.removeProperty('--focus-ring-proxy-top'),
+        )
+        if (hasDescender) {
+          await anchor.evaluate((element) => {
+            const bottom = Number.parseFloat(getComputedStyle(element, '::after').bottom)
+            ;(element as HTMLElement).style.setProperty(
+              '--focus-ring-proxy-bottom',
+              `${bottom + 2}px`,
+            )
+          })
+          const wrongBottom = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+          expect(wrongBottom.issues.some((issue) => issue.startsWith('too close to text'))).toBe(
+            true,
+          )
+          console.info(`${variant} ${fontSize} wrong bottom: ${wrongBottom.issues.join('; ')}`)
+          await anchor.evaluate((element) =>
+            (element as HTMLElement).style.removeProperty('--focus-ring-proxy-bottom'),
+          )
+        }
       }
-      await expect(anchor).toBeFocused()
-      const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
-      expect
-        .soft(focusedRing.issues, `${position.figure}: ${await anchor.textContent()}`)
-        .toEqual([])
-      const bounds = await anchor.boundingBox()
-      await anchor.press('t')
-      await expect(anchor).toHaveAttribute('data-hover-card-pinned')
-      expect.soft(await anchor.boundingBox()).toEqual(bounds)
-      await anchor.press('Escape')
-      await expect(anchor).not.toHaveAttribute('data-hover-card-pinned')
     }
-    expect(precedingTextCounts.pane).toBeGreaterThan(0)
-    expect(precedingTextCounts.tooltip).toBeGreaterThan(0)
   })
 
   test(`cost-line name ring clears its price and keeps its layout at ${viewportWidth}px`, async ({

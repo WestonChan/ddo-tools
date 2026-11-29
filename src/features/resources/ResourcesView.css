@@ -616,7 +616,7 @@
 }
 
 .resources-hover-anchor--inline {
-  --focus-ring-proxy-top: calc(-1 * (var(--space-0-5) + var(--space-px)));
+  --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px)));
   --focus-ring-proxy-right: calc(-1 * var(--space-1-5));
   --focus-ring-proxy-bottom: calc(-1 * (var(--space-0-5) + var(--space-px)));
   --focus-ring-proxy-left: calc(-1 * var(--space-1-5));
@@ -624,6 +624,18 @@
   display: inline-block;
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+
+.resources-recipe-row .resources-hover-anchor--inline,
+.resources-accepted-items .resources-hover-anchor--inline {
+  --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px) * 1.25));
+  --focus-ring-proxy-bottom: calc(-1 * (var(--space-0-5) + var(--space-px) * 0.75));
+}
+
+.detail-card--hover .resources-recipe-row .resources-hover-anchor--inline,
+.detail-card--hover .resources-accepted-items .resources-hover-anchor--inline {
+  --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px) / 2));
+  --focus-ring-proxy-bottom: calc(-1 * (var(--space-0-5) + var(--space-px) * 1.5));
 }
 
 .resources-item-source-title .resources-hover-anchor,
@@ -679,6 +691,19 @@
 .resources-hover-rows {
   display: flex;
   flex-direction: column;
+}
+
+.resources-accepted-items {
+  row-gap: var(--linked-name-row-gap);
+}
+
+.resources-accepted-items > .resources-hover-row {
+  column-gap: var(--space-2-5);
+}
+
+.resources-accepted-items .resources-hover-row > .resources-hover-anchor {
+  overflow: visible;
+  white-space: normal;
 }
 
 .resources-hover-row {

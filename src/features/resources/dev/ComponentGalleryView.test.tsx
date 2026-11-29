@@ -66,6 +66,30 @@ const EVERY_ITEM_SOURCE_KIND: Record<ItemSourceKind, true> = {
 }
 
 describe('gallery specimens', () => {
+  it('seeds linked names with and without descenders in an item price and a recipe', () => {
+    const client = new QueryClient()
+    seedGalleryQueries(client)
+    const source = client.getQueryData<SourceDetail>(
+      sourceDetailQueryOptions('craftingSystem', gallerySlug('gallery-forge')).queryKey,
+    )!
+    for (const lists of [
+      GALLERY_ITEMS.flatMap((item) => item.sourcesBeyondQuests.map((source) => source.price)),
+      source.recipes.map((recipe) => [...recipe.ownCostLines, ...recipe.stepCostLines]),
+    ]) {
+      expect(
+        lists.some((lines) =>
+          [true, false].every((hasDescender) =>
+            lines.some(
+              (line) =>
+                COST_LINE_TARGETS[line.kind] !== null && /[gjpqy]/.test(line.name) === hasDescender,
+            ),
+          ),
+        ),
+      ).toBe(true)
+    }
+    client.clear()
+  })
+
   it('shows plain and mixed prices and a recipe with one- through four-digit quantities', () => {
     const client = new QueryClient()
     seedGalleryQueries(client)
@@ -160,7 +184,13 @@ describe('gallery specimens', () => {
       .toBe(true)
     expect.soft([...costs].sort()).toEqual([...RECIPE_ROW_PARTS.costs.variants].sort())
     expect.soft([...kinds].sort()).toEqual([...API_COST_LINE_KINDS].sort())
-    expect.soft(source.itemRules).toHaveLength(3)
+    expect
+      .soft(
+        source.itemRules.some(
+          (rule) => rule.alternatives.length === 1 && rule.alternatives[0].conditions.length === 1,
+        ),
+      )
+      .toBe(true)
     expect.soft(source.itemRules.some((rule) => rule.alternatives.length > 1)).toBe(true)
     expect
       .soft(

@@ -648,13 +648,13 @@ function AcceptedItemsView({
   entries: readonly (ComponentProps<typeof ItemDefinitionHoverAnchor> & { count: string })[]
 }): JSX.Element {
   return (
-    <div className="resources-hover-rows">
+    <div className="resources-hover-rows resources-accepted-items">
       {entries.map(({ count, ...definition }) => (
         <div
           key={`${definition.target}-${definition.slug}`}
           className="resources-hover-row hover-card-row"
         >
-          <ItemDefinitionHoverAnchor {...definition} />
+          <ItemDefinitionHoverAnchor {...definition} hasInlineText />
           <span>{count}</span>
         </div>
       ))}
