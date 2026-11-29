@@ -9,6 +9,7 @@ import {
 import { LinkedItemsView } from './ResourceHoverCards'
 import { useOpenItemFromCard } from './useOpenItemFromCard'
 import { itemRuleAlternativeLabel } from './itemRuleConditions'
+import { formattedItemCount, itemCountLabel } from './itemCountLabel'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
 
 type ItemListCardProps = (
@@ -33,7 +34,7 @@ function useItemListDefinition(props: ItemListCardProps): DetailCardDefinition {
   return {
     kicker: 'Item list',
     name: list.name,
-    facts: [{ label: 'Items', value: list.items.length }],
+    facts: [{ label: 'Items', value: formattedItemCount(list.items.length) }],
     sections: [
       detailCardSection({
         key: 'items',
@@ -70,7 +71,7 @@ function itemRuleDefinition(props: ItemRuleCardProps): DetailCardDefinition {
     name: rule.name,
     facts: [
       ...(rule.requirement === null ? [] : [{ label: 'Requires', value: rule.requirement }]),
-      { label: 'Matches', value: `${rule.itemCount.toLocaleString('en-US')} items` },
+      { label: 'Matches', value: itemCountLabel(rule.itemCount) },
     ],
     sections: [
       detailCardSection({

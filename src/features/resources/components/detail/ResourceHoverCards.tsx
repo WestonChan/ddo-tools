@@ -1,6 +1,7 @@
 import { RecipeRow } from './RecipeRow'
 import type { RecipeRowProps } from './RecipeRowViews'
 import { useOpenItemFromCard, type OpenItem } from './useOpenItemFromCard'
+import { itemCountLabel } from './itemCountLabel'
 import { ResourceHoverAnchor } from './ResourceHoverAnchor'
 import { ItemDefinitionHoverAnchor } from './ItemDefinitionHoverAnchor'
 import type { ComponentProps, JSX, ReactNode } from 'react'
@@ -534,13 +535,13 @@ function useSourceDetailDefinition(props: SourceDetailCardProps): DetailCardDefi
                 target: 'itemList' as const,
                 slug: list.slug,
                 name: list.name,
-                count: `${list.items.length.toLocaleString('en-US')} items`,
+                count: itemCountLabel(list.items.length),
               })),
               ...source.itemRules.map((rule) => ({
                 target: 'itemRule' as const,
                 slug: rule.slug,
                 name: rule.name,
-                count: `matches ${rule.itemCount.toLocaleString('en-US')} items`,
+                count: `matches ${itemCountLabel(rule.itemCount)}`,
               })),
             ].map((definition) => ({
               ...definition,

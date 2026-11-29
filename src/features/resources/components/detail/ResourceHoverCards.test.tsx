@@ -1119,8 +1119,8 @@ it.each(['pane', 'hover'] as const)(
       expect(card.querySelector('.detail-card__name')).toHaveTextContent(
         stepsVendor.item_lists[index].name,
       )
-      expect(card.querySelector('.detail-card__fact')).toHaveTextContent(
-        `Items${stepsVendor.item_lists[index].items.length}`,
+      expect(card.querySelector('.detail-card__fact')?.textContent?.slice('Items'.length)).toBe(
+        row.lastElementChild?.textContent?.replace(/ items?$/, ''),
       )
       fireEvent.keyDown(anchor, { key: 'Escape' })
       act(() => anchor.blur())
