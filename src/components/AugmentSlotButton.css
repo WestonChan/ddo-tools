@@ -20,7 +20,8 @@
   pointer-events: none;
 }
 
-.augment-slot-symbol:is(:focus-visible, [data-hover-card-pinned]) + .augment-slot-focus-ring {
+:is(.augment-slot-symbol, .augment-slot-word):is(:focus-visible, [data-hover-card-pinned])
+  + .augment-slot-focus-ring {
   display: block;
 }
 
@@ -47,7 +48,7 @@
   cursor: pointer;
 }
 
-.augment-slot-symbol:is(:focus-visible, [data-hover-card-pinned]) {
+:is(.augment-slot-symbol, .augment-slot-word):is(:focus-visible, [data-hover-card-pinned]) {
   outline-color: transparent;
 }
 
@@ -151,6 +152,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.augment-slot-word + .augment-slot-focus-ring {
+  --focus-ring-proxy-top: calc(-1 * var(--space-px) * 0.75);
+  --focus-ring-proxy-right: var(--space-1);
+  --focus-ring-proxy-bottom: var(--space-px);
+  --focus-ring-proxy-left: calc(-1 * var(--space-1));
 }
 
 .augment-slot-word[aria-expanded='true'] {

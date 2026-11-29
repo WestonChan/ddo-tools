@@ -10,6 +10,7 @@ const focusedRoutes = [
   '/settings',
   '/gear',
   '/build-plan',
+  '/dev/components',
 ]
 const viewportWidths = [1440, 375]
 const clearanceMeasurementTolerance = 0.1
@@ -24,6 +25,9 @@ function captureRestGeometry(): void {
       sibling: Element | null
       siblingLeft: number
       siblingTop: number
+      scrollableParent: HTMLElement | null
+      parentScrollLeft: number
+      parentScrollTop: number
     }
   >()
   const focusableElements = document.querySelectorAll<HTMLElement>(
@@ -33,9 +37,18 @@ function captureRestGeometry(): void {
     const bounds = element.getBoundingClientRect()
     const style = getComputedStyle(element)
     const nextElement = element.nextElementSibling
-    const sibling = nextElement?.classList.contains('focus-ring-proxy--sibling')
-      ? (element.parentElement?.nextElementSibling ?? null)
-      : (nextElement ?? element.parentElement?.nextElementSibling ?? null)
+    const isParentSibling =
+      !nextElement || nextElement.classList.contains('focus-ring-proxy--sibling')
+    const parent = element.parentElement
+    const sibling = isParentSibling ? (parent?.nextElementSibling ?? null) : nextElement
+    const parentStyle = parent ? getComputedStyle(parent) : null
+    const scrollableParent =
+      isParentSibling &&
+      sibling &&
+      parentStyle &&
+      /(auto|scroll)/.test(`${parentStyle.overflowX} ${parentStyle.overflowY}`)
+        ? parent
+        : null
     const siblingBounds = sibling?.getBoundingClientRect()
     restGeometry.set(element, {
       width: bounds.width,
@@ -49,6 +62,9 @@ function captureRestGeometry(): void {
       sibling,
       siblingLeft: siblingBounds ? siblingBounds.left - bounds.left : 0,
       siblingTop: siblingBounds ? siblingBounds.top - bounds.top : 0,
+      scrollableParent,
+      parentScrollLeft: scrollableParent?.scrollLeft ?? 0,
+      parentScrollTop: scrollableParent?.scrollTop ?? 0,
     })
   }
   ;(
@@ -65,7 +81,7 @@ function auditFocusedRing(clearanceMeasurementTolerance: number): {
   hasOpticalAudit: boolean
   hasVerticalCenteringCheck: boolean
   hasHorizontalCenteringCheck: boolean
-  focusedInkGaps: { left: number; top: number; right: number; bottom: number } | null
+  focusedBandGaps: { left: number; top: number; right: number; bottom: number } | null
 } {
   const focusedElement = document.activeElement as HTMLElement
   if (focusedElement === document.body) {
@@ -78,7 +94,7 @@ function auditFocusedRing(clearanceMeasurementTolerance: number): {
       hasOpticalAudit: false,
       hasVerticalCenteringCheck: false,
       hasHorizontalCenteringCheck: false,
-      focusedInkGaps: null,
+      focusedBandGaps: null,
     }
   }
   const stopPath: number[] = []
@@ -91,7 +107,7 @@ function auditFocusedRing(clearanceMeasurementTolerance: number): {
   let hasOpticalAudit = false
   let hasVerticalCenteringCheck = false
   let hasHorizontalCenteringCheck = false
-  let focusedInkGaps: { left: number; top: number; right: number; bottom: number } | null = null
+  let focusedBandGaps: { left: number; top: number; right: number; bottom: number } | null = null
   const bounds = focusedElement.getBoundingClientRect()
   const style = getComputedStyle(focusedElement)
   const restGeometry = (
@@ -104,6 +120,9 @@ function auditFocusedRing(clearanceMeasurementTolerance: number): {
         sibling: Element | null
         siblingLeft: number
         siblingTop: number
+        scrollableParent: HTMLElement | null
+        parentScrollLeft: number
+        parentScrollTop: number
       }
     | undefined
   if (!restGeometry) {
@@ -128,7 +147,11 @@ function auditFocusedRing(clearanceMeasurementTolerance: number): {
     if (radii.some((radius, index) => radius !== restGeometry.radii[index])) {
       issues.push('shape changed on focus')
     }
-    if (restGeometry.sibling?.isConnected) {
+    const hasParentScrolled =
+      restGeometry.scrollableParent !== null &&
+      (restGeometry.scrollableParent.scrollLeft !== restGeometry.parentScrollLeft ||
+        restGeometry.scrollableParent.scrollTop !== restGeometry.parentScrollTop)
+    if (restGeometry.sibling?.isConnected && !hasParentScrolled) {
       const siblingBounds = restGeometry.sibling.getBoundingClientRect()
       if (
         Math.abs(siblingBounds.left - bounds.left - restGeometry.siblingLeft) > 0.5 ||
@@ -209,12 +232,18 @@ function auditFocusedRing(clearanceMeasurementTolerance: number): {
     const ringWidth = isPseudoVisible
       ? Number.parseFloat(pseudoStyle.borderLeftWidth)
       : Number.parseFloat(targetStyle.outlineWidth)
+    const targetPaddingBounds = {
+      left: targetBounds.left + Number.parseFloat(targetStyle.borderLeftWidth),
+      top: targetBounds.top + Number.parseFloat(targetStyle.borderTopWidth),
+      right: targetBounds.right - Number.parseFloat(targetStyle.borderRightWidth),
+      bottom: targetBounds.bottom - Number.parseFloat(targetStyle.borderBottomWidth),
+    }
     const ringOuter = isPseudoVisible
       ? {
-          left: targetBounds.left + Number.parseFloat(pseudoStyle.left),
-          top: targetBounds.top + Number.parseFloat(pseudoStyle.top),
-          right: targetBounds.right - Number.parseFloat(pseudoStyle.right),
-          bottom: targetBounds.bottom - Number.parseFloat(pseudoStyle.bottom),
+          left: targetPaddingBounds.left + Number.parseFloat(pseudoStyle.left),
+          top: targetPaddingBounds.top + Number.parseFloat(pseudoStyle.top),
+          right: targetPaddingBounds.right - Number.parseFloat(pseudoStyle.right),
+          bottom: targetPaddingBounds.bottom - Number.parseFloat(pseudoStyle.bottom),
         }
       : {
           left: targetBounds.left - Number.parseFloat(targetStyle.outlineOffset) - ringWidth,
@@ -273,25 +302,33 @@ function auditFocusedRing(clearanceMeasurementTolerance: number): {
       )
     }
     if (ringWidth < 2) issues.push('thin')
-    for (let ancestor = ringTarget.parentElement; ancestor; ancestor = ancestor.parentElement) {
+    for (
+      let ancestor: Element | null = isPseudoVisible ? ringTarget : ringTarget.parentElement;
+      ancestor;
+      ancestor = ancestor.parentElement
+    ) {
       const ancestorStyle = getComputedStyle(ancestor)
-      if (
-        !/(hidden|clip|auto|scroll)/.test(`${ancestorStyle.overflowX} ${ancestorStyle.overflowY}`)
-      ) {
-        continue
-      }
+      const isPseudoRingOwner = ancestor === ringTarget
+      const hasHorizontalClip = ancestorStyle.overflowX !== 'visible'
+      const hasVerticalClip = ancestorStyle.overflowY !== 'visible'
+      if (!hasHorizontalClip && !hasVerticalClip) continue
       const ancestorBounds = ancestor.getBoundingClientRect()
-      const clip = {
-        left: ancestorBounds.left + ancestor.clientLeft,
-        top: ancestorBounds.top + ancestor.clientTop,
-        right: ancestorBounds.left + ancestor.clientLeft + ancestor.clientWidth,
-        bottom: ancestorBounds.top + ancestor.clientTop + ancestor.clientHeight,
-      }
+      const clip = isPseudoRingOwner
+        ? targetPaddingBounds
+        : {
+            left: ancestorBounds.left + ancestor.clientLeft,
+            top: ancestorBounds.top + ancestor.clientTop,
+            right: ancestorBounds.left + ancestor.clientLeft + ancestor.clientWidth,
+            bottom: ancestorBounds.top + ancestor.clientTop + ancestor.clientHeight,
+          }
+      const clipTolerance = isPseudoRingOwner ? 0 : 0.5
       if (
-        ringOuter.left < clip.left - 0.5 ||
-        ringOuter.top < clip.top - 0.5 ||
-        ringOuter.right > clip.right + 0.5 ||
-        ringOuter.bottom > clip.bottom + 0.5
+        (hasHorizontalClip &&
+          (ringOuter.left < clip.left - clipTolerance ||
+            ringOuter.right > clip.right + clipTolerance)) ||
+        (hasVerticalClip &&
+          (ringOuter.top < clip.top - clipTolerance ||
+            ringOuter.bottom > clip.bottom + clipTolerance))
       ) {
         issues.push(`clipped by ${ancestor.className || ancestor.tagName}`)
         break
@@ -311,12 +348,13 @@ function auditFocusedRing(clearanceMeasurementTolerance: number): {
     }
     const canvasContext = document.createElement('canvas').getContext('2d')!
     const rejectedCanvasFontSentinel = '1px serif'
+    type TextInkBounds = DOMRect & { baseline: number }
     const inkBoundsForText = (
       textNode: Text,
       start: number,
       end: number,
       isOwnText: boolean,
-    ): DOMRect[] => {
+    ): TextInkBounds[] => {
       const textElement = textNode.parentElement
       if (!textElement) return []
       const textStyle = getComputedStyle(textElement)
@@ -424,18 +462,21 @@ function auditFocusedRing(clearanceMeasurementTolerance: number): {
         }
         return inkBounds.left < inkBounds.right && inkBounds.top < inkBounds.bottom
           ? [
-              new DOMRect(
-                inkBounds.left,
-                inkBounds.top,
-                inkBounds.right - inkBounds.left,
-                inkBounds.bottom - inkBounds.top,
+              Object.assign(
+                new DOMRect(
+                  inkBounds.left,
+                  inkBounds.top,
+                  inkBounds.right - inkBounds.left,
+                  inkBounds.bottom - inkBounds.top,
+                ),
+                { baseline },
               ),
             ]
           : []
       })
     }
-    const nearbyInk: { bounds: DOMRect; text: string }[] = []
-    const focusedInkBounds: DOMRect[] = []
+    const nearbyInk: { bounds: DOMRect; text: string; element: HTMLElement }[] = []
+    const focusedInkBounds: TextInkBounds[] = []
     const allTextNodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     while (allTextNodes.nextNode()) {
       const textNode = allTextNodes.currentNode as Text
@@ -455,12 +496,14 @@ function auditFocusedRing(clearanceMeasurementTolerance: number): {
         if (isFocusedText) {
           focusedInkBounds.push(...wordInkBounds)
         } else if (!isSameControlText) {
-          nearbyInk.push(...wordInkBounds.map((bounds) => ({ bounds, text: word[0] })))
+          nearbyInk.push(
+            ...wordInkBounds.map((bounds) => ({ bounds, text: word[0], element: textElement })),
+          )
         }
       }
     }
     if (Number.isFinite(minimumNeighbourClearance)) {
-      for (const { bounds: inkBounds, text } of nearbyInk) {
+      for (const { bounds: inkBounds, text, element } of nearbyInk) {
         const horizontalDistance = Math.max(
           ringOuter.left - inkBounds.right,
           inkBounds.left - ringOuter.right,
@@ -476,7 +519,7 @@ function auditFocusedRing(clearanceMeasurementTolerance: number): {
           inkBounds.right <= ringInner.right &&
           inkBounds.top >= ringInner.top &&
           inkBounds.bottom <= ringInner.bottom
-        const distanceFromRing = isInsideRing
+        let distanceFromRing = isInsideRing
           ? Math.min(
               inkBounds.left - ringInner.left,
               ringInner.right - inkBounds.right,
@@ -484,6 +527,101 @@ function auditFocusedRing(clearanceMeasurementTolerance: number): {
               ringInner.bottom - inkBounds.bottom,
             )
           : Math.hypot(horizontalDistance, verticalDistance)
+        let visibleRingBands = [
+          {
+            left: ringOuter.left,
+            top: ringOuter.top,
+            right: ringOuter.right,
+            bottom: ringInner.top,
+          },
+          {
+            left: ringOuter.left,
+            top: ringInner.bottom,
+            right: ringOuter.right,
+            bottom: ringOuter.bottom,
+          },
+          {
+            left: ringOuter.left,
+            top: ringInner.top,
+            right: ringInner.left,
+            bottom: ringInner.bottom,
+          },
+          {
+            left: ringInner.right,
+            top: ringInner.top,
+            right: ringOuter.right,
+            bottom: ringInner.bottom,
+          },
+        ]
+        let hasCover = false
+        for (let cover: HTMLElement | null = element; cover; cover = cover.parentElement) {
+          const coverStyle = getComputedStyle(cover)
+          const background = coverStyle.backgroundColor
+          const alpha = background.includes('/')
+            ? background.slice(background.lastIndexOf('/') + 1, -1).trim()
+            : background.startsWith('rgba(')
+              ? background.slice(background.lastIndexOf(',') + 1, -1).trim()
+              : background === 'transparent'
+                ? '0'
+                : '1'
+          if (
+            !['1', '100%'].includes(alpha) ||
+            coverStyle.position === 'static' ||
+            ringTarget.contains(cover) ||
+            !(ringTarget.compareDocumentPosition(cover) & Node.DOCUMENT_POSITION_FOLLOWING)
+          )
+            continue
+          const coverBounds = cover.getBoundingClientRect()
+          if (
+            Math.min(coverBounds.right, bounds.right) - Math.max(coverBounds.left, bounds.left) <=
+              0.5 ||
+            Math.min(coverBounds.bottom, bounds.bottom) - Math.max(coverBounds.top, bounds.top) <=
+              0.5
+          )
+            continue
+          let commonAncestor: Element | null = ringTarget.parentElement
+          while (commonAncestor && !commonAncestor.contains(cover))
+            commonAncestor = commonAncestor.parentElement
+          let hasStackingOverride = false
+          for (const branch of [ringTarget, cover]) {
+            for (
+              let ancestor: Element | null = branch;
+              ancestor && ancestor !== commonAncestor;
+              ancestor = ancestor.parentElement
+            ) {
+              if (getComputedStyle(ancestor).zIndex !== 'auto') hasStackingOverride = true
+            }
+          }
+          if (hasStackingOverride) continue
+          hasCover = true
+          visibleRingBands = visibleRingBands.flatMap((band) => {
+            const overlap = {
+              left: Math.max(band.left, coverBounds.left),
+              top: Math.max(band.top, coverBounds.top),
+              right: Math.min(band.right, coverBounds.right),
+              bottom: Math.min(band.bottom, coverBounds.bottom),
+            }
+            if (overlap.left >= overlap.right || overlap.top >= overlap.bottom) return [band]
+            return [
+              { ...band, bottom: overlap.top },
+              { ...band, top: overlap.bottom },
+              { left: band.left, top: overlap.top, right: overlap.left, bottom: overlap.bottom },
+              { left: overlap.right, top: overlap.top, right: band.right, bottom: overlap.bottom },
+            ].filter(
+              (remainder) => remainder.left < remainder.right && remainder.top < remainder.bottom,
+            )
+          })
+        }
+        if (hasCover) {
+          distanceFromRing = Math.min(
+            ...visibleRingBands.map((band) =>
+              Math.hypot(
+                Math.max(band.left - inkBounds.right, inkBounds.left - band.right, 0),
+                Math.max(band.top - inkBounds.bottom, inkBounds.top - band.bottom, 0),
+              ),
+            ),
+          )
+        }
         if (distanceFromRing < minimumNeighbourClearance - clearanceMeasurementTolerance) {
           issues.push(`too close to neighbouring text "${text}" (${distanceFromRing.toFixed(1)}px)`)
           break
@@ -506,17 +644,17 @@ function auditFocusedRing(clearanceMeasurementTolerance: number): {
       opticalExclusion = 'text occupies multiple baselines'
     } else {
       hasOpticalAudit = true
-      const textInk = {
+      const letteringBand = {
         left: Math.min(...focusedInkBounds.map((inkBounds) => inkBounds.left)),
         top: Math.min(...focusedInkBounds.map((inkBounds) => inkBounds.top)),
         right: Math.max(...focusedInkBounds.map((inkBounds) => inkBounds.right)),
-        bottom: Math.max(...focusedInkBounds.map((inkBounds) => inkBounds.bottom)),
+        bottom: Math.max(...focusedInkBounds.map((inkBounds) => inkBounds.baseline)),
       }
-      const topGap = textInk.top - ringInner.top
-      const bottomGap = ringInner.bottom - textInk.bottom
-      const leftGap = textInk.left - ringInner.left
-      const rightGap = ringInner.right - textInk.right
-      focusedInkGaps = { left: leftGap, top: topGap, right: rightGap, bottom: bottomGap }
+      const topGap = letteringBand.top - ringInner.top
+      const bottomGap = ringInner.bottom - letteringBand.bottom
+      const leftGap = letteringBand.left - ringInner.left
+      const rightGap = ringInner.right - letteringBand.right
+      focusedBandGaps = { left: leftGap, top: topGap, right: rightGap, bottom: bottomGap }
       const verticalImbalance = Math.abs(topGap - bottomGap)
       const focusedStyle = getComputedStyle(focusedElement)
       const isFlexOrGrid = /flex|grid/.test(focusedStyle.display)
@@ -589,7 +727,7 @@ function auditFocusedRing(clearanceMeasurementTolerance: number): {
     hasOpticalAudit,
     hasVerticalCenteringCheck,
     hasHorizontalCenteringCheck,
-    focusedInkGaps,
+    focusedBandGaps,
   }
 }
 
@@ -652,10 +790,13 @@ for (const viewportWidth of viewportWidths) {
       await page.setViewportSize({ width: viewportWidth, height: 900 })
       await page.goto(route)
       await expect(page.locator('.app-nav-bar')).toBeVisible()
-      if (route === '/resources/items' || (route.endsWith('/633') && viewportWidth === 1440)) {
+      if (
+        route === '/resources/items' ||
+        (route === '/resources/items/test-633' && viewportWidth === 1440)
+      ) {
         await expect(page.getByRole('table', { name: 'items list', exact: true })).toBeVisible()
       }
-      if (route.endsWith('/633')) {
+      if (route === '/resources/items/test-633') {
         await expect(page.getByRole('region', { name: 'Item details', exact: true })).toBeVisible()
       }
       if (route === '/settings') {
@@ -664,10 +805,19 @@ for (const viewportWidth of viewportWidths) {
       if (route === '/gear') {
         await expect(page.locator('.gear-view-toolbar .underline-tab').first()).toBeVisible()
       }
-      if (route === '/build-plan' && viewportWidth === 1440) {
+      if (route === '/build-plan') {
+        await expect(page.locator('.build-plan-view-sections')).toBeVisible()
+      }
+      if ((route === '/build-plan' || route === '/gear') && viewportWidth === 1440) {
         await expect(page.getByRole('complementary', { name: 'Stats', exact: true })).toBeVisible()
       }
+      if (route === '/dev/components') {
+        await expect(page.locator('.component-gallery__specimen').last()).toBeVisible()
+      }
       await page.evaluate(() => document.fonts.ready)
+      const focusableCandidateCount = await page
+        .locator('a[href], button, input, select, textarea, [tabindex], .app-content')
+        .count()
 
       const ringFailures: string[] = []
       const visitedStops = new Set<string>()
@@ -676,7 +826,7 @@ for (const viewportWidth of viewportWidths) {
       let opticallyAuditedStops = 0
       let firstStop = ''
       let didWrap = false
-      for (let tabIndex = 0; tabIndex < 250; tabIndex += 1) {
+      for (let tabIndex = 0; tabIndex <= focusableCandidateCount; tabIndex += 1) {
         await page.evaluate(captureRestGeometry)
         await page.keyboard.press('Tab')
         const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
@@ -708,6 +858,597 @@ for (const viewportWidth of viewportWidths) {
   }
 }
 
+for (const [ownerCase, overflowX, overflowY, borderWidth, ringInsets, isClipped] of [
+  ['auto overflow with an overhanging ring', 'auto', 'auto', '0', '-4px', true],
+  ['scroll overflow with an overhanging ring', 'scroll', 'scroll', '0', '-4px', true],
+  [
+    'hidden overflow with a ring inside its borders',
+    'hidden',
+    'hidden',
+    '2px 3px 4px 5px',
+    '0',
+    false,
+  ],
+  ['clip overflow with a ring inside its borders', 'clip', 'clip', '2px 3px 4px 5px', '0', false],
+  ['horizontal clipping with vertical overhang', 'clip', 'visible', '0', '-4px 0', false],
+  ['vertical clipping with horizontal overhang', 'visible', 'clip', '0', '0 -4px', false],
+] as const) {
+  test(`a pseudo ring respects its owner's clip: ${ownerCase}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/dev/components')
+    const button = page.locator('.filter-chip-clear-all').first()
+    await expect(button).toBeVisible()
+    await page.addStyleTag({
+      content: `
+        .filter-chip-clear-all {
+          overflow-x: ${overflowX};
+          overflow-y: ${overflowY};
+          border: solid transparent;
+          border-width: ${borderWidth};
+        }
+        .filter-chip-clear-all:focus-visible::after { inset: ${ringInsets}; }
+      `,
+    })
+    await button.focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(button).not.toBeFocused()
+    await page.evaluate(captureRestGeometry)
+    await page.keyboard.press('Tab')
+    await expect(button).toBeFocused()
+    const owner = await button.evaluate((element) => ({
+      className: element.className,
+      overflowX: getComputedStyle(element).overflowX,
+      overflowY: getComputedStyle(element).overflowY,
+      ringContent: getComputedStyle(element, '::after').content,
+    }))
+    expect(owner.overflowX).toBe(overflowX)
+    expect(owner.overflowY).toBe(overflowY)
+    expect(owner.ringContent).toBe('""')
+    const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+    expect(focusedRing.issues.includes(`clipped by ${owner.className}`)).toBe(isClipped)
+  })
+}
+
+for (const topShift of [0, 0.6]) {
+  test(`the effect ledger bottom rule spans the scrollport after horizontal scrolling with a ${topShift}px shift`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 900 })
+    await page.goto('/dev/components')
+    await page.addStyleTag({ content: `.component-gallery { padding-top: ${topShift}px; }` })
+    const specimen = page.locator('.component-gallery__specimen').filter({
+      has: page.getByRole('heading', { name: 'Shield', exact: true }),
+    })
+    const table = specimen.locator('.resources-effect-ledger .ledger-table').first()
+    await table.scrollIntoViewIfNeeded()
+    await page.evaluate(() => document.fonts.ready)
+    const geometry = await table.evaluate((element) => {
+      const bounds = element.getBoundingClientRect()
+      const lastRow = element.querySelector('.ledger-row:last-child')!.getBoundingClientRect()
+      return {
+        left: bounds.left,
+        width: bounds.width,
+        ruleTop: lastRow.bottom,
+        maximumScrollLeft: element.scrollWidth - element.clientWidth,
+      }
+    })
+    expect(geometry.maximumScrollLeft).toBeGreaterThan(0)
+    const clip = {
+      x: geometry.left,
+      y: Math.floor(geometry.ruleTop),
+      width: geometry.width,
+      height: 3,
+    }
+    const reservedSpace = await page.screenshot({ clip: { ...clip, y: clip.y + 3, height: 1 } })
+    for (const scrollLeft of [
+      0,
+      Math.floor(geometry.maximumScrollLeft / 2),
+      geometry.maximumScrollLeft,
+    ]) {
+      await table.evaluate((element, left) => {
+        element.scrollLeft = left
+      }, scrollLeft)
+      await expect.poll(() => table.evaluate((element) => element.scrollLeft)).toBe(scrollLeft)
+      const ruleBand = await page.screenshot({ clip })
+      const coverage = await page.evaluate(
+        async (imageUrls) => {
+          const images = await Promise.all(
+            imageUrls.map(async (imageUrl) => {
+              const image = new Image()
+              image.src = imageUrl
+              await image.decode()
+              const canvas = document.createElement('canvas')
+              canvas.width = image.width
+              canvas.height = image.height
+              const context = canvas.getContext('2d')!
+              context.drawImage(image, 0, 0)
+              return context.getImageData(0, 0, image.width, image.height)
+            }),
+          )
+          const [rulePixels, blankPixels] = images
+          const paintedColumnsByRow = []
+          for (let row = 0; row < rulePixels.height; row += 1) {
+            let paintedColumns = 0
+            for (let column = 0; column < rulePixels.width; column += 1) {
+              const offset = (row * rulePixels.width + column) * 4
+              if (
+                rulePixels.data
+                  .slice(offset, offset + 4)
+                  .some((channel, index) => channel !== blankPixels.data[column * 4 + index])
+              ) {
+                paintedColumns += 1
+              }
+            }
+            paintedColumnsByRow.push(paintedColumns)
+          }
+          return { paintedColumns: Math.max(...paintedColumnsByRow), width: rulePixels.width }
+        },
+        [ruleBand, reservedSpace].map(
+          (image) => `data:image/png;base64,${image.toString('base64')}`,
+        ),
+      )
+      expect.soft(coverage.paintedColumns, `rule at scrollLeft ${scrollLeft}`).toBe(coverage.width)
+    }
+  })
+}
+
+test("the chip's count badge covers the × ring", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/dev/components')
+  const specimen = page.locator('.component-gallery__specimen').filter({
+    has: page.getByRole('heading', { name: 'Applied with match modes', exact: true }),
+  })
+  const removeButton = specimen.locator('.filter-chip-remove').first()
+  await expect(removeButton).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await removeButton.focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(removeButton).not.toBeFocused()
+  await page.evaluate(captureRestGeometry)
+  await page.keyboard.press('Tab')
+  await expect(removeButton).toBeFocused()
+  const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+  expect.soft(focusedRing.issues.filter((issue) => issue.includes('neighbouring text'))).toEqual([])
+  await page.addStyleTag({
+    content:
+      '.filter-chip-badge, .filter-chip-remove:focus-visible::after { pointer-events: auto; }',
+  })
+  const paintOrder = await removeButton.evaluate((element) => {
+    const badge = element.nextElementSibling!
+    const buttonBounds = element.getBoundingClientRect()
+    const badgeBounds = badge.getBoundingClientRect()
+    const ringStyle = getComputedStyle(element, '::after')
+    const ringTop = buttonBounds.top + Number.parseFloat(ringStyle.top)
+    const x = badgeBounds.left + 2
+    const y = ringTop + Number.parseFloat(ringStyle.borderTopWidth) / 2
+    const paintedElements = document.elementsFromPoint(x, y)
+    return {
+      pointerEvents: ringStyle.pointerEvents,
+      isInsideBadge:
+        x > badgeBounds.left &&
+        x < badgeBounds.right &&
+        y > badgeBounds.top &&
+        y < badgeBounds.bottom,
+      badgeIndex: paintedElements.indexOf(badge),
+      buttonIndex: paintedElements.indexOf(element),
+    }
+  })
+  expect(paintOrder.pointerEvents).toBe('auto')
+  expect(paintOrder.isInsideBadge).toBe(true)
+  expect(paintOrder.badgeIndex).toBeGreaterThanOrEqual(0)
+  expect(paintOrder.buttonIndex).toBeGreaterThan(paintOrder.badgeIndex)
+})
+
+for (const [variant, style] of [
+  ['transparent badge', '.filter-chip-badge { background: transparent; box-shadow: none; }'],
+  [
+    'translucent badge',
+    '.filter-chip-badge { background: rgb(168 134 58 / 50%); box-shadow: none; }',
+  ],
+  ['raised ring', '.filter-chip-remove { z-index: 1; }'],
+  ['displaced badge', '.filter-chip-badge { top: -12px; }'],
+  ['earlier badge', ''],
+  [
+    'exposed ring near the digit',
+    '.filter-chip-badge { min-width: 0; width: 11px; padding-inline: 0; right: -3px; }',
+  ],
+]) {
+  test(`a digit beside the ring is still too close when nothing covers the ring: ${variant}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/dev/components')
+    const specimen = page.locator('.component-gallery__specimen').filter({
+      has: page.getByRole('heading', { name: 'Applied with match modes', exact: true }),
+    })
+    const removeButton = specimen.locator('.filter-chip-remove').first()
+    await expect(removeButton).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    if (style) await page.addStyleTag({ content: style })
+    if (variant === 'earlier badge') {
+      await removeButton.evaluate((element) => element.before(element.nextElementSibling!))
+    }
+    await removeButton.focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(removeButton).not.toBeFocused()
+    await page.evaluate(captureRestGeometry)
+    await page.keyboard.press('Tab')
+    await expect(removeButton).toBeFocused()
+    const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+    expect(
+      focusedRing.issues.some((issue) => issue.startsWith('too close to neighbouring text')),
+    ).toBe(true)
+  })
+}
+
+for (const viewportWidth of viewportWidths) {
+  test(`word sockets stay below every symbol row at ${viewportWidth}px`, async ({ page }) => {
+    await page.setViewportSize({ width: viewportWidth, height: 900 })
+    await page.goto('/dev/components')
+    const specimen = page.locator('.component-gallery__specimen').filter({
+      has: page.getByRole('heading', { name: 'Every socket family', exact: true }),
+    })
+    await expect(specimen).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    await expect(specimen.locator('.resources-augment-slots')).toHaveCount(2)
+    for (const list of await specimen.locator('.resources-augment-slots').all()) {
+      const geometry = await list.evaluate((element) => ({
+        symbolBottom: Math.max(
+          ...Array.from(
+            element.querySelectorAll('.augment-slot-symbol'),
+            (symbol) => symbol.getBoundingClientRect().bottom,
+          ),
+        ),
+        wordTops: Array.from(
+          element.querySelectorAll('.augment-slot-word'),
+          (word) => word.getBoundingClientRect().top,
+        ),
+      }))
+      expect(geometry.wordTops.length).toBeGreaterThan(0)
+      for (const wordTop of geometry.wordTops) {
+        expect.soft(wordTop).toBeGreaterThan(geometry.symbolBottom)
+      }
+    }
+  })
+
+  test(`a note marker follows its name's last word at ${viewportWidth}px`, async ({ page }) => {
+    await page.setViewportSize({ width: viewportWidth, height: 900 })
+    await page.goto('/dev/components')
+    const specimen = page.locator('.component-gallery__specimen').filter({
+      has: page.getByRole('heading', { name: 'Game-bug notes', exact: true }),
+    })
+    await expect(specimen).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    for (const labelSelector of ['.ledger-cell', '.detail-value-row__label']) {
+      const label = specimen.locator(labelSelector).filter({ hasText: 'Charisma' })
+      const geometry = await label.evaluate((element) => {
+        const marker = element.querySelector('.resources-note-marker')!
+        const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+        while (walker.nextNode()) {
+          if (walker.currentNode.textContent?.includes('Charisma')) break
+        }
+        const range = document.createRange()
+        range.selectNodeContents(walker.currentNode)
+        const wordBounds = range.getBoundingClientRect()
+        const markerBounds = marker.getBoundingClientRect()
+        return {
+          wordTop: wordBounds.top,
+          wordBottom: wordBounds.bottom,
+          wordRight: wordBounds.right,
+          markerTop: markerBounds.top,
+          markerBottom: markerBounds.bottom,
+          markerLeft: markerBounds.left,
+        }
+      })
+      expect(geometry.markerTop).toBeLessThan(geometry.wordBottom)
+      expect(geometry.markerBottom).toBeGreaterThan(geometry.wordTop)
+      expect(geometry.markerLeft).toBeGreaterThan(geometry.wordRight)
+    }
+  })
+}
+
+test('a note marker under a line of its name keeps its ring clear of a descender', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 900 })
+  await page.goto('/dev/components')
+  const specimen = page.locator('.component-gallery__specimen').filter({
+    has: page.getByRole('heading', { name: 'Unverified notes', exact: true }),
+  })
+  const label = specimen
+    .locator('.detail-value-row__label')
+    .filter({ hasText: 'Elemental Resistance' })
+  await expect(label).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const marker = label.locator('.resources-note-marker')
+  await marker.focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(marker).not.toBeFocused()
+  await page.evaluate(captureRestGeometry)
+  await page.keyboard.press('Tab')
+  await expect(marker).toBeFocused()
+  const clearance = await label.evaluate((element) => {
+    const marker = element.querySelector('.resources-note-marker')!
+    const ringTop =
+      marker.getBoundingClientRect().top +
+      Number.parseFloat(getComputedStyle(marker, '::after').top)
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+    const lines: { baseline: number; descent: number }[] = []
+    const context = document.createElement('canvas').getContext('2d')!
+    while (walker.nextNode()) {
+      const node = walker.currentNode as Text
+      if (!node.textContent?.trim() || marker.contains(node)) continue
+      const style = getComputedStyle(node.parentElement!)
+      context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+      const metrics = context.measureText('g')
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      for (const bounds of range.getClientRects()) {
+        const baseline =
+          bounds.top +
+          (bounds.height - metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2 +
+          metrics.fontBoundingBoxAscent
+        if (baseline < ringTop) lines.push({ baseline, descent: metrics.actualBoundingBoxDescent })
+      }
+    }
+    const previousLine = lines.sort((first, second) => second.baseline - first.baseline)[0]
+    return {
+      gap: ringTop - previousLine.baseline,
+      minimum:
+        previousLine.descent +
+        Number.parseFloat(
+          getComputedStyle(document.documentElement).getPropertyValue(
+            '--focus-ring-neighbour-clearance',
+          ),
+        ),
+    }
+  })
+  expect(clearance.gap).toBeGreaterThanOrEqual(clearance.minimum)
+})
+
+for (const viewportWidth of viewportWidths) {
+  test(`a noted row keeps its marker rings clear of its first damage line at ${viewportWidth}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: viewportWidth, height: 900 })
+    await page.goto('/dev/components')
+    const specimen = page.locator('.component-gallery__specimen').filter({
+      has: page.getByRole('heading', { name: 'Noted damage lines', exact: true }),
+    })
+    await expect(specimen).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    for (const rowSelector of ['.ledger-row', '.resources-hover-effect-row']) {
+      const rows = specimen.locator(`${rowSelector}:has(.resources-note-marker)`)
+      await expect(rows).toHaveCount(2)
+      for (const row of await rows.all()) {
+        for (const marker of await row.locator('.resources-note-marker').all()) {
+          await marker.focus()
+          await page.keyboard.press('Shift+Tab')
+          await expect(marker).not.toBeFocused()
+          await page.evaluate(captureRestGeometry)
+          await page.keyboard.press('Tab')
+          await expect(marker).toBeFocused()
+          const clearance = await marker.evaluate((element) => {
+            const row = element.closest('.ledger-row, .resources-hover-effect-row')!
+            const damage = row.querySelector('.resources-effect-damage')!
+            const text = damage.firstChild as Text
+            const textStyle = getComputedStyle(damage)
+            const context = document.createElement('canvas').getContext('2d')!
+            const markerBounds = element.getBoundingClientRect()
+            const ringStyle = getComputedStyle(element, '::after')
+            const ring = {
+              left: markerBounds.left + Number.parseFloat(ringStyle.left),
+              right: markerBounds.right - Number.parseFloat(ringStyle.right),
+              bottom: markerBounds.bottom - Number.parseFloat(ringStyle.bottom),
+            }
+            const wordGaps = [...text.data.matchAll(/\S+/g)].map((word) => {
+              const range = document.createRange()
+              range.setStart(text, word.index)
+              range.setEnd(text, word.index + word[0].length)
+              const bounds = range.getBoundingClientRect()
+              context.font = `${textStyle.fontStyle} ${textStyle.fontWeight} ${textStyle.fontSize} ${textStyle.fontFamily}`
+              context.letterSpacing = textStyle.letterSpacing
+              const metrics = context.measureText(word[0])
+              const baseline =
+                bounds.top +
+                (bounds.height - metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) /
+                  2 +
+                metrics.fontBoundingBoxAscent
+              const outlineScale = 64
+              context.font = `${textStyle.fontStyle} ${textStyle.fontWeight} ${Number.parseFloat(textStyle.fontSize) * outlineScale}px ${textStyle.fontFamily}`
+              context.letterSpacing =
+                textStyle.letterSpacing === 'normal'
+                  ? 'normal'
+                  : `${Number.parseFloat(textStyle.letterSpacing) * outlineScale}px`
+              const outline = context.measureText(word[0])
+              const inkLeft = bounds.left - outline.actualBoundingBoxLeft / outlineScale
+              const inkRight =
+                bounds.right -
+                outline.width / outlineScale +
+                outline.actualBoundingBoxRight / outlineScale
+              const inkTop = baseline - outline.actualBoundingBoxAscent / outlineScale
+              return Math.hypot(
+                Math.max(ring.left - inkRight, inkLeft - ring.right, 0),
+                Math.max(inkTop - ring.bottom, 0),
+              )
+            })
+            return {
+              gap: Math.min(...wordGaps),
+              minimum: Number.parseFloat(
+                getComputedStyle(document.documentElement).getPropertyValue(
+                  '--focus-ring-neighbour-clearance',
+                ),
+              ),
+            }
+          })
+          expect.soft(clearance.gap).toBeGreaterThanOrEqual(clearance.minimum)
+          const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+          expect.soft(focusedRing.issues).toEqual([])
+        }
+      }
+    }
+  })
+}
+
+test('focusing the last rail row scrolls the rail without counting as a moved sibling', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/dev/components')
+  const rail = page.locator('.app-nav-bar')
+  const githubLink = rail.getByRole('link', { name: 'GitHub', exact: true })
+  await expect(githubLink).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  let previousScrollTop = await rail.evaluate((element) => element.scrollTop)
+  const railStopCount = await rail.locator('a[href], button, [tabindex]').count()
+  for (let tabIndex = 0; tabIndex <= railStopCount; tabIndex += 1) {
+    if (await githubLink.evaluate((element) => element === document.activeElement)) break
+    previousScrollTop = await rail.evaluate((element) => element.scrollTop)
+    await page.evaluate(captureRestGeometry)
+    await page.keyboard.press('Tab')
+  }
+  await expect(githubLink).toBeFocused()
+  expect(await rail.evaluate((element) => element.scrollTop)).toBeGreaterThan(previousScrollTop)
+  const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+  expect(focusedRing.issues).not.toContain('next sibling moved on focus')
+})
+
+test('a sibling that moves on focus is still caught', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/resources/items/test-633')
+  const sourceLink = page
+    .locator('.resources-item-source-title .resources-hover-anchor')
+    .filter({ hasText: 'The Key to the Mythal' })
+  await expect(sourceLink).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await page.addStyleTag({
+    content:
+      '.resources-item-source-title:has(:focus-visible) + [data-tip] { margin-left: var(--space-0-5); }',
+  })
+  await sourceLink.focus()
+  await page.keyboard.press('Shift+Tab')
+  await expect(sourceLink).not.toBeFocused()
+  await page.evaluate(captureRestGeometry)
+  await page.keyboard.press('Tab')
+  await expect(sourceLink).toBeFocused()
+  const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+  expect(focusedRing.issues).toContain('next sibling moved on focus')
+})
+
+test("the last rail row's neighbour is still compared when the rail does not scroll", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/settings')
+  const rail = page.locator('.app-nav-bar')
+  const githubLink = rail.getByRole('link', { name: 'GitHub', exact: true })
+  await expect(githubLink).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await page.addStyleTag({
+    content:
+      '.app-nav-bar:has(.nav-bar-row:last-child:focus-visible) + * { margin-left: var(--space-0-5); }',
+  })
+  let previousScrollTop = await rail.evaluate((element) => element.scrollTop)
+  const railStopCount = await rail.locator('a[href], button, [tabindex]').count()
+  for (let tabIndex = 0; tabIndex <= railStopCount; tabIndex += 1) {
+    if (await githubLink.evaluate((element) => element === document.activeElement)) break
+    previousScrollTop = await rail.evaluate((element) => element.scrollTop)
+    await page.evaluate(captureRestGeometry)
+    await page.keyboard.press('Tab')
+  }
+  await expect(githubLink).toBeFocused()
+  expect(await rail.evaluate((element) => element.scrollTop)).toBe(previousScrollTop)
+  const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+  expect(focusedRing.issues).toContain('next sibling moved on focus')
+})
+
+test('source title rings centre on the lettering band whether or not the name descends', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/dev/components')
+  await expect(page.locator('.component-gallery')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  for (const name of ["Delver's Hollow", 'Gallery Forge']) {
+    const sourceLink = page
+      .locator('.resources-item-source-title .resources-hover-anchor')
+      .filter({ hasText: name })
+      .first()
+    await sourceLink.focus()
+    await page.keyboard.press('Shift+Tab')
+    await expect(sourceLink).not.toBeFocused()
+    await page.evaluate(captureRestGeometry)
+    await page.keyboard.press('Tab')
+    await expect(sourceLink).toBeFocused()
+    const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+    expect.soft(focusedRing.hasOpticalAudit, name).toBe(true)
+    expect.soft(focusedRing.hasVerticalCenteringCheck, name).toBe(true)
+    const bandGaps = focusedRing.focusedBandGaps
+    expect(bandGaps).not.toBeNull()
+    if (bandGaps) {
+      expect.soft(Math.abs(bandGaps.top - bandGaps.bottom), name).toBeLessThanOrEqual(1)
+    }
+    expect
+      .soft(focusedRing.issues.filter((issue) => issue.includes('too close to text')))
+      .toEqual([])
+    if (name === "Delver's Hollow") {
+      await sourceLink.evaluate((element) => {
+        const title = element.parentElement!
+        const top = Number.parseFloat(getComputedStyle(title, '::after').top)
+        title.style.setProperty('--focus-ring-proxy-top', `${top + 2}px`)
+      })
+      const shiftedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+      expect
+        .soft(
+          shiftedRing.issues.some((issue) => issue.startsWith('text ink off centre vertically')),
+        )
+        .toBe(true)
+    }
+  }
+})
+
+test('a source title focused at a scroll edge shows its whole ring', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/dev/components')
+  await expect(page.locator('.component-gallery')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  for (const titleClass of ['resources-item-source-title', 'resources-item-source-brief-title']) {
+    const sourceLink = page
+      .locator(`.${titleClass} .resources-hover-anchor`)
+      .filter({ hasText: "Delver's Hollow" })
+    for (const edge of ['bottom', 'top']) {
+      await sourceLink.focus()
+      await page.keyboard.press('Shift+Tab')
+      await expect(sourceLink).not.toBeFocused()
+      const expectedTop = await sourceLink.evaluate((element, edge) => {
+        const scrollContainer = element.closest<HTMLElement>('.app-content')!
+        const scrollportTop =
+          scrollContainer.getBoundingClientRect().top + scrollContainer.clientTop
+        const anchorBounds = element.getBoundingClientRect()
+        const targetTop =
+          edge === 'top'
+            ? scrollportTop + 2
+            : scrollportTop + scrollContainer.clientHeight - anchorBounds.height
+        scrollContainer.scrollTop += anchorBounds.top - targetTop
+        return targetTop
+      }, edge)
+      await expect
+        .poll(() => sourceLink.evaluate((element) => element.getBoundingClientRect().top))
+        .toBeCloseTo(expectedTop, 0)
+      await page.evaluate(captureRestGeometry)
+      await page.keyboard.press('Tab')
+      await expect(sourceLink).toBeFocused()
+      const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+      expect
+        .soft(
+          focusedRing.issues.filter((issue) => issue.startsWith('clipped by')),
+          `${titleClass} at ${edge}`,
+        )
+        .toEqual([])
+    }
+  }
+})
+
 test('source title ring clears the chest line and centres on its lettering', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/resources/items/test-633')
@@ -724,10 +1465,10 @@ test('source title ring clears the chest line and centres on its lettering', asy
   await expect(sourceLink).toBeFocused()
   const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
   expect(focusedRing.hasOpticalAudit).toBe(true)
-  const inkGaps = focusedRing.focusedInkGaps
-  expect(inkGaps).not.toBeNull()
-  if (inkGaps) expect(Math.abs(inkGaps.top - inkGaps.bottom)).toBeLessThanOrEqual(1)
-  expect(focusedRing.focusedInkGaps?.right).toBeGreaterThanOrEqual(
+  const bandGaps = focusedRing.focusedBandGaps
+  expect(bandGaps).not.toBeNull()
+  if (bandGaps) expect(Math.abs(bandGaps.top - bandGaps.bottom)).toBeLessThanOrEqual(1)
+  expect(focusedRing.focusedBandGaps?.right).toBeGreaterThanOrEqual(
     4 - clearanceMeasurementTolerance,
   )
   const ringToWikiIcon = await sourceRow.evaluate((row) => {
@@ -771,9 +1512,9 @@ test('brief Drops from link ring clears its descriptor and centres on its letter
   await expect(sourceLink).toBeFocused()
   const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
   expect(focusedRing.hasOpticalAudit).toBe(true)
-  const inkGaps = focusedRing.focusedInkGaps
-  expect(inkGaps).not.toBeNull()
-  if (inkGaps) expect(Math.abs(inkGaps.top - inkGaps.bottom)).toBeLessThanOrEqual(1)
+  const bandGaps = focusedRing.focusedBandGaps
+  expect(bandGaps).not.toBeNull()
+  if (bandGaps) expect(Math.abs(bandGaps.top - bandGaps.bottom)).toBeLessThanOrEqual(1)
   expect.soft(focusedRing.issues.filter((issue) => issue.includes('neighbouring text'))).toEqual([])
   expect.soft(focusedRing.issues.filter((issue) => issue.startsWith('text ink'))).toEqual([])
   expect
@@ -1024,7 +1765,9 @@ test('a selected row keeps the same selection fill and ring when pinned', async 
   })
 })
 
-test('quest title keeps the source text edge and rest row height', async ({ page }) => {
+test('quest title keeps the source text edge, rest row height and hover card position', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/resources/items/test-633')
   const sourceRow = page.locator('.resources-item-source-row').filter({
@@ -1046,6 +1789,16 @@ test('quest title keeps the source text edge and rest row height', async ({ page
   })
   expect(Math.abs(geometry.titleLeft - geometry.descriptorLeft)).toBeLessThan(0.5)
   expect(geometry.rowHeight).toBeLessThan(60)
+  await sourceRow.locator('.resources-hover-anchor').hover()
+  const card = page.locator('[data-hover-card]').last()
+  await expect(card).toBeVisible()
+  await expect
+    .poll(async () => {
+      const cardBounds = await card.boundingBox()
+      const rowBounds = await sourceRow.boundingBox()
+      return cardBounds!.y - rowBounds!.y
+    })
+    .toBeCloseTo(32, 1)
 })
 
 for (const viewportWidth of viewportWidths) {

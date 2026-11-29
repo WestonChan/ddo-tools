@@ -12,7 +12,7 @@ export function DetailMoreButton({
   return (
     <button
       type="button"
-      className="detail-card__more"
+      className="detail-card__more focus-ring-proxy"
       aria-expanded={isExpanded}
       onClick={onToggle}
     >

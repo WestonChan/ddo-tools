@@ -70,6 +70,7 @@
 }
 
 .detail-card__name-row .wiki-link-icon {
+  --focus-ring-proxy-top: calc(-1 * var(--space-px));
   --focus-ring-proxy-left: calc(-1 * var(--space-0-5));
 }
 
@@ -118,6 +119,11 @@
 }
 
 .detail-card__more {
+  --focus-ring-proxy-top: calc(var(--space-px) * 0.875);
+  --focus-ring-proxy-right: calc(-1 * (var(--space-1-5) + var(--space-px)));
+  --focus-ring-proxy-bottom: calc(-1 * var(--space-0-5));
+  --focus-ring-proxy-left: calc(-1 * (var(--space-1-5) + var(--space-px)));
+
   align-self: flex-start;
   padding: var(--space-1) 0 0;
   border: 0;

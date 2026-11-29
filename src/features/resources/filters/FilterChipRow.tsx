@@ -263,7 +263,7 @@ function FilterChip({
       {isSelected && !isToggle && (
         <button
           type="button"
-          className="filter-chip-remove"
+          className="filter-chip-remove focus-ring-proxy"
           aria-label={'Clear ' + definition.label}
           data-tip="Clear"
           onClick={onClear}
@@ -510,7 +510,11 @@ export function FilterChipRow<Values extends { [Key in keyof Values]: FilterValu
           </div>
         ))}
         {hasActiveFilters && (
-          <button type="button" className="filter-chip-clear-all" onClick={clearAll}>
+          <button
+            type="button"
+            className="filter-chip-clear-all focus-ring-proxy"
+            onClick={clearAll}
+          >
             Clear filters
           </button>
         )}
@@ -520,7 +524,7 @@ export function FilterChipRow<Values extends { [Key in keyof Values]: FilterValu
           {appliedValues.length > 0 && (
             <button
               type="button"
-              className="filter-applied-toggle"
+              className="filter-applied-toggle focus-ring-proxy"
               onClick={() => setIsAppliedOpen(!isAppliedOpen)}
             >
               {isAppliedOpen ? 'Hide applied' : 'Show applied · ' + appliedValues.length}

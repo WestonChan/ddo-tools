@@ -838,14 +838,15 @@ test('augment symbols keep their shape, focus ring, colour, and mobile bounds', 
       const symbol = ring.parentElement!.querySelector('button')!
       const ringBounds = ring.getBoundingClientRect()
       const symbolBounds = symbol.getBoundingClientRect()
+      const ringStyle = getComputedStyle(ring, '::after')
       return {
-        left: symbolBounds.left - ringBounds.left,
-        top: symbolBounds.top - ringBounds.top,
-        right: ringBounds.right - symbolBounds.right,
-        bottom: ringBounds.bottom - symbolBounds.bottom,
+        left: symbolBounds.left - ringBounds.left - Number.parseFloat(ringStyle.left),
+        top: symbolBounds.top - ringBounds.top - Number.parseFloat(ringStyle.top),
+        right: ringBounds.right - symbolBounds.right - Number.parseFloat(ringStyle.right),
+        bottom: ringBounds.bottom - symbolBounds.bottom - Number.parseFloat(ringStyle.bottom),
       }
     })
-    for (const side of Object.values(clearance)) expect(side).toBeGreaterThan(2)
+    expect(clearance).toEqual({ left: 4, top: 1, right: 4, bottom: 0 })
     expect(
       await focusRing.evaluate((ring) => getComputedStyle(ring, '::after').borderLeftWidth),
     ).toBe('2px')

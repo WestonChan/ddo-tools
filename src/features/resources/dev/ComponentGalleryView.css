@@ -72,3 +72,9 @@
 .component-gallery__figure--tooltip {
   align-items: flex-start;
 }
+
+@media (max-width: 480px) {
+  .component-gallery__figure--tooltip {
+    margin-inline: calc(-1 * var(--space-6));
+  }
+}

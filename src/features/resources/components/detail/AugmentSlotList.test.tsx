@@ -172,9 +172,7 @@ it('maps API socket families and labels to symbols or words without changing the
     expect(button).toHaveTextContent(letterOrWord)
     expect(button).toHaveClass(className)
     expect(button).toHaveAttribute('data-tip', `${accessibleName.replace(/ slot$/, '')} slot`)
-    if (className.startsWith('augment-slot-symbol')) {
-      expect(button.parentElement?.querySelector('.augment-slot-focus-ring')).not.toBeNull()
-    }
+    expect(button.nextElementSibling).toHaveClass('augment-slot-focus-ring')
   }
   await userEvent.click(
     screen.getByRole('button', { name: 'Isle of Dread: Artifact Scale (Accessory) slot' }),
@@ -184,7 +182,55 @@ it('maps API socket families and labels to symbols or words without changing the
   )
 })
 
-it('shows each standard socket as a labelled letter in source order', () => {
+it('sorts symbol sockets by their fixed order and keeps word sockets in source order', () => {
+  const { rerender } = render(<AugmentSlotPicker augmentSlots={[]} />)
+  expect.soft(screen.queryAllByRole('list')).toHaveLength(0)
+  for (const augmentSlots of [
+    [
+      slot(0, 'sun'),
+      slot(1, 'blue'),
+      slot(2, 'isle of dread: set bonus', 'dino'),
+      slot(3, 'isle of dread: artifact fang', 'dino'),
+      slot(4, 'red'),
+    ],
+    [slot(0, 'unknown'), slot(1, 'constructor', 'crafting')],
+    [
+      slot(0, 'unknown'),
+      slot(1, 'sun'),
+      slot(2, 'constructor', 'crafting'),
+      slot(3, 'blue'),
+      slot(4, 'isle of dread: set bonus', 'dino'),
+      slot(5, 'isle of dread: artifact fang', 'dino'),
+      slot(6, 'red'),
+    ],
+  ]) {
+    rerender(<AugmentSlotPicker augmentSlots={augmentSlots} />)
+    const lists = screen.getAllByRole('list')
+    const symbols = screen
+      .queryAllByRole('button')
+      .filter((button) => button.classList.contains('augment-slot-symbol'))
+    const words = screen
+      .queryAllByRole('button')
+      .filter((button) => button.classList.contains('augment-slot-word'))
+    expect(lists).toHaveLength(Number(symbols.length > 0) + Number(words.length > 0))
+    if (symbols.length) {
+      expect(symbols.map((button) => button.getAttribute('aria-label'))).toEqual([
+        'Blue slot',
+        'Red slot',
+        'Sun slot',
+        'Isle of Dread: Set Bonus slot',
+        'Isle of Dread: Artifact Fang slot',
+      ])
+      for (const symbol of symbols) expect(symbol.closest('ul')).toBe(lists[0])
+    }
+    if (words.length) {
+      expect(words.map((button) => button.textContent)).toEqual(['Unknown', 'Constructor'])
+      for (const word of words) expect(word.closest('ul')).toBe(lists.at(-1))
+    }
+  }
+})
+
+it('shows each standard socket as a labelled letter in the fixed socket order', () => {
   const colors = ['blue', 'red', 'yellow', 'green', 'purple', 'orange', 'colorless']
   render(<AugmentSlotPicker augmentSlots={colors.map((color, index) => slot(index, color))} />)
   expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([

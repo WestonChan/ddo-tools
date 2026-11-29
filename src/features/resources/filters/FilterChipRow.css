@@ -76,6 +76,11 @@
 }
 
 .filter-chip-remove {
+  --focus-ring-proxy-top: calc(-1 * var(--space-1));
+  --focus-ring-proxy-right: calc(-1 * var(--space-1));
+  --focus-ring-proxy-bottom: calc(-1 * var(--space-1));
+  --focus-ring-proxy-left: calc(-1 * var(--space-1));
+
   position: absolute;
   top: 4px;
   right: 3px;
@@ -117,6 +122,11 @@
 }
 
 .filter-chip-clear-all {
+  --focus-ring-proxy-top: calc(-1 * var(--space-1-5));
+  --focus-ring-proxy-right: calc(-1 * var(--space-1-5));
+  --focus-ring-proxy-bottom: calc(-1 * var(--space-1-5));
+  --focus-ring-proxy-left: calc(-1 * var(--space-1-5));
+
   height: var(--control-h-sm);
   padding: 0;
   background: none;
@@ -139,6 +149,11 @@
 }
 
 .filter-applied-toggle {
+  --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px) / 2));
+  --focus-ring-proxy-right: calc(-1 * var(--space-1-5));
+  --focus-ring-proxy-bottom: calc(-1 * (var(--space-0-5) + var(--space-px)));
+  --focus-ring-proxy-left: calc(-1 * var(--space-1-5));
+
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);

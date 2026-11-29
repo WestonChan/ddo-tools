@@ -85,6 +85,13 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     itemSlug: gallerySlug('unverified-note'),
   },
   {
+    section: 'enchantments',
+    title: 'Noted damage lines',
+    branch:
+      'One marker and two markers on damage effects, with room for their rings before the first damage line in the pane and tooltip',
+    itemSlug: gallerySlug('noted-damage'),
+  },
+  {
     section: 'header',
     title: 'Legacy, craftable, raid and rare',
     branch:
@@ -181,6 +188,13 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     branch:
       'Standard colours, Sun and Moon, Isle of Dread, Lamordia, crafting upgrade; each opens its candidate ledger',
     itemSlug: gallerySlug('socketed-bracers'),
+  },
+  {
+    section: 'augments',
+    title: 'Socket order',
+    branch:
+      'Source words precede out-of-order symbols; symbols use their fixed order and words retain their source order below them',
+    itemSlug: gallerySlug('unordered-sockets'),
   },
   {
     section: 'augments',

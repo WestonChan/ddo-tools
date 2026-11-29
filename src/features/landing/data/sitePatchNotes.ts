@@ -5,6 +5,14 @@ export interface PatchNote {
 
 export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
+    date: '2026-11-28',
+    changes: [
+      'Keyboard focus rings in item details, hover cards, filter chips and the side menu clear the text around them and are never cut off, at desktop and phone widths',
+      'A note marker such as "! Bug" sits a little after its effect name and keeps to the name\'s last word, wrapping just below it only where the two don\'t fit on one line',
+      'An item lists its colour and dinosaur sockets first, always in the same order, with crafting sockets on the line below',
+    ],
+  },
+  {
     date: '2026-11-26',
     changes: [
       'Crafting system finds the items a system upgrades in place as well as the ones it makes, such as the Nearly Finished items, and offers only the systems that find items',

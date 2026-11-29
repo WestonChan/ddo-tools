@@ -377,7 +377,15 @@
 
 .resources-effect-ledger .ledger-table {
   flex: none;
+  padding-bottom: var(--space-1);
+  margin-bottom: calc(-1 * var(--space-1));
   border-top: 0;
+  border-bottom-color: transparent;
+  background-image: linear-gradient(var(--border-strong), var(--border-strong));
+  background-position: left bottom var(--space-1);
+  background-size: 100% var(--space-px);
+  background-repeat: no-repeat;
+  background-origin: border-box;
 }
 
 .resources-effect-ledger .ledger-row {
@@ -502,6 +510,13 @@
   line-height: var(--lh-body);
 }
 
+.resources-noted-label + .resources-effect-damage,
+.resources-hover-effect-row:has(.resources-noted-label)
+  > .detail-value-row
+  + .resources-effect-damage {
+  margin-top: calc(var(--space-0-5) + var(--space-px) / 2);
+}
+
 .resources-effect-type {
   color: var(--text-muted);
   font-size: var(--fs-label);
@@ -540,6 +555,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
+  margin-bottom: calc(var(--space-px) * 1.5);
   color: var(--text-faint);
   font-size: var(--fs-label);
 }
@@ -549,6 +565,11 @@
   height: 8px;
   background: var(--gold-400);
   border-radius: var(--radius-xs);
+}
+
+.resources-effect-legend + .resources-effect-ledger .ledger-header-cell {
+  --focus-ring-proxy-top: calc(-1 * (var(--space-0-5) - var(--space-px) / 2));
+  --focus-ring-proxy-bottom: calc(var(--space-0-5) + var(--space-px) / 2);
 }
 
 .resources-effect-ledger .ledger-row--highlighted {
@@ -641,19 +662,23 @@
   flex-direction: column;
 }
 
-.resources-hover-row,
-.resources-hover-effect-row {
+.resources-hover-row {
   --focus-ring-proxy-top: calc(-1 * var(--space-1));
   --focus-ring-proxy-right: calc(-1 * var(--space-1));
   --focus-ring-proxy-bottom: calc(-1 * var(--space-1));
   --focus-ring-proxy-left: calc(-1 * var(--space-1));
-}
 
-.resources-hover-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   color: var(--text-link);
+}
+
+.resources-hover-effect-row {
+  --focus-ring-proxy-top: calc(-1 * var(--space-0-5));
+  --focus-ring-proxy-right: calc(-1 * var(--space-1-5));
+  --focus-ring-proxy-bottom: calc(-1 * (var(--space-0-5) + var(--space-px) / 2));
+  --focus-ring-proxy-left: calc(-1 * var(--space-1-5));
 }
 
 .resources-hover-row > span:last-child {
@@ -685,10 +710,14 @@
 }
 
 .resources-item-source-brief-title {
-  --focus-ring-proxy-top: calc(-1 * (var(--space-0-5) + var(--space-px)));
+  --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px)));
   --focus-ring-proxy-right: calc(-1 * var(--space-2-5));
-  --focus-ring-proxy-bottom: calc(-1 * (var(--space-1) + var(--space-px)));
-  --focus-ring-proxy-left: calc(-1 * var(--space-1-5));
+  --focus-ring-proxy-bottom: calc(-1 * (var(--space-1) + var(--space-px) / 4));
+  --focus-ring-proxy-left: calc(-1 * (var(--space-1-5) + var(--space-px) / 2));
+}
+
+.resources-item-source-brief-title .resources-hover-anchor {
+  scroll-margin: var(--space-2-5);
 }
 
 .resources-item-source-brief-row > span,
@@ -913,6 +942,11 @@ button.resources-hover-row {
 }
 
 .resources-item-source-title {
+  --focus-ring-proxy-top: calc(var(--space-px) * 0.75);
+  --focus-ring-proxy-right: calc(-1 * var(--space-px) / 2);
+  --focus-ring-proxy-bottom: calc(var(--space-1) - var(--space-px) / 2);
+  --focus-ring-proxy-left: calc(-1 * var(--space-px) / 2);
+
   min-width: 0;
   overflow: hidden;
   padding: var(--space-1-5);
@@ -922,6 +956,20 @@ button.resources-hover-row {
   font-weight: var(--fw-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.resources-item-source-title:has(.resources-hover-anchor) {
+  overflow: visible;
+}
+
+.resources-item-source-title .resources-hover-anchor {
+  display: inline-block;
+  max-width: 100%;
+  height: calc(1lh - var(--space-px));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+  scroll-margin: var(--space-2-5);
 }
 
 .resources-item-source-details {
@@ -996,9 +1044,13 @@ button.resources-hover-row {
 .resources-augment-slots {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1-5);
+  gap: calc(var(--space-1) + var(--space-px));
   min-width: 0;
   max-width: 100%;
+}
+
+.resources-augment-slots:has(> .resources-augment-list + .resources-augment-list) {
+  width: 100%;
 }
 
 .resources-augment-list {
@@ -1012,6 +1064,10 @@ button.resources-hover-row {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.resources-augment-list + .resources-augment-list {
+  min-height: 0;
 }
 
 .resources-augment-slot {

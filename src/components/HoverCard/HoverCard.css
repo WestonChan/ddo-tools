@@ -23,6 +23,7 @@
 
 .hover-card--preview {
   position: static;
+  max-width: 100%;
   max-height: none;
   pointer-events: auto;
 }

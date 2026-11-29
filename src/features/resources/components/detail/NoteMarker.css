@@ -1,4 +1,9 @@
 .resources-note-marker {
+  --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px) * 1.25));
+  --focus-ring-proxy-right: calc(-1 * (var(--space-1-5) + var(--space-px) / 4));
+  --focus-ring-proxy-bottom: calc(-1 * (var(--space-1) + var(--space-px) / 8));
+  --focus-ring-proxy-left: calc(-1 * var(--space-1-5));
+
   font-size: var(--fs-label);
   font-weight: var(--fw-semibold);
   white-space: nowrap;
@@ -10,4 +15,22 @@
   &[data-note-kind='unverified'] {
     color: var(--text-muted);
   }
+}
+
+.resources-noted-label {
+  display: block;
+  line-height: calc(1lh + var(--space-1-5));
+  margin-block: calc(-1 * var(--space-1-5) / 2);
+}
+
+.resources-noted-label__last-word {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2-5);
+  max-width: 100%;
+}
+
+.resources-noted-label .resources-note-marker {
+  line-height: 1;
 }

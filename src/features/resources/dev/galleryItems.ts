@@ -211,6 +211,23 @@ const GALLERY_NOTES: Record<NoteKind, Note> = {
   },
 }
 
+const DAMAGE_NOTES: Note[] = [
+  {
+    ...GALLERY_NOTES.game_bug,
+    field: 'damage',
+    qualifier: null,
+    text: 'The observed damage differs from its intended amount.',
+    intended: '2d6 Fire',
+  },
+  {
+    ...GALLERY_NOTES.unverified,
+    field: 'damage',
+    qualifier: null,
+    text: 'The damage type still needs to be checked in game.',
+    assumed: 'Fire',
+  },
+]
+
 const STORMFORGED_SET = {
   slug: gallerySlug('stormforged'),
   name: 'Stormforged',
@@ -439,6 +456,18 @@ export const GALLERY_ITEMS: readonly Item[] = [
       galleryEffect('unnoted-fortitude', 'Fortitude Save', 'Resistance', 6, 1),
     ],
   }),
+  galleryItem('noted-damage', 'Noted Flame', {
+    effects: [
+      galleryEffect('noted-flame-strike', 'Flame Strike', null, null, 0, {
+        notes: [DAMAGE_NOTES[0]],
+        damage: [FIRE_DAMAGE],
+      }),
+      galleryEffect('noted-burning-strike', 'Burning Strike', null, null, 1, {
+        notes: DAMAGE_NOTES,
+        damage: [FIRE_DAMAGE],
+      }),
+    ],
+  }),
   galleryItem('legacy-craftable-ring', 'Legacy Craftable Ring', {
     equipmentSlot: 'Ring',
     category: 'Ring',
@@ -592,6 +621,15 @@ export const GALLERY_ITEMS: readonly Item[] = [
     category: 'Bracers',
     minimumLevel: 28,
     augmentSlots: AUGMENT_SLOTS_EVERY_FAMILY,
+  }),
+  galleryItem('unordered-sockets', 'Gallery Unordered Sockets', {
+    augmentSlots: [
+      augmentSlot(0, 'lamordia: melancholic (accessory)', 'lamordia'),
+      augmentSlot(1, 'sun', 'standard'),
+      augmentSlot(2, 'crafting: upgradeable - primary augment', 'crafting'),
+      augmentSlot(3, 'blue', 'standard'),
+      augmentSlot(4, 'red', 'standard'),
+    ],
   }),
   galleryItem('quest-drops', 'Gallery Quest Drops', {
     quests: [

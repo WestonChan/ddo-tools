@@ -7,6 +7,7 @@ import {
   NESTED_CARD_OPEN_DELAY_MS,
   type LedgerColumn,
 } from '../../../../components'
+import { AUGMENT_SYMBOL_BY_SLOT, augmentSlotSymbol } from '../../../../lib/augmentSlotSymbol'
 import type { AugmentSummary, ItemAugmentSlot } from '../../queries/items'
 import {
   augmentDetailQueryOptions,
@@ -64,6 +65,23 @@ export function AugmentSlotList({
   onClose,
   expandedSocketButtonRef,
 }: AugmentSlotListProps): JSX.Element {
+  const slotsByPresentation: Record<'symbols' | 'words', ItemAugmentSlot[]> = {
+    symbols: [],
+    words: [],
+  }
+  for (const slot of augmentSlots) {
+    const presentation = augmentSlotSymbol(slot.family, slot.label) ? 'symbols' : 'words'
+    slotsByPresentation[presentation].push(slot)
+  }
+  const symbolOrder = Object.values(AUGMENT_SYMBOL_BY_SLOT)
+  slotsByPresentation.symbols.sort((left, right) => {
+    const leftOrder = symbolOrder.indexOf(augmentSlotSymbol(left.family, left.label)!)
+    const rightOrder = symbolOrder.indexOf(augmentSlotSymbol(right.family, right.label)!)
+    return (
+      (leftOrder < 0 ? symbolOrder.length : leftOrder) -
+      (rightOrder < 0 ? symbolOrder.length : rightOrder)
+    )
+  })
   return (
     <div
       className="resources-augment-slots"
@@ -75,25 +93,29 @@ export function AugmentSlotList({
         onClose()
       }}
     >
-      <ul className="resources-augment-list">
-        {augmentSlots.map((slot) => {
-          const isExpanded = expandedSlotSortOrder === slot.sortOrder
-          const displayedLabel = titleCasedSlotLabel(slot.label)
-          return (
-            <li key={slot.sortOrder} className="resources-augment-slot">
-              <AugmentSlotButton
-                family={slot.family}
-                label={slot.label}
-                name={displayedLabel}
-                ref={isExpanded ? expandedSocketButtonRef : undefined}
-                aria-expanded={isExpanded}
-                aria-controls={isExpanded ? ledgerId : undefined}
-                onClick={() => onToggleSlot(slot.sortOrder)}
-              />
-            </li>
-          )
-        })}
-      </ul>
+      {Object.entries(slotsByPresentation)
+        .filter(([, slots]) => slots.length > 0)
+        .map(([presentation, slots]) => (
+          <ul key={presentation} className="resources-augment-list">
+            {slots.map((slot) => {
+              const isExpanded = expandedSlotSortOrder === slot.sortOrder
+              const displayedLabel = titleCasedSlotLabel(slot.label)
+              return (
+                <li key={slot.sortOrder} className="resources-augment-slot">
+                  <AugmentSlotButton
+                    family={slot.family}
+                    label={slot.label}
+                    name={displayedLabel}
+                    ref={isExpanded ? expandedSocketButtonRef : undefined}
+                    aria-expanded={isExpanded}
+                    aria-controls={isExpanded ? ledgerId : undefined}
+                    onClick={() => onToggleSlot(slot.sortOrder)}
+                  />
+                </li>
+              )
+            })}
+          </ul>
+        ))}
     </div>
   )
 }
