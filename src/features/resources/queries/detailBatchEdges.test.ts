@@ -1,0 +1,236 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { QueryClient } from '@tanstack/react-query'
+import { slugFromPathSegment, type ApiItemDetail, type ApiSetDetail } from '../../../lib/api'
+import { apiFixture } from '../../../test/apiFixture'
+import { fetchItem, fetchItemBatch, fetchEffectDetail, fetchEffectBatch, toItem } from './items'
+import { fetchSet, fetchSetBatch, toSetDetail } from './sets'
+import {
+  itemDetailQueryOptions,
+  setDetailQueryOptions,
+  effectDetailQueryOptions,
+  prefetchItemCard,
+  prefetchEffect,
+  isItemCardReady,
+} from './useItems'
+import itemCapture from './fixtures/item-stolen-necklace-level-25.json'
+import otherItemCapture from './fixtures/item-adversion.json'
+import setCapture from './fixtures/set-adherent-of-the-mists-set-heroic.json'
+import effectCapture from './fixtures/effect-strength.json'
+
+afterEach(() => vi.restoreAllMocks())
+
+const item = apiFixture(itemCapture) as ApiItemDetail
+const effect = apiFixture(effectCapture)
+
+function detailPage(rowsKey: string, rows: unknown[]): Response {
+  return new Response(JSON.stringify({ total: rows.length, limit: 50, offset: 0, [rowsKey]: rows }))
+}
+
+it.each([
+  {
+    kind: 'items',
+    row: item,
+    fetchBatch: fetchItemBatch,
+    fetchDetail: fetchItem,
+    invalidRow: { ...item, effects: null },
+  },
+  {
+    kind: 'sets',
+    row: apiFixture(setCapture),
+    fetchBatch: fetchSetBatch,
+    fetchDetail: fetchSet,
+    invalidRow: { ...setCapture, tiers: null },
+  },
+  {
+    kind: 'effects',
+    row: effect,
+    fetchBatch: fetchEffectBatch,
+    fetchDetail: fetchEffectDetail,
+    invalidRow: { ...effect, bonuses: null },
+  },
+])(
+  '$kind batches validate rows and map them identically to single fetches',
+  async ({ kind, row, fetchBatch, fetchDetail, invalidRow }) => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(row)))
+      .mockResolvedValueOnce(detailPage(kind, [invalidRow]))
+      .mockResolvedValueOnce(detailPage(kind, [row]))
+    const single = await fetchDetail(row.slug)
+    expect(await fetchBatch([row.slug])).toEqual([single])
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(fetchMock.mock.calls[2][1]?.cache).toBe('reload')
+  },
+)
+
+it('puts the hovered slug first, skips cached slugs, deduplicates and caps the request at fifty', async () => {
+  const client = new QueryClient()
+  const cachedItem = toItem(apiFixture(otherItemCapture) as ApiItemDetail)
+  client.setQueryData(itemDetailQueryOptions(cachedItem.slug).queryKey, cachedItem)
+  const cachedSet = toSetDetail(apiFixture(setCapture) as ApiSetDetail)
+  client.setQueryData(setDetailQueryOptions(cachedSet.slug).queryKey, cachedSet)
+  const neighbours = Array.from({ length: 60 }, (_, index) =>
+    slugFromPathSegment(`neighbour-${index}`)!,
+  )
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(detailPage('items', [item]))
+  await prefetchItemCard(client, item.slug, [
+    cachedItem.slug,
+    ...neighbours,
+    item.slug,
+    ...neighbours,
+  ])
+  expect(fetchMock).toHaveBeenCalledOnce()
+  const request = new URL(String(fetchMock.mock.calls[0][0]))
+  expect(request.searchParams.getAll('slug')).toEqual([item.slug, ...neighbours.slice(0, 49)])
+  expect(request.searchParams.get('limit')).toBe('50')
+  expect(client.getQueryData(itemDetailQueryOptions(item.slug).queryKey)).toEqual(toItem(item))
+  client.clear()
+})
+
+it('shares an in-flight effect batch within a client but keeps clients independent', async () => {
+  let release!: () => void
+  const ready = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+    await ready
+    return detailPage('effects', [effect])
+  })
+  const firstClient = new QueryClient()
+  const secondClient = new QueryClient()
+  const settled = vi.fn()
+  const requests = [
+    prefetchEffect(firstClient, effect.slug),
+    prefetchEffect(firstClient, effect.slug).then(settled),
+    prefetchEffect(secondClient, effect.slug),
+  ]
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+  expect(settled).not.toHaveBeenCalled()
+  release()
+  await Promise.all(requests)
+  expect(settled).toHaveBeenCalledWith(effect)
+  expect(firstClient.getQueryData(effectDetailQueryOptions(effect.slug).queryKey)).toEqual(effect)
+  firstClient.clear()
+  secondClient.clear()
+})
+
+it('awaits an existing hovered batch when a concurrent neighbour batch fails', async () => {
+  const client = new QueryClient()
+  let release!: () => void
+  const ready = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) => {
+    const url = new URL(String(request))
+    if (!url.searchParams.getAll('slug').includes(effect.slug)) throw new TypeError('Offline')
+    await ready
+    return detailPage('effects', [effect])
+  })
+  const firstPrefetch = prefetchEffect(client, effect.slug)
+  const secondPrefetch = prefetchEffect(client, effect.slug, [
+    slugFromPathSegment('uncached-neighbour')!,
+  ])
+  const settled = vi.fn()
+  void secondPrefetch.then(settled, settled)
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(settled).not.toHaveBeenCalled()
+  } finally {
+    release()
+    await Promise.allSettled([firstPrefetch, secondPrefetch])
+    client.clear()
+  }
+  await expect(secondPrefetch).resolves.toEqual(effect)
+})
+
+it.each(['success', 'error'] as const)(
+  'falls back after a failed item batch without touching neighbours: %s',
+  async (outcome) => {
+    const client = new QueryClient()
+    const neighbour = apiFixture(otherItemCapture)
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValueOnce(new TypeError('Batch offline'))
+      .mockResolvedValueOnce(
+        outcome === 'success'
+          ? new Response(JSON.stringify(item))
+          : new Response('Missing hovered item', { status: 404 }),
+      )
+    const prefetchError = await prefetchItemCard(client, item.slug, [neighbour.slug]).then(
+      () => null,
+      (error: unknown) => error,
+    )
+    expect(client.getQueryState(itemDetailQueryOptions(neighbour.slug).queryKey)).toBeUndefined()
+    expect(fetchMock.mock.calls.map(([request]) => new URL(String(request)).pathname)).toEqual([
+      '/v1/items',
+      `/v1/items/${item.slug}`,
+    ])
+    expect(client.getQueryState(itemDetailQueryOptions(item.slug).queryKey)?.status).toBe(outcome)
+    if (outcome === 'success') expect(prefetchError).toBeNull()
+    else expect(prefetchError).toMatchObject({ httpStatus: 404 })
+    client.clear()
+  },
+)
+
+it('falls back only for the hovered effect after a failed batch and retries an untouched neighbour', async () => {
+  const client = new QueryClient()
+  const missing = slugFromPathSegment('missing-neighbour')!
+  const fetchMock = vi
+    .spyOn(globalThis, 'fetch')
+    .mockRejectedValueOnce(new TypeError('Offline'))
+    .mockResolvedValueOnce(new Response(JSON.stringify(effect)))
+    .mockResolvedValueOnce(detailPage('effects', []))
+  await expect(prefetchEffect(client, effect.slug, [missing])).resolves.toEqual(effect)
+  expect(client.getQueryState(effectDetailQueryOptions(missing).queryKey)).toBeUndefined()
+  await expect(prefetchEffect(client, effect.slug, [missing])).resolves.toEqual(effect)
+  expect(fetchMock.mock.calls.map(([request]) => new URL(String(request)).pathname)).toEqual([
+    '/v1/effects',
+    `/v1/effects/${effect.slug}`,
+    '/v1/effects',
+  ])
+  expect(client.getQueryState(effectDetailQueryOptions(missing).queryKey)).toBeUndefined()
+  client.clear()
+})
+
+it('prefetches sets for a neighbour returned under its canonical slug', async () => {
+  const client = new QueryClient()
+  const neighbour = apiFixture(otherItemCapture)
+  const fetchMock = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(detailPage('items', [item, neighbour]))
+    .mockResolvedValueOnce(detailPage('sets', [apiFixture(setCapture)]))
+  await prefetchItemCard(client, item.slug, [slugFromPathSegment('old-neighbour-name')!])
+  expect(fetchMock.mock.calls.map(([request]) => new URL(String(request)).pathname)).toEqual([
+    '/v1/items',
+    '/v1/sets',
+  ])
+  expect(isItemCardReady(client, neighbour.slug)).toBe(true)
+  client.clear()
+})
+
+it('splits more than fifty dependent sets into full pages without detail requests', async () => {
+  const client = new QueryClient()
+  const capturedSet = apiFixture(setCapture)
+  const setSlugs = Array.from({ length: 51 }, (_, index) => slugFromPathSegment(`set-${index}`)!)
+  client.setQueryData(itemDetailQueryOptions(item.slug).queryKey, {
+    ...toItem(item),
+    sets: setSlugs.map((slug) => ({ ...capturedSet, slug })),
+  })
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) => {
+    const url = new URL(String(request))
+    return url.pathname === '/v1/sets'
+      ? detailPage(
+          'sets',
+          url.searchParams.getAll('slug').map((slug) => ({ ...capturedSet, slug })),
+        )
+      : new Response('Unexpected detail request', { status: 404 })
+  })
+  await prefetchItemCard(client, item.slug)
+  expect(
+    fetchMock.mock.calls.map(([request]) => new URL(String(request)).searchParams.getAll('slug')),
+  ).toEqual([setSlugs.slice(0, 50), setSlugs.slice(50)])
+  for (const slug of setSlugs)
+    expect(client.getQueryState(setDetailQueryOptions(slug).queryKey)?.status).toBe('success')
+  client.clear()
+})

@@ -15,6 +15,8 @@ import {
   questDetailQueryOptions,
   setDetailQueryOptions,
   sourceDetailQueryOptions,
+  prefetchItemCard,
+  prefetchEffect,
 } from '../queries/useItems'
 import { COMPONENT_GALLERY_SECTIONS } from './componentGallerySections'
 import { ComponentGalleryView } from './ComponentGalleryView'
@@ -207,6 +209,25 @@ describe('gallery queries', () => {
 })
 
 describe('ComponentGalleryView', () => {
+  it('prefetches neighbouring gallery cards entirely from the seeded detail queries', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const client = new QueryClient()
+    seedGalleryQueries(client)
+    const itemSlugs = GALLERY_ITEMS.map((item) => item.slug)
+    for (const slug of itemSlugs) await prefetchItemCard(client, slug, itemSlugs)
+    const effectSlugs = client
+      .getQueryCache()
+      .getAll()
+      .flatMap((query) =>
+        query.queryKey[0] === 'effects' && query.queryKey[1] === 'detail'
+          ? [query.queryKey[2] as Slug]
+          : [],
+      )
+    for (const slug of effectSlugs) await prefetchEffect(client, slug, effectSlugs)
+    expect(fetchSpy).not.toHaveBeenCalled()
+    client.clear()
+  })
+
   it('shows one titled section per rail entry and a pane and tooltip per specimen', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const { container } = renderWithQueryClient(

@@ -45,7 +45,11 @@ export interface FilterChipRowProps<Values extends { [Key in keyof Values]: Filt
   resultCount?: ReactNode
   onPickerSearch?: (key: keyof Values, searchQuery: string) => void
   renderPickerHover?: (key: keyof Values, option: FilterOption) => ReactNode
-  prefetchPickerHover?: (key: keyof Values, option: FilterOption) => Promise<unknown>
+  prefetchPickerHover?: (
+    key: keyof Values,
+    option: FilterOption,
+    nearbyOptions: readonly FilterOption[],
+  ) => Promise<unknown>
   isPickerHoverReady?: (key: keyof Values, option: FilterOption) => boolean
 }
 
@@ -95,7 +99,10 @@ interface FilterChipProps {
   onAnchorChange: (button: HTMLButtonElement | null) => void
   onSearchChange?: (searchQuery: string) => void
   renderHoverCard?: (option: FilterOption) => ReactNode
-  prefetchHoverCard?: (option: FilterOption) => Promise<unknown>
+  prefetchHoverCard?: (
+    option: FilterOption,
+    nearbyOptions: readonly FilterOption[],
+  ) => Promise<unknown>
   isHoverCardReady?: (option: FilterOption) => boolean
 }
 
@@ -479,7 +486,8 @@ export function FilterChipRow<Values extends { [Key in keyof Values]: FilterValu
                 }
                 prefetchHoverCard={
                   prefetchPickerHover
-                    ? (option) => prefetchPickerHover(definition.key, option)
+                    ? (option, nearbyOptions) =>
+                        prefetchPickerHover(definition.key, option, nearbyOptions)
                     : undefined
                 }
                 isHoverCardReady={

@@ -179,6 +179,35 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it('prefetches the twelve available options on each side of the hovered option', async () => {
+  const nearbyOptions = Array.from({ length: 30 }, (_, index) => ({
+    value: `bonus-${index}`,
+    label: `Bonus ${index}`,
+    detailSlug: slugFromPathSegment(`bonus-${index}`)!,
+  }))
+  const prefetch = vi.fn().mockResolvedValue(undefined)
+  render(
+    <HoverCardProvider>
+      <Combobox
+        label="Bonuses"
+        anchorRef={{ current: document.body }}
+        options={nearbyOptions}
+        value=""
+        onChange={() => {}}
+        searchPlaceholder="Find bonus"
+        onRequestClose={() => {}}
+        shouldPreserveOptionOrder
+        renderHoverCard={() => <span>Bonus detail</span>}
+        prefetchHoverCard={prefetch}
+      />
+    </HoverCardProvider>,
+  )
+  fireEvent.mouseEnter(screen.getByRole('option', { name: 'Bonus 15' }))
+  await waitFor(() =>
+    expect(prefetch).toHaveBeenCalledWith(nearbyOptions[15], nearbyOptions.slice(3, 28)),
+  )
+})
+
 describe('Combobox', () => {
   it('returns focus to its search input when a failed vocabulary recovers after Retry', async () => {
     render(<RecoveringPicker />)

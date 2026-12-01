@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import type { Slug } from '../lib/api'
+import { hoverPrefetchNeighbours } from '../lib/hoverPrefetchNeighbours'
 import { AnchoredMenu } from './AnchoredMenu'
 import {
   HINT_OPEN_DELAY_MS,
@@ -37,7 +38,10 @@ interface ComboboxCommonProps {
   shouldPreserveOptionOrder?: boolean
   optionCount?: number
   renderHoverCard?: (option: FilterOption) => ReactNode
-  prefetchHoverCard?: (option: FilterOption) => Promise<unknown>
+  prefetchHoverCard?: (
+    option: FilterOption,
+    nearbyOptions: readonly FilterOption[],
+  ) => Promise<unknown>
   isHoverCardReady?: (option: FilterOption) => boolean
   hoverKind?: string
 }
@@ -342,7 +346,13 @@ export function Combobox(props: ComboboxProps): JSX.Element {
                       hover.show(event.currentTarget, {
                         placementAnchor: menu,
                         openedBy: 'pointer',
-                        prefetch: prefetchHoverCard ? () => prefetchHoverCard(option) : undefined,
+                        prefetch: prefetchHoverCard
+                          ? () =>
+                              prefetchHoverCard(
+                                option,
+                                hoverPrefetchNeighbours(availableOptions, index),
+                              )
+                          : undefined,
                         isReady: isHoverCardReady ? () => isHoverCardReady(option) : undefined,
                       })
                     }}

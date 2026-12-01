@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DDO Tools data API",
-    "description": "Dungeons & Dragons Online game data, parsed from Maetrim's DDOBuilderV2 data files and served read-only. Items, augments, set bonuses, filigrees, sentient gems, feats, stances, guild and optional buffs, races, classes, enhancement trees, spells and clickies, plus the reference vocabularies they share, and the quest facts, quest chains, sagas, vendors, events and crafting recipes read from ddowiki.\n\n**Caching.** The dataset is rebuilt only when DDOBuilderV2 changes, so a response changes only with a new deployment. Each successful response carries a strong `ETag`, an `X-Dataset-Version` header naming the DDOBuilderV2 commit and `Cache-Control: public, max-age=300, stale-while-revalidate=3600`: fresh for five minutes, then revalidated with `If-None-Match`, which answers 304 unless the dataset or the API build changed (the `ETag` hashes both), so a deploy is visible within minutes. `/v1/dump.sqlite` and the icons follow the same policy. Redirects carry the data cache policy and no `ETag`. `/v1/version` reports the current commit and carries `Cache-Control: no-cache`, so every use revalidates it. Error responses (every 4xx and 5xx, 429 included) carry `Cache-Control: no-store` and no `ETag`.\n\n**Shapes.** Entities are addressed by slugs unique within their kind. Effects, groups and stats share one slug space. Numeric ids remain accepted. Renamed slugs redirect with 308 for one year. Every list returns `{ total, limit, offset, <name>: [...] }`, and detail routes return an entity with its related collections. Booleans are JSON booleans, absent values are `null`, and unknown slugs or ids return 404.\n\n**Query parameters.** Different filters are AND-ed. On `/v1/items`, repeat `slot`, `category`, `pack`, `set`, `quest`, `quest_chain`, `saga`, `bonus`, `attack_ability`, `damage_ability`, `material`, `socket` or `crafting_system` for any matching value; comma-separated lists are never used. `pack_match`, `set_match`, `quest_match`, `quest_chain_match`, `saga_match`, `bonus_match`, `attack_ability_match`, `damage_ability_match`, `socket_match` and `crafting_system_match` accept `any` (default) or `all`; `slot_match`, `category_match` and `material_match` return 400 because an item has one slot, category and material. Filter vocabulary counts exclude legacy items and are independent of active item filters. `q` matches a case-insensitive name substring unless a route says otherwise. `limit` defaults to 100 and clamps to 1–10000, or 50 for the full item view; `offset` defaults to zero and clamps to nonnegative values; `total` counts before paging. Repeat `sort` keys in priority order and prefix `-` for descending; nulls sort last in either direction. Each route lists its sort fields, and invalid or unknown query keys return 400 naming the bad key and accepted keys. Unknown vocabulary filter values return 400 listing every accepted value; `bonus` resolves names instead.\n\n**Effects and bonuses.** An effect is one line of equipment text; its owner link carries values and sometimes a bonus type, while its bonus rows derive zero or more typed bonuses from those amounts. Stats are effects identified by `is_stat`; direct stat links carry a value and type. Groups expand one level into member stats, with the group named on each derived bonus. Item, augment and set details render effect templates in owner order. Each line has a concise `name`, a displayed `verbose_name`, and a separate prose `description`; effect detail carriers include the same line under `line`. `/v1/effects` lists effects, groups and stats in one id space; each row's `kind` and `detail_path` identify the detail route. Its `q` also finds effects through aliases and granted stat names, never stats through effect names, and returns each effect once. Item `bonus` filters accept an effect, group, tier group or stat name, or an alias name or slug, and `stat:bonus type` narrows a stat to that type. Family and stat detail page items, augments and set tiers independently with their own limit and offset parameters; each owner is one row holding every one of its lines, so a `total` matches the vocabulary row's count. Effect lists and details include `aliases`. A line may choose alias wording while keeping its canonical effect slug and description. Alias slugs redirect to the canonical effect; member-stat aliases only change display wording. Effect lines and item, augment, set, feat and effect details add `notes` for game bugs and open verification questions. Notes appear on every affected line, or at the top level when no line is affected; game-bug notes come first.\n\n**Bulk.** Download `/v1/dump.sqlite` once instead of paging. Icons are at `/icons/{kind}/{icon}.png`, where `kind` is `items`, `augments`, `feats`, `enhancements`, `spells`, `classes`, `filigrees`, `sets`, `sentient-gems` or `ui` and `icon` is the row's `icon` field.\n\nRequests are rate limited per IP (5 per second, bursts of 100); a limited request gets 429 with `Retry-After` in seconds. CORS allows any origin for GET, on error responses too, and exposes `Retry-After`.",
+    "description": "Dungeons & Dragons Online game data, parsed from Maetrim's DDOBuilderV2 data files and served read-only. Items, augments, set bonuses, filigrees, sentient gems, feats, stances, guild and optional buffs, races, classes, enhancement trees, spells and clickies, plus the reference vocabularies they share, and the quest facts, quest chains, sagas, vendors, events and crafting recipes read from ddowiki.\n\n**Caching.** The dataset is rebuilt only when DDOBuilderV2 changes, so a response changes only with a new deployment. Each successful response carries a strong `ETag`, an `X-Dataset-Version` header naming the DDOBuilderV2 commit and `Cache-Control: public, max-age=300, stale-while-revalidate=3600`: fresh for five minutes, then revalidated with `If-None-Match`, which answers 304 unless the dataset or the API build changed (the `ETag` hashes both), so a deploy is visible within minutes. `/v1/dump.sqlite` and the icons follow the same policy. Redirects carry the data cache policy and no `ETag`. `/v1/version` reports the current commit and carries `Cache-Control: no-cache`, so every use revalidates it. Error responses (every 4xx and 5xx, 429 included) carry `Cache-Control: no-store` and no `ETag`.\n\n**Shapes.** Entities are addressed by slugs unique within their kind. Effects, groups and stats share one slug space. Numeric ids remain accepted. Renamed slugs redirect with 308 for one year. Every list returns `{ total, limit, offset, <name>: [...] }`, and detail routes return an entity with its related collections. Booleans are JSON booleans, absent values are `null`, and unknown slugs or ids return 404.\n\n**Query parameters.** Different filters are AND-ed. On `/v1/items`, repeat `slot`, `category`, `pack`, `set`, `quest`, `quest_chain`, `saga`, `bonus`, `attack_ability`, `damage_ability`, `material`, `socket` or `crafting_system` for any matching value; comma-separated lists are never used. `pack_match`, `set_match`, `quest_match`, `quest_chain_match`, `saga_match`, `bonus_match`, `attack_ability_match`, `damage_ability_match`, `socket_match` and `crafting_system_match` accept `any` (default) or `all`; `slot_match`, `category_match` and `material_match` return 400 because an item has one slot, category and material. Filter vocabulary counts exclude legacy items and are independent of active item filters. `q` matches a case-insensitive name substring unless a route says otherwise. `limit` defaults to 100 and clamps to 1–10000, or 50 for full item, effect and set views; `offset` defaults to zero and clamps to nonnegative values; `total` counts before paging. Repeat `sort` keys in priority order and prefix `-` for descending; nulls sort last in either direction. Each route lists its sort fields, and invalid or unknown query keys return 400 naming the bad key and accepted keys. Unknown vocabulary filter values return 400 listing every accepted value; `bonus` resolves names instead. On `/v1/items`, `/v1/effects` and `/v1/sets`, repeat `slug` to match any current or redirected slug or numeric id; unknown slugs contribute no row, blank values apply no filter, and results follow list sort order. These lists accept `view=full` for detail records; `summary` is the default. Effect full rows accept the same carrier limits, offsets and `include_legacy` as effect detail, applied to every row; summary rows ignore them. Carrier limits default to 100 and clamp to 0–10000; zero keeps totals and returns no carrier rows.\n\n**Effects and bonuses.** An effect is one line of equipment text; its owner link carries values and sometimes a bonus type, while its bonus rows derive zero or more typed bonuses from those amounts. Stats are effects identified by `is_stat`; direct stat links carry a value and type. Groups expand one level into member stats, with the group named on each derived bonus. Item, augment and set details render effect templates in owner order. Each line has a concise `name`, a displayed `verbose_name`, and a separate prose `description`; effect detail carriers include the same line under `line`. `/v1/effects` lists effects, groups and stats in one id space; each row's `kind` and `detail_path` identify the detail route. Its `q` also finds effects through aliases and granted stat names, never stats through effect names, and returns each effect once. Item `bonus` filters accept an effect, group, tier group or stat name, or an alias name or slug, and `stat:bonus type` narrows a stat to that type. Family and stat detail page items, augments and set tiers independently with their own limit and offset parameters; each owner is one row holding every one of its lines, so a `total` matches the vocabulary row's count. Effect lists and details include `aliases`. A line may choose alias wording while keeping its canonical effect slug and description. Alias slugs redirect to the canonical effect; member-stat aliases only change display wording. Effect lines and item, augment, set, feat and effect details add `notes` for game bugs and open verification questions. Notes appear on every affected line, or at the top level when no line is affected; game-bug notes come first.\n\n**Bulk.** Download `/v1/dump.sqlite` once instead of paging. Icons are at `/icons/{kind}/{icon}.png`, where `kind` is `items`, `augments`, `feats`, `enhancements`, `spells`, `classes`, `filigrees`, `sets`, `sentient-gems` or `ui` and `icon` is the row's `icon` field.\n\nRequests are rate limited per IP (5 per second, bursts of 100); a limited request gets 429 with `Retry-After` in seconds. CORS allows any origin for GET, on error responses too, and exposes `Retry-After`.",
     "license": { "name": "MIT" },
     "version": "v1 · dataset d1350a0c6ec396a65dc02680fa9801a14a79ebf3"
   },
@@ -1937,7 +1937,7 @@
       "get": {
         "tags": ["bonuses"],
         "summary": "List effects, groups and stats",
-        "description": "Lists every effect, group and stat with carrier counts, types and a detail path.",
+        "description": "Lists effects, groups and stats as summaries with carrier counts or full detail records with paged carriers.",
         "operationId": "effects",
         "parameters": [
           {
@@ -1972,72 +1972,201 @@
             "explode": true
           },
           {
+            "name": "slug",
+            "in": "query",
+            "description": "Repeat current or redirected slugs or numeric ids from /v1/effects to match any; unknown values are ignored and omitted applies no filter.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "x-vocabulary": {
+              "name": "EffectSlugs",
+              "route": "/v1/effects",
+              "rows_key": "effects",
+              "value_key": "slug"
+            },
+            "x-unknown-values": "ignore"
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "description": "Use `summary` (default) for compact rows or `full` for detail records; full pages cap at 50 rows.",
+            "required": false,
+            "schema": { "type": "string" },
+            "example": "full",
+            "x-vocabulary": { "name": "RecordViews" }
+          },
+          {
             "name": "kind",
             "in": "query",
             "description": "Keep effect, group or stat rows only; omitted includes every kind.",
             "required": false,
             "schema": { "type": "string" },
             "x-vocabulary": { "name": "EffectKinds" }
+          },
+          {
+            "name": "items_limit",
+            "in": "query",
+            "description": "Maximum items per effect; defaults to 100, clamps to 0–10000, and 0 returns no rows.",
+            "required": false,
+            "schema": { "type": "integer", "format": "int64" }
+          },
+          {
+            "name": "items_offset",
+            "in": "query",
+            "description": "Items to skip per effect; defaults to 0 and negative values clamp to 0.",
+            "required": false,
+            "schema": { "type": "integer", "format": "int64" }
+          },
+          {
+            "name": "augments_limit",
+            "in": "query",
+            "description": "Maximum augments per effect; defaults to 100, clamps to 0–10000, and 0 returns no rows.",
+            "required": false,
+            "schema": { "type": "integer", "format": "int64" }
+          },
+          {
+            "name": "augments_offset",
+            "in": "query",
+            "description": "Augments to skip per effect; defaults to 0 and negative values clamp to 0.",
+            "required": false,
+            "schema": { "type": "integer", "format": "int64" }
+          },
+          {
+            "name": "set_tiers_limit",
+            "in": "query",
+            "description": "Maximum set tiers per effect; defaults to 100, clamps to 0–10000, and 0 returns no rows.",
+            "required": false,
+            "schema": { "type": "integer", "format": "int64" }
+          },
+          {
+            "name": "set_tiers_offset",
+            "in": "query",
+            "description": "Set tiers to skip per effect; defaults to 0 and negative values clamp to 0.",
+            "required": false,
+            "schema": { "type": "integer", "format": "int64" }
+          },
+          {
+            "name": "include_legacy",
+            "in": "query",
+            "description": "Use true to include legacy items in each effect's carrier links; defaults to false.",
+            "required": false,
+            "schema": { "type": "boolean" }
           }
         ],
         "responses": {
           "200": {
-            "description": "Paged effect vocabulary",
+            "description": "`total`, `limit`, `offset` and the `effects` page",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/EffectsPageResponse" },
-                "example": {
-                  "effects": [
-                    {
-                      "aliases": [],
-                      "augment_count": 9,
-                      "bonus_types": [
-                        { "item_count": 0, "name": "Artifact" },
-                        { "item_count": 46, "name": "Enhancement" },
-                        { "item_count": 0, "name": "Equipment" }
+                "examples": {
+                  "full": {
+                    "summary": "full",
+                    "value": {
+                      "effects": [
+                        {
+                          "aliases": [],
+                          "augments": { "augments": [], "limit": 0, "offset": 0, "total": 0 },
+                          "bonuses": [],
+                          "category": null,
+                          "damage": [],
+                          "default_value": null,
+                          "default_value2": null,
+                          "description_template": "Your attacks and offensive spells have a chance to reduce enemy Physical Resistance Rating and Positive Healing Amplification.",
+                          "id": 8974352421064318,
+                          "items": { "items": [], "limit": 0, "offset": 0, "total": 1 },
+                          "kind": "effect",
+                          "name": "Legendary Dust",
+                          "notes": [],
+                          "set_tiers": { "limit": 0, "offset": 0, "set_tiers": [], "total": 0 },
+                          "slug": "legendary-dust",
+                          "tier": null,
+                          "verbose_name_template": "Legendary Dust",
+                          "wiki_url": null
+                        },
+                        {
+                          "aliases": [],
+                          "augments": { "augments": [], "limit": 0, "offset": 0, "total": 0 },
+                          "bonuses": [],
+                          "category": null,
+                          "damage": [],
+                          "default_value": null,
+                          "default_value2": null,
+                          "description_template": "Attacks and offensive spells have a chance to blind enemies with Light damage.",
+                          "id": 8834216939633271,
+                          "items": { "items": [], "limit": 0, "offset": 0, "total": 1 },
+                          "kind": "effect",
+                          "name": "Legendary Radiance",
+                          "notes": [],
+                          "set_tiers": { "limit": 0, "offset": 0, "set_tiers": [], "total": 0 },
+                          "slug": "legendary-radiance",
+                          "tier": null,
+                          "verbose_name_template": "Legendary Radiance",
+                          "wiki_url": null
+                        }
                       ],
-                      "detail_path": "/v1/effects/7052017135819808",
-                      "id": 7052017135819808,
-                      "item_count": 50,
-                      "kind": "stat",
-                      "matched_alias": null,
-                      "name": "Acid Absorption",
-                      "set_count": 2,
-                      "slug": "acid-absorption"
-                    },
-                    {
-                      "aliases": [],
-                      "augment_count": 0,
-                      "bonus_types": [{ "item_count": 7, "name": "Enhancement" }],
-                      "detail_path": "/v1/effects/6046083909513009",
-                      "id": 6046083909513009,
-                      "item_count": 7,
-                      "kind": "stat",
-                      "matched_alias": null,
-                      "name": "Alignment Absorption",
-                      "set_count": 0,
-                      "slug": "alignment-absorption"
-                    },
-                    {
-                      "aliases": [],
-                      "augment_count": 3,
-                      "bonus_types": [
-                        { "item_count": 0, "name": "Artifact" },
-                        { "item_count": 24, "name": "Enhancement" }
-                      ],
-                      "detail_path": "/v1/effects/8523208263183366",
-                      "id": 8523208263183366,
-                      "item_count": 24,
-                      "kind": "stat",
-                      "matched_alias": null,
-                      "name": "Chaos Absorption",
-                      "set_count": 0,
-                      "slug": "chaos-absorption"
+                      "limit": 50,
+                      "offset": 0,
+                      "total": 2
                     }
-                  ],
-                  "limit": 100,
-                  "offset": 0,
-                  "total": 37
+                  },
+                  "summary": {
+                    "summary": "summary",
+                    "value": {
+                      "effects": [
+                        {
+                          "aliases": [],
+                          "augment_count": 9,
+                          "bonus_types": [
+                            { "item_count": 0, "name": "Artifact" },
+                            { "item_count": 46, "name": "Enhancement" },
+                            { "item_count": 0, "name": "Equipment" }
+                          ],
+                          "detail_path": "/v1/effects/7052017135819808",
+                          "id": 7052017135819808,
+                          "item_count": 50,
+                          "kind": "stat",
+                          "matched_alias": null,
+                          "name": "Acid Absorption",
+                          "set_count": 2,
+                          "slug": "acid-absorption"
+                        },
+                        {
+                          "aliases": [],
+                          "augment_count": 0,
+                          "bonus_types": [{ "item_count": 7, "name": "Enhancement" }],
+                          "detail_path": "/v1/effects/6046083909513009",
+                          "id": 6046083909513009,
+                          "item_count": 7,
+                          "kind": "stat",
+                          "matched_alias": null,
+                          "name": "Alignment Absorption",
+                          "set_count": 0,
+                          "slug": "alignment-absorption"
+                        },
+                        {
+                          "aliases": [],
+                          "augment_count": 3,
+                          "bonus_types": [
+                            { "item_count": 0, "name": "Artifact" },
+                            { "item_count": 24, "name": "Enhancement" }
+                          ],
+                          "detail_path": "/v1/effects/8523208263183366",
+                          "id": 8523208263183366,
+                          "item_count": 24,
+                          "kind": "stat",
+                          "matched_alias": null,
+                          "name": "Chaos Absorption",
+                          "set_count": 0,
+                          "slug": "chaos-absorption"
+                        }
+                      ],
+                      "limit": 100,
+                      "offset": 0,
+                      "total": 37
+                    }
+                  }
                 }
               }
             }
@@ -2069,49 +2198,49 @@
           {
             "name": "items_limit",
             "in": "query",
-            "description": "Maximum items in this page.",
+            "description": "Maximum items per effect; defaults to 100, clamps to 0–10000, and 0 returns no rows.",
             "required": false,
             "schema": { "type": "integer", "format": "int64" }
           },
           {
             "name": "items_offset",
             "in": "query",
-            "description": "Items to skip before this page.",
+            "description": "Items to skip per effect; defaults to 0 and negative values clamp to 0.",
             "required": false,
             "schema": { "type": "integer", "format": "int64" }
           },
           {
             "name": "augments_limit",
             "in": "query",
-            "description": "Maximum augments in this page.",
+            "description": "Maximum augments per effect; defaults to 100, clamps to 0–10000, and 0 returns no rows.",
             "required": false,
             "schema": { "type": "integer", "format": "int64" }
           },
           {
             "name": "augments_offset",
             "in": "query",
-            "description": "Augments to skip before this page.",
+            "description": "Augments to skip per effect; defaults to 0 and negative values clamp to 0.",
             "required": false,
             "schema": { "type": "integer", "format": "int64" }
           },
           {
             "name": "set_tiers_limit",
             "in": "query",
-            "description": "Maximum set tiers in this page.",
+            "description": "Maximum set tiers per effect; defaults to 100, clamps to 0–10000, and 0 returns no rows.",
             "required": false,
             "schema": { "type": "integer", "format": "int64" }
           },
           {
             "name": "set_tiers_offset",
             "in": "query",
-            "description": "Set tiers to skip before this page.",
+            "description": "Set tiers to skip per effect; defaults to 0 and negative values clamp to 0.",
             "required": false,
             "schema": { "type": "integer", "format": "int64" }
           },
           {
             "name": "include_legacy",
             "in": "query",
-            "description": "Use true to include legacy items in carrier links.",
+            "description": "Use true to include legacy items in each effect's carrier links; defaults to false.",
             "required": false,
             "schema": { "type": "boolean" }
           }
@@ -4644,8 +4773,8 @@
             "description": "Unsupported because an item has one slot; this parameter returns 400.",
             "required": false,
             "schema": { "type": "string" },
-            "x-single-value": true,
-            "x-match-key": "slot"
+            "x-match-key": "slot",
+            "x-single-value": true
           },
           {
             "name": "category_match",
@@ -4653,8 +4782,8 @@
             "description": "Unsupported because an item has one category; this parameter returns 400.",
             "required": false,
             "schema": { "type": "string" },
-            "x-match-key": "category",
-            "x-single-value": true
+            "x-single-value": true,
+            "x-match-key": "category"
           },
           {
             "name": "material_match",
@@ -4664,6 +4793,17 @@
             "schema": { "type": "string" },
             "x-match-key": "material",
             "x-single-value": true
+          },
+          {
+            "name": "slug",
+            "in": "query",
+            "description": "Repeat current or redirected slugs or numeric ids from /v1/items to match any; unknown values are ignored and omitted applies no filter.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "x-unknown-values": "ignore",
+            "x-vocabulary": { "name": "ItemSlugs" }
           },
           {
             "name": "slot",
@@ -4848,7 +4988,7 @@
             "required": false,
             "schema": { "type": "string" },
             "example": "full",
-            "x-vocabulary": { "name": "ItemViews" }
+            "x-vocabulary": { "name": "RecordViews" }
           },
           {
             "name": "min_level",
@@ -7087,7 +7227,7 @@
       "get": {
         "tags": ["sets"],
         "summary": "List sets",
-        "description": "Lists gear and filigree sets with item, augment and tier counts.",
+        "description": "Lists gear and filigree sets as summaries with counts or full detail records.",
         "operationId": "sets",
         "parameters": [
           {
@@ -7119,6 +7259,31 @@
             "schema": { "type": "array", "items": { "type": "string" } },
             "style": "form",
             "explode": true
+          },
+          {
+            "name": "slug",
+            "in": "query",
+            "description": "Repeat current or redirected slugs or numeric ids from /v1/sets to match any; unknown values are ignored and omitted applies no filter.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "x-unknown-values": "ignore",
+            "x-vocabulary": {
+              "name": "SetSlugs",
+              "route": "/v1/sets",
+              "rows_key": "sets",
+              "value_key": "slug"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "description": "Use `summary` (default) for compact rows or `full` for detail records; full pages cap at 50 rows.",
+            "required": false,
+            "schema": { "type": "string" },
+            "example": "full",
+            "x-vocabulary": { "name": "RecordViews" }
           }
         ],
         "responses": {
@@ -7127,42 +7292,547 @@
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/SetsPageResponse" },
-                "example": {
-                  "limit": 100,
-                  "offset": 0,
-                  "sets": [
-                    {
-                      "augment_count": 0,
-                      "icon": "AdherentOfTheMists",
-                      "id": 1922255051898126,
-                      "is_filigree_set": false,
-                      "item_count": 34,
-                      "name": "Adherent of the Mists Set (Heroic)",
-                      "slug": "adherent-of-the-mists-set-heroic",
-                      "tier_count": 1
-                    },
-                    {
-                      "augment_count": 0,
-                      "icon": "AdherentOfTheMists",
-                      "id": 2680707707720338,
-                      "is_filigree_set": false,
-                      "item_count": 41,
-                      "name": "Adherent of the Mists Set (Legendary)",
-                      "slug": "adherent-of-the-mists-set-legendary",
-                      "tier_count": 1
-                    },
-                    {
-                      "augment_count": 0,
-                      "icon": "AlchemistsLore",
-                      "id": 8160397061105115,
-                      "is_filigree_set": false,
-                      "item_count": 2,
-                      "name": "Alchemist's Lore",
-                      "slug": "alchemists-lore",
-                      "tier_count": 1
+                "examples": {
+                  "full": {
+                    "summary": "full",
+                    "value": {
+                      "limit": 50,
+                      "offset": 0,
+                      "sets": [
+                        {
+                          "augments": [],
+                          "filigrees": [],
+                          "icon": "Dreadkeeper",
+                          "id": 5257380100926467,
+                          "is_filigree_set": false,
+                          "items": [
+                            {
+                              "id": 3500150008456163,
+                              "minimum_level": 29,
+                              "name": "Legendary Necromancer's Bracers",
+                              "slot": "Wrists",
+                              "slug": "legendary-necromancers-bracers"
+                            },
+                            {
+                              "id": 583633904371636,
+                              "minimum_level": 29,
+                              "name": "Legendary Robes of the Dreadkeeper",
+                              "slot": "Body",
+                              "slug": "legendary-robes-of-the-dreadkeeper"
+                            },
+                            {
+                              "id": 885048728814214,
+                              "minimum_level": 29,
+                              "name": "Legendary Sinsoul",
+                              "slot": "Body",
+                              "slug": "legendary-sinsoul"
+                            }
+                          ],
+                          "name": "Legendary Dreadkeeper",
+                          "notes": [],
+                          "slug": "legendary-dreadkeeper",
+                          "tiers": [
+                            {
+                              "effects": [
+                                {
+                                  "bonus_type": "Artifact",
+                                  "bonuses": [
+                                    {
+                                      "amount_source": "owner",
+                                      "bonus_type": "Artifact",
+                                      "group": {
+                                        "id": 4057064338378792,
+                                        "name": "Nullification",
+                                        "slug": "nullification"
+                                      },
+                                      "scale": 1.0,
+                                      "stat": "Negative Spell Power",
+                                      "stat_category": "magical",
+                                      "value": 30
+                                    },
+                                    {
+                                      "amount_source": "owner",
+                                      "bonus_type": "Artifact",
+                                      "group": {
+                                        "id": 4057064338378792,
+                                        "name": "Nullification",
+                                        "slug": "nullification"
+                                      },
+                                      "scale": 1.0,
+                                      "stat": "Poison Spell Power",
+                                      "stat_category": "magical",
+                                      "value": 30
+                                    },
+                                    {
+                                      "amount_source": "owner",
+                                      "bonus_type": "Artifact",
+                                      "group": null,
+                                      "scale": 1.0,
+                                      "stat": "Force Spell Power",
+                                      "stat_category": "magical",
+                                      "value": 30
+                                    }
+                                  ],
+                                  "damage": [],
+                                  "description": "Passive: +30 Artifact bonus to Negative, Force and Poison Spell Power.",
+                                  "effect_id": 8770582982041943,
+                                  "effect_slug": "power-of-the-moonlit-haunt",
+                                  "name": "Power of the Moonlit Haunt",
+                                  "notes": [],
+                                  "tier": null,
+                                  "value": 30,
+                                  "value2": null,
+                                  "verbose_name": "+30 Artifact Bonus to Negative, Poison and Force Spell Power"
+                                },
+                                {
+                                  "bonus_type": "Artifact",
+                                  "bonuses": [
+                                    {
+                                      "amount_source": "owner",
+                                      "bonus_type": "Artifact",
+                                      "group": {
+                                        "id": 8577147853343898,
+                                        "name": "Void Lore",
+                                        "slug": "void-lore"
+                                      },
+                                      "scale": 1.0,
+                                      "stat": "Negative Spell Lore",
+                                      "stat_category": "magical",
+                                      "value": 6
+                                    },
+                                    {
+                                      "amount_source": "owner",
+                                      "bonus_type": "Artifact",
+                                      "group": {
+                                        "id": 8577147853343898,
+                                        "name": "Void Lore",
+                                        "slug": "void-lore"
+                                      },
+                                      "scale": 1.0,
+                                      "stat": "Poison Spell Lore",
+                                      "stat_category": "magical",
+                                      "value": 6
+                                    },
+                                    {
+                                      "amount_source": "owner",
+                                      "bonus_type": "Artifact",
+                                      "group": null,
+                                      "scale": 1.0,
+                                      "stat": "Force Spell Lore",
+                                      "stat_category": "magical",
+                                      "value": 6
+                                    }
+                                  ],
+                                  "damage": [],
+                                  "description": "Passive: Your Negative, Force, and Poison spells gain a 6% Artifact bonus to their chance to critical hit.",
+                                  "effect_id": 1497133609359984,
+                                  "effect_slug": "moonlit-haunt-lore",
+                                  "name": "Moonlit Haunt Lore",
+                                  "notes": [],
+                                  "tier": null,
+                                  "value": 6,
+                                  "value2": null,
+                                  "verbose_name": "+6% Artifact Bonus to Negative, Poison and Force Spell Lore"
+                                },
+                                {
+                                  "bonus_type": "Artifact",
+                                  "bonuses": [
+                                    {
+                                      "amount_source": "owner",
+                                      "bonus_type": "Artifact",
+                                      "group": null,
+                                      "scale": 1.0,
+                                      "stat": "Intelligence",
+                                      "stat_category": "ability",
+                                      "value": 3
+                                    }
+                                  ],
+                                  "damage": [],
+                                  "description": "Passive: +3 Artifact bonus to Intelligence.",
+                                  "effect_id": 1967431698857335,
+                                  "effect_slug": "intelligence",
+                                  "name": "Intelligence",
+                                  "notes": [],
+                                  "tier": null,
+                                  "value": 3,
+                                  "value2": null,
+                                  "verbose_name": "+3 Artifact Bonus to Intelligence"
+                                }
+                              ],
+                              "equipped_count": 3,
+                              "modifiers": [
+                                {
+                                  "amount_type": "Simple",
+                                  "amounts": [30],
+                                  "apply_as_item_effect": false,
+                                  "bonus": "Artifact",
+                                  "bonus_type": "Artifact",
+                                  "cap": null,
+                                  "damage": null,
+                                  "dice_bonus": null,
+                                  "dice_damage": null,
+                                  "dice_number": null,
+                                  "dice_sides": null,
+                                  "display_name": null,
+                                  "effect_type": "SpellPower",
+                                  "extra_types": null,
+                                  "is_item_specific": false,
+                                  "is_rare": false,
+                                  "percent": false,
+                                  "rank": null,
+                                  "requirements": [],
+                                  "sort_order": 0,
+                                  "stack_source": null,
+                                  "targets": ["Negative", "Poison", "Force"],
+                                  "value": null
+                                },
+                                {
+                                  "amount_type": "Simple",
+                                  "amounts": [6],
+                                  "apply_as_item_effect": false,
+                                  "bonus": "Artifact",
+                                  "bonus_type": "Artifact",
+                                  "cap": null,
+                                  "damage": null,
+                                  "dice_bonus": null,
+                                  "dice_damage": null,
+                                  "dice_number": null,
+                                  "dice_sides": null,
+                                  "display_name": null,
+                                  "effect_type": "SpellLore",
+                                  "extra_types": null,
+                                  "is_item_specific": false,
+                                  "is_rare": false,
+                                  "percent": false,
+                                  "rank": null,
+                                  "requirements": [],
+                                  "sort_order": 1,
+                                  "stack_source": null,
+                                  "targets": ["Negative", "Poison", "Force"],
+                                  "value": null
+                                },
+                                {
+                                  "amount_type": "Simple",
+                                  "amounts": [3],
+                                  "apply_as_item_effect": false,
+                                  "bonus": "Artifact",
+                                  "bonus_type": "Artifact",
+                                  "cap": null,
+                                  "damage": null,
+                                  "dice_bonus": null,
+                                  "dice_damage": null,
+                                  "dice_number": null,
+                                  "dice_sides": null,
+                                  "display_name": null,
+                                  "effect_type": "AbilityBonus",
+                                  "extra_types": null,
+                                  "is_item_specific": false,
+                                  "is_rare": false,
+                                  "percent": false,
+                                  "rank": null,
+                                  "requirements": [],
+                                  "sort_order": 2,
+                                  "stack_source": null,
+                                  "targets": ["Intelligence"],
+                                  "value": null
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "augments": [],
+                          "filigrees": [],
+                          "icon": "FeywildDreamer",
+                          "id": 6545163727406944,
+                          "is_filigree_set": false,
+                          "items": [
+                            {
+                              "id": 503501701154893,
+                              "minimum_level": 29,
+                              "name": "Legendary Delicate Thimbletips",
+                              "slot": "Hands",
+                              "slug": "legendary-delicate-thimbletips"
+                            },
+                            {
+                              "id": 7203302628012055,
+                              "minimum_level": 29,
+                              "name": "Legendary Feycraft Mail",
+                              "slot": "Body",
+                              "slug": "legendary-feycraft-mail"
+                            },
+                            {
+                              "id": 2995687342961846,
+                              "minimum_level": 29,
+                              "name": "Legendary Feyweave Robe",
+                              "slot": "Body",
+                              "slug": "legendary-feyweave-robe"
+                            }
+                          ],
+                          "name": "Legendary Feywild Dreamer",
+                          "notes": [],
+                          "slug": "legendary-feywild-dreamer",
+                          "tiers": [
+                            {
+                              "effects": [
+                                {
+                                  "bonus_type": "Artifact",
+                                  "bonuses": [
+                                    {
+                                      "amount_source": "owner",
+                                      "bonus_type": "Artifact",
+                                      "group": {
+                                        "id": 4231650586323729,
+                                        "name": "Acid, Sonic, Light, Force, Chaos, Good, Evil and Law Spell Power",
+                                        "slug": "acid-sonic-light-force-chaos-good-evil-and-law-spell-power"
+                                      },
+                                      "scale": 1.0,
+                                      "stat": "Acid Spell Power",
+                                      "stat_category": "magical",
+                                      "value": 30
+                                    },
+                                    {
+                                      "amount_source": "owner",
+                                      "bonus_type": "Artifact",
+                                      "group": {
+                                        "id": 4231650586323729,
+                                        "name": "Acid, Sonic, Light, Force, Chaos, Good, Evil and Law Spell Power",
+                                        "slug": "acid-sonic-light-force-chaos-good-evil-and-law-spell-power"
+                                      },
+                                      "scale": 1.0,
+                                      "stat": "Sonic Spell Power",
+                                      "stat_category": "magical",
+                                      "value": 30
+                                    },
+                                    {
+                                      "amount_source": "owner",
+                                      "bonus_type": "Artifact",
+                                      "group": {
+                                        "id": 4231650586323729,
+                                        "name": "Acid, Sonic, Light, Force, Chaos, Good, Evil and Law Spell Power",
+                                        "slug": "acid-sonic-light-force-chaos-good-evil-and-law-spell-power"
+                                      },
+                                      "scale": 1.0,
+                                      "stat": "Light Spell Power",
+                                      "stat_category": "magical",
+                                      "value": 30
+                                    }
+                                  ],
+                                  "damage": [],
+                                  "description": "+30 Artifact bonus to Acid, Sonic, Light, Force, Chaos, Good, Evil and Law Spell Power.",
+                                  "effect_id": 4231650586323729,
+                                  "effect_slug": "acid-sonic-light-force-chaos-good-evil-and-law-spell-power",
+                                  "name": "Acid, Sonic, Light, Force, Chaos, Good, Evil and Law Spell Power",
+                                  "notes": [],
+                                  "tier": null,
+                                  "value": 30,
+                                  "value2": null,
+                                  "verbose_name": "+30 Artifact Bonus to Acid, Sonic, Light, Force, Chaos, Good, Evil and Law Spell Power"
+                                },
+                                {
+                                  "bonus_type": "Artifact",
+                                  "bonuses": [
+                                    {
+                                      "amount_source": "owner",
+                                      "bonus_type": "Artifact",
+                                      "group": {
+                                        "id": 3337683526270233,
+                                        "name": "Acid, Sonic, Light, Force, Chaos, Good, Evil and Law Spell Lore",
+                                        "slug": "acid-sonic-light-force-chaos-good-evil-and-law-spell-lore"
+                                      },
+                                      "scale": 1.0,
+                                      "stat": "Acid Spell Lore",
+                                      "stat_category": "magical",
+                                      "value": 6
+                                    },
+                                    {
+                                      "amount_source": "owner",
+                                      "bonus_type": "Artifact",
+                                      "group": {
+                                        "id": 3337683526270233,
+                                        "name": "Acid, Sonic, Light, Force, Chaos, Good, Evil and Law Spell Lore",
+                                        "slug": "acid-sonic-light-force-chaos-good-evil-and-law-spell-lore"
+                                      },
+                                      "scale": 1.0,
+                                      "stat": "Sonic Spell Lore",
+                                      "stat_category": "magical",
+                                      "value": 6
+                                    },
+                                    {
+                                      "amount_source": "owner",
+                                      "bonus_type": "Artifact",
+                                      "group": {
+                                        "id": 3337683526270233,
+                                        "name": "Acid, Sonic, Light, Force, Chaos, Good, Evil and Law Spell Lore",
+                                        "slug": "acid-sonic-light-force-chaos-good-evil-and-law-spell-lore"
+                                      },
+                                      "scale": 1.0,
+                                      "stat": "Light Spell Lore",
+                                      "stat_category": "magical",
+                                      "value": 6
+                                    }
+                                  ],
+                                  "damage": [],
+                                  "description": "+6% Artifact bonus to Acid, Sonic, Light, Force, Chaos, Good, Evil and Law Spell Lore.",
+                                  "effect_id": 3337683526270233,
+                                  "effect_slug": "acid-sonic-light-force-chaos-good-evil-and-law-spell-lore",
+                                  "name": "Acid, Sonic, Light, Force, Chaos, Good, Evil and Law Spell Lore",
+                                  "notes": [],
+                                  "tier": null,
+                                  "value": 6,
+                                  "value2": null,
+                                  "verbose_name": "+6% Artifact Bonus to Acid, Sonic, Light, Force, Chaos, Good, Evil and Law Spell Lore"
+                                },
+                                {
+                                  "bonus_type": "Artifact",
+                                  "bonuses": [
+                                    {
+                                      "amount_source": "owner",
+                                      "bonus_type": "Artifact",
+                                      "group": null,
+                                      "scale": 1.0,
+                                      "stat": "Charisma",
+                                      "stat_category": "ability",
+                                      "value": 3
+                                    }
+                                  ],
+                                  "damage": [],
+                                  "description": "Passive: +3 Artifact bonus to Charisma.",
+                                  "effect_id": 8802881441344402,
+                                  "effect_slug": "charisma",
+                                  "name": "Charisma",
+                                  "notes": [],
+                                  "tier": null,
+                                  "value": 3,
+                                  "value2": null,
+                                  "verbose_name": "+3 Artifact Bonus to Charisma"
+                                }
+                              ],
+                              "equipped_count": 3,
+                              "modifiers": [
+                                {
+                                  "amount_type": "Simple",
+                                  "amounts": [30],
+                                  "apply_as_item_effect": false,
+                                  "bonus": "Artifact",
+                                  "bonus_type": "Artifact",
+                                  "cap": null,
+                                  "damage": null,
+                                  "dice_bonus": null,
+                                  "dice_damage": null,
+                                  "dice_number": null,
+                                  "dice_sides": null,
+                                  "display_name": null,
+                                  "effect_type": "SpellPower",
+                                  "extra_types": null,
+                                  "is_item_specific": false,
+                                  "is_rare": false,
+                                  "percent": false,
+                                  "rank": null,
+                                  "requirements": [],
+                                  "sort_order": 0,
+                                  "stack_source": null,
+                                  "targets": ["Sonic", "Force", "Physical"],
+                                  "value": null
+                                },
+                                {
+                                  "amount_type": "Simple",
+                                  "amounts": [6],
+                                  "apply_as_item_effect": false,
+                                  "bonus": "Artifact",
+                                  "bonus_type": "Artifact",
+                                  "cap": null,
+                                  "damage": null,
+                                  "dice_bonus": null,
+                                  "dice_damage": null,
+                                  "dice_number": null,
+                                  "dice_sides": null,
+                                  "display_name": null,
+                                  "effect_type": "SpellLore",
+                                  "extra_types": null,
+                                  "is_item_specific": false,
+                                  "is_rare": false,
+                                  "percent": false,
+                                  "rank": null,
+                                  "requirements": [],
+                                  "sort_order": 1,
+                                  "stack_source": null,
+                                  "targets": ["Sonic", "Force", "Physical"],
+                                  "value": null
+                                },
+                                {
+                                  "amount_type": "Simple",
+                                  "amounts": [3],
+                                  "apply_as_item_effect": false,
+                                  "bonus": "Artifact",
+                                  "bonus_type": "Artifact",
+                                  "cap": null,
+                                  "damage": null,
+                                  "dice_bonus": null,
+                                  "dice_damage": null,
+                                  "dice_number": null,
+                                  "dice_sides": null,
+                                  "display_name": null,
+                                  "effect_type": "AbilityBonus",
+                                  "extra_types": null,
+                                  "is_item_specific": false,
+                                  "is_rare": false,
+                                  "percent": false,
+                                  "rank": null,
+                                  "requirements": [],
+                                  "sort_order": 2,
+                                  "stack_source": null,
+                                  "targets": ["Charisma"],
+                                  "value": null
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "total": 2
                     }
-                  ],
-                  "total": 328
+                  },
+                  "summary": {
+                    "summary": "summary",
+                    "value": {
+                      "limit": 100,
+                      "offset": 0,
+                      "sets": [
+                        {
+                          "augment_count": 0,
+                          "icon": "AdherentOfTheMists",
+                          "id": 1922255051898126,
+                          "is_filigree_set": false,
+                          "item_count": 34,
+                          "name": "Adherent of the Mists Set (Heroic)",
+                          "slug": "adherent-of-the-mists-set-heroic",
+                          "tier_count": 1
+                        },
+                        {
+                          "augment_count": 0,
+                          "icon": "AdherentOfTheMists",
+                          "id": 2680707707720338,
+                          "is_filigree_set": false,
+                          "item_count": 41,
+                          "name": "Adherent of the Mists Set (Legendary)",
+                          "slug": "adherent-of-the-mists-set-legendary",
+                          "tier_count": 1
+                        },
+                        {
+                          "augment_count": 0,
+                          "icon": "AlchemistsLore",
+                          "id": 8160397061105115,
+                          "is_filigree_set": false,
+                          "item_count": 2,
+                          "name": "Alchemist's Lore",
+                          "slug": "alchemists-lore",
+                          "tier_count": 1
+                        }
+                      ],
+                      "total": 328
+                    }
+                  }
                 }
               }
             }
@@ -11360,8 +12030,180 @@
         "required": ["effects", "limit", "offset", "total"],
         "properties": {
           "effects": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/EffectsPageResponseEffectsEntry" }
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "aliases",
+                    "matched_alias",
+                    "augment_count",
+                    "bonus_types",
+                    "detail_path",
+                    "id",
+                    "slug",
+                    "item_count",
+                    "kind",
+                    "name",
+                    "set_count"
+                  ],
+                  "properties": {
+                    "aliases": { "type": "array", "items": { "type": "string" } },
+                    "augment_count": { "type": "integer", "format": "int64" },
+                    "bonus_types": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/EffectsPageResponseEffectsEntryBonusTypesEntry"
+                      }
+                    },
+                    "detail_path": { "type": "string" },
+                    "id": { "type": "integer", "format": "int64" },
+                    "item_count": { "type": "integer", "format": "int64" },
+                    "kind": { "type": "string" },
+                    "matched_alias": {
+                      "oneOf": [{ "type": "null" }, { "type": "string" }],
+                      "description": "The alias whose name matched `q`, when the effect's own name did not; null otherwise."
+                    },
+                    "name": { "type": "string" },
+                    "set_count": { "type": "integer", "format": "int64" },
+                    "slug": { "type": "string" }
+                  }
+                }
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "aliases",
+                    "notes",
+                    "augments",
+                    "id",
+                    "slug",
+                    "items",
+                    "kind",
+                    "name",
+                    "set_tiers",
+                    "bonuses",
+                    "damage"
+                  ],
+                  "properties": {
+                    "aliases": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/EffectAlias" }
+                    },
+                    "augments": { "$ref": "#/components/schemas/EffectsDetailResponseAugments" },
+                    "bonuses": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/EffectsDetailResponseBonusesEntry" }
+                    },
+                    "category": { "type": ["string", "null"] },
+                    "damage": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/EffectDamage" }
+                    },
+                    "default_value": {
+                      "oneOf": [{ "type": "null" }, { "type": "integer", "format": "int64" }],
+                      "description": "Definition amount used when the link omits its first amount."
+                    },
+                    "default_value2": {
+                      "oneOf": [{ "type": "null" }, { "type": "integer", "format": "int64" }],
+                      "description": "Definition amount used when the link omits its second amount."
+                    },
+                    "description_template": {
+                      "oneOf": [{ "type": "null" }, { "type": "string" }],
+                      "description": "Template for the rendered description, if defined."
+                    },
+                    "id": { "type": "integer", "format": "int64" },
+                    "items": { "$ref": "#/components/schemas/EffectsDetailResponseItems" },
+                    "kind": { "type": "string" },
+                    "name": { "type": "string" },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "field",
+                          "qualifier",
+                          "text",
+                          "intended",
+                          "assumed",
+                          "in_game",
+                          "recorded"
+                        ],
+                        "properties": {
+                          "assumed": {
+                            "description": "Current assumption for an unverified note; null for a game bug."
+                          },
+                          "field": {
+                            "oneOf": [{ "type": "null" }, { "type": "string" }],
+                            "description": "Correction field addressed by the note; null for a whole-entity question."
+                          },
+                          "in_game": {
+                            "type": "boolean",
+                            "description": "Whether the game bug was observed in game; false for unverified notes."
+                          },
+                          "intended": {
+                            "description": "Intended value for a game bug; null for an unverified note."
+                          },
+                          "kind": { "$ref": "#/components/schemas/NoteKind" },
+                          "qualifier": {
+                            "oneOf": [{ "type": "null" }, { "type": "string" }],
+                            "description": "Bonus or nested target within the entity; null when unqualified."
+                          },
+                          "recorded": {
+                            "type": "string",
+                            "description": "Game-bug observation or verification-request date, in YYYY-MM-DD form."
+                          },
+                          "text": {
+                            "type": "string",
+                            "description": "Observed game bug or open verification question."
+                          }
+                        }
+                      },
+                      "description": "Game-bug and unverified notes for this target, with game bugs first."
+                    },
+                    "set_tiers": { "$ref": "#/components/schemas/EffectsDetailResponseSetTiers" },
+                    "slug": { "type": "string" },
+                    "tier": {
+                      "oneOf": [
+                        { "type": "null" },
+                        {
+                          "type": "object",
+                          "required": ["group", "rank", "steps"],
+                          "properties": {
+                            "group": { "type": "string" },
+                            "rank": { "type": "integer", "format": "int64" },
+                            "steps": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": ["id", "slug", "name", "rank"],
+                                "properties": {
+                                  "id": { "type": "integer", "format": "int64" },
+                                  "name": { "type": "string" },
+                                  "rank": { "type": "integer", "format": "int64" },
+                                  "slug": { "type": "string" }
+                                }
+                              },
+                              "description": "Effects in this tier group ordered by rank."
+                            }
+                          }
+                        }
+                      ],
+                      "description": "Tier group and ordered steps for this effect, if any."
+                    },
+                    "verbose_name_template": { "type": ["string", "null"] },
+                    "wiki_url": {
+                      "oneOf": [{ "type": "null" }, { "type": "string" }],
+                      "description": "Wiki page for this family, if known."
+                    }
+                  }
+                }
+              }
+            ]
           },
           "limit": { "type": "integer", "format": "int64" },
           "offset": { "type": "integer", "format": "int64" },
@@ -14274,8 +15116,119 @@
           "limit": { "type": "integer", "format": "int64" },
           "offset": { "type": "integer", "format": "int64" },
           "sets": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/SetsPageResponseSetsEntry" }
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "augment_count",
+                    "id",
+                    "slug",
+                    "is_filigree_set",
+                    "item_count",
+                    "name",
+                    "tier_count"
+                  ],
+                  "properties": {
+                    "augment_count": { "type": "integer", "format": "int64" },
+                    "icon": { "type": ["string", "null"] },
+                    "id": { "type": "integer", "format": "int64" },
+                    "is_filigree_set": { "type": "boolean" },
+                    "item_count": { "type": "integer", "format": "int64" },
+                    "name": { "type": "string" },
+                    "slug": { "type": "string" },
+                    "tier_count": { "type": "integer", "format": "int64" }
+                  }
+                }
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "notes",
+                    "augments",
+                    "filigrees",
+                    "id",
+                    "slug",
+                    "is_filigree_set",
+                    "items",
+                    "name",
+                    "tiers"
+                  ],
+                  "properties": {
+                    "augments": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/SetsDetailResponseAugmentsEntry" }
+                    },
+                    "filigrees": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/SetsDetailResponseFiligreesEntry" }
+                    },
+                    "icon": { "type": ["string", "null"] },
+                    "id": { "type": "integer", "format": "int64" },
+                    "is_filigree_set": { "type": "boolean" },
+                    "items": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/SetsDetailResponseItemsEntry" }
+                    },
+                    "name": { "type": "string" },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "kind",
+                          "field",
+                          "qualifier",
+                          "text",
+                          "intended",
+                          "assumed",
+                          "in_game",
+                          "recorded"
+                        ],
+                        "properties": {
+                          "assumed": {
+                            "description": "Current assumption for an unverified note; null for a game bug."
+                          },
+                          "field": {
+                            "oneOf": [{ "type": "null" }, { "type": "string" }],
+                            "description": "Correction field addressed by the note; null for a whole-entity question."
+                          },
+                          "in_game": {
+                            "type": "boolean",
+                            "description": "Whether the game bug was observed in game; false for unverified notes."
+                          },
+                          "intended": {
+                            "description": "Intended value for a game bug; null for an unverified note."
+                          },
+                          "kind": { "$ref": "#/components/schemas/NoteKind" },
+                          "qualifier": {
+                            "oneOf": [{ "type": "null" }, { "type": "string" }],
+                            "description": "Bonus or nested target within the entity; null when unqualified."
+                          },
+                          "recorded": {
+                            "type": "string",
+                            "description": "Game-bug observation or verification-request date, in YYYY-MM-DD form."
+                          },
+                          "text": {
+                            "type": "string",
+                            "description": "Observed game bug or open verification question."
+                          }
+                        }
+                      },
+                      "description": "Game-bug and unverified notes for this target, with game bugs first."
+                    },
+                    "slug": { "type": "string" },
+                    "tiers": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/SetsDetailResponseTiersEntry" }
+                    }
+                  }
+                }
+              }
+            ]
           },
           "total": { "type": "integer", "format": "int64" }
         }

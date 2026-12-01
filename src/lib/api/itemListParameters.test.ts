@@ -6,6 +6,7 @@ import {
   matchableFilterParameters,
   singleValueFilterParameters,
 } from './itemListParameters'
+import { SLUG_ADDRESS_PARAMETER } from './listAddressParameters'
 
 it('never sends a match mode for a single-value parameter', () => {
   for (const parameter of SINGLE_VALUE_ITEM_FILTER_PARAMETERS) {
@@ -32,27 +33,36 @@ it('sends All only for selected values and leaves Any implicit for every matchab
 
 expect(openapi.openapi).toMatch(/^3\./)
 
-function arrayParameters(path: '/v1/items' | '/v1/patrons'): string[] {
+function arrayParameters(path: '/v1/items' | '/v1/patrons' | '/v1/effects' | '/v1/sets'): string[] {
   return openapi.paths[path].get.parameters
     .filter((parameter) => parameter.in === 'query' && parameter.schema.type === 'array')
     .map((parameter) => parameter.name)
 }
 
-it('declares every filter array and keeps list conventions separate', () => {
+it('declares every filter and address array and keeps list conventions separate', () => {
   const conventionArrays = arrayParameters('/v1/patrons')
   const itemArrays = arrayParameters('/v1/items')
   const filterParameters = [
     ...MATCHABLE_ITEM_FILTER_PARAMETERS,
     ...SINGLE_VALUE_ITEM_FILTER_PARAMETERS,
   ]
+  expect(filterParameters).not.toContain(SLUG_ADDRESS_PARAMETER)
   for (const parameter of conventionArrays) {
     expect(itemArrays).toContain(parameter)
     expect(filterParameters).not.toContain(parameter)
+    expect(parameter).not.toBe(SLUG_ADDRESS_PARAMETER)
   }
   expect(new Set(itemArrays.filter((parameter) => !conventionArrays.includes(parameter)))).toEqual(
-    new Set(filterParameters),
+    new Set([...filterParameters, SLUG_ADDRESS_PARAMETER]),
   )
 })
+
+it.each(['/v1/items', '/v1/effects', '/v1/sets'] as const)(
+  'declares slug addressing as an array on %s',
+  (path) => {
+    expect(arrayParameters(path)).toContain(SLUG_ADDRESS_PARAMETER)
+  },
+)
 
 it('agrees with every served match control in both directions', () => {
   for (const [parameters, isSingleValue] of [

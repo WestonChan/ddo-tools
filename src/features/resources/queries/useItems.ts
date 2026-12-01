@@ -16,7 +16,9 @@ import {
   fetchAugment,
   fetchAugmentsFittingSlot,
   fetchEffectDetail,
+  fetchEffectBatch,
   fetchItem,
+  fetchItemBatch,
   type AugmentSummary,
   type AugmentDetail,
   type Item,
@@ -31,7 +33,9 @@ import {
   type ItemMatchSources,
   ITEM_PAGE_SIZE,
 } from './itemList'
-import { fetchSet, type SetDetail } from './sets'
+import { fetchSet, fetchSetBatch, type SetDetail } from './sets'
+import { detailBatchPrefetcher } from './prefetchDetailBatch'
+import { DETAIL_BATCH_LIMIT } from './fetchDetailBatch'
 import { fetchQuest, type QuestDetail } from './quests'
 import {
   fetchAdventurePack,
@@ -169,12 +173,29 @@ export function isDetailQueryReady(
   return status === 'success' || status === 'error'
 }
 
-export async function prefetchItemCard(queryClient: QueryClient, slug: Slug): Promise<void> {
-  const item = await queryClient.ensureQueryData(itemDetailQueryOptions(slug))
+const prefetchItems = detailBatchPrefetcher(fetchItemBatch, itemDetailQueryOptions)
+const prefetchSets = detailBatchPrefetcher(fetchSetBatch, setDetailQueryOptions)
+const prefetchEffects = detailBatchPrefetcher(fetchEffectBatch, effectDetailQueryOptions)
+
+export async function prefetchItemCard(
+  queryClient: QueryClient,
+  slug: Slug,
+  nearbySlugs: readonly Slug[] = [],
+): Promise<void> {
+  const items = await prefetchItems(queryClient, [slug, ...nearbySlugs]).catch(() => [])
+  const hoveredItem = await queryClient.ensureQueryData(itemDetailQueryOptions(slug))
+  const setSlugs = [
+    ...new Set([hoveredItem, ...items].flatMap((item) => item.sets.map((set) => set.slug))),
+  ].filter((slug) => queryClient.getQueryData(setDetailQueryOptions(slug).queryKey) === undefined)
+  const setBatches: Promise<SetDetail[]>[] = []
+  for (let index = 0; index < setSlugs.length; index += DETAIL_BATCH_LIMIT) {
+    setBatches.push(prefetchSets(queryClient, setSlugs.slice(index, index + DETAIL_BATCH_LIMIT)))
+  }
+  await Promise.allSettled(setBatches)
   await Promise.allSettled(
-    itemCardSetQueryOptions(item.sets.map((set) => set.slug)).map((options) =>
-      queryClient.prefetchQuery(options),
-    ),
+    itemCardSetQueryOptions(hoveredItem.sets.map((set) => set.slug))
+      .filter((options) => queryClient.getQueryData(options.queryKey) === undefined)
+      .map((options) => queryClient.prefetchQuery(options)),
   )
 }
 
@@ -189,10 +210,12 @@ export function isItemCardReady(queryClient: QueryClient, slug: Slug): boolean {
   )
 }
 
-export function prefetchEffect(
+export async function prefetchEffect(
   queryClient: QueryClient,
   slug: Slug,
+  nearbySlugs: readonly Slug[] = [],
 ): Promise<Awaited<ReturnType<typeof fetchEffectDetail>>> {
+  await prefetchEffects(queryClient, [slug, ...nearbySlugs]).catch(() => undefined)
   return queryClient.ensureQueryData(effectDetailQueryOptions(slug))
 }
 

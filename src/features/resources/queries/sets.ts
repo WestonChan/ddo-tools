@@ -12,6 +12,7 @@ import { fetchFilterOptionPage } from '../filters/filterOptionRequests'
 import type { FilterOptionRequest } from '../filters/filterOptionSources'
 import { toEffect, type Effect } from './items'
 import { toNotes, type Note } from './notes'
+import { detailBatchFetcher } from './fetchDetailBatch'
 
 export interface SetTier {
   equippedCount: number
@@ -109,12 +110,23 @@ function invalidSetField(response: unknown): string | null {
   return invalidTierIndex === -1 ? null : `tiers[${invalidTierIndex}].effects`
 }
 
+function isApiSetDetail(value: unknown): value is ApiSetDetail {
+  return invalidSetField(value) === null
+}
+
+export const fetchSetBatch = detailBatchFetcher({
+  path: '/v1/sets',
+  rowsKey: 'sets',
+  isValidRow: isApiSetDetail,
+  toDetail: toSetDetail,
+})
+
 export async function fetchSet(slug: Slug): Promise<SetDetail> {
   const path = apiDetailPath('sets', slug)
   const response = await fetchValidatedApiJson<ApiSetDetail>(
     path,
     undefined,
-    (value): value is ApiSetDetail => invalidSetField(value) === null,
+    isApiSetDetail,
     (invalidResponse) => `Invalid response for ${path}: ${invalidSetField(invalidResponse)}`,
   )
   return toSetDetail(response, path)

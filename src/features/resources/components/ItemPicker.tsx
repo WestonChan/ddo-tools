@@ -13,6 +13,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, Search } from 'lucide-react'
 import { resourcePath } from '../../../lib/resourcePaths'
+import { hoverPrefetchNeighbours } from '../../../lib/hoverPrefetchNeighbours'
 import { type Slug } from '../../../lib/api'
 import {
   ApiErrorNotice,
@@ -48,6 +49,7 @@ import {
   useItemPage,
   itemPageQueryKey,
   prefetchItemCard,
+  prefetchEffect,
   isItemCardReady,
   isDetailQueryReady,
   effectDetailQueryOptions,
@@ -239,6 +241,10 @@ export function ItemPicker({
     [itemPageQuery.data],
   )
   const resultCount = itemPageQuery.data?.pages[0]?.total ?? 0
+  const itemIndexBySlug = useMemo(
+    () => new Map(itemsToShow.map((item, index) => [item.slug, index])),
+    [itemsToShow],
+  )
   const declarations = useMemo(() => declaredItemFilters(ITEM_LIST_SCOPE), [])
   const hasActiveFilters = hasAppliedFilters(declarations, filters)
   function hasBonusHover(key: keyof ItemListFilters): boolean {
@@ -386,9 +392,15 @@ export function ItemPicker({
             <BonusHoverCard detailSlug={option.detailSlug} />
           ) : null
         }
-        prefetchPickerHover={(key, option) =>
+        prefetchPickerHover={(key, option, nearbyOptions) =>
           hasBonusHover(key) && option.detailSlug
-            ? queryClient.ensureQueryData(effectDetailQueryOptions(option.detailSlug))
+            ? prefetchEffect(
+                queryClient,
+                option.detailSlug,
+                nearbyOptions.flatMap((nearbyOption) =>
+                  nearbyOption.detailSlug ? [nearbyOption.detailSlug] : [],
+                ),
+              )
             : Promise.resolve()
         }
         isPickerHoverReady={(key, option) =>
@@ -426,7 +438,14 @@ export function ItemPicker({
         hoverCard={(item) => ({
           kind: 'item',
           delayMs: ROW_CARD_OPEN_DELAY_MS,
-          prefetch: () => prefetchItemCard(queryClient, item.slug),
+          prefetch: () => {
+            const index = itemIndexBySlug.get(item.slug)
+            return prefetchItemCard(
+              queryClient,
+              item.slug,
+              hoverPrefetchNeighbours(itemsToShow, index).map((nearbyItem) => nearbyItem.slug),
+            )
+          },
           isReady: () => isItemCardReady(queryClient, item.slug),
           render: () => <ItemHoverContent itemSlug={item.slug} onOpenItem={onOpenItemFromHover} />,
         })}

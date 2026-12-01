@@ -30,4 +30,5 @@ export {
   statBonusFilterValue,
 } from './effects'
 export { matchableFilterParameters, singleValueFilterParameters } from './itemListParameters'
+export { SLUG_ADDRESS_PARAMETER } from './listAddressParameters'
 export type * from './types'

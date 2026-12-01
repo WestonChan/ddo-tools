@@ -5,6 +5,10 @@ export interface PatchNote {
 
 export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
+    date: '2026-11-30',
+    changes: ['Load nearby item and bonus hover cards together to reduce requests while browsing'],
+  },
+  {
     date: '2026-11-29',
     changes: [
       'Bonuses and Set also find items that can get a bonus or set through crafting, such as a Lamordia or Green Steel socket or an upgrade option, with Include crafting options on by default',

@@ -40,6 +40,7 @@ import { fetchFilterOptionPage } from '../filters/filterOptionRequests'
 import type { FilterOptionRequest } from '../filters/filterOptionSources'
 import type { IngredientCost } from '../../../lib/ingredientCost'
 import { toNotes, type Note } from './notes'
+import { detailBatchFetcher } from './fetchDetailBatch'
 
 export interface ItemSummary {
   slug: Slug
@@ -607,16 +608,28 @@ function toCraftingRecipe(apiRecipe: ApiCraftingRecipe): CraftingRecipe {
   }
 }
 
+function isApiItemDetail(value: unknown): value is ApiItemDetail {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    'effects' in value &&
+    isApiEffectList(value.effects)
+  )
+}
+
+export const fetchItemBatch = detailBatchFetcher({
+  path: '/v1/items',
+  rowsKey: 'items',
+  isValidRow: isApiItemDetail,
+  toDetail: toItem,
+})
+
 export async function fetchItem(slug: Slug): Promise<Item> {
   const path = apiDetailPath('items', slug)
   const response = await fetchValidatedApiJson<ApiItemDetail>(
     path,
     undefined,
-    (value): value is ApiItemDetail =>
-      value !== null &&
-      typeof value === 'object' &&
-      'effects' in value &&
-      isApiEffectList(value.effects),
+    isApiItemDetail,
     `Invalid response for ${path}: effects`,
   )
   return toItem(response, path)
@@ -781,11 +794,21 @@ export async function fetchEffectVocabulary(
   }
 }
 
+const effectCarrierLimits = { items_limit: 0, augments_limit: 0, set_tiers_limit: 0 }
+
+export const fetchEffectBatch = detailBatchFetcher({
+  path: '/v1/effects',
+  rowsKey: 'effects',
+  parameters: effectCarrierLimits,
+  isValidRow: isApiEffectDetail,
+  toDetail: (effect) => effect,
+})
+
 export async function fetchEffectDetail(slug: Slug): Promise<ApiEffectDetail> {
   const path = apiDetailPath('effects', slug)
   return fetchValidatedApiJson(
     path,
-    { items_limit: 0, augments_limit: 0, set_tiers_limit: 0 },
+    effectCarrierLimits,
     isApiEffectDetail,
     `Invalid effect detail for ${path}`,
   )

@@ -64,12 +64,15 @@ afterEach(() => vi.restoreAllMocks())
 it('prefetches an item and its set through the same queries rendered by the card', async () => {
   let releaseSetResponse!: () => void
   const setResponseReady = new Promise<Response>((resolve) => {
-    releaseSetResponse = () => resolve(new Response(JSON.stringify(capturedSet), { status: 200 }))
+    releaseSetResponse = () =>
+      resolve(new Response(JSON.stringify({ total: 1, limit: 50, offset: 0, sets: [capturedSet] })))
   })
   const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((request) => {
     const path = new URL(String(request)).pathname
-    return path === `/v1/items/${capturedRing.slug}`
-      ? Promise.resolve(new Response(JSON.stringify(capturedRing), { status: 200 }))
+    return path === '/v1/items'
+      ? Promise.resolve(
+          new Response(JSON.stringify({ total: 1, limit: 50, offset: 0, items: [capturedRing] })),
+        )
       : setResponseReady
   })
   const queryClient = new QueryClient()
@@ -82,8 +85,8 @@ it('prefetches an item and its set through the same queries rendered by the card
   expect(settled).not.toHaveBeenCalled()
   expect(isItemCardReady(queryClient, capturedRing.slug)).toBe(false)
   expect(
-    queryClient.getQueryState(setDetailQueryOptions(capturedSet.slug).queryKey)?.fetchStatus,
-  ).toBe('fetching')
+    queryClient.getQueryState(setDetailQueryOptions(capturedSet.slug).queryKey)?.status,
+  ).not.toBe('success')
   releaseSetResponse()
   await prefetchedItemCard
   expect(settled).toHaveBeenCalledOnce()
@@ -101,15 +104,15 @@ it('prefetches an item and its set through the same queries rendered by the card
   expect(item.result.current.data?.name).toBe(capturedRing.name)
   expect(set.result.current.data?.name).toBe(capturedSet.name)
   expect(fetchMock.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
-    `/v1/items/${capturedRing.slug}`,
-    `/v1/sets/${capturedSet.slug}`,
+    '/v1/items',
+    '/v1/sets',
   ])
 })
 
-it('keeps a prefetch error for the card to display without a second request', async () => {
+it('keeps a single-detail fallback error for the card without another request on mount', async () => {
   const fetchMock = vi
     .spyOn(globalThis, 'fetch')
-    .mockResolvedValue(new Response('Missing item', { status: 404 }))
+    .mockImplementation(async () => new Response('Missing item', { status: 404 }))
   const queryClient = new QueryClient()
   await expect(prefetchItemCard(queryClient, capturedRing.slug)).rejects.toThrow()
   expect(isItemCardReady(queryClient, capturedRing.slug)).toBe(true)
@@ -118,7 +121,10 @@ it('keeps a prefetch error for the card to display without a second request', as
   }
   const item = renderHook(() => useItem(capturedRing.slug), { wrapper: ErrorQueryWrapper })
   expect(item.result.current.error).not.toBeNull()
-  expect(fetchMock).toHaveBeenCalledOnce()
+  expect(fetchMock.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
+    '/v1/items',
+    `/v1/items/${capturedRing.slug}`,
+  ])
 })
 
 it('fetches only the opened socket label and reuses it after closing', async () => {
@@ -322,12 +328,16 @@ describe('useItemPage', () => {
   })
 })
 
-it('prefetches every set and waits for each to settle before a two-set card is ready', async () => {
+it('falls back after a failed set batch and keeps only the single-set errors for the card', async () => {
   const releases: Array<() => void> = []
   const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((request) => {
     const path = new URL(String(request)).pathname
-    return path === `/v1/items/${capturedTwoSetItem.slug}`
-      ? Promise.resolve(new Response(JSON.stringify(capturedTwoSetItem)))
+    return path === '/v1/items'
+      ? Promise.resolve(
+          new Response(
+            JSON.stringify({ total: 1, limit: 50, offset: 0, items: [capturedTwoSetItem] }),
+          ),
+        )
       : new Promise<Response>((resolve) => {
           releases.push(() => resolve(new Response('Unavailable', { status: 500 })))
         })
@@ -335,13 +345,25 @@ it('prefetches every set and waits for each to settle before a two-set card is r
   const client = new QueryClient()
   const settled = vi.fn()
   const prefetch = prefetchItemCard(client, capturedTwoSetItem.slug).then(settled)
-  await waitFor(() => expect(releases).toHaveLength(2))
+  await waitFor(() => expect(releases).toHaveLength(1))
   expect(fetchMock.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
-    `/v1/items/${capturedTwoSetItem.slug}`,
-    ...capturedTwoSetItem.sets.map((set) => `/v1/sets/${set.slug}`),
+    '/v1/items',
+    '/v1/sets',
   ])
   expect(isItemCardReady(client, capturedTwoSetItem.slug)).toBe(false)
+  expect(settled).not.toHaveBeenCalled()
   releases[0]()
+  await waitFor(() => expect(releases).toHaveLength(3))
+  expect(fetchMock.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
+    '/v1/items',
+    '/v1/sets',
+    ...capturedTwoSetItem.sets.map((set) => `/v1/sets/${set.slug}`),
+  ])
+  for (const set of capturedTwoSetItem.sets) {
+    expect(client.getQueryState(setDetailQueryOptions(set.slug).queryKey)?.error).toBeNull()
+  }
+  expect(isItemCardReady(client, capturedTwoSetItem.slug)).toBe(false)
+  releases[1]()
   await waitFor(() =>
     expect(
       client.getQueryState(setDetailQueryOptions(capturedTwoSetItem.sets[0].slug).queryKey)?.status,
@@ -349,8 +371,11 @@ it('prefetches every set and waits for each to settle before a two-set card is r
   )
   expect(isItemCardReady(client, capturedTwoSetItem.slug)).toBe(false)
   expect(settled).not.toHaveBeenCalled()
-  releases[1]()
+  releases[2]()
   await prefetch
+  for (const set of capturedTwoSetItem.sets) {
+    expect(client.getQueryState(setDetailQueryOptions(set.slug).queryKey)?.status).toBe('error')
+  }
   expect(settled).toHaveBeenCalledOnce()
   await waitFor(() => expect(isItemCardReady(client, capturedTwoSetItem.slug)).toBe(true))
 })
@@ -358,7 +383,9 @@ it('prefetches every set and waits for each to settle before a two-set card is r
 it('requests no sets for an item with none', async () => {
   const fetchMock = vi
     .spyOn(globalThis, 'fetch')
-    .mockResolvedValue(new Response(JSON.stringify(capturedNoSetItem)))
+    .mockResolvedValue(
+      new Response(JSON.stringify({ total: 1, limit: 50, offset: 0, items: [capturedNoSetItem] })),
+    )
   const client = new QueryClient()
   await prefetchItemCard(client, capturedNoSetItem.slug)
   expect(capturedNoSetItem.sets).toEqual([])

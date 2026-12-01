@@ -108,7 +108,9 @@ it('item prefetch, readiness and hook use the same slug key', async () => {
   const slug = apiFixture(item).slug
   const fetchMock = vi
     .spyOn(globalThis, 'fetch')
-    .mockImplementation(async () => new Response(JSON.stringify(item)))
+    .mockImplementation(
+      async () => new Response(JSON.stringify({ total: 1, limit: 50, offset: 0, items: [item] })),
+    )
   const client = new QueryClient()
   expect(queries.isItemCardReady(client, slug)).toBe(false)
   await queries.prefetchItemCard(client, slug)
