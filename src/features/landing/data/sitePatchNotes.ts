@@ -5,6 +5,10 @@ export interface PatchNote {
 
 export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
+    date: '2026-12-01',
+    changes: ['Avoid duplicate requests when moving between hover cards while details load'],
+  },
+  {
     date: '2026-11-30',
     changes: ['Load nearby item and bonus hover cards together to reduce requests while browsing'],
   },

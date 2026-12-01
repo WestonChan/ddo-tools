@@ -5,15 +5,31 @@ import { DETAIL_BATCH_LIMIT } from './fetchDetailBatch'
 export function detailBatchPrefetcher<Detail extends { slug: Slug }, Key extends QueryKey>(
   fetchBatch: (slugs: readonly Slug[]) => Promise<Detail[]>,
   queryOptions: (slug: Slug) => FetchQueryOptions<Detail, Error, Detail, Key>,
-): (queryClient: QueryClient, slugs: readonly Slug[]) => Promise<Detail[]> {
+): (
+  queryClient: QueryClient,
+  requiredSlug: Slug | undefined,
+  nearbySlugs?: readonly Slug[],
+) => Promise<Detail[]> {
   const batchesByClient = new WeakMap<QueryClient, Map<Slug, Promise<Detail[]>>>()
-  return async (queryClient, slugs) => {
+  return async (queryClient, requiredSlug, nearbySlugs = []) => {
     let batchesBySlug = batchesByClient.get(queryClient)
     if (!batchesBySlug) {
       batchesBySlug = new Map()
       batchesByClient.set(queryClient, batchesBySlug)
     }
-    const uniqueSlugs = [...new Set(slugs)]
+    const requiredOptions = requiredSlug === undefined ? undefined : queryOptions(requiredSlug)
+    const requiredState = requiredOptions && queryClient.getQueryState(requiredOptions.queryKey)
+    const isRequiredDetailCovered =
+      requiredSlug !== undefined &&
+      (batchesBySlug.has(requiredSlug) ||
+        requiredState?.data !== undefined ||
+        requiredState?.fetchStatus === 'fetching')
+    const uniqueSlugs = [
+      ...new Set([
+        ...(requiredSlug === undefined ? [] : [requiredSlug]),
+        ...(isRequiredDetailCovered ? [] : nearbySlugs),
+      ]),
+    ]
     const pendingBatches = new Set<Promise<Detail[]>>()
     const uncachedSlugs: Slug[] = []
     for (const slug of uniqueSlugs) {
@@ -42,8 +58,28 @@ export function detailBatchPrefetcher<Detail extends { slug: Slug }, Key extends
       for (const slug of uncachedSlugs) batchesBySlug.set(slug, pendingBatch)
       pendingBatches.add(pendingBatch)
     }
-    await Promise.allSettled(pendingBatches)
-    const fetchedDetails = (await Promise.all(pendingBatches)).flat()
+    const requiredBatch = requiredSlug === undefined ? undefined : batchesBySlug.get(requiredSlug)
+    const requiredDetail =
+      requiredOptions &&
+      queryClient.ensureQueryData({
+        ...requiredOptions,
+        queryFn: async (context) => {
+          await requiredBatch?.catch(() => undefined)
+          const detail = queryClient.getQueryData<Detail>(requiredOptions.queryKey)
+          if (detail !== undefined) return detail
+          if (typeof requiredOptions.queryFn !== 'function') {
+            throw new Error('A required detail must have a query function')
+          }
+          return requiredOptions.queryFn(context)
+        },
+      })
+    if (requiredDetail) pendingBatches.add(requiredDetail.then((detail) => [detail]))
+    const settledBatches = await Promise.allSettled(pendingBatches)
+    if (requiredDetail) await requiredDetail
+    else await Promise.all(pendingBatches)
+    const fetchedDetails = settledBatches.flatMap((batch) =>
+      batch.status === 'fulfilled' ? batch.value : [],
+    )
     const cachedDetails = uniqueSlugs.flatMap((slug) => {
       const detail = queryClient.getQueryData<Detail>(queryOptions(slug).queryKey)
       return detail ? [detail] : []

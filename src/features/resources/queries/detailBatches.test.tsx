@@ -26,11 +26,20 @@ function pageOf(rowsKey: string, rows: readonly { slug: string }[], url: URL): R
   )
 }
 
-function recordedApi(): URL[] {
+function heldResponses(): { released: Promise<void>; release: () => void } {
+  let release!: () => void
+  const released = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return { released, release }
+}
+
+function recordedApi(responsesReleased: Promise<void> = Promise.resolve()): URL[] {
   const requests: URL[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = new URL(input instanceof Request ? input.url : String(input))
     requests.push(url)
+    await responsesReleased
     if (url.pathname === '/v1/items') return pageOf('items', items, url)
     if (url.pathname === '/v1/sets') return pageOf('sets', sets, url)
     if (url.pathname === '/v1/effects') return pageOf('effects', [apiFixture(strength)], url)
@@ -70,20 +79,77 @@ it('sends nothing when a neighbour the batch already seeded is hovered', async (
   client.clear()
 })
 
-it('asks only for the neighbours that are neither cached nor already being fetched', async () => {
+it('sends nothing for a row whose batch is still in flight, even when its window reaches further', async () => {
+  const responses = heldResponses()
+  const requests = recordedApi(responses.released)
+  const client = new QueryClient()
+
+  const firstHover = queries.prefetchItemCard(client, itemSlugs[0], itemSlugs.slice(0, 2))
+  const secondHover = queries.prefetchItemCard(client, itemSlugs[1], itemSlugs)
+  responses.release()
+  await Promise.all([firstHover, secondHover])
+
+  const itemRequests = requests.filter((url) => url.pathname === '/v1/items')
+  expect(itemRequests.map((url) => url.searchParams.getAll('slug'))).toEqual([
+    itemSlugs.slice(0, 2),
+  ])
+  expect(requests.filter((url) => url.pathname.startsWith('/v1/items/'))).toEqual([])
+  client.clear()
+})
+
+it('widens the window again once the pointer reaches a row nothing has fetched', async () => {
   const requests = recordedApi()
   const client = new QueryClient()
 
-  await Promise.all([
-    queries.prefetchItemCard(client, itemSlugs[0], itemSlugs.slice(0, 2)),
-    queries.prefetchItemCard(client, itemSlugs[1], itemSlugs),
-  ])
+  await queries.prefetchItemCard(client, itemSlugs[0], itemSlugs.slice(0, 2))
+  await queries.prefetchItemCard(client, itemSlugs[2], itemSlugs)
 
   const itemRequests = requests.filter((url) => url.pathname === '/v1/items')
   expect(itemRequests.map((url) => url.searchParams.getAll('slug'))).toEqual([
     itemSlugs.slice(0, 2),
     itemSlugs.slice(2),
   ])
+  client.clear()
+})
+
+it.each([
+  ['the hovered row', 0],
+  ['a row the pointer moved to before the batch returned', 2],
+])(
+  'a card that opens for %s while its batch is in flight waits for that batch instead of fetching alone',
+  async (_case, hoveredIndex) => {
+    const responses = heldResponses()
+    const requests = recordedApi(responses.released)
+    const client = new QueryClient()
+
+    const firstHover = queries.prefetchItemCard(client, itemSlugs[0], itemSlugs)
+    const laterHover = queries.prefetchItemCard(client, itemSlugs[hoveredIndex], itemSlugs)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const openedCard = client.ensureQueryData(
+      queries.itemDetailQueryOptions(itemSlugs[hoveredIndex]),
+    )
+    responses.release()
+    const [, , cardItem] = await Promise.all([firstHover, laterHover, openedCard])
+
+    expect(cardItem.slug).toBe(itemSlugs[hoveredIndex])
+    expect(requests.map((url) => url.pathname)).toEqual(['/v1/items', '/v1/sets'])
+    client.clear()
+  },
+)
+
+it('a bonus card that opens while its effects batch is in flight waits for that batch', async () => {
+  const responses = heldResponses()
+  const requests = recordedApi(responses.released)
+  const client = new QueryClient()
+  const strengthSlug = apiFixture(strength).slug
+
+  const hover = queries.prefetchEffect(client, strengthSlug, [strengthSlug])
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  const openedCard = client.ensureQueryData(queries.effectDetailQueryOptions(strengthSlug))
+  responses.release()
+  await Promise.all([hover, openedCard])
+
+  expect(requests.map((url) => url.pathname)).toEqual(['/v1/effects'])
   client.clear()
 })
 

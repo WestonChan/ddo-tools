@@ -114,7 +114,7 @@ it('shares an in-flight effect batch within a client but keeps clients independe
   secondClient.clear()
 })
 
-it('awaits an existing hovered batch when a concurrent neighbour batch fails', async () => {
+it('awaits an existing hovered effect batch without widening its window', async () => {
   const client = new QueryClient()
   let release!: () => void
   const ready = new Promise<void>((resolve) => {
@@ -134,7 +134,7 @@ it('awaits an existing hovered batch when a concurrent neighbour batch fails', a
   void secondPrefetch.then(settled, settled)
   try {
     await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledOnce()
     expect(settled).not.toHaveBeenCalled()
   } finally {
     release()
@@ -173,7 +173,7 @@ it.each(['success', 'error'] as const)(
   },
 )
 
-it('falls back only for the hovered effect after a failed batch and retries an untouched neighbour', async () => {
+it('leaves a failed batch neighbour untouched until that neighbour is hovered', async () => {
   const client = new QueryClient()
   const missing = slugFromPathSegment('missing-neighbour')!
   const fetchMock = vi
@@ -181,15 +181,20 @@ it('falls back only for the hovered effect after a failed batch and retries an u
     .mockRejectedValueOnce(new TypeError('Offline'))
     .mockResolvedValueOnce(new Response(JSON.stringify(effect)))
     .mockResolvedValueOnce(detailPage('effects', []))
+    .mockResolvedValueOnce(new Response('Missing effect', { status: 404 }))
   await expect(prefetchEffect(client, effect.slug, [missing])).resolves.toEqual(effect)
   expect(client.getQueryState(effectDetailQueryOptions(missing).queryKey)).toBeUndefined()
   await expect(prefetchEffect(client, effect.slug, [missing])).resolves.toEqual(effect)
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+  expect(client.getQueryState(effectDetailQueryOptions(missing).queryKey)).toBeUndefined()
+  await expect(prefetchEffect(client, missing)).rejects.toMatchObject({ httpStatus: 404 })
   expect(fetchMock.mock.calls.map(([request]) => new URL(String(request)).pathname)).toEqual([
     '/v1/effects',
     `/v1/effects/${effect.slug}`,
     '/v1/effects',
+    `/v1/effects/${missing}`,
   ])
-  expect(client.getQueryState(effectDetailQueryOptions(missing).queryKey)).toBeUndefined()
+  expect(client.getQueryState(effectDetailQueryOptions(missing).queryKey)?.status).toBe('error')
   client.clear()
 })
 

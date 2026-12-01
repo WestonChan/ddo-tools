@@ -182,21 +182,21 @@ export async function prefetchItemCard(
   slug: Slug,
   nearbySlugs: readonly Slug[] = [],
 ): Promise<void> {
-  const items = await prefetchItems(queryClient, [slug, ...nearbySlugs]).catch(() => [])
+  const items = await prefetchItems(queryClient, slug, nearbySlugs)
   const hoveredItem = await queryClient.ensureQueryData(itemDetailQueryOptions(slug))
   const setSlugs = [
     ...new Set([hoveredItem, ...items].flatMap((item) => item.sets.map((set) => set.slug))),
   ].filter((slug) => queryClient.getQueryData(setDetailQueryOptions(slug).queryKey) === undefined)
   const setBatches: Promise<SetDetail[]>[] = []
   for (let index = 0; index < setSlugs.length; index += DETAIL_BATCH_LIMIT) {
-    setBatches.push(prefetchSets(queryClient, setSlugs.slice(index, index + DETAIL_BATCH_LIMIT)))
+    setBatches.push(
+      prefetchSets(queryClient, undefined, setSlugs.slice(index, index + DETAIL_BATCH_LIMIT)),
+    )
   }
-  await Promise.allSettled(setBatches)
-  await Promise.allSettled(
-    itemCardSetQueryOptions(hoveredItem.sets.map((set) => set.slug))
-      .filter((options) => queryClient.getQueryData(options.queryKey) === undefined)
-      .map((options) => queryClient.prefetchQuery(options)),
-  )
+  await Promise.allSettled([
+    ...setBatches,
+    ...hoveredItem.sets.map((set) => prefetchSets(queryClient, set.slug)),
+  ])
 }
 
 export function isItemCardReady(queryClient: QueryClient, slug: Slug): boolean {
@@ -215,7 +215,7 @@ export async function prefetchEffect(
   slug: Slug,
   nearbySlugs: readonly Slug[] = [],
 ): Promise<Awaited<ReturnType<typeof fetchEffectDetail>>> {
-  await prefetchEffects(queryClient, [slug, ...nearbySlugs]).catch(() => undefined)
+  await prefetchEffects(queryClient, slug, nearbySlugs)
   return queryClient.ensureQueryData(effectDetailQueryOptions(slug))
 }
 

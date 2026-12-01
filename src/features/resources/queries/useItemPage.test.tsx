@@ -352,6 +352,10 @@ it('falls back after a failed set batch and keeps only the single-set errors for
   ])
   expect(isItemCardReady(client, capturedTwoSetItem.slug)).toBe(false)
   expect(settled).not.toHaveBeenCalled()
+  const openedSets = Promise.allSettled(
+    capturedTwoSetItem.sets.map((set) => client.fetchQuery(setDetailQueryOptions(set.slug))),
+  )
+  expect(releases).toHaveLength(1)
   releases[0]()
   await waitFor(() => expect(releases).toHaveLength(3))
   expect(fetchMock.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
@@ -373,6 +377,7 @@ it('falls back after a failed set batch and keeps only the single-set errors for
   expect(settled).not.toHaveBeenCalled()
   releases[2]()
   await prefetch
+  await openedSets
   for (const set of capturedTwoSetItem.sets) {
     expect(client.getQueryState(setDetailQueryOptions(set.slug).queryKey)?.status).toBe('error')
   }
