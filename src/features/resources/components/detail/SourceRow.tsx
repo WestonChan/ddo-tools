@@ -1,9 +1,5 @@
-import { useState, type JSX, type ReactNode } from 'react'
-import { WikiLinkIcon } from '../../../../components'
-import type { CostLine } from '../../../../lib/costLine'
-import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
-import { ResourceCostLineList } from './ResourceCostLineList'
-import type { OpenItem } from './useOpenItemFromCard'
+import { Fragment, useState, type JSX, type ReactNode } from 'react'
+import { CostLineList, type CostLineListEntry, WikiLinkIcon } from '../../../../components'
 
 export function SourceRow({
   title,
@@ -12,9 +8,8 @@ export function SourceRow({
   fact,
   details,
   breadcrumb,
-  costs,
-  owner,
-  onOpenItem,
+  costAlternatives,
+  noRecipeReason,
 }: {
   title: ReactNode
   wikiPageName?: string
@@ -22,12 +17,12 @@ export function SourceRow({
   fact?: ReactNode
   details?: ReactNode
   breadcrumb?: ReactNode
-  costs: readonly CostLine[]
-  owner: ItemDefinitionOwner | null
-  onOpenItem?: OpenItem
+  costAlternatives: readonly (readonly CostLineListEntry[])[]
+  noRecipeReason?: string | null
 }): JSX.Element {
   const [areCostsExpanded, setAreCostsExpanded] = useState(false)
-  const hasCostFold = costs.length > 2
+  const costLineCount = costAlternatives.reduce((count, lines) => count + lines.length, 0)
+  const hasCostFold = costLineCount > 2
   return (
     <li className="resources-item-source-row">
       <div className="resources-item-source-head">
@@ -52,8 +47,9 @@ export function SourceRow({
           {breadcrumb && <span className="resources-item-source-location">{breadcrumb}</span>}
         </div>
       )}
-      {costs.length > 0 && (
+      {(costLineCount > 0 || noRecipeReason) && (
         <div className="resources-item-source-details resources-item-source-price">
+          {costLineCount === 0 && noRecipeReason}
           {hasCostFold && (
             <button
               type="button"
@@ -61,12 +57,17 @@ export function SourceRow({
               aria-expanded={areCostsExpanded}
               onClick={() => setAreCostsExpanded((wasExpanded) => !wasExpanded)}
             >
-              {costs.length} ingredients · {areCostsExpanded ? 'Hide' : 'Show'}
+              {costLineCount} ingredients · {areCostsExpanded ? 'Hide' : 'Show'}
             </button>
           )}
-          {(!hasCostFold || areCostsExpanded) && (
-            <ResourceCostLineList costs={costs} owner={owner} onOpenItem={onOpenItem} />
-          )}
+          {costLineCount > 0 &&
+            (!hasCostFold || areCostsExpanded) &&
+            costAlternatives.map((lines, index) => (
+              <Fragment key={index}>
+                {index > 0 && <span className="resources-item-source-cost-alternative">or</span>}
+                {lines.length > 0 ? <CostLineList lines={lines} /> : <span>No cost listed</span>}
+              </Fragment>
+            ))}
         </div>
       )}
     </li>

@@ -16,6 +16,7 @@ import itemCapture from './fixtures/item-stolen-necklace-level-25.json'
 import otherItemCapture from './fixtures/item-adversion.json'
 import setCapture from './fixtures/set-adherent-of-the-mists-set-heroic.json'
 import effectCapture from './fixtures/effect-strength.json'
+import craftedItemCapture from './fixtures/item-flawless-shadow-dragonplate-armor.json'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -28,6 +29,15 @@ function detailPage(rowsKey: string, rows: unknown[]): Response {
 
 it.each([
   {
+    description: 'crafted items',
+    kind: 'items',
+    row: apiFixture(craftedItemCapture) as ApiItemDetail,
+    fetchBatch: fetchItemBatch,
+    fetchDetail: fetchItem,
+    invalidRow: { ...craftedItemCapture, effects: null },
+  },
+  {
+    description: 'items',
     kind: 'items',
     row: item,
     fetchBatch: fetchItemBatch,
@@ -35,6 +45,7 @@ it.each([
     invalidRow: { ...item, effects: null },
   },
   {
+    description: 'sets',
     kind: 'sets',
     row: apiFixture(setCapture),
     fetchBatch: fetchSetBatch,
@@ -42,6 +53,7 @@ it.each([
     invalidRow: { ...setCapture, tiers: null },
   },
   {
+    description: 'effects',
     kind: 'effects',
     row: effect,
     fetchBatch: fetchEffectBatch,
@@ -49,7 +61,7 @@ it.each([
     invalidRow: { ...effect, bonuses: null },
   },
 ])(
-  '$kind batches validate rows and map them identically to single fetches',
+  '$description batches validate rows and map them identically to single fetches',
   async ({ kind, row, fetchBatch, fetchDetail, invalidRow }) => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')

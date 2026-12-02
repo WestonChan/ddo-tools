@@ -215,6 +215,8 @@ export interface ApiItemSource {
   character_level: number | null
   price: ApiCostLine[]
   wiki_url: string | null
+  recipes?: ApiCraftingRecipeEntry[]
+  no_recipe_reason?: string | null
 }
 
 export interface ApiWeaponStats {
@@ -298,7 +300,7 @@ export interface ApiAugment {
   icon: string | null
   slots: string[]
   effects: ApiEffect[]
-  crafting: ApiAugmentCraftingEntry[]
+  crafting: ApiCraftingRecipeEntry[]
 }
 
 export interface ApiAugmentDetail extends ApiAugment {
@@ -332,7 +334,7 @@ export interface ApiCraftingCost extends ApiCostLine {
   from_step: boolean
 }
 
-export interface ApiAugmentCraftingEntry {
+export interface ApiCraftingRecipeEntry {
   system: string
   tier: ApiCraftingTier
   option: string

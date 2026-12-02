@@ -173,6 +173,8 @@ function itemSource(
     name,
     vendorLocation: null,
     price: [],
+    recipes: [],
+    noRecipeReason: null,
     chest: null,
     characterLevel: null,
     isRareLoot: false,
@@ -463,6 +465,17 @@ const GALLERY_ATTUNED_ARMOR: ItemRuleDefinition = {
 const GALLERY_LONG_ITEM_LIST = {
   slug: gallerySlug('accepted-weapons-and-armor'),
   name: 'Gallery Weapons and Armor Accepted for Shining Reliquary Trades',
+}
+
+const GALLERY_RECIPE_BASE: Recipe = {
+  name: '',
+  tier: 'any',
+  step: null,
+  systemName: null,
+  outputs: [],
+  ownCostLines: [],
+  stepCostLines: [],
+  consumedOutputs: null,
 }
 
 export const GALLERY_ITEMS: readonly Item[] = [
@@ -773,6 +786,81 @@ export const GALLERY_ITEMS: readonly Item[] = [
   galleryItem('drop-location-only', 'Gallery Drop Location', {
     dropLocation: 'Dropped by the gallery guardian in the Hollow Vault.',
   }),
+  galleryItem('crafted-one-line', 'Gallery Crafted Item', {
+    sourcesBeyondQuests: [
+      itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
+        recipes: [
+          {
+            ...GALLERY_RECIPE_BASE,
+            name: 'Gallery Crafted Item',
+            systemName: 'Gallery Forge',
+            ownCostLines: [createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 2)],
+          },
+        ],
+      }),
+    ],
+  }),
+  galleryItem('crafted-folded', 'Gallery Folded Recipe', {
+    sourcesBeyondQuests: [
+      itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
+        recipes: [
+          {
+            ...GALLERY_RECIPE_BASE,
+            name: 'Gallery Folded Recipe',
+            systemName: 'Gallery Forge',
+            ownCostLines: GALLERY_MIXED_COSTS,
+          },
+        ],
+      }),
+    ],
+  }),
+  galleryItem('crafted-merged', 'Gallery Shared Recipe Cost', {
+    sourcesBeyondQuests: [
+      itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
+        recipes: ['Gallery Warding', 'Gallery Power'].map((name) => ({
+          ...GALLERY_RECIPE_BASE,
+          name,
+          systemName: 'Gallery Forge',
+          stepCostLines: [createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 2)],
+        })),
+      }),
+    ],
+  }),
+  galleryItem('crafted-alternatives', 'Gallery Alternative Costs', {
+    sourcesBeyondQuests: [
+      itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
+        recipes: [1, 3].map((quantity) => ({
+          ...GALLERY_RECIPE_BASE,
+          name: 'Gallery Alternative Costs',
+          systemName: 'Gallery Forge',
+          stepCostLines: [
+            createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', quantity),
+          ],
+        })),
+      }),
+    ],
+  }),
+  galleryItem('crafted-reason', 'Gallery Retired Recipe', {
+    sourcesBeyondQuests: [
+      itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
+        noRecipeReason: 'This older item is no longer crafted here.',
+      }),
+    ],
+  }),
+  galleryItem('crafted-consumed', 'Gallery Combined Item', {
+    sourcesBeyondQuests: [
+      itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
+        recipes: [
+          {
+            ...GALLERY_RECIPE_BASE,
+            name: 'Gallery Combined Item',
+            systemName: 'Gallery Forge',
+            consumedOutputs: 2,
+          },
+        ],
+      }),
+    ],
+  }),
   galleryItem('clickies', 'Gallery Clickies', {
     equipmentSlot: 'Trinket',
     clickies: [
@@ -828,21 +916,11 @@ const GALLERY_ITEM_RULES: ItemRuleDefinition[] = [
   GALLERY_ATTUNED_ARMOR,
 ]
 
-const GALLERY_RECIPE_BASE: Recipe = {
-  name: '',
-  tier: 'any',
-  step: null,
-  systemName: null,
-  outputs: [],
-  ownCostLines: [],
-  stepCostLines: [],
-  consumedOutputs: null,
-}
-
 const GALLERY_RECIPES: Recipe[] = [
   {
     ...GALLERY_RECIPE_BASE,
     name: 'Gallery Mixed Costs Recipe',
+    outputs: [{ kind: 'item', name: 'Gallery Crafted Item' }],
     ownCostLines: GALLERY_MIXED_COSTS,
   },
   {

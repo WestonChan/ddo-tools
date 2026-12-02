@@ -22,7 +22,7 @@ import {
   type ApiEffectVocabularyRow,
   type ApiItemAdventurePack,
   type ApiItemChallengePack,
-  type ApiItemCraftingSystem,
+  type ApiItemSource,
   type ApiItemDetail,
   type ApiItemSet,
   type ApiItemEvent,
@@ -40,7 +40,7 @@ import type { CostLine } from '../../../lib/costLine'
 import { toNotes, type Note } from './notes'
 import { detailBatchFetcher } from './fetchDetailBatch'
 import { toCostLine } from './costLines'
-import { toAugmentCraftingRecipe, type Recipe } from './recipes'
+import { toCraftingRecipeEntry, type Recipe } from './recipes'
 
 export interface ItemSummary {
   slug: Slug
@@ -224,6 +224,8 @@ export interface ItemSource {
   name: string
   vendorLocation: string | null
   price: CostLine[]
+  recipes: Recipe[]
+  noRecipeReason: string | null
   chest: string | null
   characterLevel: number | null
   isRareLoot: boolean
@@ -295,6 +297,7 @@ export function toItem(
     sagas: 'array',
     adventure_packs: 'array',
     crafting_systems: 'array',
+    sources: 'array',
     challenge_packs: 'array',
     vendors: 'array',
     events: 'array',
@@ -420,11 +423,7 @@ export function toItem(
 function namedSource(
   kind: ItemSourceKind,
   apiSource:
-    | ApiItemAdventurePack
-    | ApiItemCraftingSystem
-    | ApiItemChallengePack
-    | ApiItemVendor
-    | ApiItemEvent,
+    ApiItemAdventurePack | ApiItemSource | ApiItemChallengePack | ApiItemVendor | ApiItemEvent,
 ): ItemSource {
   return {
     kind,
@@ -433,6 +432,8 @@ function namedSource(
     name: apiSource.name,
     vendorLocation: null,
     price: [],
+    recipes: [],
+    noRecipeReason: null,
     chest: null,
     characterLevel: null,
     isRareLoot: apiSource.is_rare,
@@ -442,7 +443,33 @@ function namedSource(
 
 function toSourcesBeyondQuests(apiItemDetail: ApiItemDetail, path: string): ItemSource[] {
   return [
-    ...apiItemDetail.crafting_systems.map((c) => namedSource('craftingSystem', c)),
+    ...apiItemDetail.sources.flatMap((source, index) => {
+      const prefix = `sources[${index}].`
+      assertApiResponseFields(source, path, { kind: 'string' }, prefix)
+      if (source.kind !== 'crafting_system') return []
+      assertApiResponseFields(
+        source,
+        path,
+        {
+          slug: 'string',
+          name: 'string',
+          is_rare: 'boolean',
+          wiki_url: 'nullable-string',
+          recipes: 'array',
+          no_recipe_reason: 'nullable-string',
+        },
+        prefix,
+      )
+      return [
+        {
+          ...namedSource('craftingSystem', source),
+          recipes: source.recipes!.map((recipe, recipeIndex) =>
+            toCraftingRecipeEntry(recipe, path, `${prefix}recipes[${recipeIndex}].`),
+          ),
+          noRecipeReason: source.no_recipe_reason!,
+        },
+      ]
+    }),
     ...apiItemDetail.challenge_packs.map((c) => namedSource('challengePack', c)),
     ...apiItemDetail.vendors.map((vendor, vendorIndex) => ({
       ...namedSource('vendor', vendor),
@@ -459,6 +486,8 @@ function toSourcesBeyondQuests(apiItemDetail: ApiItemDetail, path: string): Item
       name: `Starter gear at level ${s.character_level}`,
       vendorLocation: null,
       price: [],
+      recipes: [],
+      noRecipeReason: null,
       chest: null,
       characterLevel: s.character_level,
       isRareLoot: false,
@@ -508,7 +537,7 @@ export function toAugmentSummary(apiAugment: ApiAugment): AugmentSummary {
     minimumLevel: apiAugment.min_level,
     slots: apiAugment.slots,
     recipes: apiAugment.crafting.map((recipe, index) =>
-      toAugmentCraftingRecipe(recipe, path, `crafting[${index}].`),
+      toCraftingRecipeEntry(recipe, path, `crafting[${index}].`),
     ),
   }
 }

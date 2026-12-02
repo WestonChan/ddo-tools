@@ -3,7 +3,7 @@ import type { Recipe, RecipeOutput } from '../../queries/recipes'
 import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
 import type { OpenItem } from './useOpenItemFromCard'
 import { CostLineList } from '../../../../components'
-import { ResourceCostLineName } from './ResourceCostLineList'
+import { recipeCostLines } from './recipeCostLines'
 import { recipeHeading } from './recipeHeading'
 import { titleCasedSlotLabel } from './titleCasedSlotLabel'
 
@@ -31,6 +31,7 @@ export function RecipeSystem({ recipe }: RecipeRowProps): JSX.Element | null {
 
 function recipeOutputLabel(output: Exclude<RecipeOutput, { kind: 'socket' }>): string {
   switch (output.kind) {
+    case 'item':
     case 'augment':
     case 'ingredient':
       return output.name
@@ -65,28 +66,11 @@ export function RecipeAdds({ recipe }: RecipeRowProps): JSX.Element | null {
 }
 
 export function RecipeCosts({ recipe, owner, onOpenItem }: RecipeRowProps): JSX.Element | null {
-  const costs = [...recipe.ownCostLines, ...recipe.stepCostLines]
-  if (costs.length === 0 && !recipe.consumedOutputs) return null
+  const lines = recipeCostLines(recipe, owner, onOpenItem)
+  if (lines.length === 0) return null
   return (
     <div className="resources-recipe-row__costs">
-      <CostLineList
-        lines={[
-          ...costs.map((line, index) => ({
-            key: index,
-            quantity: line.quantity,
-            name: <ResourceCostLineName line={line} owner={owner} onOpenItem={onOpenItem} />,
-          })),
-          ...(recipe.consumedOutputs
-            ? [
-                {
-                  key: 'consumed-outputs',
-                  quantity: recipe.consumedOutputs,
-                  name: 'items this system makes',
-                },
-              ]
-            : []),
-        ]}
-      />
+      <CostLineList lines={lines} />
     </div>
   )
 }

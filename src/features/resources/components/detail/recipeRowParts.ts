@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import type { ApiAugmentCraftingEntry, ApiCraftingSystemRecipe } from '../../../../lib/api'
+import type { ApiCraftingRecipeEntry, ApiCraftingSystemRecipe } from '../../../../lib/api'
 import {
   RecipeHeading,
   RecipeSystem,
@@ -11,7 +11,7 @@ import {
 
 type RecipeRowPart = {
   systemKeys: readonly (keyof ApiCraftingSystemRecipe)[]
-  augmentKeys: readonly (keyof ApiAugmentCraftingEntry)[]
+  augmentKeys: readonly (keyof ApiCraftingRecipeEntry)[]
   View: ComponentType<RecipeRowProps>
   variants?: readonly string[]
 }
@@ -29,9 +29,9 @@ export const RECIPE_ROW_PARTS = {
     View: RecipeSystem,
   },
   makes: {
-    systemKeys: ['augments', 'set_options', 'yields_ingredient'],
+    systemKeys: ['items', 'augments', 'set_options', 'yields_ingredient'],
     augmentKeys: [],
-    variants: ['augment', 'setOption', 'ingredient', 'none'],
+    variants: ['item', 'augment', 'setOption', 'ingredient', 'none'],
     View: RecipeMakes,
   },
   adds: {
@@ -49,17 +49,9 @@ export const RECIPE_ROW_PARTS = {
 } as const satisfies Record<string, RecipeRowPart>
 
 export const RECIPE_UNSHOWN_KEYS = {
-  system: [
-    'cost_from_step',
-    'grants_slot',
-    'items',
-    'note',
-    'slot',
-    'unlocks',
-    'yields_ingredient_slug',
-  ],
+  system: ['cost_from_step', 'grants_slot', 'note', 'slot', 'unlocks', 'yields_ingredient_slug'],
   augment: ['cost_from_step'],
 } as const satisfies {
   system: readonly (keyof ApiCraftingSystemRecipe)[]
-  augment: readonly (keyof ApiAugmentCraftingEntry)[]
+  augment: readonly (keyof ApiCraftingRecipeEntry)[]
 }

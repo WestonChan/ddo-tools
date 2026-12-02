@@ -7,6 +7,7 @@ import vendorResponse from '../../../test/fixtures/vendor-morten-edgewright.json
 import itemResponse from './fixtures/item-shining-reliquary-longsword.json'
 import augmentResponse from './fixtures/augment-alluring-elocution.json'
 import craftingSystemResponse from './fixtures/crafting-system-stone-of-change.json'
+import craftedItemResponse from './fixtures/item-epic-adherents-pendant.json'
 import { toCostLine } from './costLines'
 import { fetchAugment, fetchItem } from './items'
 import { fetchCraftingSystem, fetchVendor } from './sources'
@@ -15,6 +16,7 @@ const item = apiFixture(itemResponse)
 const vendor = apiFixture(vendorResponse)
 const augment = apiFixture(augmentResponse)
 const craftingSystem = apiFixture(craftingSystemResponse)
+const craftedItem = apiFixture(craftedItemResponse)
 const capturedCostLines = [
   ...item.vendors.flatMap((vendor) => vendor.price),
   ...vendor.items.flatMap((item) => item.price),
@@ -47,6 +49,14 @@ it.each(openapi.components.schemas.CostLine.properties.kind.enum)(
 )
 
 const costLineReaders = [
+  {
+    name: 'item crafting source recipes',
+    response: craftedItem,
+    line: craftedItem.sources[0].recipes[0].cost[0],
+    fetch: fetchItem,
+    path: `/v1/items/${craftedItem.slug}`,
+    fieldPrefix: 'sources[0].recipes[0].cost[0].',
+  },
   {
     name: 'item vendors',
     response: item,

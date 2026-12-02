@@ -1,6 +1,6 @@
 import type { JSX } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { CostLineList, useHoverCard, NESTED_CARD_OPEN_DELAY_MS } from '../../../../components'
+import { useHoverCard, NESTED_CARD_OPEN_DELAY_MS } from '../../../../components'
 import type { CostLine } from '../../../../lib/costLine'
 import { prefetchItemCard, isItemCardReady } from '../../queries/useItems'
 import type { OpenItem } from './useOpenItemFromCard'
@@ -18,26 +18,6 @@ type CostLineNameProps = {
 function costLineTarget(line: CostLine, owner: ItemDefinitionOwner | null): CostLineTarget | null {
   const target = Object.hasOwn(COST_LINE_TARGETS, line.kind) ? COST_LINE_TARGETS[line.kind] : null
   return target === 'item' || owner !== null ? target : null
-}
-
-export function ResourceCostLineList({
-  costs,
-  owner,
-  onOpenItem,
-}: {
-  costs: readonly CostLine[]
-  owner: ItemDefinitionOwner | null
-  onOpenItem?: OpenItem
-}): JSX.Element {
-  return (
-    <CostLineList
-      lines={costs.map((line, index) => ({
-        key: index,
-        quantity: line.quantity,
-        name: <ResourceCostLineName line={line} owner={owner} onOpenItem={onOpenItem} />,
-      }))}
-    />
-  )
 }
 
 export function ResourceCostLineName({ line, owner, onOpenItem }: CostLineNameProps): JSX.Element {

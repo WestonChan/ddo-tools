@@ -1074,6 +1074,11 @@ button.resources-hover-row {
   margin-top: var(--linked-name-row-gap);
 }
 
+.resources-item-source-cost-alternative {
+  display: block;
+  margin-block: var(--linked-name-row-gap);
+}
+
 .resources-item-source-descriptor {
   color: var(--text-muted);
 }

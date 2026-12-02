@@ -1,6 +1,6 @@
 import {
   assertApiResponseFields,
-  type ApiAugmentCraftingEntry,
+  type ApiCraftingRecipeEntry,
   type ApiCraftingSystemRecipe,
   type ApiCraftingTier,
 } from '../../../lib/api'
@@ -8,6 +8,7 @@ import type { CostLine } from '../../../lib/costLine'
 import { toCostLine } from './costLines'
 
 export type RecipeOutput =
+  | { kind: 'item'; name: string }
   | { kind: 'augment'; name: string }
   | { kind: 'setOption'; setName: string; name: string }
   | { kind: 'socket'; label: string }
@@ -25,7 +26,7 @@ export interface Recipe {
 }
 
 function toRecipe(
-  response: ApiAugmentCraftingEntry | ApiCraftingSystemRecipe,
+  response: ApiCraftingRecipeEntry | ApiCraftingSystemRecipe,
   path: string,
   prefix: string,
 ): Recipe {
@@ -73,7 +74,7 @@ export function toCraftingSystemRecipe(
   assertApiResponseFields(
     response,
     path,
-    { augments: 'array', set_options: 'array', grants_sockets: 'array' },
+    { items: 'array', augments: 'array', set_options: 'array', grants_sockets: 'array' },
     prefix,
   )
   const ingredient = response.yields_ingredient ?? null
@@ -86,6 +87,10 @@ export function toCraftingSystemRecipe(
   return {
     ...recipe,
     outputs: [
+      ...response.items.map((item, index): RecipeOutput => {
+        assertApiResponseFields(item, path, { name: 'string' }, `${prefix}items[${index}].`)
+        return { kind: 'item', name: item.name }
+      }),
       ...response.augments.map((augment, index): RecipeOutput => {
         assertApiResponseFields(augment, path, { name: 'string' }, `${prefix}augments[${index}].`)
         return { kind: 'augment', name: augment.name }
@@ -113,8 +118,8 @@ export function toCraftingSystemRecipe(
   }
 }
 
-export function toAugmentCraftingRecipe(
-  response: ApiAugmentCraftingEntry,
+export function toCraftingRecipeEntry(
+  response: ApiCraftingRecipeEntry,
   path: string,
   prefix: string,
 ): Recipe {

@@ -8,6 +8,7 @@ import {
   DetailStats,
   useClearHoverCards,
   type DetailStat,
+  type CostLineListEntry,
 } from '../../../../components'
 import { AugmentCandidateLedger, AugmentSlotList } from './AugmentSlotList'
 import { ItemHeaderActions } from './ItemHeaderActions'
@@ -30,7 +31,10 @@ import type {
   ItemWeaponStats,
   ItemArmorStats,
 } from '../../queries/items'
-import type { CostLine } from '../../../../lib/costLine'
+import { resourceCostLines } from './resourceCostLines'
+import { recipeCostLines } from './recipeCostLines'
+import { sourceRecipeAlternatives } from './sourceRecipeAlternatives'
+import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
 
 const ITEM_SOURCE_LABELS: Record<ItemSourceKind, string | null> = {
   adventurePack: 'Anywhere in the pack',
@@ -242,7 +246,8 @@ interface ItemSourceEntry {
   key: string
   name: string
   descriptorParts: string[]
-  price: CostLine[]
+  costAlternatives: CostLineListEntry[][]
+  noRecipeReason?: string | null
   chests: string[]
   hasWikiPage: boolean
   isRaid: boolean
@@ -262,26 +267,38 @@ function itemSourceEntries(
   item: Item,
   onOpenItem?: (slug: Slug, name: string) => void,
 ): ItemSourceEntry[] {
-  const sourceEntry = (source: ItemSource): ItemSourceEntry => ({
-    key: source.key,
-    name: source.name,
-    descriptorParts: itemSourceDescriptorParts(source),
-    price: source.price,
-    chests: [],
-    hasWikiPage:
-      source.wikiUrl !== null || SOURCE_KINDS_WITH_WIKI_PAGE_NAMED_AFTER_SOURCE.has(source.kind),
-    isRaid: false,
-    isRareLoot: source.isRareLoot,
-    level: null,
-    epicLevel: null,
-    pack: null,
-    patron: null,
-    questSlug: null,
-    sourceKind: source.kind,
-    sourceSlug: source.slug,
-    wikiUrl: source.wikiUrl,
-    onOpenItem,
-  })
+  const sourceEntry = (source: ItemSource): ItemSourceEntry => {
+    const owner: ItemDefinitionOwner | null =
+      source.slug !== null && (source.kind === 'vendor' || source.kind === 'craftingSystem')
+        ? { kind: source.kind, slug: source.slug }
+        : null
+    return {
+      key: source.key,
+      name: source.name,
+      descriptorParts: itemSourceDescriptorParts(source),
+      noRecipeReason: source.noRecipeReason,
+      costAlternatives:
+        source.kind === 'craftingSystem'
+          ? sourceRecipeAlternatives(source).map((recipes) =>
+              recipeCostLines(recipes[0], owner, onOpenItem),
+            )
+          : [resourceCostLines(source.price, owner, onOpenItem)],
+      chests: [],
+      hasWikiPage:
+        source.wikiUrl !== null || SOURCE_KINDS_WITH_WIKI_PAGE_NAMED_AFTER_SOURCE.has(source.kind),
+      isRaid: false,
+      isRareLoot: source.isRareLoot,
+      level: null,
+      epicLevel: null,
+      pack: null,
+      patron: null,
+      questSlug: null,
+      sourceKind: source.kind,
+      sourceSlug: source.slug,
+      wikiUrl: source.wikiUrl,
+      onOpenItem,
+    }
+  }
   return [
     ...item.quests.map((quest) => ({
       key: `quest-${quest.slug}`,
@@ -291,7 +308,7 @@ function itemSourceEntries(
         ...(quest.isEndReward ? ['End reward'] : []),
       ],
       chests: quest.chests.map(sentenceCased),
-      price: [],
+      costAlternatives: [],
       hasWikiPage: true,
       isRaid: quest.isRaid,
       isRareLoot: quest.isRareLoot,
@@ -310,7 +327,7 @@ function itemSourceEntries(
       key: `chain-${chain.slug}`,
       name: chain.name,
       descriptorParts: ['Chain end reward'],
-      price: [],
+      costAlternatives: [],
       chests: [],
       hasWikiPage: true,
       isRaid: false,
@@ -329,7 +346,7 @@ function itemSourceEntries(
       key: `saga-${saga.slug}-${saga.tier}`,
       name: saga.name,
       descriptorParts: ['Saga reward', ...(saga.tier ? [sentenceCased(saga.tier)] : [])],
-      price: [],
+      costAlternatives: [],
       chests: [],
       hasWikiPage: true,
       isRaid: false,
@@ -419,14 +436,8 @@ function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): 
                   ))
                 : null
             }
-            costs={entry.price}
-            owner={
-              entry.sourceSlug !== null &&
-              (entry.sourceKind === 'vendor' || entry.sourceKind === 'craftingSystem')
-                ? { kind: entry.sourceKind, slug: entry.sourceSlug }
-                : null
-            }
-            onOpenItem={entry.onOpenItem}
+            costAlternatives={entry.costAlternatives}
+            noRecipeReason={entry.noRecipeReason}
           />
         )
       })}

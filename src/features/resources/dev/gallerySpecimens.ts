@@ -262,6 +262,43 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
   },
   {
     section: 'sources',
+    title: 'Crafted item cost',
+    branch: 'One recipe with one cost line',
+    itemSlug: gallerySlug('crafted-one-line'),
+  },
+  {
+    section: 'sources',
+    title: 'Folded recipe cost',
+    branch: 'A recipe with more than two lines is folded',
+    itemSlug: gallerySlug('crafted-folded'),
+  },
+  {
+    section: 'sources',
+    title: 'Merged recipe costs',
+    branch: 'Two recipes with the same cost show one list',
+    itemSlug: gallerySlug('crafted-merged'),
+  },
+  {
+    section: 'sources',
+    title: 'Alternative recipe costs',
+    branch:
+      'Different costs show separate lists with or between them, before the recipe select arrives',
+    itemSlug: gallerySlug('crafted-alternatives'),
+  },
+  {
+    section: 'sources',
+    title: 'Crafting reason',
+    branch: 'The served reason appears in place of a cost, below the Crafted at subtitle',
+    itemSlug: gallerySlug('crafted-reason'),
+  },
+  {
+    section: 'sources',
+    title: 'Consumed crafted outputs',
+    branch: 'A recipe that consumes two crafted outputs with no named cost',
+    itemSlug: gallerySlug('crafted-consumed'),
+  },
+  {
+    section: 'sources',
     title: 'Drop location text only',
     branch: 'No structured source: the free-text drop location stands in',
     itemSlug: gallerySlug('drop-location-only'),

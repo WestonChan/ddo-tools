@@ -216,7 +216,13 @@ describe('gallery specimens', () => {
                 {
                   kind: reference.kind,
                   slug: reference.slug!,
-                  price: reference.price,
+                  price: [
+                    ...reference.price,
+                    ...reference.recipes.flatMap((recipe) => [
+                      ...recipe.ownCostLines,
+                      ...recipe.stepCostLines,
+                    ]),
+                  ],
                 },
               ]
             : [],
@@ -350,6 +356,52 @@ describe('gallery specimens', () => {
     }
     expect(fetchSpy).not.toHaveBeenCalled()
     client.clear()
+  })
+
+  it.each([
+    ['crafted-one-line', 1, false],
+    ['crafted-folded', 1, false],
+    ['crafted-merged', 1, true],
+    ['crafted-alternatives', 2, false],
+    ['crafted-reason', 0, false],
+    ['crafted-consumed', 1, false],
+  ] as const)('exhibits %s in both source row variants', (slug, listCount, areCostsMerged) => {
+    const item = galleryItemBySlug(gallerySlug(slug))
+    expect(
+      GALLERY_SPECIMENS.some(
+        (specimen) => specimen.section === 'sources' && specimen.itemSlug === item.slug,
+      ),
+    ).toBe(true)
+    const source = item.sourcesBeyondQuests[0]
+    const recipes = areCostsMerged ? source.recipes.slice(0, 1) : source.recipes
+    const expected = recipes.flatMap((recipe) => [
+      ...[...recipe.ownCostLines, ...recipe.stepCostLines].map(
+        (line) => `${line.quantity} × ${line.name}`,
+      ),
+      ...(recipe.consumedOutputs ? [`${recipe.consumedOutputs} × items this system makes`] : []),
+    ])
+    for (const Card of [ItemDetailCard, ItemHoverCard]) {
+      const { container, unmount } = renderWithQueryClient(<Card item={item} />)
+      const toggle = container.querySelector('.resources-item-source-cost-toggle')
+      expect(toggle !== null).toBe(expected.length > 2)
+      if (toggle) {
+        expect(container.querySelector('.cost-line-list')).toBeNull()
+        fireEvent.click(toggle)
+      }
+      expect(container.querySelectorAll('.cost-line-list')).toHaveLength(listCount)
+      expect([...container.querySelectorAll('.cost-line')].map((line) => line.textContent)).toEqual(
+        expected,
+      )
+      if (source.noRecipeReason)
+        expect(container.querySelector('.resources-item-source-price')).toHaveTextContent(
+          source.noRecipeReason,
+        )
+      if (listCount > 1)
+        expect(
+          container.querySelector('.resources-item-source-cost-alternative'),
+        ).toHaveTextContent('or')
+      unmount()
+    }
   })
 
   it('exhibits a folded three-line price in both item card variants', () => {

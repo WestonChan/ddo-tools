@@ -55,7 +55,7 @@ const recipeCases = [
       recipe.cost.some((line) => line.kind === 'item_rule'),
     ),
   },
-  { variant: 'nothing made and both costs', system: dampened, index: 0 },
+  { variant: 'an item and both costs', system: dampened, index: 0 },
   {
     variant: 'socket',
     system: zhentarim,
@@ -163,6 +163,7 @@ for (const [variant, Card] of [
         } else expect(heading).toBe(captured.step ?? '')
       })
       const outputs = [
+        ...recipe.items.map((item) => item.name),
         ...recipe.augments.map((augment) => augment.name),
         ...recipe.set_options.map((option) => `${option.set}: ${option.name}`),
         ...(recipe.yields_ingredient ? [recipe.yields_ingredient] : []),

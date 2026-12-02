@@ -118,6 +118,8 @@ function itemSource(overrides: Partial<ItemSource> = {}): ItemSource {
     name: 'Thunder-Forged',
     vendorLocation: null,
     price: [],
+    recipes: [],
+    noRecipeReason: null,
     chest: null,
     characterLevel: null,
     isRareLoot: false,

@@ -1,5 +1,5 @@
 export { ConfirmModal } from './ConfirmModal'
-export { CostLineList } from './CostLineList'
+export { CostLineList, type CostLineListEntry } from './CostLineList'
 export { EditableText } from './EditableText'
 export {
   HoverCardProvider,

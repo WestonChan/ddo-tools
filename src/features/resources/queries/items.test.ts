@@ -444,6 +444,8 @@ describe('mappers', () => {
         name: 'The Isle of Dread',
         vendorLocation: null,
         price: [],
+        recipes: [],
+        noRecipeReason: null,
         chest: 'any legendary chest',
         characterLevel: null,
         isRareLoot: true,
@@ -456,6 +458,8 @@ describe('mappers', () => {
         name: 'Magic of Myth Drannor',
         vendorLocation: null,
         price: [],
+        recipes: [],
+        noRecipeReason: null,
         chest: null,
         characterLevel: null,
         isRareLoot: false,
@@ -465,17 +469,9 @@ describe('mappers', () => {
     expect(item.sourcesBeyondQuests).toEqual([])
   })
 
-  it('toItem lists crafting systems, challenge packs, vendors, events and starter gear as sources beyond quests', () => {
+  it('toItem lists challenge packs, vendors, events and starter gear as sources beyond quests', () => {
     const item = toItem({
       ...API_ITEM_DETAIL,
-      crafting_systems: [
-        {
-          slug: slugFromPathSegment('test-32')!,
-          name: 'Thunder-Forged',
-          is_rare: false,
-          wiki_url: 'https://ddowiki.com/page/Thunder-Forged',
-        },
-      ],
       challenge_packs: [
         {
           slug: slugFromPathSegment('test-62')!,
@@ -506,24 +502,14 @@ describe('mappers', () => {
     })
     expect(item.sourcesBeyondQuests).toEqual([
       {
-        kind: 'craftingSystem',
-        slug: slugFromPathSegment('test-32')!,
-        key: 'craftingSystem-test-32',
-        name: 'Thunder-Forged',
-        vendorLocation: null,
-        price: [],
-        chest: null,
-        characterLevel: null,
-        isRareLoot: false,
-        wikiUrl: 'https://ddowiki.com/page/Thunder-Forged',
-      },
-      {
         kind: 'challengePack',
         slug: slugFromPathSegment('test-62')!,
         key: 'challengePack-test-62',
         name: 'Secrets of the Artificers',
         vendorLocation: null,
         price: [],
+        recipes: [],
+        noRecipeReason: null,
         chest: null,
         characterLevel: null,
         isRareLoot: true,
@@ -541,6 +527,8 @@ describe('mappers', () => {
           name,
           quantity,
         })),
+        recipes: [],
+        noRecipeReason: null,
         chest: null,
         characterLevel: null,
         isRareLoot: false,
@@ -553,6 +541,8 @@ describe('mappers', () => {
         name: 'The Night Revels',
         vendorLocation: null,
         price: [],
+        recipes: [],
+        noRecipeReason: null,
         chest: null,
         characterLevel: null,
         isRareLoot: false,
@@ -565,6 +555,8 @@ describe('mappers', () => {
         name: 'Starter gear at level 15',
         vendorLocation: null,
         price: [],
+        recipes: [],
+        noRecipeReason: null,
         chest: null,
         characterLevel: 15,
         isRareLoot: false,

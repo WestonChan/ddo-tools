@@ -54,6 +54,7 @@ it.each(systems)(
         step: recipe.step,
         systemName: null,
         outputs: [
+          ...recipe.items.map(({ name }) => ({ kind: 'item', name })),
           ...recipe.augments.map(({ name }) => ({ kind: 'augment', name })),
           ...recipe.set_options.map(({ set, name }) => ({ kind: 'setOption', setName: set, name })),
           ...recipe.grants_sockets.map(({ label }) => ({ kind: 'socket', label })),
@@ -108,6 +109,7 @@ it.each([
   ['tier', undefined],
   ['cost', undefined],
   ['augments', undefined],
+  ['items', undefined],
   ['set_options', null],
   ['grants_sockets', 1],
   ['step', 1],
@@ -136,6 +138,7 @@ it.each([undefined, null, 'true'])(
 )
 
 for (const [collection, field] of [
+  ['items', 'name'],
   ['augments', 'name'],
   ['set_options', 'set'],
   ['set_options', 'name'],

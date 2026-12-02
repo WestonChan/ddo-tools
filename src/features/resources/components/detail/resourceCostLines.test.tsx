@@ -9,7 +9,7 @@ import {
   type ApiVendorDetail,
   slugFromPathSegment,
 } from '../../../../lib/api'
-import { HoverCardProvider } from '../../../../components'
+import { CostLineList, HoverCardProvider } from '../../../../components'
 import { render } from '../../../../test/renderWithQueryClient'
 import { apiFixture } from '../../../../test/apiFixture'
 import vendorResponse from '../../queries/fixtures/vendor-steps-obliss.json'
@@ -22,7 +22,7 @@ import { toItem } from '../../queries/items'
 import { toVendor, toCraftingSystem } from '../../queries/sources'
 import { sourceDetailQueryOptions } from '../../queries/useItems'
 import { COST_LINE_TARGETS } from './costLineTargets'
-import { ResourceCostLineList } from './ResourceCostLineList'
+import { resourceCostLines } from './resourceCostLines'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
 
 const vendor = apiFixture(vendorResponse)
@@ -52,7 +52,7 @@ it('keeps an unknown kind as a plain captured label', () => {
     '/v1/items',
   )
   const { container } = render(
-    <ResourceCostLineList costs={[line]} owner={{ kind: 'vendor', slug: vendor.slug }} />,
+    <CostLineList lines={resourceCostLines([line], { kind: 'vendor', slug: vendor.slug })} />,
   )
   expect(container.textContent).toBe(`${captured.quantity} × ${captured.name}`)
   expect(container.querySelector('.resources-hover-anchor')).toBeNull()
@@ -62,7 +62,7 @@ it('keeps an unknown kind as a plain captured label', () => {
 it('keeps plain name cells as text whether or not the list has a resolved linked name', () => {
   const costs = item.vendors[0].price.map((line) => toCostLine(line as ApiCostLine, '/v1/items'))
   const { container, rerender } = render(
-    <ResourceCostLineList costs={costs} owner={{ kind: 'vendor', slug: vendor.slug }} />,
+    <CostLineList lines={resourceCostLines(costs, { kind: 'vendor', slug: vendor.slug })} />,
   )
   const plain = costs.filter((line) => line.kind === 'ingredient')
   expect(plain.length).toBeGreaterThan(0)
@@ -72,7 +72,7 @@ it('keeps plain name cells as text whether or not the list has a resolved linked
     )!
     expect(name.children).toHaveLength(0)
   }
-  rerender(<ResourceCostLineList costs={costs} owner={null} />)
+  rerender(<CostLineList lines={resourceCostLines(costs, null)} />)
   expect(container.querySelector('.resources-hover-anchor')).toBeNull()
   for (const name of container.querySelectorAll('.cost-line__name'))
     expect(name.children).toHaveLength(0)
@@ -83,9 +83,11 @@ it.each(API_COST_LINE_KINDS)(
   (kind) => {
     const line = lines.find((line) => line.kind === kind)!
     const { container } = render(
-      <ResourceCostLineList
-        costs={[toCostLine(line as ApiCostLine, '/v1/items')]}
-        owner={{ kind: 'vendor', slug: vendor.slug }}
+      <CostLineList
+        lines={resourceCostLines([toCostLine(line as ApiCostLine, '/v1/items')], {
+          kind: 'vendor',
+          slug: vendor.slug,
+        })}
       />,
     )
     expect(container.querySelector('.cost-line')).toHaveTextContent(
@@ -158,9 +160,11 @@ it.each(['item_list', 'item_rule'] as const)(
     render(
       <QueryClientProvider client={client}>
         <HoverCardProvider>
-          <ResourceCostLineList
-            costs={[line]}
-            owner={{ kind: kind === 'item_list' ? 'vendor' : 'craftingSystem', slug: owner.slug }}
+          <CostLineList
+            lines={resourceCostLines([line], {
+              kind: kind === 'item_list' ? 'vendor' : 'craftingSystem',
+              slug: owner.slug,
+            })}
           />
         </HoverCardProvider>
       </QueryClientProvider>,

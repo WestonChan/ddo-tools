@@ -84,6 +84,16 @@ export const manifest = {
     '/v1/items/barovian-handwraps',
   'src/features/resources/queries/fixtures/item-shining-reliquary-longsword.json':
     '/v1/items/shining-reliquary-longsword',
+  'src/features/resources/queries/fixtures/item-epic-adherents-pendant.json':
+    '/v1/items/epic-adherents-pendant',
+  'src/features/resources/queries/fixtures/item-epic-red-dragonscale-armor.json':
+    '/v1/items/epic-red-dragonscale-armor',
+  'src/features/resources/queries/fixtures/item-flawless-shadow-dragonplate-armor.json':
+    '/v1/items/flawless-shadow-dragonplate-armor',
+  'src/features/resources/queries/fixtures/item-brigands-cutlass-level-16-pre-u39.json':
+    '/v1/items/brigands-cutlass-level-16-pre-u39',
+  'src/features/resources/queries/fixtures/item-bastard-sword-of-the-golden-age.json':
+    '/v1/items/bastard-sword-of-the-golden-age',
   'src/features/resources/queries/fixtures/item-cacophonic-verge.json':
     '/v1/items/cacophonic-verge',
   'src/features/resources/queries/fixtures/item-dampened-cacophonic-verge.json':
