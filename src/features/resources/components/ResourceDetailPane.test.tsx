@@ -19,6 +19,8 @@ vi.mock('@tanstack/react-router', () => ({
 
 const MELANCHOLIC_SLOT = {
   sortOrder: 0,
+  slotTypeSlug: slugFromPathSegment('lamordia-melancholic-accessory')!,
+  optionSetSlug: null,
   label: 'lamordia: melancholic (accessory)',
   family: 'lamordia',
   qualifier: 'accessory',

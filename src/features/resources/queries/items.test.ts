@@ -31,6 +31,15 @@ import capturedRuneArmResponse from './fixtures/item-rune-arm-of-the-great-decay
 import capturedShieldResponse from './fixtures/item-tower-shield-of-the-fallen-age.json'
 import capturedAugmentResponse from './fixtures/augment-solar-gem-of-physical-resistance-rating-heroic.json'
 import effectPageResponse from './fixtures/effects-page.json'
+import collectiveSightResponse from './fixtures/item-legendary-collective-sight.json'
+import slaveLordsSymbolResponse from './fixtures/item-legendary-symbol-of-the-slave-lords.json'
+import magistratesScepterResponse from './fixtures/item-magistrates-scepter-level-28.json'
+import untoldCrackResponse from './fixtures/item-untold-crack-in-the-sky.json'
+import gemOfManyFacetsResponse from './fixtures/item-gem-of-many-facets.json'
+import slaveLordsAugmentsResponse from './fixtures/augments-page-slavelords-set-bonus.json'
+import greensteelAugmentsResponse from './fixtures/augments-page-greensteel-charisma.json'
+import blueAugmentsResponse from './fixtures/augments-page-blue-defense.json'
+import purpleAugmentsResponse from './fixtures/augments-page-purple-socket.json'
 
 const twoSetItem = apiFixture(twoSetItemResponse)
 const pricedItem = apiFixture(pricedItemResponse)
@@ -40,6 +49,13 @@ const capturedRuneArm = apiFixture(capturedRuneArmResponse)
 const capturedShield = apiFixture(capturedShieldResponse)
 const capturedAugment = apiFixture(capturedAugmentResponse)
 const effectPage = apiFixture(effectPageResponse)
+const socketItems: ApiItemDetail[] = [
+  collectiveSightResponse,
+  slaveLordsSymbolResponse,
+  magistratesScepterResponse,
+  untoldCrackResponse,
+  gemOfManyFacetsResponse,
+].map((response) => apiFixture(response) as ApiItemDetail)
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -119,15 +135,27 @@ const API_ITEM_DETAIL: ApiItemDetail = {
     {
       sort_order: 0,
       slot_type_slug: slugFromPathSegment('test-4')!,
+      option_set_slug: slugFromPathSegment('test-4-options')!,
       label: 'crafting: attuned to heroism 1',
       family: 'crafting',
       variant: 'attuned to heroism 1',
       qualifier: null,
-      options: [{ name: 'Planar Conflux', description: null, min_level: 23 }],
+      options: [
+        {
+          name: 'Planar Conflux',
+          description: null,
+          min_level: 23,
+          effects: [],
+          grants_sockets: [],
+          sets: [],
+          crafting: [],
+        },
+      ],
     },
     {
       sort_order: 1,
       slot_type_slug: slugFromPathSegment('test-1')!,
+      option_set_slug: null,
       label: 'red',
       family: 'standard',
       variant: 'red',
@@ -292,6 +320,89 @@ describe('mappers', () => {
   it('toItemSummary carries the rare-loot flag', () => {
     expect(toItemSummary(createApiItemRow({ is_rare: true })).isRareLoot).toBe(true)
   })
+
+  it.each(socketItems)('maps every socket and option from $slug', (response) => {
+    const item = toItem(response as ApiItemDetail)
+    expect(item.augmentSlots).toHaveLength(response.augment_slots.length)
+    response.augment_slots.forEach((socket, index) => {
+      const mapped = item.augmentSlots[index]
+      expect(mapped).toMatchObject({
+        slotTypeSlug: socket.slot_type_slug,
+        optionSetSlug: socket.option_set_slug,
+        label: socket.label,
+        family: socket.family,
+        qualifier: socket.qualifier,
+        sortOrder: socket.sort_order,
+      })
+      expect(mapped.options).toHaveLength(socket.options.length)
+      socket.options.forEach((option, position) => {
+        const choice = mapped.options[position]
+        expect(choice).toMatchObject({
+          name: option.name,
+          description: option.description,
+          minimumLevel: option.min_level,
+          setNames: option.sets.map((set) => set.name),
+          grantedSockets: option.grants_sockets.map((grant) => ({
+            slotTypeSlug: grant.slot_type_slug,
+            label: grant.label,
+            family: grant.family,
+            qualifier: grant.qualifier,
+          })),
+        })
+        expect(
+          choice.effects.map(({ slug, name, sortOrder, value }) => ({
+            slug,
+            name,
+            sortOrder,
+            value,
+          })),
+        ).toEqual(
+          option.effects.map((effect, sortOrder) => ({
+            slug: effect.effect_slug,
+            name: effect.name,
+            sortOrder,
+            value: effect.value ?? null,
+          })),
+        )
+        expect(
+          choice.recipes.map((recipe) => ({
+            name: recipe.name,
+            system: recipe.systemName,
+            cost: [...recipe.ownCostLines, ...recipe.stepCostLines],
+          })),
+        ).toEqual(
+          option.crafting.map((recipe) => ({
+            name: recipe.option,
+            system: recipe.system,
+            cost: [
+              ...recipe.cost.filter((line) => !line.from_step),
+              ...recipe.cost.filter((line) => line.from_step),
+            ].map(({ kind, slug, name, quantity }) => ({ kind, slug, name, quantity })),
+          })),
+        )
+      })
+    })
+  })
+
+  it.each(['slot_type_slug', 'label', 'family', 'qualifier', 'option_set_slug', 'options'])(
+    'rejects a captured socket without %s',
+    (field) => {
+      const response = structuredClone(socketItems[0])
+      Reflect.deleteProperty(response.augment_slots[0], field)
+      expect(() => toItem(response as ApiItemDetail)).toThrow(`augment_slots[0].${field}`)
+    },
+  )
+
+  it.each(['effects', 'grants_sockets', 'sets', 'crafting'])(
+    'rejects a captured option without %s',
+    (field) => {
+      const response = structuredClone(socketItems[0])
+      Reflect.deleteProperty(response.augment_slots[0].options[0], field)
+      expect(() => toItem(response as ApiItemDetail)).toThrow(
+        `augment_slots[0].options[0].${field}`,
+      )
+    },
+  )
 
   it('toItem nests every satellite the detail pane renders', () => {
     const item = toItem(API_ITEM_DETAIL)
@@ -600,6 +711,46 @@ describe('mappers', () => {
     })
   })
 
+  it.each(
+    [
+      ...slaveLordsAugmentsResponse.augments,
+      ...greensteelAugmentsResponse.augments,
+      ...blueAugmentsResponse.augments,
+      ...purpleAugmentsResponse.augments,
+    ].map(apiFixture),
+  )('maps captured augment socket choices from $slug', (response) => {
+    const augment = toAugmentSummary(response as ApiAugment)
+    expect(augment).toMatchObject({
+      description: response.description,
+      setBonusName: response.set_bonus,
+      grantedSockets: response.grants_sockets.map((socket) => ({
+        slotTypeSlug: socket.slot_type_slug,
+        label: socket.label,
+        family: socket.family,
+        qualifier: socket.qualifier,
+      })),
+    })
+    expect(augment.effects.map(({ slug, name, value }) => ({ slug, name, value }))).toEqual(
+      response.effects.map((effect) => ({
+        slug: effect.effect_slug,
+        name: effect.name,
+        value: effect.value ?? null,
+      })),
+    )
+    expect(augment.recipes.map(({ name }) => name)).toEqual(
+      response.crafting.map(({ option }) => option),
+    )
+  })
+
+  it.each(['description', 'effects', 'grants_sockets', 'set_bonus'])(
+    'rejects a captured augment without %s',
+    (field) => {
+      const response = apiFixture(structuredClone(blueAugmentsResponse.augments[0]))
+      Reflect.deleteProperty(response, field)
+      expect(() => toAugmentSummary(response as ApiAugment)).toThrow(field)
+    },
+  )
+
   it('toAugmentSummary keeps the augment identity and slots', () => {
     const a: ApiAugment = {
       slug: slugFromPathSegment('test-2')!,
@@ -617,8 +768,10 @@ describe('mappers', () => {
         } as ApiAugment['effects'][number],
       ],
       crafting: [],
+      grants_sockets: [],
+      set_bonus: null,
     }
-    expect(toAugmentSummary(a)).toEqual({
+    expect(toAugmentSummary(a)).toMatchObject({
       slug: slugFromPathSegment('test-2')!,
       name: 'Silverscale',
       minimumLevel: 31,
@@ -815,6 +968,8 @@ describe('fetchers', () => {
       slots: ['red'],
       effects: [],
       crafting: [],
+      grants_sockets: [],
+      set_bonus: null,
     })
     mockFetchResponse({
       total: 3,

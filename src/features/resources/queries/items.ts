@@ -41,6 +41,7 @@ import { toNotes, type Note } from './notes'
 import { detailBatchFetcher } from './fetchDetailBatch'
 import { toCostLine } from './costLines'
 import { toCraftingRecipeEntry, type Recipe } from './recipes'
+import { toSocket, type Socket } from './sockets'
 
 export interface ItemSummary {
   slug: Slug
@@ -103,13 +104,15 @@ export interface ItemAugmentSlotOption {
   name: string
   description: string | null
   minimumLevel: number | null
+  effects: Effect[]
+  grantedSockets: Socket[]
+  setNames: string[]
+  recipes: Recipe[]
 }
 
-export interface ItemAugmentSlot {
+export interface ItemAugmentSlot extends Socket {
   sortOrder: number
-  label: string
-  family: string
-  qualifier: string | null
+  optionSetSlug: Slug | null
   options: ItemAugmentSlotOption[]
 }
 
@@ -119,6 +122,10 @@ export interface AugmentSummary {
   minimumLevel: number | null
   slots: string[]
   recipes: Recipe[]
+  effects: Effect[]
+  grantedSockets: Socket[]
+  setBonusName: string | null
+  description: string | null
 }
 
 export interface EffectBonus {
@@ -174,9 +181,7 @@ export interface ResourceModifier {
 
 export interface AugmentDetail extends AugmentSummary {
   notes: Note[]
-  description: string | null
   effectDescription: string | null
-  effects: Effect[]
   modifiers: ResourceModifier[]
 }
 
@@ -380,17 +385,64 @@ export function toItem(
           damageReduction: apiItemDetail.armor.damage_reduction,
         }
       : null,
-    augmentSlots: apiItemDetail.augment_slots.map((s) => ({
-      sortOrder: s.sort_order,
-      label: s.label,
-      family: s.family,
-      qualifier: s.qualifier,
-      options: s.options.map((o) => ({
-        name: o.name,
-        description: o.description,
-        minimumLevel: o.min_level,
-      })),
-    })),
+    augmentSlots: apiItemDetail.augment_slots.map((socket, index) => {
+      const prefix = `augment_slots[${index}].`
+      assertApiResponseFields(
+        socket,
+        path,
+        {
+          sort_order: 'number',
+          option_set_slug: 'nullable-string',
+          options: 'array',
+        },
+        prefix,
+      )
+      return {
+        ...toSocket(socket, path, prefix),
+        sortOrder: socket.sort_order,
+        optionSetSlug: socket.option_set_slug,
+        options: socket.options.map((option, position) => {
+          const optionPrefix = `${prefix}options[${position}].`
+          assertApiResponseFields(
+            option,
+            path,
+            {
+              name: 'string',
+              description: 'nullable-string',
+              min_level: 'nullable-number',
+              effects: 'array',
+              grants_sockets: 'array',
+              sets: 'array',
+              crafting: 'array',
+            },
+            optionPrefix,
+          )
+          return {
+            name: option.name,
+            description: option.description,
+            minimumLevel: option.min_level,
+            effects: option.effects.map((effect, index) =>
+              toEffect(effect, index, path, `${optionPrefix}effects[${index}].`),
+            ),
+            grantedSockets: option.grants_sockets.map((grant, index) =>
+              toSocket(grant, path, `${optionPrefix}grants_sockets[${index}].`),
+            ),
+            setNames: option.sets.map((set, index) => {
+              assertApiResponseFields(
+                set,
+                path,
+                { name: 'string' },
+                `${optionPrefix}sets[${index}].`,
+              )
+              return set.name
+            }),
+            recipes: option.crafting.map((recipe, index) =>
+              toCraftingRecipeEntry(recipe, path, `${optionPrefix}crafting[${index}].`),
+            ),
+          }
+        }),
+      }
+    }),
     modifiers: apiItemDetail.modifiers.map(toResourceModifier),
     notes: toNotes(apiItemDetail, path),
     effects: apiItemDetail.effects.map((effect, index) =>
@@ -530,12 +582,24 @@ export function toAugmentSummary(apiAugment: ApiAugment): AugmentSummary {
     min_level: 'nullable-number',
     crafting: 'array',
     slots: 'array',
+    effects: 'array',
+    grants_sockets: 'array',
+    set_bonus: 'nullable-string',
+    description: 'nullable-string',
   })
   return {
     slug: apiAugment.slug,
     name: apiAugment.name,
     minimumLevel: apiAugment.min_level,
     slots: apiAugment.slots,
+    description: apiAugment.description,
+    setBonusName: apiAugment.set_bonus,
+    effects: apiAugment.effects.map((effect, index) =>
+      toEffect(effect, index, path, `effects[${index}].`),
+    ),
+    grantedSockets: apiAugment.grants_sockets.map((socket, index) =>
+      toSocket(socket, path, `grants_sockets[${index}].`),
+    ),
     recipes: apiAugment.crafting.map((recipe, index) =>
       toCraftingRecipeEntry(recipe, path, `crafting[${index}].`),
     ),
@@ -562,17 +626,12 @@ function toResourceModifier(modifier: ApiModifier): ResourceModifier {
 export function toAugmentDetail(apiAugment: ApiAugmentDetail): AugmentDetail {
   const path = apiResponseDiagnosticPath('augments', apiAugment?.slug)
   assertApiResponseFields(apiAugment, path, {
-    effects: 'array',
     modifiers: 'array',
   })
   return {
     ...toAugmentSummary(apiAugment),
     notes: toNotes(apiAugment, path),
-    description: apiAugment.description,
     effectDescription: apiAugment.effect_description,
-    effects: apiAugment.effects.map((effect, index) =>
-      toEffect(effect, index, path, `effects[${index}].`),
-    ),
     modifiers: apiAugment.modifiers.map(toResourceModifier),
   }
 }

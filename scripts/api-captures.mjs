@@ -25,6 +25,24 @@ export const manifest = {
     '/v1/items/rune-arm-of-the-great-decay',
   'src/features/resources/queries/fixtures/equipment-slots.json': '/v1/equipment-slots?limit=20',
   'src/lib/api/openapi/v1.json': '/v1/openapi.json',
+  'src/features/resources/queries/fixtures/item-legendary-collective-sight.json':
+    '/v1/items/legendary-collective-sight',
+  'src/features/resources/queries/fixtures/item-legendary-symbol-of-the-slave-lords.json':
+    '/v1/items/legendary-symbol-of-the-slave-lords',
+  'src/features/resources/queries/fixtures/item-magistrates-scepter-level-28.json':
+    '/v1/items/magistrates-scepter-level-28',
+  'src/features/resources/queries/fixtures/item-untold-crack-in-the-sky.json':
+    '/v1/items/untold-crack-in-the-sky',
+  'src/features/resources/queries/fixtures/item-gem-of-many-facets.json':
+    '/v1/items/gem-of-many-facets',
+  'src/features/resources/queries/fixtures/augments-page-slavelords-set-bonus.json':
+    '/v1/augments?slot=crafting%3A%20legendary%20slavelords%20set%20bonus&limit=3',
+  'src/features/resources/queries/fixtures/augments-page-greensteel-charisma.json':
+    '/v1/augments?slot=crafting%3A%20greensteel%20weapon%20tier%201&q=charisma&limit=2',
+  'src/features/resources/queries/fixtures/augments-page-blue-defense.json':
+    '/v1/augments?slot=blue&q=sapphire%20of%20defense&limit=1',
+  'src/features/resources/queries/fixtures/augments-page-purple-socket.json':
+    '/v1/augments?slot=crafting%3A%20thunderforged%20tier%202&q=purple&limit=1',
   'src/features/resources/queries/fixtures/item-legendary-rapier-of-the-oozing-hunger.json':
     '/v1/items/legendary-rapier-of-the-oozing-hunger',
   'src/features/resources/queries/fixtures/weapon-abilities.json': '/v1/weapon-abilities?limit=6',

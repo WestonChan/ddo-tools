@@ -6,12 +6,13 @@ import {
 } from '../../../lib/api'
 import type { CostLine } from '../../../lib/costLine'
 import { toCostLine } from './costLines'
+import { toSocket, type Socket } from './sockets'
 
 export type RecipeOutput =
   | { kind: 'item'; name: string }
   | { kind: 'augment'; name: string }
   | { kind: 'setOption'; setName: string; name: string }
-  | { kind: 'socket'; label: string }
+  | { kind: 'socket'; socket: Socket }
   | { kind: 'ingredient'; name: string }
 
 export interface Recipe {
@@ -104,15 +105,10 @@ export function toCraftingSystemRecipe(
         )
         return { kind: 'setOption', setName: option.set, name: option.name }
       }),
-      ...response.grants_sockets.map((socket, index): RecipeOutput => {
-        assertApiResponseFields(
-          socket,
-          path,
-          { label: 'string' },
-          `${prefix}grants_sockets[${index}].`,
-        )
-        return { kind: 'socket', label: socket.label }
-      }),
+      ...response.grants_sockets.map((socket, index): RecipeOutput => ({
+        kind: 'socket',
+        socket: toSocket(socket, path, `${prefix}grants_sockets[${index}].`),
+      })),
       ...(ingredient === null ? [] : [{ kind: 'ingredient' as const, name: ingredient }]),
     ],
   }

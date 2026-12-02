@@ -313,7 +313,7 @@ describe('gallery specimens', () => {
               ? [
                   `Adds ${sockets
                     .map(
-                      (socket) =>
+                      ({ socket }) =>
                         `a ${socket.label[0].toUpperCase() + socket.label.slice(1)} socket`,
                     )
                     .join(' · ')}`,

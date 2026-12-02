@@ -672,7 +672,15 @@ describe('ResourcesView detail pane', () => {
 
   it('closes an open augment picker before closing the detail', async () => {
     itemAugmentSlots = [
-      { sortOrder: 0, label: 'red', family: 'standard', qualifier: null, options: [] },
+      {
+        sortOrder: 0,
+        label: 'red',
+        family: 'standard',
+        qualifier: null,
+        options: [],
+        slotTypeSlug: slugFromPathSegment('red')!,
+        optionSetSlug: null,
+      },
     ]
     mockRouteParams = { category: 'items', slug: slugFromPathSegment('test-42')! }
     render(<ResourcesView />)

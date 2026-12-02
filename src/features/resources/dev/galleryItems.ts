@@ -189,7 +189,16 @@ function augmentSlot(
   family: string,
   overrides: Partial<ItemAugmentSlot> = {},
 ): ItemAugmentSlot {
-  return { sortOrder, label, family, qualifier: null, options: [], ...overrides }
+  return {
+    sortOrder,
+    label,
+    family,
+    qualifier: null,
+    options: [],
+    slotTypeSlug: gallerySlug(`slot-${sortOrder}`),
+    optionSetSlug: null,
+    ...overrides,
+  }
 }
 
 const GALLERY_NOTES: Record<NoteKind, Note> = {
@@ -349,6 +358,10 @@ const AUGMENT_SLOTS_EVERY_FAMILY: ItemAugmentSlot[] = [
         name: 'Add a Blue augment slot',
         description: 'Add a Blue augment slot to this item',
         minimumLevel: 27,
+        effects: [],
+        grantedSockets: [],
+        setNames: [],
+        recipes: [],
       },
     ],
   }),
@@ -372,6 +385,8 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     recipes: [],
     description: null,
     effectDescription: null,
+    grantedSockets: [],
+    setBonusName: null,
     effects: [
       galleryEffect('augment-noted-spot', 'Spot', 'Enhancement', 10, 0, {
         notes: [
@@ -395,6 +410,8 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     recipes: [],
     description: 'A cut gem that sharpens a skill.',
     effectDescription: null,
+    grantedSockets: [],
+    setBonusName: null,
     effects: [galleryEffect('augment-skill', 'Spot', 'Enhancement', 10, 0)],
     modifiers: [],
   },
@@ -420,6 +437,8 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     ],
     description: null,
     effectDescription: 'Ward the wearer against energy.',
+    grantedSockets: [],
+    setBonusName: null,
     effects: [],
     modifiers: [],
   },
@@ -432,6 +451,8 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     recipes: [],
     description: null,
     effectDescription: null,
+    grantedSockets: [],
+    setBonusName: null,
     effects: [galleryEffect('augment-power', 'Melee Power', 'Enhancement', 8, 0)],
     modifiers: [],
   },
@@ -930,7 +951,15 @@ const GALLERY_RECIPES: Recipe[] = [
     step: 'Prefix',
     outputs: [
       { kind: 'augment', name: GALLERY_AUGMENTS[0].name },
-      { kind: 'socket', label: 'purple' },
+      {
+        kind: 'socket',
+        socket: {
+          slotTypeSlug: gallerySlug('purple'),
+          label: 'purple',
+          family: 'standard',
+          qualifier: null,
+        },
+      },
     ],
     ownCostLines: [
       createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 2),
@@ -960,8 +989,24 @@ const GALLERY_RECIPES: Recipe[] = [
     name: 'Gallery Socket Recipe',
     tier: 'heroic',
     outputs: [
-      { kind: 'socket', label: 'purple' },
-      { kind: 'socket', label: 'blue' },
+      {
+        kind: 'socket',
+        socket: {
+          slotTypeSlug: gallerySlug('purple'),
+          label: 'purple',
+          family: 'standard',
+          qualifier: null,
+        },
+      },
+      {
+        kind: 'socket',
+        socket: {
+          slotTypeSlug: gallerySlug('blue'),
+          label: 'blue',
+          family: 'standard',
+          qualifier: null,
+        },
+      },
     ],
     stepCostLines: [
       createCostLine('item_rule', GALLERY_ITEM_RULES[1].slug, GALLERY_ITEM_RULES[1].name, 1),
@@ -1054,5 +1099,9 @@ export function galleryAugmentSummary(augment: AugmentDetail): AugmentSummary {
     minimumLevel: augment.minimumLevel,
     slots: augment.slots,
     recipes: augment.recipes,
+    effects: augment.effects,
+    grantedSockets: augment.grantedSockets,
+    setBonusName: augment.setBonusName,
+    description: augment.description,
   }
 }

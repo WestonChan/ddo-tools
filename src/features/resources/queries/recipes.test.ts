@@ -57,7 +57,15 @@ it.each(systems)(
           ...recipe.items.map(({ name }) => ({ kind: 'item', name })),
           ...recipe.augments.map(({ name }) => ({ kind: 'augment', name })),
           ...recipe.set_options.map(({ set, name }) => ({ kind: 'setOption', setName: set, name })),
-          ...recipe.grants_sockets.map(({ label }) => ({ kind: 'socket', label })),
+          ...recipe.grants_sockets.map((socket) => ({
+            kind: 'socket',
+            socket: {
+              slotTypeSlug: socket.slot_type_slug,
+              label: socket.label,
+              family: socket.family,
+              qualifier: socket.qualifier,
+            },
+          })),
           ...(recipe.yields_ingredient === null
             ? []
             : [{ kind: 'ingredient', name: recipe.yields_ingredient }]),

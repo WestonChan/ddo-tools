@@ -51,7 +51,15 @@ beforeEach(() => {
 afterEach(cleanup)
 
 function slot(sortOrder: number, label: string, family = 'standard'): ItemAugmentSlot {
-  return { sortOrder, label, family, qualifier: null, options: [] }
+  return {
+    sortOrder,
+    label,
+    family,
+    qualifier: null,
+    options: [],
+    slotTypeSlug: slugFromPathSegment(`slot-${sortOrder}`)!,
+    optionSetSlug: null,
+  }
 }
 
 const RED_AUGMENTS: AugmentSummary[] = [
@@ -61,6 +69,10 @@ const RED_AUGMENTS: AugmentSummary[] = [
     minimumLevel: 8,
     slots: ['red', 'colorless'],
     recipes: [],
+    effects: [],
+    grantedSockets: [],
+    setBonusName: null,
+    description: null,
   },
   {
     slug: slugFromPathSegment('test-2')!,
@@ -68,6 +80,10 @@ const RED_AUGMENTS: AugmentSummary[] = [
     minimumLevel: null,
     slots: ['red', 'blue', 'yellow'],
     recipes: [],
+    effects: [],
+    grantedSockets: [],
+    setBonusName: null,
+    description: null,
   },
 ]
 

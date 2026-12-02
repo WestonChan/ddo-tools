@@ -100,15 +100,23 @@ export interface ApiAugmentSlotOption {
   name: string
   description: string | null
   min_level: number | null
+  effects: ApiEffect[]
+  grants_sockets: ApiSocket[]
+  sets: Array<{ slug: Slug; name: string }>
+  crafting: ApiCraftingRecipeEntry[]
 }
 
-export interface ApiItemAugmentSlot {
-  sort_order: number
+export interface ApiSocket {
   slot_type_slug: Slug
   label: string
   family: string
   variant: string
   qualifier: string | null
+}
+
+export interface ApiItemAugmentSlot extends ApiSocket {
+  sort_order: number
+  option_set_slug: Slug | null
   options: ApiAugmentSlotOption[]
 }
 
@@ -300,6 +308,8 @@ export interface ApiAugment {
   icon: string | null
   slots: string[]
   effects: ApiEffect[]
+  grants_sockets: ApiSocket[]
+  set_bonus: string | null
   crafting: ApiCraftingRecipeEntry[]
 }
 
@@ -420,13 +430,7 @@ export interface ApiCraftingSystemRecipe {
   items: Array<{ slug: Slug; name: string }>
   augments: Array<{ slug: Slug; name: string; min_level: number | null }>
   set_options: Array<{ set: string; set_slug: Slug; name: string }>
-  grants_sockets: Array<{
-    label: string
-    family: string
-    variant: string
-    qualifier: string | null
-    slot_type_slug: Slug
-  }>
+  grants_sockets: ApiSocket[]
   yields_ingredient?: string | null
   yields_ingredient_slug?: Slug | null
   cost: ApiCraftingCost[]
