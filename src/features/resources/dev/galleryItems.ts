@@ -778,7 +778,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
       }),
     ],
   }),
-  galleryItem('mixed-costs', 'Gallery Mixed Prices', {
+  galleryItem('mixed-costs', 'Gallery Weapon With Mixed Prices and a Long Item Name', {
     sourcesBeyondQuests: [
       itemSource('vendor', 'gallery-merchant', 'Raam Lukress', { price: GALLERY_MIXED_COSTS }),
     ],

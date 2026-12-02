@@ -739,6 +739,11 @@
   white-space: nowrap;
 }
 
+.resources-accepted-items > .resources-hover-row > span:last-child {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .resources-linked-items {
   row-gap: var(--linked-name-row-gap);
 }
@@ -762,6 +767,13 @@
 
 .resources-source-item-row > .cost-line-list {
   grid-column: 1 / -1;
+}
+
+@media (max-width: 599px) {
+  .resources-source-item-row > span:first-child {
+    overflow: visible;
+    white-space: normal;
+  }
 }
 
 .resources-item-rule-alternative {

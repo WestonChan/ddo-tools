@@ -215,6 +215,10 @@ for (const width of [1440, 375]) {
           buttons
             .filter((button) => button.querySelector('.cost-line-list'))
             .map((button) => {
+              const nameRange = document.createRange()
+              nameRange.selectNodeContents(button.firstElementChild!)
+              const nameLineCount = new Set([...nameRange.getClientRects()].map((rect) => rect.top))
+                .size
               const name = button.firstElementChild!.getBoundingClientRect()
               const price = button.querySelector('.cost-line-list')!.getBoundingClientRect()
               const row = button.getBoundingClientRect()
@@ -222,6 +226,9 @@ for (const width of [1440, 375]) {
               return {
                 name: button.firstElementChild!.textContent,
                 nameWidth: name.width,
+                nameLineCount,
+                nameClipped:
+                  button.firstElementChild!.scrollWidth > button.firstElementChild!.clientWidth,
                 gap: price.top - name.bottom,
                 leftGap:
                   price.left -
@@ -251,11 +258,20 @@ for (const width of [1440, 375]) {
         if (width === 1440)
           expect.soft(row.nameWidth, `${variant}: ${row.name}`).toBeGreaterThanOrEqual(200)
       }
-      if (width === 375)
+      if (width === 375) {
+        expect(
+          rows.some((row) => row.nameLineCount > 1),
+          variant,
+        ).toBe(true)
+        expect(
+          rows.filter((row) => row.nameClipped),
+          variant,
+        ).toEqual([])
         expect(
           rows.some((row) => row.wrapped),
           variant,
         ).toBe(true)
+      }
     }
   })
 }
@@ -268,6 +284,20 @@ test('long Accepted items names wrap from the same left edge in both card varian
   await expect(page.locator('.resources-accepted-items').first()).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   for (const variant of ['pane', 'hover']) {
+    const counts = await page
+      .locator(
+        `.detail-card--${variant} .resources-accepted-items > .resources-hover-row > span:last-child`,
+      )
+      .evaluateAll((elements) =>
+        elements.map((element) => ({
+          text: element.textContent,
+          height: element.getBoundingClientRect().height,
+          lineHeight: parseFloat(getComputedStyle(element).lineHeight),
+        })),
+      )
+    expect(counts.length).toBeGreaterThan(0)
+    for (const count of counts)
+      expect(count.height, count.text ?? variant).toBeCloseTo(count.lineHeight)
     const names = await page
       .locator(`.detail-card--${variant} .resources-accepted-items .resources-hover-anchor`)
       .evaluateAll((anchors) =>
