@@ -4,6 +4,7 @@ import { ApiErrorNotice, HoverCardPreview, PageSection } from '../../../componen
 import { useSectionScrollSpy } from '../../../hooks'
 import { API_NETWORK_ERROR, ApiError, apiDetailPath } from '../../../lib/api'
 import { ItemDetailCard, ItemHoverCard } from '../components/detail/ItemDetailCard'
+import { useSocketPreview } from '../hooks/useSocketPreview'
 import { SourceDetailCard, SourceHoverCard } from '../components/detail/ResourceHoverCards'
 import {
   ItemListDetailCard,
@@ -70,6 +71,7 @@ function statusFor(specimen: GalleryItemSpecimen): JSX.Element | string | null {
 }
 
 export function ItemSpecimen({ specimen }: { specimen: GalleryItemSpecimen }): JSX.Element {
+  const socketPreview = useSocketPreview(specimen.socketPicks)
   const item =
     specimen.itemSlug === null || specimen.state === 'loading' || specimen.state === 'unavailable'
       ? null
@@ -84,12 +86,17 @@ export function ItemSpecimen({ specimen }: { specimen: GalleryItemSpecimen }): J
     status: statusFor(specimen),
     itemMatch: specimen.itemMatch,
     matchParameters: specimen.matchParameters,
-    socketPicks: specimen.socketPicks,
+    socketPicks: { kind: 'readonly' as const, picks: socketPreview.picks },
     onOpenItem: () => {},
   }
   return (
     <CardSpecimen
-      pane={<ItemDetailCard {...cardProps} />}
+      pane={
+        <ItemDetailCard
+          {...cardProps}
+          socketPicks={specimen.section === 'augments' ? socketPreview : cardProps.socketPicks}
+        />
+      }
       hover={<ItemHoverCard {...cardProps} />}
     />
   )

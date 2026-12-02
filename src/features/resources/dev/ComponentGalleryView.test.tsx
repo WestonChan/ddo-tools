@@ -165,6 +165,25 @@ it.each(
 )
 
 describe('gallery specimens', () => {
+  it('resets a seeded preview in both figures without fetching', () => {
+    const specimen = GALLERY_SPECIMENS.find(
+      (specimen) => 'socketPicks' in specimen && specimen.socketPicks?.size,
+    )! as GalleryItemSpecimen
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const { container } = renderWithQueryClient(<ItemSpecimen specimen={specimen} />)
+    const pane = container.querySelector<HTMLElement>('.detail-card--pane')!
+    expect(
+      pane.querySelectorAll('.resources-socket-name:not(.resources-socket-name--empty)').length,
+    ).toBeGreaterThan(0)
+    fireEvent.click(within(pane).getByRole('button', { name: 'Reset' }))
+    for (const variant of ['pane', 'hover'])
+      expect(
+        container.querySelector(
+          `.detail-card--${variant} .resources-socket-name:not(.resources-socket-name--empty)`,
+        ),
+      ).toBeNull()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
   it('exhibits bonus, set and color socket matches with both legend entries', () => {
     const { container } = renderWithQueryClient(
       <HoverCardProvider>

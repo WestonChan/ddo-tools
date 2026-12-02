@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { screen, cleanup } from '@testing-library/react'
+import { screen, cleanup, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import {
   slugFromPathSegment,
   type Slug,
+  type ApiItemDetail,
   ApiError,
   API_HTTP_ERROR,
   API_NETWORK_ERROR,
@@ -10,6 +12,22 @@ import {
 import { render } from '../../../test/renderWithQueryClient'
 import { ResourceDetailPane } from './ResourceDetailPane'
 import type { Item } from '../queries/items'
+import type { ItemDetailCardProps } from './detail/ItemDetailCard'
+import { apiFixture } from '../../../test/apiFixture'
+import { toItem } from '../queries/items'
+import collectiveResponse from '../queries/fixtures/item-legendary-collective-sight.json'
+
+const cardProps = vi.fn<(props: ItemDetailCardProps) => void>()
+vi.mock('./detail/ItemDetailCard', async (original) => {
+  const cards = await original<typeof import('./detail/ItemDetailCard')>()
+  return {
+    ...cards,
+    ItemDetailCard: (props: ItemDetailCardProps) => {
+      cardProps(props)
+      return <cards.ItemDetailCard {...props} />
+    },
+  }
+})
 
 const navigateMock = vi.fn()
 vi.mock('@tanstack/react-router', () => ({
@@ -81,6 +99,12 @@ vi.mock('../queries/useItems', () => ({
     }
     if (slug === 'test-405') return { data: undefined, isPending: false, error: null }
     if (slug === 'test-406') return { data: undefined, isPending: true, error: null }
+    if (slug === collectiveResponse.slug)
+      return {
+        data: toItem(apiFixture(collectiveResponse) as ApiItemDetail),
+        isPending: false,
+        error: null,
+      }
     return { data: itemDetailFor(slug), isPending: false, error: null }
   },
   useSets: () => [],
@@ -89,9 +113,54 @@ vi.mock('../queries/useItems', () => ({
 
 afterEach(() => {
   cleanup()
+  cardProps.mockClear()
 })
 
 describe('ResourceDetailPane', () => {
+  it('owns the preview outside the card, resets it, and drops it when the item changes', async () => {
+    const item = toItem(apiFixture(collectiveResponse) as ApiItemDetail)
+    const socket = item.augmentSlots.find((socket) => socket.options.length > 0)!
+    const key = `socket-${socket.sortOrder}`
+    const { rerender, container } = render(
+      <ResourceDetailPane
+        resourceInUrl={{ category: 'items', slug: item.slug }}
+        pickerCategory="items"
+      />,
+    )
+    const input = (): NonNullable<ItemDetailCardProps['socketPicks']> =>
+      cardProps.mock.lastCall![0].socketPicks!
+    expect(input().kind).toBe('preview')
+    expect(
+      screen.getByText('Preview only. Equip it on the Gear page to keep these picks.'),
+    ).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull()
+    function choose(): void {
+      const preview = input()
+      if (preview.kind !== 'preview') throw new Error('Expected a preview input')
+      preview.choose(key, {
+        kind: 'option',
+        position: 0,
+        option: socket.options[0],
+        recipePosition: 0,
+      })
+    }
+    act(choose)
+    expect(container.querySelector(`[data-row-key="${key}"]`)).toHaveTextContent(
+      socket.options[0].name,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Reset' }))
+    expect(input().picks.size).toBe(0)
+    expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull()
+    act(choose)
+    rerender(
+      <ResourceDetailPane
+        resourceInUrl={{ category: 'items', slug: slugFromPathSegment('test-42')! }}
+        pickerCategory="items"
+      />,
+    )
+    expect(input().picks.size).toBe(0)
+    expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull()
+  })
   it('renders the parsed item body when the URL points at an item', () => {
     render(
       <ResourceDetailPane

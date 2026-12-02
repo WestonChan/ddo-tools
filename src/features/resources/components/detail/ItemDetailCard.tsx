@@ -35,7 +35,11 @@ import { recipeCostLines } from './recipeCostLines'
 import { sourceRecipeAlternatives } from './sourceRecipeAlternatives'
 import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
 
-import { EMPTY_SOCKET_PICKS, type SocketPicks } from './socketPicks'
+import {
+  EMPTY_SOCKET_PICKS_INPUT,
+  SOCKET_PICKS_NOTICES,
+  type SocketPicksInput,
+} from './socketPicks'
 
 const ITEM_SOURCE_LABELS: Record<ItemSourceKind, string | null> = {
   adventurePack: 'Anywhere in the pack',
@@ -539,11 +543,11 @@ function ItemClickiesView({ entries }: { entries: readonly ItemClickie[] }): JSX
   )
 }
 
-interface ItemDetailCardProps {
+export interface ItemDetailCardProps {
   item: Item | null
   itemMatch?: ItemMatch | null
   matchParameters?: ApiQueryParameters
-  socketPicks?: SocketPicks
+  socketPicks?: SocketPicksInput
   setDetails?: SetDetail[]
   onOpenItem?: (slug: Slug, name: string) => void
   status?: ReactNode
@@ -553,7 +557,7 @@ function itemDetailDefinition({
   item,
   itemMatch = null,
   matchParameters = {},
-  socketPicks = EMPTY_SOCKET_PICKS,
+  socketPicks = EMPTY_SOCKET_PICKS_INPUT,
   setDetails = [],
   onOpenItem,
   status,
@@ -596,7 +600,7 @@ function itemDetailDefinition({
       modifiers: item.modifiers,
       onOpenItem,
     }),
-    ...itemSocketRows(item, socketPicks, itemMatch, Boolean(matchParameters.bonus)),
+    ...itemSocketRows(item, socketPicks.picks, itemMatch, Boolean(matchParameters.bonus)),
     ...setDetails.flatMap((set) =>
       setEffectRows(set, itemMatch, onOpenItem, Boolean(matchParameters.bonus)),
     ),
@@ -667,6 +671,14 @@ function itemDetailDefinition({
   )
   const paneFooter = (
     <footer className="resources-detail-actions">
+      {SOCKET_PICKS_NOTICES[socketPicks.kind] && (
+        <p className="resources-detail-actions-note">{SOCKET_PICKS_NOTICES[socketPicks.kind]}</p>
+      )}
+      {socketPicks.kind === 'preview' && socketPicks.picks.size > 0 && (
+        <button type="button" className="btn-ghost" onClick={socketPicks.clearAll}>
+          Reset
+        </button>
+      )}
       <div className="resources-detail-action-buttons">
         <button
           type="button"

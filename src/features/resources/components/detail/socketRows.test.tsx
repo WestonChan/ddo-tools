@@ -155,7 +155,7 @@ describe.each([
       <Card
         item={item}
         itemMatch={itemMatch}
-        socketPicks={new Map([[`socket-${socket.sortOrder}`, pick]])}
+        socketPicks={{ kind: 'readonly', picks: new Map([[`socket-${socket.sortOrder}`, pick]]) }}
       />,
     )
     const row = container.querySelector(`[data-row-key="socket-${socket.sortOrder}"]`)!
@@ -208,7 +208,9 @@ describe.each([
         { kind: 'option' as const, position, option, recipePosition: 0 },
       ],
     ])
-    const { container, rerender } = render(<Card item={item} socketPicks={socketPicks} />)
+    const { container, rerender } = render(
+      <Card item={item} socketPicks={{ kind: 'readonly', picks: socketPicks }} />,
+    )
     const rows = Array.from(container.querySelectorAll<HTMLElement>('[data-row-key]'))
     const index = rows.findIndex((row) => row.dataset.rowKey === `socket-${socket.sortOrder}`)
     expect(rows[index]).toHaveTextContent(option.name)
@@ -234,7 +236,9 @@ describe.each([
     const socketPicks = new Map([
       [`socket-${socket.sortOrder}`, { kind: 'augment' as const, augment, recipePosition: 0 }],
     ])
-    const { container } = render(<Card item={item} socketPicks={socketPicks} />)
+    const { container } = render(
+      <Card item={item} socketPicks={{ kind: 'readonly', picks: socketPicks }} />,
+    )
     const row = container.querySelector<HTMLElement>(`[data-row-key="socket-${socket.sortOrder}"]`)!
     expect(row).toHaveTextContent(augment.name)
     expect(
@@ -257,7 +261,9 @@ describe.each([
     const socketPicks = new Map([
       [key, { kind: 'option' as const, position, option, recipePosition: 0 }],
     ])
-    const { container, rerender } = render(<Card item={item} socketPicks={socketPicks} />)
+    const { container, rerender } = render(
+      <Card item={item} socketPicks={{ kind: 'readonly', picks: socketPicks }} />,
+    )
     const rows = Array.from(container.querySelectorAll<HTMLElement>('[data-row-key]'))
     const index = rows.findIndex((row) => row.dataset.rowKey === key)
     for (const [position, grant] of option.grantedSockets.entries()) {
@@ -267,7 +273,13 @@ describe.each([
       )
     }
     rerender(
-      <Card item={item} socketPicks={new Map([[`${key}/grant-0`, socketPicks.get(key)!]])} />,
+      <Card
+        item={item}
+        socketPicks={{
+          kind: 'readonly',
+          picks: new Map([[`${key}/grant-0`, socketPicks.get(key)!]]),
+        }}
+      />,
     )
     expect(container.querySelector(`[data-row-key="${key}/grant-0"]`)).toBeNull()
   })
@@ -368,11 +380,12 @@ it('preserves socket and multi-line choice order when a ledger column is sorted'
   const { container } = render(
     <ItemDetailCard
       item={item}
-      socketPicks={
-        new Map([
+      socketPicks={{
+        kind: 'readonly',
+        picks: new Map([
           [`socket-${socket.sortOrder}`, { kind: 'option', position, option, recipePosition: 0 }],
-        ])
-      }
+        ]),
+      }}
     />,
   )
   const keys = (): (string | null)[] =>

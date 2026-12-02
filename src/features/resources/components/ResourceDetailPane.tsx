@@ -24,7 +24,7 @@ import { resourcePath, type ResourceCategory } from '../../../lib/resourcePaths'
 import { isTypingTarget } from '../../../lib/isTypingTarget'
 import { DetailBreadcrumbBar } from './DetailBreadcrumbBar'
 import { StatusPlaceholder } from './StatusPlaceholder'
-import { ItemDetailCard } from './detail/ItemDetailCard'
+import { ItemPreviewCard } from './detail/ItemPreviewCard'
 import { useItemCardContent } from './detail/useItemCardContent'
 
 interface ResourceDetailPaneProps {
@@ -183,7 +183,7 @@ function renderedDetailBody(
   if (topEntry.category === 'items') {
     if (itemCard.item) {
       return (
-        <ItemDetailCard
+        <ItemPreviewCard
           key={`${topEntry.category}-${itemCard.item.slug}`}
           item={itemCard.item}
           setDetails={itemCard.setDetails}
