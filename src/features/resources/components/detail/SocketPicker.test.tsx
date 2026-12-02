@@ -1,0 +1,188 @@
+import { useRef, type JSX } from 'react'
+import { afterEach, expect, it, vi } from 'vitest'
+import { cleanup, screen, fireEvent, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { render } from '../../../../test/renderWithQueryClient'
+import { apiFixture } from '../../../../test/apiFixture'
+import {
+  API_NETWORK_ERROR,
+  ApiError,
+  type ApiItemDetail,
+  type ApiAugment,
+} from '../../../../lib/api'
+import { toItem, toAugmentSummary } from '../../queries/items'
+import scepterResponse from '../../queries/fixtures/item-magistrates-scepter-level-28.json'
+import { ItemDetailCard } from './ItemDetailCard'
+import { EFFECT_LINE_COLUMNS } from './effectLineColumns'
+import collectiveResponse from '../../queries/fixtures/item-legendary-collective-sight.json'
+import augmentResponse from '../../queries/fixtures/augments-page-blue-defense.json'
+import { SocketPicker, type SocketPickerProps } from './SocketPicker'
+import type { SocketChoice } from '../../queries/socketChoices'
+import { EMPTY_SOCKET_PICKS } from './socketPicks'
+import { titleCasedSlotLabel } from './titleCasedSlotLabel'
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+const item = toItem(apiFixture(collectiveResponse) as ApiItemDetail)
+const fixedSocket = item.augmentSlots.find((socket) => socket.options.length > 0)!
+const colorSocket = item.augmentSlots.find((socket) => socket.family === 'standard')!
+const fixedChoices: SocketChoice[] = fixedSocket.options.map((option, position) => ({
+  kind: 'option',
+  position,
+  option,
+}))
+const augmentChoices: SocketChoice[] = augmentResponse.augments.map((augment) => ({
+  kind: 'augment',
+  augment: toAugmentSummary(apiFixture(augment) as ApiAugment),
+}))
+
+function Picker(props: Omit<SocketPickerProps, 'anchorRef'>): JSX.Element {
+  const anchorRef = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <button ref={anchorRef}>Socket row</button>
+      <SocketPicker {...props} anchorRef={anchorRef} />
+    </>
+  )
+}
+
+function pickerProps(): Omit<SocketPickerProps, 'anchorRef'> {
+  return {
+    socket: fixedSocket,
+    socketKey: `socket-${fixedSocket.sortOrder}`,
+    choiceKind: 'option',
+    input: {
+      kind: 'preview',
+      picks: EMPTY_SOCKET_PICKS,
+      choose: vi.fn(),
+      clear: vi.fn(),
+      clearAll: vi.fn(),
+    },
+    state: { kind: 'ready', choices: fixedChoices, total: fixedChoices.length },
+    searchQuery: '',
+    onSearchQueryChange: vi.fn(),
+    onClose: vi.fn(),
+  }
+}
+
+it('chooses through the input, shows only returned picks as pressed, and clears a fixed choice', async () => {
+  const props = pickerProps()
+  const { rerender } = render(<Picker {...props} />)
+  expect(screen.getByText(titleCasedSlotLabel(fixedSocket.label))).toBeVisible()
+  expect(screen.queryByRole('searchbox')).toBeNull()
+  const pick = { ...fixedChoices[0], recipePosition: 0 }
+  if (pick.kind !== 'option') throw new Error('Expected a fixed option')
+  const choice = screen.getByRole('button', {
+    name: new RegExp(pick.option.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+  })
+  expect(choice).toHaveAttribute('aria-pressed', 'false')
+  await userEvent.click(choice)
+  expect(props.input.choose).toHaveBeenCalledWith(props.socketKey, pick)
+  expect(props.onClose).toHaveBeenCalledOnce()
+  expect(choice).toHaveAttribute('aria-pressed', 'false')
+  expect(screen.getByRole('button', { name: 'Socket row' })).toHaveFocus()
+  rerender(
+    <Picker {...props} input={{ ...props.input, picks: new Map([[props.socketKey, pick]]) }} />,
+  )
+  expect(choice).toHaveAttribute('aria-pressed', 'true')
+  expect(choice).toHaveClass('anchored-menu-row--selected')
+  await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+  expect(props.input.clear).toHaveBeenCalledWith(props.socketKey)
+})
+
+it('searches augments, removes a pick, and returns focus on Escape', async () => {
+  const props = pickerProps()
+  props.socket = colorSocket
+  props.choiceKind = 'augment'
+  props.socketKey = `socket-${colorSocket.sortOrder}`
+  props.state = { kind: 'ready', choices: augmentChoices, total: augmentChoices.length }
+  props.input.picks = new Map([[props.socketKey, { ...augmentChoices[0], recipePosition: 0 }]])
+  render(<Picker {...props} />)
+  const search = screen.getByRole('searchbox')
+  fireEvent.change(search, { target: { value: 'Defense' } })
+  expect(props.onSearchQueryChange).toHaveBeenCalledWith('Defense')
+  await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
+  expect(props.input.clear).toHaveBeenCalledWith(props.socketKey)
+  search.focus()
+  await userEvent.keyboard('{Escape}')
+  await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(2))
+  expect(screen.getByRole('button', { name: 'Socket row' })).toHaveFocus()
+})
+
+it('shows loading, retry, and the distinct unfiltered and searched empty states', async () => {
+  const props = pickerProps()
+  const { rerender } = render(<Picker {...props} state={{ kind: 'loading' }} />)
+  expect(screen.getByRole('status')).toHaveTextContent('Loading choices')
+  const retry = vi.fn()
+  rerender(
+    <Picker
+      {...props}
+      state={{
+        kind: 'failed',
+        error: new ApiError(API_NETWORK_ERROR, 0, 'Failed to fetch'),
+        path: '/v1/augments',
+        retry,
+      }}
+    />,
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(retry).toHaveBeenCalledOnce()
+  rerender(<Picker {...props} state={{ kind: 'ready', choices: [], total: 0 }} />)
+  expect(screen.getByText('No choices served')).toBeVisible()
+  rerender(
+    <Picker
+      {...props}
+      choiceKind="augment"
+      searchQuery="Not found"
+      state={{ kind: 'ready', choices: [], total: 0 }}
+    />,
+  )
+  expect(screen.getByText('Nothing matches that filter.')).toBeVisible()
+})
+
+it('renders every multi-line effect from the socket row cell declaration', () => {
+  const item = toItem(apiFixture(scepterResponse) as ApiItemDetail)
+  const socket = item.augmentSlots.find((socket) =>
+    socket.options.some((option) => option.effects.length > 1),
+  )!
+  const position = socket.options.findIndex((option) => option.effects.length > 1)
+  const option = socket.options[position]
+  const pick = { kind: 'option' as const, position, option, recipePosition: 0 }
+  for (const column of EFFECT_LINE_COLUMNS) {
+    const render = column.render
+    vi.spyOn(column, 'render').mockImplementation((row, heading) => (
+      <span data-line-probe={column.key}>{render(row, heading)}</span>
+    ))
+  }
+  const props = pickerProps()
+  const { container } = render(
+    <>
+      <ItemDetailCard
+        item={item}
+        socketPicks={{ kind: 'readonly', picks: new Map([[`socket-${socket.sortOrder}`, pick]]) }}
+      />
+      <Picker {...props} socket={socket} state={{ kind: 'ready', choices: [pick], total: 1 }} />
+    </>,
+  )
+  const rows = [
+    ...container.querySelectorAll(`[data-row-key^="socket-${socket.sortOrder}/effect-"]`),
+  ]
+  const pickerLines = [
+    ...container.querySelectorAll('.resources-socket-choice .resources-effect-line'),
+  ]
+  expect(pickerLines).toHaveLength(option.effects.length)
+  expect(rows).toHaveLength(option.effects.length)
+  for (const [position, line] of pickerLines.entries()) {
+    const cells = (element: Element): (string | null)[][] =>
+      [...element.querySelectorAll('[data-line-probe]')].map((cell) => [
+        cell.getAttribute('data-line-probe'),
+        cell.textContent,
+      ])
+    expect(cells(line)).toEqual(cells(rows[position]))
+    expect(cells(line).map(([key]) => key)).toEqual(EFFECT_LINE_COLUMNS.map((column) => column.key))
+    expect(line).toHaveTextContent(option.effects[position].name)
+  }
+})

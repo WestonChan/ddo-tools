@@ -1,8 +1,6 @@
-import type { AugmentSummary, ItemAugmentSlotOption } from '../../queries/items'
+import type { SocketChoice } from '../../queries/socketChoices'
 
-export type SocketPick =
-  | { kind: 'option'; position: number; option: ItemAugmentSlotOption; recipePosition: number }
-  | { kind: 'augment'; augment: AugmentSummary; recipePosition: number }
+export type SocketPick = SocketChoice & { recipePosition: number }
 
 export type SocketPicks = ReadonlyMap<string, SocketPick>
 

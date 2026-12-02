@@ -9,6 +9,7 @@ import type {
   ResourceModifier,
 } from '../../queries/items'
 import type { Socket } from '../../queries/sockets'
+import type { SocketChoiceAddress } from '../../queries/socketChoices'
 import type { Note } from '../../queries/notes'
 import { effectValue, itemEnhancementRow, type ItemEnhancementRow } from './structuredRows'
 import { EMPTY_SOCKET_PICKS, type SocketPicks } from './socketPicks'
@@ -32,6 +33,7 @@ export interface EffectRow {
   socketKey?: string
   socket?: {
     definition: Socket
+    choiceAddress: SocketChoiceAddress
     displayName: string
     isEmpty: boolean
     description: string | null
@@ -116,6 +118,9 @@ export function itemSocketRows(
       value: effectRow?.value ?? (isSetBonus ? '—' : ''),
       socket: {
         definition: socket,
+        choiceAddress: options?.optionSetSlug
+          ? { kind: 'option', itemSlug: item.slug, sortOrder: options.sortOrder }
+          : { kind: 'augment', slotLabel: socket.label, family: socket.family },
         displayName,
         isEmpty: !choice,
         augmentSlug: pick?.kind === 'augment' ? pick.augment.slug : null,
@@ -153,7 +158,7 @@ export function itemSocketRows(
   ]
 }
 
-function toEffectRow(effect: Effect, isMatch: boolean, prefix = ''): EffectRow {
+export function toEffectRow(effect: Effect, isMatch: boolean, prefix = ''): EffectRow {
   return {
     notes: effect.notes,
     key: `${prefix}effect-${effect.slug}-${effect.sortOrder}`,

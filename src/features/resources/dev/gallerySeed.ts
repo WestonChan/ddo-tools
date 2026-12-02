@@ -1,5 +1,7 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { GALLERY_SPECIMENS } from './gallerySpecimens'
+import { itemSocketRows } from '../components/detail/effectRows'
+import { socketChoicesQueryOptions } from '../queries/useSocketChoices'
 import type { ApiEffectDetail, ApiNote, Slug } from '../../../lib/api'
 import type { Effect, Item, ItemSource } from '../queries/items'
 import type { QuestDetail } from '../queries/quests'
@@ -141,6 +143,25 @@ function galleryQueryEntries(): GalleryQueryEntry[] {
       effectCarrierCounts.set(effect.slug, (effectCarrierCounts.get(effect.slug) ?? 0) + 1)
 
   return [
+    ...GALLERY_SPECIMENS.flatMap((specimen) =>
+      'itemSlug' in specimen && specimen.itemSlug
+        ? itemSocketRows(
+            GALLERY_ITEMS.find((item) => item.slug === specimen.itemSlug)!,
+            specimen.socketPicks,
+          ).flatMap((row) =>
+            row.socket?.definition.family === 'standard'
+              ? ['', 'Gem'].map((query) => ({
+                  queryKey: socketChoicesQueryOptions(row.socket!.choiceAddress, query).queryKey!,
+                  data: GALLERY_AUGMENTS.filter(
+                    (augment) =>
+                      augment.slots.includes(row.socket!.definition.label) &&
+                      augment.name.includes(query),
+                  ).map((augment) => ({ kind: 'augment' as const, augment })),
+                }))
+              : [],
+          )
+        : [],
+    ),
     ...GALLERY_ITEMS.map((item) => ({
       queryKey: itemDetailQueryOptions(item.slug).queryKey,
       data: item,

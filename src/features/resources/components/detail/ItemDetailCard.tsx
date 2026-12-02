@@ -34,6 +34,7 @@ import { resourceCostLines } from './resourceCostLines'
 import { recipeCostLines } from './recipeCostLines'
 import { sourceRecipeAlternatives } from './sourceRecipeAlternatives'
 import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
+import { SocketPicksContext } from '../../contexts/SocketPicksContext'
 
 import {
   EMPTY_SOCKET_PICKS_INPUT,
@@ -729,7 +730,9 @@ export function ItemDetailCard(props: ItemDetailCardProps): JSX.Element {
     <div
       className={`resources-detail-body${props.item && itemDetailKind(props.item) === 'weapon' ? ' resources-detail-body--weapon' : ''}`}
     >
-      <StructuredDetailCard variant="pane" {...definition} />
+      <SocketPicksContext value={props.socketPicks ?? EMPTY_SOCKET_PICKS_INPUT}>
+        <StructuredDetailCard variant="pane" {...definition} />
+      </SocketPicksContext>
     </div>
   )
 }
