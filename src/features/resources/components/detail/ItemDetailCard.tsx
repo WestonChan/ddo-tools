@@ -7,7 +7,6 @@ import {
   type DetailCardFact,
   DetailStats,
   useClearHoverCards,
-  WikiLinkIcon,
   type DetailStat,
 } from '../../../../components'
 import { AugmentCandidateLedger, AugmentSlotList } from './AugmentSlotList'
@@ -21,7 +20,7 @@ import { resourceStatusDefinition } from './resourceStatusDefinition'
 import { ResourceStatusView } from './ResourceStatusView'
 import type { SetDetail } from '../../queries/sets'
 import { sentenceCased } from './sentenceCased'
-import { ResourceCostLineList } from './ResourceCostLineList'
+import { SourceRow } from './SourceRow'
 import { QuestHoverAnchor, SourceHoverAnchor, type SourceHoverKind } from './ResourceHoverCards'
 import type {
   Item,
@@ -53,136 +52,6 @@ function itemSourceDescriptorParts(itemSource: ItemSource): string[] {
 const SOURCE_KINDS_WITH_WIKI_PAGE_NAMED_AFTER_SOURCE: ReadonlySet<ItemSourceKind> = new Set([
   'adventurePack',
 ])
-
-function ItemSourceDetails({
-  children,
-  price,
-  sourceKind,
-  sourceSlug,
-  onOpenItem,
-}: {
-  children: ReactNode
-  price: CostLine[]
-} & Pick<ItemSourceEntry, 'sourceKind' | 'sourceSlug' | 'onOpenItem'>): JSX.Element | null {
-  if (!children && price.length === 0) return null
-  return (
-    <div className="resources-item-source-details-group">
-      {children && <div className="resources-item-source-details">{children}</div>}
-      {price.length > 0 && (
-        <div className="resources-item-source-details resources-item-source-price">
-          <ResourceCostLineList
-            costs={price}
-            owner={
-              sourceSlug !== null && (sourceKind === 'vendor' || sourceKind === 'craftingSystem')
-                ? { kind: sourceKind, slug: sourceSlug }
-                : null
-            }
-            onOpenItem={onOpenItem}
-          />
-        </div>
-      )}
-    </div>
-  )
-}
-
-function ObtainedFromRow({
-  children,
-  wikiPageName,
-  wikiUrl,
-  descriptorParts,
-  price,
-  sourceKind,
-  sourceSlug,
-  onOpenItem,
-  isRaid = false,
-  isRareLoot = false,
-  level = null,
-  epicLevel = null,
-  pack = null,
-  patron = null,
-}: {
-  children: ReactNode
-  wikiPageName?: string
-  wikiUrl?: string | null
-  descriptorParts: ReactNode[]
-  price: CostLine[]
-  isRaid?: boolean
-  isRareLoot?: boolean
-  level?: number | null
-  epicLevel?: number | null
-  pack?: string | null
-  patron?: string | null
-} & Pick<ItemSourceEntry, 'sourceKind' | 'sourceSlug' | 'onOpenItem'>): JSX.Element {
-  const levelNumbers = [level, epicLevel].filter(
-    (questLevel): questLevel is number => questLevel !== null,
-  )
-  const levelNumbersText = levelNumbers.length > 0 ? levelNumbers.join(' / ') : null
-  const locationText = [pack, patron].filter(Boolean).join(' › ')
-  const levelHint =
-    level !== null && epicLevel !== null ? `Heroic ${level}, epic ${epicLevel}` : undefined
-  return (
-    <li className="resources-item-source-row">
-      <div className="resources-item-source-left">
-        <div className="resources-item-source-name">
-          <span className="resources-item-source-title focus-ring-proxy focus-ring-proxy--container">
-            {children}
-          </span>
-          {wikiPageName && (
-            <WikiLinkIcon
-              href={wikiUrl ?? undefined}
-              pageName={wikiPageName}
-              icon="external"
-              hintText="Open on ddowiki"
-            />
-          )}
-        </div>
-        <ItemSourceDetails
-          price={price}
-          sourceKind={sourceKind}
-          sourceSlug={sourceSlug}
-          onOpenItem={onOpenItem}
-        >
-          {(descriptorParts.length > 0 || isRaid || isRareLoot) && (
-            <>
-              {descriptorParts.map((descriptorPart, index) => (
-                <Fragment key={index}>
-                  {index > 0 && <span className="resources-item-source-separator">·</span>}
-                  <span className="resources-item-source-descriptor">{descriptorPart}</span>
-                </Fragment>
-              ))}
-              {isRaid && (
-                <>
-                  {descriptorParts.length > 0 && (
-                    <span className="resources-item-source-separator">·</span>
-                  )}
-                  <span className="resources-item-source-raid">Raid</span>
-                </>
-              )}
-              {isRareLoot && (
-                <>
-                  {(descriptorParts.length > 0 || isRaid) && (
-                    <span className="resources-item-source-separator">·</span>
-                  )}
-                  <span className="resources-item-source-rare">Rare</span>
-                </>
-              )}
-            </>
-          )}
-        </ItemSourceDetails>
-      </div>
-      {(levelNumbersText || locationText) && (
-        <div className="resources-item-source-right">
-          {levelNumbersText && (
-            <span className="resources-item-source-level" data-tip={levelHint}>
-              Level {levelNumbersText}
-            </span>
-          )}
-          {locationText && <span className="resources-item-source-location">{locationText}</span>}
-        </div>
-      )}
-    </li>
-  )
-}
 
 type ItemDetailKind = 'shield' | 'weapon' | 'armor' | 'other'
 
@@ -501,80 +370,67 @@ function ItemSourceName({ entry }: { entry: ItemSourceEntry }): JSX.Element {
   return <>{entry.name}</>
 }
 
-function ItemSourcesFullView({ entries }: { entries: readonly ItemSourceEntry[] }): JSX.Element {
+function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): JSX.Element {
   return (
     <ul className="resources-item-source-list">
-      {entries.map((entry) => (
-        <ObtainedFromRow
-          key={entry.key}
-          wikiPageName={entry.hasWikiPage ? entry.name : undefined}
-          wikiUrl={entry.wikiUrl}
-          price={entry.price}
-          sourceKind={entry.sourceKind}
-          sourceSlug={entry.sourceSlug}
-          onOpenItem={entry.onOpenItem}
-          descriptorParts={entry.descriptorParts.map((part) =>
-            entry.chests.includes(part) ? (
-              <span key={part} className="resources-item-source-chest">
-                {part}
-              </span>
+      {entries.map((entry) => {
+        const levels = [entry.level, entry.epicLevel].filter((level) => level !== null)
+        const breadcrumb = [entry.pack, entry.patron].filter(Boolean).join(' › ')
+        const descriptors: ReactNode[] = entry.descriptorParts.map((part) => (
+          <span className="resources-item-source-descriptor">
+            {entry.chests.includes(part) ? (
+              <span className="resources-item-source-chest">{part}</span>
             ) : (
               part
-            ),
-          )}
-          isRaid={entry.isRaid}
-          isRareLoot={entry.isRareLoot}
-          level={entry.level}
-          epicLevel={entry.epicLevel}
-          pack={entry.pack}
-          patron={entry.patron}
-        >
-          <ItemSourceName entry={entry} />
-        </ObtainedFromRow>
-      ))}
-    </ul>
-  )
-}
-
-function ItemSourcesBriefView({ entries }: { entries: readonly ItemSourceEntry[] }): JSX.Element {
-  return (
-    <div className="resources-hover-rows">
-      {entries.map((entry) => (
-        <div
-          key={entry.key}
-          className="resources-hover-row resources-item-source-brief-row hover-card-row"
-        >
-          <span>
-            <span className="resources-item-source-brief-title focus-ring-proxy focus-ring-proxy--container">
-              <ItemSourceName entry={entry} />
-            </span>
+            )}
           </span>
-          <div>
-            <ItemSourceDetails
-              price={entry.price}
-              sourceKind={entry.sourceKind}
-              sourceSlug={entry.sourceSlug}
-              onOpenItem={entry.onOpenItem}
-            >
-              {[
-                ...entry.descriptorParts,
-                ...(entry.isRaid ? ['Raid'] : []),
-                ...(entry.isRareLoot ? ['Rare'] : []),
-                ...([entry.level, entry.epicLevel].filter((level) => level !== null).length
-                  ? [
-                      `Level ${[entry.level, entry.epicLevel].filter((level) => level !== null).join(' / ')}`,
-                    ]
-                  : []),
-                entry.pack,
-                entry.patron,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </ItemSourceDetails>
-          </div>
-        </div>
-      ))}
-    </div>
+        ))
+        if (entry.isRaid) descriptors.push(<span className="resources-item-source-raid">Raid</span>)
+        if (entry.isRareLoot)
+          descriptors.push(<span className="resources-item-source-rare">Rare</span>)
+        return (
+          <SourceRow
+            key={entry.key}
+            title={<ItemSourceName entry={entry} />}
+            wikiPageName={entry.hasWikiPage ? entry.name : undefined}
+            wikiUrl={entry.wikiUrl}
+            fact={
+              levels.length > 0 ? (
+                <span
+                  className="resources-item-source-level"
+                  data-tip={
+                    entry.level !== null && entry.epicLevel !== null
+                      ? `Heroic ${entry.level}, epic ${entry.epicLevel}`
+                      : undefined
+                  }
+                >
+                  Level {levels.join(' / ')}
+                </span>
+              ) : null
+            }
+            breadcrumb={breadcrumb || null}
+            details={
+              descriptors.length > 0
+                ? descriptors.map((descriptor, index) => (
+                    <Fragment key={index}>
+                      {index > 0 && <span className="resources-item-source-separator">·</span>}
+                      {descriptor}
+                    </Fragment>
+                  ))
+                : null
+            }
+            costs={entry.price}
+            owner={
+              entry.sourceSlug !== null &&
+              (entry.sourceKind === 'vendor' || entry.sourceKind === 'craftingSystem')
+                ? { kind: entry.sourceKind, slug: entry.sourceSlug }
+                : null
+            }
+            onOpenItem={entry.onOpenItem}
+          />
+        )
+      })}
+    </ul>
   )
 }
 
@@ -786,8 +642,7 @@ function useItemDetailDefinition({
       key: 'sources',
       heading: 'Obtained from',
       entries: sources,
-      FullView: ItemSourcesFullView,
-      BriefView: ItemSourcesBriefView,
+      FullView: ItemSourcesView,
       briefEntryLimit: 3,
     }),
     itemDetailSection({

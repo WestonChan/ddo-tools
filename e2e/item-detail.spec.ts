@@ -1529,7 +1529,7 @@ test('obtained-from rows keep source details left and quest metadata right at wi
   const questRow = pane
     .locator('.resources-item-source-row')
     .filter({ hasText: capturedNecklace.quests[0].name })
-  const leftColumn = questRow.locator('.resources-item-source-left')
+  const leftColumn = questRow.locator('.resources-item-source-name')
   const rightColumn = questRow.locator('.resources-item-source-right')
   const sourceRowGeometry = (
     row: Element,
@@ -1537,12 +1537,13 @@ test('obtained-from rows keep source details left and quest metadata right at wi
     rowRight: number
     leftRight: number
     leftTop: number
+    leftBottom: number
     leftWidth: number
     rightLeft: number
     rightRight: number
     rightTop: number
   } => {
-    const left = row.querySelector('.resources-item-source-left')
+    const left = row.querySelector('.resources-item-source-name')
     const right = row.querySelector('.resources-item-source-right')
     if (!left || !right) throw new Error('Source row is missing a column')
     const rowBounds = row.getBoundingClientRect()
@@ -1552,6 +1553,7 @@ test('obtained-from rows keep source details left and quest metadata right at wi
       rowRight: rowBounds.right,
       leftRight: leftBounds.right,
       leftTop: leftBounds.top,
+      leftBottom: leftBounds.bottom,
       leftWidth: leftBounds.width,
       rightLeft: rightBounds.left,
       rightRight: rightBounds.right,
@@ -1569,7 +1571,8 @@ test('obtained-from rows keep source details left and quest metadata right at wi
   )
   const wideGeometry = await questRow.evaluate(sourceRowGeometry)
   expect(wideGeometry.rightLeft).toBeGreaterThanOrEqual(wideGeometry.leftRight)
-  expect(Math.abs(wideGeometry.leftTop - wideGeometry.rightTop)).toBeLessThan(2)
+  expect(wideGeometry.rightTop).toBeGreaterThanOrEqual(wideGeometry.leftTop)
+  expect(wideGeometry.rightTop).toBeLessThan(wideGeometry.leftBottom)
 
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto(`/resources/items/${capturedNecklace.slug}`)
@@ -1583,7 +1586,8 @@ test('obtained-from rows keep source details left and quest metadata right at wi
   })
   const narrowGeometry = await questRow.evaluate(sourceRowGeometry)
   expect(narrowGeometry.leftWidth).toBeGreaterThanOrEqual(120)
-  expect(narrowGeometry.rightTop).toBeGreaterThan(narrowGeometry.leftTop)
+  expect(narrowGeometry.rightTop).toBeGreaterThanOrEqual(narrowGeometry.leftTop)
+  expect(narrowGeometry.rightTop).toBeLessThan(narrowGeometry.leftBottom)
   expect(Math.abs(narrowGeometry.rightRight - narrowGeometry.rowRight)).toBeLessThan(1)
 })
 
@@ -2223,7 +2227,7 @@ test('pinned item cards keep one fact row, three weapon stat columns, and expand
     .locator('.detail-card__fact')
     .evaluateAll((facts) => facts.map((fact) => Math.round(fact.getBoundingClientRect().top)))
   expect(new Set(factTops).size).toBe(1)
-  const sourceRow = armorCard.locator('.resources-item-source-brief-row').first()
+  const sourceRow = armorCard.locator('.resources-item-source-row').first()
   await expect(sourceRow).toBeVisible()
   const sourcePositions = await sourceRow.evaluate((row) => {
     const rowBounds = row.getBoundingClientRect()

@@ -29,6 +29,7 @@ import { toItem } from '../../queries/items'
 import { toSetDetail } from '../../queries/sets'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
 import type { Item, ItemSource, LootQuest } from '../../queries/items'
+import * as itemDetailSections from './itemDetailSections'
 
 const capturedTwoSetItem = apiFixture(capturedTwoSetItemResponse)
 const capturedCaptainSet = apiFixture(capturedCaptainSetResponse)
@@ -843,6 +844,15 @@ describe('ItemDetailCard details', () => {
 })
 
 describe('ItemDetailCard obtained-from layout', () => {
+  it('declares one source view for both card variants', () => {
+    const sectionSpy = vi.spyOn(itemDetailSections, 'itemDetailSection')
+    renderItemDetailCard(toItem(capturedNecklace as ApiItemDetail))
+    const sourceSection = sectionSpy.mock.calls.find(([section]) => section.key === 'sources')![0]
+    expect(sourceSection.BriefView).toBeUndefined()
+    expect(sourceSection.briefEntryLimit).toBe(3)
+    sectionSpy.mockRestore()
+  })
+
   it('places mapped quest details and raid and rare words in two columns without chips', () => {
     const apiItem = capturedNecklace as ApiItemDetail
     const { container } = renderItemDetailCard(
@@ -857,7 +867,7 @@ describe('ItemDetailCard obtained-from layout', () => {
     )
     const row = container.querySelector('.resources-item-source-row')!
     expect(
-      row.querySelector('.resources-item-source-left .resources-item-source-name'),
+      row.querySelector('.resources-item-source-head .resources-item-source-name'),
     ).toHaveTextContent('Friends in Low Places')
     expect(row.querySelector('.resources-item-source-details')).toHaveTextContent(
       /End chest\s*·\s*Raid\s*·\s*Rare/,
@@ -883,7 +893,7 @@ describe('ItemDetailCard obtained-from layout', () => {
         row.querySelector('.resources-item-source-title')?.textContent === 'Magic of Myth Drannor',
     )!
     expect(
-      packRow.querySelector('.resources-item-source-left .resources-item-source-details'),
+      packRow.querySelector('.resources-item-source-subline .resources-item-source-details'),
     ).toHaveTextContent(/Anywhere in the pack\s*·\s*Any end chest/)
     expect(packRow.querySelector('.resources-item-source-right')).toBeNull()
   })
@@ -896,7 +906,7 @@ describe('ItemDetailCard obtained-from layout', () => {
         row.querySelector('.resources-item-source-descriptor')?.textContent === 'Chain end reward',
     )!
     expect(
-      chainRow.querySelector('.resources-item-source-left .resources-item-source-details'),
+      chainRow.querySelector('.resources-item-source-subline .resources-item-source-details'),
     ).toHaveTextContent('Chain end reward')
     expect(chainRow.querySelector('.resources-item-source-right')).toBeNull()
     expect(container.querySelector('.resources-item-source-list .resources-chip')).toBeNull()
@@ -1775,15 +1785,20 @@ it.each([
   },
 )
 
-it('keeps hover quest metadata on one descriptor line', () => {
+it('places hover quest metadata in the shared source row', () => {
   const { container } = render(<ItemHoverCard item={toItem(capturedTwoSetItem as ApiItemDetail)} />)
-  const row = Array.from(container.querySelectorAll('.resources-item-source-brief-row')).find(
-    (row) => row.textContent?.includes('Tavern Brawl'),
+  const row = Array.from(container.querySelectorAll('.resources-item-source-row')).find((row) =>
+    row.textContent?.includes('Tavern Brawl'),
   )!
   const lines = row.querySelectorAll('.resources-item-source-details')
   expect(lines).toHaveLength(1)
-  expect(lines[0]).toHaveTextContent(
-    "End chest · Level 14 / 30 · The Devil's Gambit · The Gatekeepers",
+  const quest = capturedTwoSetItem.quests.find((quest) => quest.name === 'Tavern Brawl')!
+  expect(lines[0]).toHaveTextContent('End chest')
+  expect(row.querySelector('.resources-item-source-level')).toHaveTextContent(
+    `Level ${quest.level} / ${quest.epic_level}`,
+  )
+  expect(row.querySelector('.resources-item-source-location')).toHaveTextContent(
+    `${quest.pack} › ${quest.patron}`,
   )
   expect(row.querySelector('span:empty')).toBeNull()
 })
@@ -1801,11 +1816,9 @@ it.each(pricedItems)(
       )!
       expect(price.closest('.resources-item-source-details')).not.toBeNull()
       expect(
-        price.closest('.resources-item-source-brief-row')?.querySelector('span:empty') ?? null,
+        price.closest('.resources-item-source-row')?.querySelector('span:empty') ?? null,
       ).toBeNull()
-      const details = price.closest(
-        '.resources-item-source-left, .resources-item-source-brief-row',
-      )!
+      const details = price.closest('.resources-item-source-row')!
       expect(details.textContent!.indexOf('Sold by')).toBeLessThan(
         details.textContent!.indexOf(firstLabel),
       )

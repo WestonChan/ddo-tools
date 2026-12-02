@@ -1427,9 +1427,9 @@ test('a source title focused at a scroll edge shows its whole ring', async ({ pa
   await page.goto('/dev/components')
   await expect(page.locator('.component-gallery')).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
-  for (const titleClass of ['resources-item-source-title', 'resources-item-source-brief-title']) {
+  for (const variant of ['pane', 'hover']) {
     const sourceLink = page
-      .locator(`.${titleClass} .resources-hover-anchor`)
+      .locator(`.detail-card--${variant} .resources-item-source-title .resources-hover-anchor`)
       .filter({ hasText: "Delver's Hollow" })
     for (const edge of ['bottom', 'top']) {
       await sourceLink.focus()
@@ -1457,7 +1457,7 @@ test('a source title focused at a scroll edge shows its whole ring', async ({ pa
       expect
         .soft(
           focusedRing.issues.filter((issue) => issue.startsWith('clipped by')),
-          `${titleClass} at ${edge}`,
+          `${variant} at ${edge}`,
         )
         .toEqual([])
     }
@@ -1614,7 +1614,7 @@ for (const viewportWidth of viewportWidths) {
   })
 }
 
-test('brief Drops from link ring clears its descriptor and centres on its lettering', async ({
+test('hover source title ring clears its descriptor and centres on its lettering', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -1628,7 +1628,7 @@ test('brief Drops from link ring clears its descriptor and centres on its letter
   const pinnedCard = page.locator('.hover-card--pinned[data-hover-card]')
   await expect(pinnedCard).toBeVisible()
   const sourceLink = pinnedCard
-    .locator('.resources-item-source-brief-row .resources-hover-anchor')
+    .locator('.resources-item-source-row .resources-hover-anchor')
     .filter({ hasText: 'The Key to the Mythal' })
   await expect(sourceLink).toBeVisible()
   for (let tabIndex = 0; tabIndex < 60; tabIndex += 1) {

@@ -468,6 +468,35 @@ describe('gallery specimens', () => {
     expect([...shownKinds].sort()).toEqual(Object.keys(EVERY_ITEM_SOURCE_KIND).sort())
   })
 
+  it.each(['quest-drops', 'chains-and-sagas', 'vendor-and-crafted'])(
+    'renders the same source rows in the pane and hover card for %s',
+    (slug) => {
+      const item = galleryItemBySlug(gallerySlug(slug))
+      const renderedRows = [ItemDetailCard, ItemHoverCard].map((Card) => {
+        const { container, unmount } = renderWithQueryClient(
+          <HoverCardProvider>
+            <Card item={item} />
+          </HoverCardProvider>,
+        )
+        const section = container.querySelector('[data-section-key="sources"]')!
+        const more = section.querySelector('button.detail-card__more')
+        if (more) fireEvent.click(more)
+        const rows = Array.from(section.querySelectorAll('.resources-item-source-row'))
+        expect(rows).toHaveLength(
+          item.quests.length +
+            item.questChains.length +
+            item.sagas.length +
+            item.adventurePackDrops.length +
+            item.sourcesBeyondQuests.length,
+        )
+        const contents = rows.map((row) => row.innerHTML)
+        unmount()
+        return contents
+      })
+      expect(renderedRows[1]).toEqual(renderedRows[0])
+    },
+  )
+
   it('show every kind of item stat block', () => {
     const kinds = new Set(
       GALLERY_ITEMS.map((item) =>
