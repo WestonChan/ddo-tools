@@ -216,7 +216,7 @@ it.each([
     openapi.components.schemas.CraftingSystemsDetailResponseRecipesEntry.properties,
     ['yields_ingredient_id'],
   ],
-  ['augment', openapi.components.schemas.AugmentsDetailResponseCraftingEntry.properties, []],
+  ['augment', openapi.components.schemas.CraftingRecipe.properties, []],
 ] as const)(
   'accounts for every %s recipe key from the captured document',
   (shape, properties, identityKeys) => {

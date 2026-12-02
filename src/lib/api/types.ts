@@ -415,6 +415,7 @@ export interface ApiCraftingSystemRecipe {
   tier: ApiCraftingTier
   step?: string | null
   consumed_outputs?: number | null
+  items: Array<{ slug: Slug; name: string }>
   augments: Array<{ slug: Slug; name: string; min_level: number | null }>
   set_options: Array<{ set: string; set_slug: Slug; name: string }>
   grants_sockets: Array<{
