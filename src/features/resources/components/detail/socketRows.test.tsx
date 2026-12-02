@@ -80,7 +80,7 @@ const capturedItems = [
 describe.each([
   ['pane', ItemDetailCard],
   ['hover', ItemHoverCard],
-] as const)('%s socket rows', (variant, Card) => {
+] as const)('%s socket rows', (_variant, Card) => {
   it.each([
     [slaveLordsResponse, slaveLordsMatch.items[0], false],
     [materialMatch.items[0], materialMatch.items[0], true],
@@ -106,7 +106,9 @@ describe.each([
   it('marks only the empty sockets named by the served match and clears them with no match', () => {
     const item = capturedItems[0]
     const matched = toItemSummary(apiFixture(collectiveMatch.items[0]) as ApiItemRow).matched
-    const { container, rerender } = render(<Card item={item} {...{ itemMatch: matched }} />)
+    const { container, rerender } = render(
+      <Card item={item} itemMatch={matched} matchParameters={{ bonus: ['Constitution'] }} />,
+    )
     for (const socket of collectiveMatch.items[0].matched.sockets) {
       const row = container.querySelector(`[data-row-key="socket-${socket.sort_order}"]`)!
       expect(row).toHaveClass('ledger-row--highlighted')
@@ -115,11 +117,11 @@ describe.each([
     expect(container.querySelectorAll('.ledger-row--highlighted')).toHaveLength(
       collectiveMatch.items[0].matched.sockets.length,
     )
-    if (variant === 'pane') expect(container).toHaveTextContent('Can take a match')
-    else expect(container.querySelector('.resources-effect-legend')).toBeNull()
-    rerender(<Card item={item} {...{ itemMatch: null }} />)
+    expect(container).toHaveTextContent('Can take a match')
+    rerender(<Card item={item} itemMatch={null} matchParameters={{ bonus: ['Constitution'] }} />)
     expect(container.querySelectorAll('.ledger-row--highlighted')).toHaveLength(0)
     expect(container).not.toHaveTextContent('can take')
+    expect(container.querySelector('.resources-effect-legend')).toBeNull()
   })
 
   it('names the first color augment and the remaining count from the full-view match', () => {

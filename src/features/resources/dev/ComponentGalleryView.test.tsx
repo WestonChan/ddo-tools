@@ -189,9 +189,10 @@ describe('gallery specimens', () => {
           expect(card.querySelector('.ledger-row--highlighted')).toBeNull()
         else {
           expect(card.querySelector('.ledger-row--highlighted')).not.toBeNull()
-          if (variant === 'pane') expect(card).toHaveTextContent('Can take a match')
+          expect(card).toHaveTextContent('Can take a match')
         }
-        if (variant === 'hover') expect(card.querySelector('.resources-effect-legend')).toBeNull()
+        if (title.endsWith('disabled'))
+          expect(card.querySelector('.resources-effect-legend')).toBeNull()
         else if (title === 'Sockets matching Bonuses')
           expect(card).toHaveTextContent('Matches your Bonuses filter')
       }

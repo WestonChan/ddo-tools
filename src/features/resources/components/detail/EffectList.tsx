@@ -9,7 +9,8 @@ import {
   useHoverCard,
   type LedgerColumn,
 } from '../../../../components'
-import type { EffectRow } from './effectRows'
+import { effectRowMatchKind, type EffectRow } from './effectRows'
+import { MatchLegend } from './MatchLegend'
 import { augmentSlotSymbol } from '../../../../lib/augmentSlotSymbol'
 import { EffectRowLabel } from './EffectRowLabel'
 import { effectDamageText, isCalculatedEffectBonus } from './structuredRows'
@@ -152,7 +153,7 @@ function EffectLedger({
         isDense
         hasColumnHeaders={hasColumnHeaders}
         label="Enchantments"
-        isHighlighted={(row) => row.isMatch}
+        isHighlighted={(row) => effectRowMatchKind(row) !== null}
         hoverCard={(row) => effectRowHoverCard(row, queryClient)}
       />
     </div>
@@ -160,22 +161,7 @@ function EffectLedger({
 }
 
 function EffectMatchLegend({ entries }: { entries: readonly EffectRow[] }): JSX.Element {
-  return (
-    <>
-      {entries.some((row) => row.hasBonusFilter) && (
-        <div className="resources-effect-legend">
-          <span />
-          Matches your Bonuses filter
-        </div>
-      )}
-      {entries.some((row) => row.socket?.isEmpty && row.isMatch) && (
-        <div className="resources-effect-legend">
-          <span />
-          Can take a match
-        </div>
-      )}
-    </>
-  )
+  return <MatchLegend matches={entries.map(effectRowMatchKind)} />
 }
 
 export function EffectListFullView({ entries }: { entries: readonly EffectRow[] }): JSX.Element {
@@ -203,6 +189,7 @@ export function EffectListBriefView({ entries }: { entries: readonly EffectRow[]
   const sectionRows = headingIndex === -1 ? [] : entries.slice(headingIndex)
   return (
     <>
+      <EffectMatchLegend entries={entries} />
       {itemRows.length > 0 && (
         <DetailMore entries={itemRows} visibleCount={5} View={EffectListBriefRows} />
       )}
@@ -216,7 +203,7 @@ function EffectHoverRow({ row }: { row: EffectRow }): JSX.Element {
   const anchor = useHoverCard({ ...effectRowHoverCard(row, queryClient)!, isRow: true })
   return (
     <div
-      className={`resources-hover-effect-row focus-ring-row focus-ring-proxy${row.isMatch ? ' resources-hover-effect-row--highlighted' : ''}`}
+      className={`resources-hover-effect-row focus-ring-row focus-ring-proxy${effectRowMatchKind(row) !== null ? ' resources-hover-effect-row--highlighted' : ''}`}
       tabIndex={0}
       {...anchor}
     >

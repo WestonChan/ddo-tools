@@ -11,13 +11,14 @@ import pricedItemResponse from '../../queries/fixtures/item-barovian-handwraps.j
 import shiningReliquaryResponse from '../../queries/fixtures/item-shining-reliquary-longsword.json'
 import { render } from '../../../../test/renderWithQueryClient'
 import { HoverCardProvider } from '../../../../components'
-import type { ApiItemDetail, ApiSetDetail, ApiWeaponStats } from '../../../../lib/api'
+import type { ApiItemDetail, ApiSetDetail, ApiWeaponStats, ApiItemMatch } from '../../../../lib/api'
 import capturedWeaponResponse from '../../queries/fixtures/item-greatsword-of-the-fallen-age.json'
 import capturedRapierResponse from '../../queries/fixtures/item-legendary-rapier-of-the-oozing-hunger.json'
 import capturedRuneArmResponse from '../../queries/fixtures/item-blight-inferno.json'
 import capturedArmorResponse from '../../queries/fixtures/item-beholder-plate-armor.json'
 import capturedShieldResponse from '../../queries/fixtures/item-tower-shield-of-the-fallen-age.json'
 import capturedRingResponse from '../../queries/fixtures/item-adversion.json'
+import setTierMatch from '../../queries/fixtures/items-match-adversion-set-tier.json'
 import capturedSetResponse from '../../queries/fixtures/set-adherent-of-the-mists-set-heroic.json'
 import capturedNecklaceResponse from '../../queries/fixtures/item-stolen-necklace-level-25.json'
 import capturedBracersResponse from '../../queries/fixtures/item-epic-ethereal-bracers.json'
@@ -25,7 +26,7 @@ import plagueWolfResponse from '../../queries/fixtures/feat-wild-shape-plague-wo
 import rampartResponse from '../../queries/fixtures/item-epic-deaths-rampart.json'
 import smallbladeResponse from '../../queries/fixtures/item-cutthroats-smallblade-level-8.json'
 import type { NoteKind } from '../../queries/notes'
-import { toItem } from '../../queries/items'
+import { toItem, toItemMatch } from '../../queries/items'
 import { toSetDetail } from '../../queries/sets'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
 import type { Item, ItemSource, LootQuest } from '../../queries/items'
@@ -570,10 +571,10 @@ describe('ItemDetailCard details', () => {
     expect(enchantments.querySelector('.detail-card__more')).toBeNull()
   })
 
-  it('leaves the bonus-filter legend out of the hover set band', () => {
+  it('shows the hover legend only while its set band has matched rows', async () => {
     const item = toCapturedItem(capturedRing)
     const setDetail = toSetDetail(capturedSet as ApiSetDetail)
-    const { container } = render(
+    const { container, rerender } = render(
       <ItemHoverCard
         item={item}
         setDetails={[setDetail]}
@@ -582,6 +583,17 @@ describe('ItemDetailCard details', () => {
     )
     expect(container.querySelector('.resources-effect-ledger .ledger-row--heading')).toBeVisible()
     expect(container.querySelector('.resources-effect-legend')).toBeNull()
+    rerender(
+      <ItemHoverCard
+        item={item}
+        setDetails={[setDetail]}
+        matchParameters={{ bonus: ['Melee Power'] }}
+        itemMatch={toItemMatch(apiFixture(setTierMatch.items[0].matched) as ApiItemMatch)}
+      />,
+    )
+    await userEvent.click(container.querySelector<HTMLElement>('.ledger-row--heading')!)
+    expect(container.querySelector('.ledger-row--highlighted')).not.toBeNull()
+    expect(container).toHaveTextContent('Matches your Bonuses filter')
   })
 
   it('shows shield primary rows and reserves the remaining shield stats for its toggle', async () => {

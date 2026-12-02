@@ -13,6 +13,7 @@ import type { Note } from '../../queries/notes'
 import { effectValue, itemEnhancementRow, type ItemEnhancementRow } from './structuredRows'
 import { EMPTY_SOCKET_PICKS, type SocketPicks } from './socketPicks'
 import { titleCasedSlotLabel } from './titleCasedSlotLabel'
+import type { MatchKind } from './MatchLegend'
 
 export interface EffectRow {
   notes: readonly Note[]
@@ -38,6 +39,12 @@ export interface EffectRow {
   }
   bonusCount?: number
   isMatch: boolean
+}
+
+export function effectRowMatchKind(row: EffectRow): MatchKind | null {
+  if (!row.isMatch) return null
+  if (row.socket?.isEmpty) return 'available'
+  return row.hasBonusFilter ? 'bonus' : 'set'
 }
 
 function orderedItemSockets(sockets: readonly ItemAugmentSlot[]): ItemAugmentSlot[] {
