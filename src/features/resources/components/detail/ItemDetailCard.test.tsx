@@ -570,14 +570,14 @@ describe('ItemDetailCard details', () => {
     expect(enchantments.querySelector('.detail-card__more')).toBeNull()
   })
 
-  it('does not add the pane bonus-filter legend to the hover set band', () => {
+  it('leaves the bonus-filter legend out of the hover set band', () => {
     const item = toCapturedItem(capturedRing)
     const setDetail = toSetDetail(capturedSet as ApiSetDetail)
     const { container } = render(
       <ItemHoverCard
         item={item}
         setDetails={[setDetail]}
-        matchingBonuses={['Positive Spell Power']}
+        matchParameters={{ bonus: ['Positive Spell Power'] }}
       />,
     )
     expect(container.querySelector('.resources-effect-ledger .ledger-row--heading')).toBeVisible()

@@ -56,6 +56,7 @@ function itemRow(overrides: Partial<ItemSummary> = {}): ItemSummary {
     isRaidLoot: true,
     isRareLoot: false,
     isLegacy: false,
+    matched: null,
     ...overrides,
   }
 }

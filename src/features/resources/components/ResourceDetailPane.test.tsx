@@ -60,6 +60,7 @@ function itemDetailFor(slug: Slug): Item {
 }
 
 vi.mock('../queries/useItems', () => ({
+  useItemMatch: () => ({ data: null }),
   useItem: (slug: Slug | null) => {
     if (slug === null) return { data: undefined, isPending: false, error: null }
     if (slug === 'test-404') {

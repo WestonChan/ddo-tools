@@ -1,7 +1,13 @@
 import { EMPTY_ITEM_FILTERS, type ItemListFilters } from '../queries/itemList'
-import type { Slug } from '../../../lib/api'
+import type { Slug, ApiQueryParameters } from '../../../lib/api'
+import type { ItemMatch } from '../queries/items'
 import type { SourceDetail } from '../queries/sources'
-import { gallerySlug, GALLERY_AUGMENTS, GALLERY_FILLED_SOCKET_PICKS } from './galleryItems'
+import {
+  gallerySlug,
+  GALLERY_AUGMENTS,
+  GALLERY_FILLED_SOCKET_PICKS,
+  GALLERY_SOCKET_MATCHES,
+} from './galleryItems'
 import type { SocketPicks } from '../components/detail/socketPicks'
 import type { ComponentGallerySectionId } from './componentGallerySections'
 import type { CostLineTarget } from '../components/detail/costLineTargets'
@@ -14,7 +20,8 @@ export interface GalleryItemSpecimen {
   title: string
   branch: string
   itemSlug: Slug | null
-  matchingBonuses?: readonly string[]
+  itemMatch?: ItemMatch | null
+  matchParameters?: ApiQueryParameters
   socketPicks?: SocketPicks
   state?: GalleryItemState
 }
@@ -175,7 +182,8 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     title: 'Bonuses filter active',
     branch: 'Rows matching the Bonuses filter are highlighted and the legend appears',
     itemSlug: gallerySlug('enchanted-ring'),
-    matchingBonuses: ['Constitution', 'Spell Power'],
+    matchParameters: { bonus: ['Constitution', 'Spell Power'] },
+    itemMatch: { effects: [0, 5], sets: [], setTiers: [], sockets: [] },
   },
   {
     section: 'sets',
@@ -210,6 +218,38 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
       'A colour augment, a crafting set bonus, one-line and two-line choices, a granted socket and an empty option set; both cards read the same picks',
     itemSlug: gallerySlug('filled-sockets'),
     socketPicks: GALLERY_FILLED_SOCKET_PICKS,
+  },
+  {
+    section: 'augments',
+    title: 'Sockets matching Bonuses',
+    branch: 'Served own-line and empty socket matches, with both legend entries',
+    itemSlug: gallerySlug('filled-sockets'),
+    matchParameters: { bonus: ['Constitution', 'Strength'], include_crafting: true },
+    itemMatch: GALLERY_SOCKET_MATCHES.bonus,
+  },
+  {
+    section: 'augments',
+    title: 'Sockets matching Set',
+    branch: 'A crafting socket can take an augment granting the selected set',
+    itemSlug: gallerySlug('filled-sockets'),
+    matchParameters: { set: ['Gallery Set'], include_crafting: true },
+    itemMatch: GALLERY_SOCKET_MATCHES.set,
+  },
+  {
+    section: 'augments',
+    title: 'Color socket matching enabled',
+    branch: 'A color socket matches only with Include color augments enabled',
+    itemSlug: gallerySlug('filled-sockets'),
+    matchParameters: { bonus: ['Spot'], include_color_augments: true },
+    itemMatch: GALLERY_SOCKET_MATCHES.color,
+  },
+  {
+    section: 'augments',
+    title: 'Color socket matching disabled',
+    branch: 'The same color socket has no match with Include color augments disabled',
+    itemSlug: gallerySlug('filled-sockets'),
+    matchParameters: { bonus: ['Spot'], include_color_augments: false },
+    itemMatch: null,
   },
   {
     section: 'augments',

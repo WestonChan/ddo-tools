@@ -12,6 +12,7 @@ export type ApiPage<T, K extends string> = {
 } & Record<K, T[]>
 
 export interface ApiItemRow {
+  matched: ApiItemMatch | null
   slug: Slug
   name: string
   slot: string
@@ -25,6 +26,19 @@ export interface ApiItemRow {
   is_rare: boolean
   is_legacy: boolean
   sets: string[]
+}
+
+export interface ApiItemMatch {
+  effects: number[]
+  sets: Slug[]
+  set_tiers: { set_slug: Slug; tier: number; effects: number[] }[]
+  sockets: {
+    sort_order: number
+    count: number
+    first: { name: string; set_slug: Slug | null; set_name?: string | null } & (
+      { kind: 'augment'; slug: Slug } | { kind: 'option'; option_set_slug: Slug; position: number }
+    )
+  }[]
 }
 
 export interface ApiEffectBonusGroup {

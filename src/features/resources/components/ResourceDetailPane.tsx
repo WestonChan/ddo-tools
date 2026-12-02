@@ -1,8 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, type JSX, type KeyboardEvent } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { API_HTTP_ERROR, apiDetailPath, isApiError, type Slug } from '../../../lib/api'
-import { itemDetailQueryOptions } from '../queries/useItems'
+import {
+  API_HTTP_ERROR,
+  apiDetailPath,
+  isApiError,
+  type Slug,
+  type ApiQueryParameters,
+} from '../../../lib/api'
+import { itemDetailQueryOptions, useItemMatch } from '../queries/useItems'
+import {
+  itemMatchParameters,
+  EMPTY_ITEM_FILTERS,
+  DEFAULT_ITEM_MATCH_SOURCES,
+  type ItemListFilters,
+  type ItemMatchSources,
+} from '../queries/itemList'
+import type { ItemMatch } from '../queries/items'
 import { DetailNavigationProvider } from '../contexts/DetailNavigationContext'
 import { useDetailStack, type ResourceReference } from '../hooks/useDetailStack'
 import { DETAIL_TITLE_ID } from '../resourceCategories'
@@ -17,7 +31,8 @@ interface ResourceDetailPaneProps {
   invalidLinkSegment?: string | null
   resourceInUrl: ResourceReference | null
   pickerCategory: ResourceCategory
-  matchingBonuses?: string[]
+  filters?: ItemListFilters
+  matchSources?: ItemMatchSources
   focusItemSlug?: Slug | null
   onFocusItem?: () => void
   onCloseDetail?: () => void
@@ -27,7 +42,8 @@ export function ResourceDetailPane({
   resourceInUrl,
   invalidLinkSegment = null,
   pickerCategory,
-  matchingBonuses = [],
+  filters = EMPTY_ITEM_FILTERS,
+  matchSources = DEFAULT_ITEM_MATCH_SOURCES,
   focusItemSlug = null,
   onFocusItem,
   onCloseDetail,
@@ -55,6 +71,8 @@ export function ResourceDetailPane({
   const isTitleFocusPending = useRef(false)
 
   const itemCard = useItemCardContent(topItemSlug)
+  const matchParameters = itemMatchParameters(filters, matchSources)
+  const itemMatch = useItemMatch(topItemSlug, matchParameters)
   const itemDetailQuery = itemCard.itemQuery
 
   const namedDetailStack = useMemo(() => {
@@ -139,8 +157,12 @@ export function ResourceDetailPane({
             {invalidLinkSegment !== null ? (
               <StatusPlaceholder reason="not-found" missingLinkSegment={invalidLinkSegment} />
             ) : (
-              renderedDetailBody(topEntry, itemCard, matchingBonuses, (slug, name) =>
-                pushResource({ category: 'items', slug, name }),
+              renderedDetailBody(
+                topEntry,
+                itemCard,
+                itemMatch.data ?? null,
+                matchParameters,
+                (slug, name) => pushResource({ category: 'items', slug, name }),
               )
             )}
           </section>
@@ -153,7 +175,8 @@ export function ResourceDetailPane({
 function renderedDetailBody(
   topEntry: ResourceReference | null,
   itemCard: ReturnType<typeof useItemCardContent>,
-  matchingBonuses: string[],
+  itemMatch: ItemMatch | null,
+  matchParameters: ApiQueryParameters,
   onOpenItem: (slug: Slug, name: string) => void,
 ): JSX.Element {
   if (topEntry === null) return <StatusPlaceholder reason="no-selection" />
@@ -165,7 +188,8 @@ function renderedDetailBody(
           item={itemCard.item}
           setDetails={itemCard.setDetails}
           status={itemCard.status}
-          matchingBonuses={matchingBonuses}
+          itemMatch={itemMatch}
+          matchParameters={matchParameters}
           onOpenItem={onOpenItem}
         />
       )

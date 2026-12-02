@@ -351,6 +351,7 @@ function createApiItemRow(overrides: Partial<ApiItemRow> = {}): ApiItemRow {
     is_raid: true,
     is_rare: false,
     is_legacy: false,
+    matched: null,
     ...overrides,
   }
 }

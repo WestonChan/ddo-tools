@@ -580,7 +580,8 @@
   --focus-ring-proxy-bottom: calc(var(--space-0-5) + var(--space-px) / 2);
 }
 
-.resources-effect-ledger .ledger-row--highlighted {
+.resources-effect-ledger .ledger-row--highlighted,
+.resources-hover-effect-row--highlighted {
   --focus-ring-row-fill: var(--surface-selected);
 
   box-shadow: var(--inset-mark-accent);

@@ -1975,13 +1975,13 @@
             "schema": { "type": "array", "items": { "type": "string" } },
             "style": "form",
             "explode": true,
-            "x-unknown-values": "ignore",
             "x-vocabulary": {
               "name": "EffectSlugs",
               "route": "/v1/effects",
               "rows_key": "effects",
               "value_key": "slug"
-            }
+            },
+            "x-unknown-values": "ignore"
           },
           {
             "name": "view",
@@ -4778,8 +4778,8 @@
             "description": "Unsupported because an item has one category; this parameter returns 400.",
             "required": false,
             "schema": { "type": "string" },
-            "x-match-key": "category",
-            "x-single-value": true
+            "x-single-value": true,
+            "x-match-key": "category"
           },
           {
             "name": "material_match",
@@ -15174,6 +15174,10 @@
             "properties": {
               "kind": { "type": "string", "enum": ["augment"] },
               "name": { "type": "string" },
+              "set_name": {
+                "oneOf": [{ "type": "null" }, { "type": "string" }],
+                "description": "The matched set's served name; null exactly when set_slug is null."
+              },
               "set_slug": { "type": ["string", "null"] },
               "slug": { "type": "string" }
             }
@@ -15186,6 +15190,10 @@
               "name": { "type": "string" },
               "option_set_slug": { "type": "string" },
               "position": { "type": "integer", "format": "int64" },
+              "set_name": {
+                "oneOf": [{ "type": "null" }, { "type": "string" }],
+                "description": "The matched set's served name; null exactly when set_slug is null."
+              },
               "set_slug": { "type": ["string", "null"] }
             }
           }
@@ -16235,8 +16243,21 @@
                     "description": "Zero-based positions in this choice's effects matching the active bonus filter; empty without a direct effect match."
                   },
                   "matched_set": {
-                    "oneOf": [{ "type": "null" }, { "type": "string" }],
-                    "description": "A granted set matching the Set filter or its enabled tier bonuses; null without a match. If several match, the first set slug alphabetically is served."
+                    "oneOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "required": ["slug", "name"],
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "description": "The set's served name, as returned by /v1/sets/{slug}."
+                          },
+                          "slug": { "type": "string" }
+                        }
+                      }
+                    ],
+                    "description": "The slug and served name of a granted set matching the Set filter or its enabled tier bonuses; null without a match. If several match, the first set slug alphabetically is served."
                   }
                 }
               },
@@ -16260,8 +16281,21 @@
                     "description": "Zero-based positions in this choice's effects matching the active bonus filter; empty without a direct effect match."
                   },
                   "matched_set": {
-                    "oneOf": [{ "type": "null" }, { "type": "string" }],
-                    "description": "A granted set matching the Set filter or its enabled tier bonuses; null without a match. If several match, the first set slug alphabetically is served."
+                    "oneOf": [
+                      { "type": "null" },
+                      {
+                        "type": "object",
+                        "required": ["slug", "name"],
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "description": "The set's served name, as returned by /v1/sets/{slug}."
+                          },
+                          "slug": { "type": "string" }
+                        }
+                      }
+                    ],
+                    "description": "The slug and served name of a granted set matching the Set filter or its enabled tier bonuses; null without a match. If several match, the first set slug alphabetically is served."
                   },
                   "option_set_slug": { "type": "string" },
                   "position": { "type": "integer", "format": "int64" }

@@ -50,6 +50,7 @@ test.beforeEach(async ({ page }) => {
       is_raid: false,
       is_rare: false,
       is_legacy: item.is_legacy,
+      matched: null,
     }
     const response =
       path === '/v1/items/test-633'

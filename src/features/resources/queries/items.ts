@@ -26,6 +26,11 @@ import {
   type ApiItemEvent,
   type ApiItemVendor,
   type ApiItemRow,
+  type ApiItemMatch,
+  type ApiQueryParameters,
+  fetchApiPage,
+  ApiError,
+  API_RESPONSE_ERROR,
   type ApiEquipmentSlot,
   type ApiLootQuest,
   type ApiModifier,
@@ -42,6 +47,7 @@ import { toCraftingRecipeEntry, type Recipe } from './recipes'
 import { toSocket, type Socket } from './sockets'
 
 export interface ItemSummary {
+  matched: ItemMatch | null
   slug: Slug
   name: string
   equipmentSlot: string
@@ -51,6 +57,19 @@ export interface ItemSummary {
   isRaidLoot: boolean
   isRareLoot: boolean
   isLegacy: boolean
+}
+
+export interface ItemMatch {
+  effects: number[]
+  sets: Slug[]
+  setTiers: { setSlug: Slug; tier: number; effects: number[] }[]
+  sockets: {
+    sortOrder: number
+    count: number
+    first: { name: string; setSlug: Slug | null; setName: string | null } & (
+      { kind: 'augment'; slug: Slug } | { kind: 'option'; optionSetSlug: Slug; position: number }
+    )
+  }[]
 }
 
 export interface ItemAttributes {
@@ -256,6 +275,88 @@ export interface Item extends ItemAttributes {
   sourcesBeyondQuests: ItemSource[]
 }
 
+export function toItemMatch(match: ApiItemMatch | null, prefix = 'matched.'): ItemMatch | null {
+  if (match === null) return null
+  assertApiResponseFields(
+    match,
+    '/v1/items',
+    {
+      effects: 'array',
+      sets: 'array',
+      set_tiers: 'array',
+      sockets: 'array',
+    },
+    prefix,
+  )
+  return {
+    effects: match.effects,
+    sets: match.sets,
+    setTiers: match.set_tiers.map((tier, index) => {
+      assertApiResponseFields(
+        tier,
+        '/v1/items',
+        { set_slug: 'string', tier: 'number', effects: 'array' },
+        `${prefix}set_tiers[${index}].`,
+      )
+      return { setSlug: tier.set_slug, tier: tier.tier, effects: tier.effects }
+    }),
+    sockets: match.sockets.map((socket, index) => {
+      const socketPath = `${prefix}sockets[${index}].`
+      assertApiResponseFields(
+        socket,
+        '/v1/items',
+        { sort_order: 'number', count: 'number', first: 'nullable-object' },
+        socketPath,
+      )
+      const first = socket.first
+      assertApiResponseFields(
+        first,
+        '/v1/items',
+        { kind: 'string', name: 'string', set_slug: 'nullable-string' },
+        `${socketPath}first.`,
+      )
+      if (first.kind !== 'augment' && first.kind !== 'option')
+        throw new ApiError(
+          API_RESPONSE_ERROR,
+          0,
+          `Invalid response for /v1/items: ${socketPath}first.kind`,
+        )
+      if (first.set_name !== undefined)
+        assertApiResponseFields(
+          first,
+          '/v1/items',
+          { set_name: 'nullable-string' },
+          `${socketPath}first.`,
+        )
+      const choice = { name: first.name, setSlug: first.set_slug, setName: first.set_name ?? null }
+      if (first.kind === 'augment') {
+        assertApiResponseFields(first, '/v1/items', { slug: 'string' }, `${socketPath}first.`)
+        return {
+          sortOrder: socket.sort_order,
+          count: socket.count,
+          first: { ...choice, kind: first.kind, slug: first.slug },
+        }
+      }
+      assertApiResponseFields(
+        first,
+        '/v1/items',
+        { option_set_slug: 'string', position: 'number' },
+        `${socketPath}first.`,
+      )
+      return {
+        sortOrder: socket.sort_order,
+        count: socket.count,
+        first: {
+          ...choice,
+          kind: first.kind,
+          optionSetSlug: first.option_set_slug,
+          position: first.position,
+        },
+      }
+    }),
+  }
+}
+
 export function toItemSummary(apiItemRow: ApiItemRow, rowIndex = 0): ItemSummary {
   assertApiResponseFields(
     apiItemRow,
@@ -270,10 +371,12 @@ export function toItemSummary(apiItemRow: ApiItemRow, rowIndex = 0): ItemSummary
       is_raid: 'boolean',
       is_rare: 'boolean',
       is_legacy: 'boolean',
+      matched: 'nullable-object',
     },
     `items[${rowIndex}].`,
   )
   return {
+    matched: toItemMatch(apiItemRow.matched, `items[${rowIndex}].matched.`),
     slug: apiItemRow.slug,
     name: apiItemRow.name,
     equipmentSlot: apiItemRow.slot,
@@ -284,6 +387,18 @@ export function toItemSummary(apiItemRow: ApiItemRow, rowIndex = 0): ItemSummary
     isRareLoot: apiItemRow.is_rare,
     isLegacy: apiItemRow.is_legacy,
   }
+}
+
+export async function fetchItemMatch(
+  slug: Slug,
+  parameters: ApiQueryParameters,
+): Promise<ItemMatch | null> {
+  const page = await fetchApiPage<ApiItemRow, 'items'>('/v1/items', 'items', {
+    ...parameters,
+    slug: [slug],
+    limit: 1,
+  })
+  return page.rows.length ? toItemSummary(page.rows[0]).matched : null
 }
 
 export function toItem(

@@ -69,7 +69,7 @@ function statusFor(specimen: GalleryItemSpecimen): JSX.Element | string | null {
   }
 }
 
-function ItemSpecimen({ specimen }: { specimen: GalleryItemSpecimen }): JSX.Element {
+export function ItemSpecimen({ specimen }: { specimen: GalleryItemSpecimen }): JSX.Element {
   const item =
     specimen.itemSlug === null || specimen.state === 'loading' || specimen.state === 'unavailable'
       ? null
@@ -82,7 +82,8 @@ function ItemSpecimen({ specimen }: { specimen: GalleryItemSpecimen }): JSX.Elem
         ? GALLERY_SETS.filter((set) => item.sets.some((itemSet) => itemSet.slug === set.slug))
         : [],
     status: statusFor(specimen),
-    matchingBonuses: specimen.matchingBonuses ? [...specimen.matchingBonuses] : [],
+    itemMatch: specimen.itemMatch,
+    matchParameters: specimen.matchParameters,
     socketPicks: specimen.socketPicks,
     onOpenItem: () => {},
   }

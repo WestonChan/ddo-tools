@@ -29,7 +29,7 @@ import {
   prefetchEffect,
 } from '../queries/useItems'
 import { COMPONENT_GALLERY_SECTIONS } from './componentGallerySections'
-import { ComponentGalleryView, GallerySections } from './ComponentGalleryView'
+import { ComponentGalleryView, GallerySections, ItemSpecimen } from './ComponentGalleryView'
 import {
   GALLERY_AUGMENTS,
   GALLERY_ITEMS,
@@ -38,7 +38,7 @@ import {
   gallerySlug,
 } from './galleryItems'
 import { seedGalleryQueries } from './gallerySeed'
-import { GALLERY_SPECIMENS } from './gallerySpecimens'
+import { GALLERY_SPECIMENS, type GalleryItemSpecimen } from './gallerySpecimens'
 import { StrictMode } from 'react'
 import { ITEM_LIST_FILTERS } from '../queries/itemList'
 import { EMPTY_SOCKET_PICKS } from '../components/detail/socketPicks'
@@ -101,24 +101,25 @@ it('seeds colour and crafting augments, fixed choices, multi-line choices and gr
   for (const [branch, isSeeded] of Object.entries(branches)) expect(isSeeded, branch).toBe(true)
 })
 
-it('shows the same socket row labels, types, values and hover targets in pane and tooltip', async () => {
-  const fetchSpy = vi.spyOn(globalThis, 'fetch')
-  const { container } = renderWithQueryClient(
-    <HoverCardProvider>
-      <GallerySections
-        sections={COMPONENT_GALLERY_SECTIONS.filter((section) => section.id === 'augments')}
-      />
-    </HoverCardProvider>,
-  )
-  const specimens = GALLERY_SPECIMENS.filter((specimen) => specimen.section === 'augments')
-  expect(
-    specimens.some((specimen) => 'socketPicks' in specimen && specimen.socketPicks?.size),
-  ).toBe(true)
-  for (const specimen of specimens) {
-    if (!('itemSlug' in specimen)) throw new Error('Expected an item specimen')
-    const article = [...container.querySelectorAll('article')].find(
-      (article) => article.querySelector('h3')?.textContent === specimen.title,
-    )!
+it.each(
+  GALLERY_SPECIMENS.filter(
+    (specimen): specimen is GalleryItemSpecimen =>
+      specimen.section === 'augments' && 'itemSlug' in specimen,
+  ).flatMap((specimen) => ['pane', 'hover'].map((variant) => ({ specimen, variant }))),
+)(
+  '$specimen.title has matching rows and opens declared cards in $variant',
+  async ({ specimen, variant }) => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const client = new QueryClient()
+    seedGalleryQueries(client)
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <HoverCardProvider>
+          <ItemSpecimen specimen={specimen} />
+        </HoverCardProvider>
+      </QueryClientProvider>,
+    )
+    const article = container
     const paneRows = [
       ...article.querySelectorAll<HTMLElement>('.detail-card--pane [data-row-key^="socket-"]'),
     ]
@@ -144,7 +145,7 @@ it('shows the same socket row labels, types, values and hover targets in pane an
         for (const [position, effect] of choice.effects.entries())
           targets.set(`${key}/effect-${position}`, { kind: 'enchantment', name: effect.name })
     }
-    for (const rows of [paneRows, hoverRows])
+    for (const rows of [variant === 'pane' ? paneRows : hoverRows])
       for (const row of rows) {
         const target = targets.get(row.dataset.rowKey!)
         expect(row.getAttribute('data-hover-card-kind')).toBe(target?.kind ?? null)
@@ -155,13 +156,47 @@ it('shows the same socket row labels, types, values and hover targets in pane an
           expect(card.querySelector('.detail-card__name')).toHaveTextContent(target.name)
         } else expect(screen.queryByRole('dialog')).toBeNull()
         fireEvent.mouseLeave(row, { relatedTarget: document.body })
-        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+        if (target) await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+        else expect(screen.queryByRole('dialog')).toBeNull()
       }
-  }
-  expect(fetchSpy).not.toHaveBeenCalled()
-})
+    expect(fetchSpy).not.toHaveBeenCalled()
+    client.clear()
+  },
+)
 
 describe('gallery specimens', () => {
+  it('exhibits bonus, set and color socket matches with both legend entries', () => {
+    const { container } = renderWithQueryClient(
+      <HoverCardProvider>
+        <GallerySections
+          sections={COMPONENT_GALLERY_SECTIONS.filter((section) => section.id === 'augments')}
+        />
+      </HoverCardProvider>,
+    )
+    for (const title of [
+      'Sockets matching Bonuses',
+      'Sockets matching Set',
+      'Color socket matching enabled',
+      'Color socket matching disabled',
+    ]) {
+      const article = [...container.querySelectorAll('article')].find(
+        (article) => article.querySelector('h3')?.textContent === title,
+      )
+      expect(article, title).toBeDefined()
+      for (const variant of ['pane', 'hover']) {
+        const card = article!.querySelector(`.detail-card--${variant}`)!
+        if (title.endsWith('disabled'))
+          expect(card.querySelector('.ledger-row--highlighted')).toBeNull()
+        else {
+          expect(card.querySelector('.ledger-row--highlighted')).not.toBeNull()
+          if (variant === 'pane') expect(card).toHaveTextContent('Can take a match')
+        }
+        if (variant === 'hover') expect(card.querySelector('.resources-effect-legend')).toBeNull()
+        else if (title === 'Sockets matching Bonuses')
+          expect(card).toHaveTextContent('Matches your Bonuses filter')
+      }
+    }
+  })
   it('seeds linked names with and without descenders in an item price and a recipe', () => {
     const client = new QueryClient()
     seedGalleryQueries(client)

@@ -183,11 +183,15 @@ type ItemFilterDeclaration = ItemFilterChip & { isWeaponOnly: boolean } & (
     | { parameter: SingleValueItemFilterParameter; matchKey: null }
   )
 
-function createMatchableItemFilterDeclaration(
+function createMatchableItemFilterDeclaration<Key extends ItemMatchKey>(
   parameter: MatchableItemFilterParameter,
-  matchKey: ItemMatchKey,
+  matchKey: Key,
   chip: ItemFilterChip & { isWeaponOnly?: boolean },
-): ItemFilterDeclaration {
+): ItemFilterChip & {
+  isWeaponOnly: boolean
+  parameter: MatchableItemFilterParameter
+  matchKey: Key
+} {
   return { isWeaponOnly: false, ...chip, parameter, matchKey }
 }
 
@@ -500,8 +504,9 @@ export function itemListParameters(
 ): ApiQueryParameters {
   const sortField =
     sort && isItemSortColumn(sort.key) ? ITEM_SORT_FIELD_BY_COLUMN[sort.key] : undefined
-  const parameters: ApiQueryParameters = {}
+  const parameters: ApiQueryParameters = itemMatchParameters(filters, matchSources)
   for (const [key, entry] of Object.entries(ITEM_LIST_FILTERS)) {
+    if (key === 'bonuses' || key === 'set') continue
     if (entry.isWeaponOnly && !scope.canListWeapons) continue
     const values = filters[key as MultiValueItemFilterKey]
     Object.assign(
@@ -510,11 +515,6 @@ export function itemListParameters(
         ? singleValueFilterParameters(entry.parameter, values)
         : matchableFilterParameters(entry.parameter, values, filters[entry.matchKey]),
     )
-  }
-  for (const [source, declaration] of ITEM_MATCH_SOURCE_ENTRIES) {
-    parameters[declaration.parameter] =
-      declaration.appliesTo.some((filterKey) => filters[filterKey].length > 0) &&
-      matchSources[source]
   }
   return {
     ...parameters,
@@ -532,6 +532,34 @@ export function itemListParameters(
     limit: ITEM_PAGE_SIZE,
     offset,
   }
+}
+
+export const ITEM_MATCH_PARAMETER_NAMES = [
+  ...(['bonuses', 'set'] as const).flatMap((key) => [
+    ITEM_LIST_FILTERS[key].parameter,
+    `${ITEM_LIST_FILTERS[key].parameter}_match`,
+  ]),
+  ...ITEM_MATCH_SOURCE_ENTRIES.map(([, declaration]) => declaration.parameter),
+]
+
+export function itemMatchParameters(
+  filters: Pick<ItemListFilters, 'bonuses' | 'bonusMatch' | 'set' | 'setMatch'>,
+  matchSources: ItemMatchSources,
+): ApiQueryParameters {
+  const parameters: ApiQueryParameters = {}
+  for (const key of ['bonuses', 'set'] as const) {
+    const declaration = ITEM_LIST_FILTERS[key]
+    Object.assign(
+      parameters,
+      matchableFilterParameters(declaration.parameter, filters[key], filters[declaration.matchKey]),
+    )
+  }
+  for (const [source, declaration] of ITEM_MATCH_SOURCE_ENTRIES) {
+    parameters[declaration.parameter] =
+      declaration.appliesTo.some((filterKey) => filters[filterKey].length > 0) &&
+      matchSources[source]
+  }
+  return parameters
 }
 
 export async function fetchItemPage(

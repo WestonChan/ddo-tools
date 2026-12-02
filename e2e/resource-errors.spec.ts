@@ -146,6 +146,7 @@ async function routeItemError(
                 is_raid: false,
                 is_rare: false,
                 is_legacy: capturedItem.is_legacy,
+                matched: null,
               },
             ],
           }

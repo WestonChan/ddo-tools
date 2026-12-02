@@ -1,3 +1,4 @@
+import type { ItemMatch } from '../../queries/items'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { slugFromPathSegment, type Slug } from '../../../../lib/api'
@@ -52,7 +53,7 @@ function EffectList({
   effects,
   modifiers = [],
   setDetail,
-  matchingBonuses = [],
+  itemMatch = null,
   variant = 'pane',
   onOpenItem,
 }: {
@@ -61,13 +62,21 @@ function EffectList({
   effects: Effect[]
   modifiers?: ResourceModifier[]
   setDetail?: SetDetail | null
-  matchingBonuses?: string[]
+  itemMatch?: ItemMatch | null
   variant?: 'pane' | 'hover'
   onOpenItem?: (slug: Slug, name: string) => void
 }): React.JSX.Element {
   const itemRows = [
-    ...itemEffectRows({ item, effects, itemName, modifiers, matchingBonuses, onOpenItem }),
-    ...(setDetail ? setEffectRows(setDetail, matchingBonuses, onOpenItem) : []),
+    ...itemEffectRows({
+      item,
+      effects,
+      itemName,
+      modifiers,
+      itemMatch,
+      hasBonusFilter: itemMatch !== null,
+      onOpenItem,
+    }),
+    ...(setDetail ? setEffectRows(setDetail, itemMatch, onOpenItem, itemMatch !== null) : []),
   ]
   const sections = [
     ...(itemRows.length
@@ -128,10 +137,17 @@ function itemEffect(): Effect {
   return toEffect(capturedItem.effects[0] as ApiEffect, 0)
 }
 
-function renderEffects(effects: Effect[], matchingBonuses: string[] = []): void {
+function renderEffects(effects: Effect[], matchedEffects: number[] = []): void {
   render(
     <HoverCardProvider>
-      <EffectList effects={effects} matchingBonuses={matchingBonuses} />
+      <EffectList
+        effects={effects}
+        itemMatch={
+          matchedEffects.length
+            ? { effects: matchedEffects, sets: [], setTiers: [], sockets: [] }
+            : null
+        }
+      />
     </HoverCardProvider>,
   )
 }
@@ -217,7 +233,11 @@ it('puts a weapon enhancement first, sorts it with effects, and never marks it a
   const item = toItem(capturedWeapon as ApiItemDetail)
   render(
     <HoverCardProvider>
-      <EffectList item={item} effects={item.effects} matchingBonuses={['Enhancement Bonus']} />
+      <EffectList
+        item={item}
+        effects={item.effects}
+        itemMatch={{ effects: [], sets: [], setTiers: [], sockets: [] }}
+      />
     </HoverCardProvider>,
   )
   const enhancement = screen.getByRole('row', { name: 'Enhancement Bonus Enhancement +5' })
@@ -303,7 +323,16 @@ it('folds set tiers by default, then shows the matching effect line when opened'
   const set = toSetDetail(capturedSet as ApiSetDetail)
   render(
     <HoverCardProvider>
-      <EffectList effects={[]} setDetail={set} matchingBonuses={['Positive Spell Power']} />
+      <EffectList
+        effects={[]}
+        setDetail={set}
+        itemMatch={{
+          effects: [],
+          sets: [],
+          sockets: [],
+          setTiers: [{ setSlug: set.slug, tier: set.tiers[0].equippedCount, effects: [0] }],
+        }}
+      />
     </HoverCardProvider>,
   )
   const heading = screen.getByRole('row', { name: /Devoted Heart/ })
@@ -371,7 +400,7 @@ it('toggles a set from the roving row and sorts its opened effects within the ti
 
 it('shows one rendered line for a single stat and its stat row on hover', () => {
   vi.useFakeTimers()
-  renderEffects([itemEffect()], ['Charisma'])
+  renderEffects([itemEffect()], [0])
   const row = screen.getByRole('row', { name: /Charisma Enhancement \+8/ })
   expect(row).toHaveTextContent('Charisma')
   expect(row).toHaveTextContent('Enhancement')
@@ -404,7 +433,7 @@ it('uses the detail kind for the hover card kicker', () => {
   ).toHaveTextContent('Stat')
 })
 
-it('keeps a multi-stat effect on one line and matches either stat with a type', () => {
+it('keeps a multi-stat effect on one line and applies its served match position', () => {
   const effect = {
     ...itemEffect(),
     slug: slugFromPathSegment('test-200')!,
@@ -431,7 +460,7 @@ it('keeps a multi-stat effect on one line and matches either stat with a type', 
       },
     ],
   }
-  renderEffects([effect], ['Air Lore:Insightful'])
+  renderEffects([effect], [0])
   expect(screen.getAllByRole('row', { name: /Firestorm Lore/ })).toHaveLength(1)
   expect(screen.getByRole('row', { name: /Firestorm Lore/ })).toHaveClass('ledger-row--highlighted')
 })
@@ -442,7 +471,7 @@ it('keeps a captured group bonus on one line and reveals its member stats on hov
     (effect) => effect.name === 'Charisma Skills',
   )
   expect(groupEffect).toBeDefined()
-  renderEffects([toEffect(groupEffect as ApiEffect, 0)], ['Charisma Skills'])
+  renderEffects([toEffect(groupEffect as ApiEffect, 0)], [0])
   const row = screen.getByRole('row', { name: /Charisma Skills Exceptional \+6/ })
   expect(screen.getAllByRole('row', { name: /Charisma Skills Exceptional \+6/ })).toHaveLength(1)
   expect(row).toHaveClass('ledger-row--highlighted')
@@ -483,19 +512,6 @@ it('separates a captured grouped skill bonus from an ungrouped Hide penalty', ()
   expect(group.compareDocumentPosition(ungrouped) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
-it.each(['Diplomacy', 'Diplomacy:Exceptional'])(
-  'highlights a group line through its member %s',
-  (selectedBonus) => {
-    const groupEffect = capturedGroupAugment.effects.find(
-      (effect) => effect.name === 'Charisma Skills',
-    )
-    renderEffects([toEffect(groupEffect as ApiEffect, 0)], [selectedBonus])
-    expect(screen.getByRole('row', { name: /Charisma Skills Exceptional \+6/ })).toHaveClass(
-      'ledger-row--highlighted',
-    )
-  },
-)
-
 it('keeps a text-only effect without a value or stat rows', () => {
   renderEffects([
     {
@@ -512,14 +528,14 @@ it('keeps a text-only effect without a value or stat rows', () => {
   expect(row).not.toHaveTextContent('+8')
 })
 
-it('shows a tier step on hover and matches its family name', () => {
+it('shows a tier step on hover with a served match', () => {
   vi.useFakeTimers()
   const effect = {
     ...itemEffect(),
     name: 'Spell Lore II',
     tier: { group: 'Spell Lore', rank: 2 },
   }
-  renderEffects([effect], ['Spell Lore II'])
+  renderEffects([effect], [0])
   const row = screen.getByRole('row', { name: /Spell Lore II/ })
   fireEvent.mouseEnter(row)
   act(() => vi.advanceTimersByTime(120))
@@ -651,7 +667,12 @@ it('bands set tier effect lines after the item and keeps the value column sortab
       <EffectList
         effects={[itemEffect()]}
         setDetail={set}
-        matchingBonuses={['Positive Spell Power']}
+        itemMatch={{
+          effects: [],
+          sets: [],
+          sockets: [],
+          setTiers: [{ setSlug: set.slug, tier: set.tiers[0].equippedCount, effects: [0] }],
+        }}
       />
     </HoverCardProvider>,
   )

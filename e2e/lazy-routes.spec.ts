@@ -65,6 +65,7 @@ async function serveOneItem(page: Page): Promise<void> {
                 is_raid: false,
                 is_rare: false,
                 is_legacy: capturedArmor.is_legacy,
+                matched: null,
               },
             ],
           }

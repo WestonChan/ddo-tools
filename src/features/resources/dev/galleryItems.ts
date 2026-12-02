@@ -7,6 +7,7 @@ import type {
   EffectBonus,
   EffectDamage,
   Item,
+  ItemMatch,
   ItemArmorStats,
   ItemAugmentSlot,
   ItemAugmentSlotOption,
@@ -585,6 +586,64 @@ export const GALLERY_FILLED_SOCKET_PICKS: SocketPicks = new Map<string, SocketPi
         ] as const,
     ),
 ])
+
+export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch> = {
+  bonus: {
+    effects: [0],
+    sets: [],
+    setTiers: [],
+    sockets: [
+      {
+        sortOrder: 2,
+        count: 1,
+        first: {
+          kind: 'option',
+          name: FILLED_SOCKET_ITEM.augmentSlots[2].options[0].name,
+          optionSetSlug: FILLED_SOCKET_ITEM.augmentSlots[2].optionSetSlug!,
+          position: 0,
+          setSlug: null,
+          setName: null,
+        },
+      },
+    ],
+  },
+  set: {
+    effects: [],
+    sets: [],
+    setTiers: [],
+    sockets: [
+      {
+        sortOrder: 1,
+        count: 1,
+        first: {
+          kind: 'augment',
+          slug: SET_BONUS_AUGMENT.slug,
+          name: SET_BONUS_AUGMENT.name,
+          setSlug: gallerySlug('stormforged'),
+          setName: SET_BONUS_AUGMENT.setBonusName,
+        },
+      },
+    ],
+  },
+  color: {
+    effects: [],
+    sets: [],
+    setTiers: [],
+    sockets: [
+      {
+        sortOrder: 0,
+        count: 1,
+        first: {
+          kind: 'augment',
+          slug: GALLERY_AUGMENTS[1].slug,
+          name: GALLERY_AUGMENTS[1].name,
+          setSlug: null,
+          setName: null,
+        },
+      },
+    ],
+  },
+}
 
 export const GALLERY_ITEMS: readonly Item[] = [
   FILLED_SOCKET_ITEM,

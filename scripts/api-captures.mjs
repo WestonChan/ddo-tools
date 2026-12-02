@@ -25,6 +25,22 @@ export const manifest = {
     '/v1/items/rune-arm-of-the-great-decay',
   'src/features/resources/queries/fixtures/equipment-slots.json': '/v1/equipment-slots?limit=20',
   'src/lib/api/openapi/v1.json': '/v1/openapi.json',
+  'src/features/resources/queries/fixtures/items-match-adversion-set-tier.json':
+    '/v1/items?slug=adversion&bonus=Melee%20Power&include_set_bonuses=true&limit=1',
+  'src/features/resources/queries/fixtures/items-match-collective-sight-crafting.json':
+    '/v1/items?slug=legendary-collective-sight&bonus=Constitution&include_crafting=true&limit=1',
+  'src/features/resources/queries/fixtures/items-match-collective-sight-no-crafting.json':
+    '/v1/items?slug=legendary-collective-sight&bonus=Constitution&include_crafting=false&limit=1',
+  'src/features/resources/queries/fixtures/items-match-slavelords-set.json':
+    '/v1/items?slug=legendary-symbol-of-the-slave-lords&set=Legendary%20Slavelords%20Endurance&include_crafting=true&limit=1',
+  'src/features/resources/queries/fixtures/items-match-material-set.json':
+    '/v1/items?slug=legendary-green-steel-belt&set=Material&include_crafting=true&limit=1&view=full',
+  'src/features/resources/queries/fixtures/items-match-strength-page.json':
+    '/v1/items?bonus=Strength&include_set_bonuses=true&include_color_augments=true&limit=3',
+  'src/features/resources/queries/fixtures/items-match-strength-full-page.json':
+    '/v1/items?bonus=Strength&include_set_bonuses=true&include_color_augments=true&view=full&limit=3',
+  'src/features/resources/queries/fixtures/items-match-strength-later-page.json':
+    '/v1/items?bonus=Strength&include_set_bonuses=true&include_color_augments=true&limit=1&offset=200',
   'src/features/resources/queries/fixtures/item-legendary-collective-sight.json':
     '/v1/items/legendary-collective-sight',
   'src/features/resources/queries/fixtures/item-legendary-symbol-of-the-slave-lords.json':

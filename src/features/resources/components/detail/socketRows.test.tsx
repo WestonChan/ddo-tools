@@ -6,8 +6,23 @@ import { render } from '../../../../test/renderWithQueryClient'
 import { apiFixture } from '../../../../test/apiFixture'
 import { HoverCardProvider } from '../../../../components'
 import { augmentSlotSymbol } from '../../../../lib/augmentSlotSymbol'
-import type { ApiItemDetail, ApiAugment } from '../../../../lib/api'
-import { toItem, toAugmentSummary } from '../../queries/items'
+import type {
+  ApiItemDetail,
+  ApiAugment,
+  ApiItemRow,
+  ApiSetDetail,
+  ApiItemMatch,
+} from '../../../../lib/api'
+import { toItem, toAugmentSummary, toItemSummary, toItemMatch } from '../../queries/items'
+import collectiveMatch from '../../queries/fixtures/items-match-collective-sight-crafting.json'
+import strengthMatch from '../../queries/fixtures/items-match-strength-page.json'
+import strengthFullMatch from '../../queries/fixtures/items-match-strength-full-page.json'
+import setTierMatch from '../../queries/fixtures/items-match-adversion-set-tier.json'
+import slaveLordsMatch from '../../queries/fixtures/items-match-slavelords-set.json'
+import materialMatch from '../../queries/fixtures/items-match-material-set.json'
+import quarterstaff from '../../queries/fixtures/item-1-quarterstaff-of-lesser-halfling-bane.json'
+import adherentSet from '../../queries/fixtures/set-adherent-of-the-mists-set-heroic.json'
+import { toSetDetail } from '../../queries/sets'
 import collectiveSightResponse from '../../queries/fixtures/item-legendary-collective-sight.json'
 import slaveLordsResponse from '../../queries/fixtures/item-legendary-symbol-of-the-slave-lords.json'
 import scepterResponse from '../../queries/fixtures/item-magistrates-scepter-level-28.json'
@@ -16,10 +31,43 @@ import gemResponse from '../../queries/fixtures/item-gem-of-many-facets.json'
 import setAugmentsResponse from '../../queries/fixtures/augments-page-slavelords-set-bonus.json'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
 import { titleCasedSlotLabel } from './titleCasedSlotLabel'
-import { itemSocketRows } from './effectRows'
+import { itemSocketRows, itemEffectRows, setEffectRows } from './effectRows'
 import { effectRowHoverCard } from './effectRowHoverCard'
 
 afterEach(cleanup)
+
+it('takes own and set-tier highlights from served positions, independent of effect names', () => {
+  const item = toItem(apiFixture(quarterstaff) as ApiItemDetail)
+  const captured = apiFixture(
+    strengthMatch.items.find((row) => row.slug === item.slug)!,
+  ) as ApiItemRow
+  expect(captured).toBeDefined()
+  const match = toItemSummary(apiFixture(captured) as ApiItemRow).matched
+  const effects = item.effects.map((effect) => ({ ...effect, name: 'The same display name' }))
+  const rows = itemEffectRows({ effects, itemMatch: match })
+  expect(rows.map((row) => row.isMatch)).toEqual(
+    effects.map((_, position) => captured.matched!.effects.includes(position)),
+  )
+  expect(itemEffectRows({ effects }).some((row) => row.isMatch)).toBe(false)
+  const set = toSetDetail(apiFixture(adherentSet) as ApiSetDetail)
+  const tierEvidence = setTierMatch.items[0].matched.set_tiers
+  expect(tierEvidence.some((tier) => tier.set_slug === set.slug)).toBe(true)
+  const setRows = setEffectRows(
+    set,
+    toItemSummary(apiFixture(setTierMatch.items[0]) as ApiItemRow).matched,
+  )
+  for (const tier of set.tiers) {
+    const evidence = tierEvidence.find(
+      (entry) => entry.set_slug === set.slug && entry.tier === tier.equippedCount,
+    )
+    const effects = setRows.filter(
+      (row) => row.effect && row.key.startsWith(`set-${set.slug}-tier-${tier.equippedCount}-`),
+    )
+    expect(effects.map((row) => row.isMatch)).toEqual(
+      tier.effects.map((_, position) => evidence?.effects.includes(position) ?? false),
+    )
+  }
+})
 
 const capturedItems = [
   collectiveSightResponse,
@@ -32,7 +80,86 @@ const capturedItems = [
 describe.each([
   ['pane', ItemDetailCard],
   ['hover', ItemHoverCard],
-] as const)('%s socket rows', (_, Card) => {
+] as const)('%s socket rows', (variant, Card) => {
+  it.each([
+    [slaveLordsResponse, slaveLordsMatch.items[0], false],
+    [materialMatch.items[0], materialMatch.items[0], true],
+  ] as const)(
+    'names a matching set only when it differs from its choice',
+    (detail, captured, hasDistinctSetName) => {
+      const item = toItem(apiFixture(detail) as ApiItemDetail)
+      const itemMatch = toItemMatch(apiFixture(captured.matched) as ApiItemMatch)
+      const { container } = render(<Card item={item} itemMatch={itemMatch} />)
+      for (const socket of captured.matched.sockets) {
+        const { name, set_name: setName } = socket.first
+        expect(setName !== name).toBe(hasDistinctSetName)
+        const description = container.querySelector(
+          `[data-row-key="socket-${socket.sort_order}"] .resources-socket-description`,
+        )
+        const firstLabel = hasDistinctSetName ? `${name} (${setName})` : name
+        expect(description?.textContent).toBe(
+          `can take ${firstLabel}${socket.count > 1 ? ` and ${socket.count - 1} more` : ''}`,
+        )
+      }
+    },
+  )
+  it('marks only the empty sockets named by the served match and clears them with no match', () => {
+    const item = capturedItems[0]
+    const matched = toItemSummary(apiFixture(collectiveMatch.items[0]) as ApiItemRow).matched
+    const { container, rerender } = render(<Card item={item} {...{ itemMatch: matched }} />)
+    for (const socket of collectiveMatch.items[0].matched.sockets) {
+      const row = container.querySelector(`[data-row-key="socket-${socket.sort_order}"]`)!
+      expect(row).toHaveClass('ledger-row--highlighted')
+      expect(row).toHaveTextContent(`can take ${socket.first.name}`)
+    }
+    expect(container.querySelectorAll('.ledger-row--highlighted')).toHaveLength(
+      collectiveMatch.items[0].matched.sockets.length,
+    )
+    if (variant === 'pane') expect(container).toHaveTextContent('Can take a match')
+    else expect(container.querySelector('.resources-effect-legend')).toBeNull()
+    rerender(<Card item={item} {...{ itemMatch: null }} />)
+    expect(container.querySelectorAll('.ledger-row--highlighted')).toHaveLength(0)
+    expect(container).not.toHaveTextContent('can take')
+  })
+
+  it('names the first color augment and the remaining count from the full-view match', () => {
+    const captured = strengthFullMatch.items.find((row) =>
+      row.matched.sockets.some((socket) => socket.count > 1),
+    )!
+    const item = toItem(apiFixture(captured) as ApiItemDetail)
+    const itemMatch = toItemMatch(apiFixture(captured.matched) as ApiItemMatch)
+    const { container } = render(<Card item={item} itemMatch={itemMatch} />)
+    for (const socket of captured.matched.sockets) {
+      const row = container.querySelector(`[data-row-key="socket-${socket.sort_order}"]`)!
+      expect(row).toHaveClass('ledger-row--highlighted')
+      expect(row).toHaveTextContent(`can take ${socket.first.name} and ${socket.count - 1} more`)
+    }
+  })
+
+  it('leaves picked socket rows unmarked until their choices supply match evidence', () => {
+    const item = capturedItems[0]
+    const socket = item.augmentSlots.find(
+      (slot) => slot.sortOrder === collectiveMatch.items[0].matched.sockets[0].sort_order,
+    )!
+    const position = collectiveMatch.items[0].matched.sockets[0].first.position
+    const pick = {
+      kind: 'option' as const,
+      option: socket.options[position],
+      position,
+      recipePosition: 0,
+    }
+    const itemMatch = toItemSummary(apiFixture(collectiveMatch.items[0]) as ApiItemRow).matched
+    const { container } = render(
+      <Card
+        item={item}
+        itemMatch={itemMatch}
+        socketPicks={new Map([[`socket-${socket.sortOrder}`, pick]])}
+      />,
+    )
+    const row = container.querySelector(`[data-row-key="socket-${socket.sortOrder}"]`)!
+    expect(row).not.toHaveClass('ledger-row--highlighted')
+    expect(row).not.toHaveTextContent('can take')
+  })
   it.each(capturedItems)(
     'places every socket of $name after its effects, outside the header',
     (item) => {

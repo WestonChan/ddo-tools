@@ -112,6 +112,7 @@ async function routeFocusRestoreItems(
               is_raid: false,
               is_rare: false,
               is_legacy: candidate.is_legacy,
+              matched: null,
             })),
           }
         : (item ?? [])
@@ -317,6 +318,7 @@ test('hover cards align links, leave keyboard rows visible, and clear tall row a
               is_raid: false,
               is_rare: false,
               is_legacy: candidate.is_legacy,
+              matched: null,
             })),
           }
         : path === `/v1/quests/${capturedNecklace.quests[0].slug}`
@@ -466,6 +468,7 @@ for (const responseDelayMs of [350, 1500]) {
                 is_raid: false,
                 is_rare: false,
                 is_legacy: candidate.is_legacy,
+                matched: null,
               })),
             }
           : (item ?? [])
@@ -690,6 +693,7 @@ test('capped list and nested cards keep their height and viewport margin', async
                 is_raid: false,
                 is_rare: false,
                 is_legacy: capturedRunearm.is_legacy,
+                matched: null,
               },
             ],
           }
@@ -842,6 +846,7 @@ test('socket row symbols keep their shape, colour, and mobile bounds', async ({ 
               is_raid: false,
               is_rare: false,
               is_legacy: itemResponse.is_legacy,
+              matched: null,
             })),
           }
         : path === '/v1/augments'
@@ -972,6 +977,7 @@ test('Escape from a tabbed detail pane returns to its focused list row at wide a
                 is_raid: false,
                 is_rare: false,
                 is_legacy: capturedRing.is_legacy,
+                matched: null,
               },
             ],
           }
@@ -1106,6 +1112,7 @@ test('detail sections share the title facts left edge at desktop and mobile widt
               is_raid: false,
               is_rare: false,
               is_legacy: candidate.is_legacy,
+              matched: null,
             })),
           }
         : path === `/v1/sets/${capturedSet.slug}`
@@ -1185,6 +1192,7 @@ test('list selections share one history entry across a reload-free resize', asyn
               is_raid: false,
               is_rare: false,
               is_legacy: candidate.is_legacy,
+              matched: null,
             })),
           }
         : path === `/v1/sets/${capturedSet.slug}`
@@ -1315,6 +1323,7 @@ test('the full pane breadcrumb survives a three-deep stack and a narrow resize',
                 is_raid: false,
                 is_rare: false,
                 is_legacy: capturedRing.is_legacy,
+                matched: null,
               },
             ],
           }
@@ -1497,6 +1506,7 @@ test('search keyboard navigation scrolls a virtualized result into view and open
     is_raid: false,
     is_rare: false,
     is_legacy: capturedArmor.is_legacy,
+    matched: null,
   }))
   await page.setViewportSize({ width: 1440, height: 800 })
   await page.route('**/v1/**', async (route) => {
@@ -1619,6 +1629,7 @@ test('item detail fact cells and columns render in pane and hover', async ({ pag
                   is_raid: false,
                   is_rare: false,
                   is_legacy: capturedArmor.is_legacy,
+                  matched: null,
                 },
               ],
             }
@@ -1779,6 +1790,7 @@ test('set band heights and socket rows preserve the item detail structure', asyn
                     is_raid: false,
                     is_rare: false,
                     is_legacy: capturedRing.is_legacy,
+                    matched: null,
                   },
                 ],
               }
@@ -1945,6 +1957,7 @@ test('the detail pane displays the item name once beside the list and takes over
                   is_raid: false,
                   is_rare: false,
                   is_legacy: capturedArmor.is_legacy,
+                  matched: null,
                 },
               ],
             }
@@ -2063,6 +2076,7 @@ test('pinned item cards keep one fact row, three weapon stat columns, and expand
               is_raid: false,
               is_rare: false,
               is_legacy: candidate.is_legacy,
+              matched: null,
             })),
           }
         : path === '/v1/augments'
@@ -2172,6 +2186,7 @@ test('a loading bonus keeps its kicker line height until the kind arrives', asyn
                     is_raid: false,
                     is_rare: false,
                     is_legacy: capturedNecklace.is_legacy,
+                    matched: null,
                   },
                 ],
               }

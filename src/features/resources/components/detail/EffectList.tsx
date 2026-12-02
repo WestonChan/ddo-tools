@@ -159,7 +159,7 @@ function EffectLedger({
   )
 }
 
-export function EffectListFullView({ entries }: { entries: readonly EffectRow[] }): JSX.Element {
+function EffectMatchLegend({ entries }: { entries: readonly EffectRow[] }): JSX.Element {
   return (
     <>
       {entries.some((row) => row.hasBonusFilter) && (
@@ -168,6 +168,20 @@ export function EffectListFullView({ entries }: { entries: readonly EffectRow[] 
           Matches your Bonuses filter
         </div>
       )}
+      {entries.some((row) => row.socket?.isEmpty && row.isMatch) && (
+        <div className="resources-effect-legend">
+          <span />
+          Can take a match
+        </div>
+      )}
+    </>
+  )
+}
+
+export function EffectListFullView({ entries }: { entries: readonly EffectRow[] }): JSX.Element {
+  return (
+    <>
+      <EffectMatchLegend entries={entries} />
       <EffectLedger entries={entries} />
     </>
   )
@@ -202,7 +216,7 @@ function EffectHoverRow({ row }: { row: EffectRow }): JSX.Element {
   const anchor = useHoverCard({ ...effectRowHoverCard(row, queryClient)!, isRow: true })
   return (
     <div
-      className="resources-hover-effect-row focus-ring-row focus-ring-proxy"
+      className={`resources-hover-effect-row focus-ring-row focus-ring-proxy${row.isMatch ? ' resources-hover-effect-row--highlighted' : ''}`}
       tabIndex={0}
       {...anchor}
     >

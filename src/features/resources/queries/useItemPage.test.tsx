@@ -46,6 +46,7 @@ function apiPage(name: string, total = 1): Response {
           is_raid: false,
           is_rare: false,
           is_legacy: false,
+          matched: null,
         },
       ],
     }),

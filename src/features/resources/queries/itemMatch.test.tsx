@@ -1,0 +1,235 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { renderHook, waitFor, cleanup, act } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { apiFixture } from '../../../test/apiFixture'
+import type { ApiItemRow, ApiItemMatch } from '../../../lib/api'
+import { toItemSummary, fetchItemMatch, toItemMatch } from './items'
+import {
+  fetchItemPage,
+  itemMatchParameters,
+  EMPTY_ITEM_FILTERS,
+  DEFAULT_ITEM_MATCH_SOURCES,
+  ITEM_MATCH_SOURCES,
+} from './itemList'
+import { useItemMatch, useItemPage } from './useItems'
+import collective from './fixtures/items-match-collective-sight-crafting.json'
+import noCrafting from './fixtures/items-match-collective-sight-no-crafting.json'
+import setMatch from './fixtures/items-match-slavelords-set.json'
+import strength from './fixtures/items-match-strength-page.json'
+import setTier from './fixtures/items-match-adversion-set-tier.json'
+import laterPage from './fixtures/items-match-strength-later-page.json'
+import fullPage from './fixtures/items-match-strength-full-page.json'
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
+
+describe('item match evidence', () => {
+  it('maps the same evidence from summary and full-view rows by slug', () => {
+    expect(fullPage.items.map((row) => row.slug)).toEqual(strength.items.map((row) => row.slug))
+    for (const row of fullPage.items) {
+      const summary = strength.items.find((summary) => summary.slug === row.slug)!
+      expect(toItemMatch(apiFixture(row.matched) as ApiItemMatch)).toEqual(
+        toItemSummary(apiFixture(summary) as ApiItemRow).matched,
+      )
+    }
+  })
+  it('rejects a partial match and an unknown choice kind as invalid responses', () => {
+    const captured = (apiFixture(collective.items[0]) as ApiItemRow).matched!
+    for (const key of ['effects', 'sets', 'set_tiers', 'sockets'] as const) {
+      const broken = { ...captured }
+      Reflect.deleteProperty(broken, key)
+      expect(() => toItemMatch(broken)).toThrow(`Invalid response for /v1/items: matched.${key}`)
+    }
+    const broken = structuredClone(captured)
+    Reflect.set(broken.sockets[0].first, 'kind', 'unknown')
+    expect(() => toItemMatch(broken)).toThrow(
+      'Invalid response for /v1/items: matched.sockets[0].first.kind',
+    )
+  })
+  it.each([collective, setMatch, strength, setTier])(
+    'maps the evidence on every captured row',
+    (page) => {
+      for (const captured of page.items) {
+        const row = toItemSummary(apiFixture(captured) as ApiItemRow)
+        expect(row).toHaveProperty('matched.effects', captured.matched.effects)
+        expect(row).toHaveProperty('matched.sets', captured.matched.sets)
+        expect(row).toHaveProperty(
+          'matched.setTiers',
+          captured.matched.set_tiers.map((tier) => ({
+            setSlug: tier.set_slug,
+            tier: tier.tier,
+            effects: tier.effects,
+          })),
+        )
+        expect(row).toHaveProperty(
+          'matched.sockets',
+          captured.matched.sockets.map((socket) => ({
+            sortOrder: socket.sort_order,
+            count: socket.count,
+            first: expect.objectContaining({
+              kind: socket.first.kind,
+              name: socket.first.name,
+              setSlug: socket.first.set_slug,
+            }),
+          })),
+        )
+      }
+      expect(noCrafting.items).toEqual([])
+    },
+  )
+})
+
+const collectiveFilters = { ...EMPTY_ITEM_FILTERS, bonuses: ['Constitution'] }
+const slug = apiFixture(collective.items[0]).slug
+
+function queryWrapper(client: QueryClient) {
+  return ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  )
+}
+
+it('uses evidence written by the real page query, from any loaded page with the same match parameters', async () => {
+  const fetchSpy = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async () => new Response(JSON.stringify(collective)))
+  const client = new QueryClient()
+  const wrapper = queryWrapper(client)
+  const page = renderHook(
+    () => useItemPage(collectiveFilters, 'different search', DEFAULT_ITEM_MATCH_SOURCES),
+    { wrapper },
+  )
+  await waitFor(() => expect(page.result.current.isSuccess).toBe(true))
+  const match = renderHook(
+    () => useItemMatch(slug, itemMatchParameters(collectiveFilters, DEFAULT_ITEM_MATCH_SOURCES)),
+    { wrapper },
+  )
+  await waitFor(() => expect(match.result.current.isSuccess).toBe(true))
+  expect(match.result.current.data).toEqual(page.result.current.data!.pages[0].items[0].matched)
+  expect(fetchSpy).toHaveBeenCalledTimes(1)
+  client.clear()
+})
+
+it('finds a later loaded page and rejects evidence from a different filter setting', async () => {
+  const sources = {
+    includesCraftingOptions: false,
+    includesColorAugments: true,
+    includesSetBonuses: true,
+  }
+  const filters = { ...EMPTY_ITEM_FILTERS, bonuses: ['Strength'] }
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) => {
+    const url = new URL(String(request))
+    return new Response(
+      JSON.stringify(
+        url.searchParams.has('slug')
+          ? noCrafting
+          : url.searchParams.get('offset') === '200'
+            ? laterPage
+            : strength,
+      ),
+    )
+  })
+  const client = new QueryClient()
+  const wrapper = queryWrapper(client)
+  const page = renderHook(() => useItemPage(filters, '', sources), { wrapper })
+  await waitFor(() => expect(page.result.current.data?.pages).toHaveLength(1))
+  await act(async () => {
+    const next = await page.result.current.fetchNextPage()
+    expect(next.error).toBeNull()
+  })
+  await waitFor(() => expect(page.result.current.data?.pages).toHaveLength(2))
+  const target = apiFixture(laterPage.items[0]) as ApiItemRow
+  expect(strength.items.some((row) => row.slug === target.slug)).toBe(false)
+  const match = renderHook(({ parameters }) => useItemMatch(target.slug, parameters), {
+    wrapper,
+    initialProps: { parameters: itemMatchParameters(filters, sources) },
+  })
+  await waitFor(() => expect(match.result.current.isSuccess).toBe(true))
+  expect(match.result.current.data).toEqual(toItemSummary(target).matched)
+  expect(fetchSpy).toHaveBeenCalledTimes(2)
+  match.rerender({ parameters: itemMatchParameters(collectiveFilters, DEFAULT_ITEM_MATCH_SOURCES) })
+  await waitFor(() => expect(match.result.current.data).toBeNull())
+  expect(fetchSpy).toHaveBeenCalledTimes(3)
+  client.clear()
+})
+
+it('falls back for an absent item or different match parameters, clears old matches on changes, and makes no unfiltered request', async () => {
+  const fetchSpy = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(
+      async (url) =>
+        new Response(
+          JSON.stringify(String(url).includes('include_crafting=true') ? collective : noCrafting),
+        ),
+    )
+  const client = new QueryClient()
+  const wrapper = queryWrapper(client)
+  const { result, rerender } = renderHook(({ parameters }) => useItemMatch(slug, parameters), {
+    wrapper,
+    initialProps: {
+      parameters: itemMatchParameters(collectiveFilters, DEFAULT_ITEM_MATCH_SOURCES),
+    },
+  })
+  await waitFor(() => expect(result.current.isSuccess).toBe(true))
+  expect(result.current.data).toEqual(
+    toItemSummary(apiFixture(collective.items[0]) as ApiItemRow).matched,
+  )
+  rerender({
+    parameters: itemMatchParameters(collectiveFilters, {
+      ...DEFAULT_ITEM_MATCH_SOURCES,
+      includesCraftingOptions: false,
+    }),
+  })
+  expect(result.current.data).toBeUndefined()
+  await waitFor(() => expect(result.current.isSuccess).toBe(true))
+  expect(result.current.data).toBeNull()
+  rerender({ parameters: itemMatchParameters(EMPTY_ITEM_FILTERS, DEFAULT_ITEM_MATCH_SOURCES) })
+  expect(result.current.data).toBeUndefined()
+  expect(fetchSpy).toHaveBeenCalledTimes(2)
+  client.clear()
+})
+
+it('sends identical match parameters through the real list and fallback writers for every source setting', async () => {
+  const sourceKeys = Object.keys(ITEM_MATCH_SOURCES) as (keyof typeof ITEM_MATCH_SOURCES)[]
+  const fetchSpy = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async () => new Response(JSON.stringify(noCrafting)))
+  for (const selected of [
+    { bonuses: ['Constitution'] },
+    { set: ['Legendary Slavelords Endurance'] },
+    { bonuses: ['Constitution'], set: ['Legendary Slavelords Endurance'] },
+  ]) {
+    for (let combination = 0; combination < 2 ** sourceKeys.length; combination++) {
+      const sources = Object.fromEntries(
+        sourceKeys.map((key, index) => [key, Boolean(combination & (1 << index))]),
+      ) as typeof DEFAULT_ITEM_MATCH_SOURCES
+      const filters = {
+        ...EMPTY_ITEM_FILTERS,
+        ...selected,
+        bonusMatch: 'all' as const,
+        setMatch: 'all' as const,
+        isRaidOnly: true,
+      }
+      const parameters = itemMatchParameters(filters, sources)
+      await fetchItemPage(filters, 'unrelated search', sources)
+      await fetchItemMatch(slug, parameters)
+      const urls = fetchSpy.mock.calls.slice(-2).map(([url]) => new URL(String(url)).searchParams)
+      for (const key of [
+        'bonus',
+        'bonus_match',
+        'set',
+        'set_match',
+        ...Object.values(ITEM_MATCH_SOURCES).map((source) => source.parameter),
+      ])
+        expect(urls[1].getAll(key), key).toEqual(urls[0].getAll(key))
+      expect(urls[1].getAll('slug')).toEqual([slug])
+      expect(urls[1].get('limit')).toBe('1')
+      expect(
+        [...urls[1].keys()].filter(
+          (key) => ![...Object.keys(parameters), 'slug', 'limit'].includes(key),
+        ),
+      ).toEqual([])
+    }
+  }
+})

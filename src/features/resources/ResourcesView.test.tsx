@@ -61,6 +61,7 @@ const ITEM_SUMMARIES: ItemSummary[] = [
     isRaidLoot: true,
     isRareLoot: false,
     isLegacy: false,
+    matched: null,
   },
 ]
 

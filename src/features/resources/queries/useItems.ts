@@ -5,19 +5,29 @@ import {
   useInfiniteQuery,
   useQuery,
   useQueries,
+  useQueryClient,
+  hashKey,
   type InfiniteData,
   type UseInfiniteQueryResult,
   type UseQueryResult,
   type QueryClient,
   type QueryKey,
 } from '@tanstack/react-query'
-import { type Slug, API_HTTP_ERROR, isApiError, shouldRetryQuery } from '../../../lib/api'
+import {
+  type Slug,
+  type ApiQueryParameters,
+  API_HTTP_ERROR,
+  isApiError,
+  shouldRetryQuery,
+} from '../../../lib/api'
 import {
   fetchAugment,
   fetchEffectDetail,
   fetchEffectBatch,
   fetchItem,
   fetchItemBatch,
+  fetchItemMatch,
+  type ItemMatch,
   type AugmentDetail,
   type Item,
 } from './items'
@@ -30,6 +40,7 @@ import {
   type ItemListScope,
   type ItemMatchSources,
   ITEM_PAGE_SIZE,
+  ITEM_MATCH_PARAMETER_NAMES,
 } from './itemList'
 import { fetchSet, fetchSetBatch, type SetDetail } from './sets'
 import { detailBatchPrefetcher } from './prefetchDetailBatch'
@@ -249,6 +260,37 @@ export function useItem(slug: Slug | null): UseQueryResult<Item> {
   return useQuery({
     ...itemDetailQueryOptions(slug),
     enabled: slug !== null,
+  })
+}
+
+export function useItemMatch(
+  slug: Slug | null,
+  parameters: ApiQueryParameters,
+): UseQueryResult<ItemMatch | null> {
+  const queryClient = useQueryClient()
+  return useQuery({
+    queryKey: ['items', 'match', slug, parameters],
+    queryFn:
+      !slug || (!parameters.bonus && !parameters.set)
+        ? skipToken
+        : async () => {
+            for (const [key, pages] of queryClient.getQueriesData<InfiniteData<ItemPage>>({
+              queryKey: ['items', 'page'],
+            })) {
+              const pageParameters = key[2] as ApiQueryParameters
+              const matchParameters = Object.fromEntries(
+                ITEM_MATCH_PARAMETER_NAMES.map((name) => [name, pageParameters[name]]),
+              )
+              if (hashKey([matchParameters]) !== hashKey([parameters])) continue
+              const row = pages?.pages
+                .flatMap((page) => page.items)
+                .find((item) => item.slug === slug)
+              if (row) return row.matched
+            }
+            return fetchItemMatch(slug, parameters)
+          },
+    retry: false,
+    ...NEVER_STALE_QUERY_OPTIONS,
   })
 }
 

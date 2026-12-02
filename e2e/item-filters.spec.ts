@@ -19,6 +19,7 @@ const items = [
     is_raid: true,
     is_rare: false,
     is_legacy: false,
+    matched: null,
   },
   {
     slug: 'test-2',
@@ -33,6 +34,7 @@ const items = [
     is_raid: false,
     is_rare: false,
     is_legacy: false,
+    matched: null,
   },
   {
     slug: 'test-3',
@@ -47,6 +49,7 @@ const items = [
     is_raid: false,
     is_rare: true,
     is_legacy: false,
+    matched: null,
   },
 ]
 

@@ -1,5 +1,5 @@
 import { Fragment, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react'
-import type { Slug } from '../../../../lib/api'
+import type { Slug, ApiQueryParameters } from '../../../../lib/api'
 import {
   StructuredDetailCard,
   DetailMoreButton,
@@ -23,6 +23,7 @@ import { SourceRow } from './SourceRow'
 import { QuestHoverAnchor, SourceHoverAnchor, type SourceHoverKind } from './ResourceHoverCards'
 import type {
   Item,
+  ItemMatch,
   ItemSource,
   ItemSourceKind,
   ItemClickie,
@@ -540,7 +541,8 @@ function ItemClickiesView({ entries }: { entries: readonly ItemClickie[] }): JSX
 
 interface ItemDetailCardProps {
   item: Item | null
-  matchingBonuses?: string[]
+  itemMatch?: ItemMatch | null
+  matchParameters?: ApiQueryParameters
   socketPicks?: SocketPicks
   setDetails?: SetDetail[]
   onOpenItem?: (slug: Slug, name: string) => void
@@ -549,7 +551,8 @@ interface ItemDetailCardProps {
 
 function itemDetailDefinition({
   item,
-  matchingBonuses = [],
+  itemMatch = null,
+  matchParameters = {},
   socketPicks = EMPTY_SOCKET_PICKS,
   setDetails = [],
   onOpenItem,
@@ -587,13 +590,16 @@ function itemDetailDefinition({
     ...itemEffectRows({
       item,
       effects: item.effects,
-      matchingBonuses,
+      itemMatch,
+      hasBonusFilter: Boolean(matchParameters.bonus),
       itemName: item.name,
       modifiers: item.modifiers,
       onOpenItem,
     }),
-    ...itemSocketRows(item, socketPicks),
-    ...setDetails.flatMap((set) => setEffectRows(set, matchingBonuses, onOpenItem)),
+    ...itemSocketRows(item, socketPicks, itemMatch, Boolean(matchParameters.bonus)),
+    ...setDetails.flatMap((set) =>
+      setEffectRows(set, itemMatch, onOpenItem, Boolean(matchParameters.bonus)),
+    ),
   ]
   const sources = itemSourceEntries(item, onOpenItem)
   const sections = [

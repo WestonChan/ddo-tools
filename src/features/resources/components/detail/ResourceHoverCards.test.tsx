@@ -634,7 +634,7 @@ it('shows captured set pieces and tier bonuses', () => {
   const setDetail = toSetDetail(capturedSet as ApiSetDetail)
   render(
     <HoverCardProvider>
-      <EffectListFullView entries={setEffectRows(setDetail, [], openItem)} />
+      <EffectListFullView entries={setEffectRows(setDetail, null, openItem)} />
     </HoverCardProvider>,
   )
   const setBand = screen.getByRole('row', { name: /Devoted Heart/ })

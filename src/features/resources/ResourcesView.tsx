@@ -53,7 +53,8 @@ function ResourcesView(): JSX.Element {
   const pickerRef = useRef<HTMLElement | null>(null)
   const lastSelectedItemSlug = useRef<Slug | null>(null)
   const wasOpenedFromList = useRef(false)
-  const { filters } = useResourceListState('items')
+  const listState = useResourceListState('items')
+  const { filters } = listState
   const [itemToFocus, setItemToFocus] = useState<Slug | null>(null)
   const [rowToFocusSlug, setRowToFocusSlug] = useState<Slug | null>(null)
   const [isSingleColumn, setIsSingleColumn] = useState(true)
@@ -193,7 +194,8 @@ function ResourcesView(): JSX.Element {
             key={listSelectionCount}
             resourceInUrl={resourceInUrl}
             pickerCategory={category}
-            matchingBonuses={filters.bonuses}
+            filters={filters}
+            matchSources={listState}
             focusItemSlug={itemToFocus}
             onFocusItem={() => setItemToFocus(null)}
             onCloseDetail={closeDetail}

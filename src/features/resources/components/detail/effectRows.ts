@@ -1,7 +1,13 @@
 import type { Slug } from '../../../../lib/api'
 import { AUGMENT_SYMBOL_BY_SLOT, augmentSlotSymbol } from '../../../../lib/augmentSlotSymbol'
 import type { SetDetail } from '../../queries/sets'
-import type { Effect, Item, ItemAugmentSlot, ResourceModifier } from '../../queries/items'
+import type {
+  Effect,
+  Item,
+  ItemAugmentSlot,
+  ItemMatch,
+  ResourceModifier,
+} from '../../queries/items'
 import type { Socket } from '../../queries/sockets'
 import type { Note } from '../../queries/notes'
 import { effectValue, itemEnhancementRow, type ItemEnhancementRow } from './structuredRows'
@@ -44,14 +50,19 @@ function orderedItemSockets(sockets: readonly ItemAugmentSlot[]): ItemAugmentSlo
   return [...sockets].sort((left, right) => order(left) - order(right))
 }
 
-export function itemSocketRows(item: Item, picks: SocketPicks = EMPTY_SOCKET_PICKS): EffectRow[] {
+export function itemSocketRows(
+  item: Item,
+  picks: SocketPicks = EMPTY_SOCKET_PICKS,
+  itemMatch: ItemMatch | null = null,
+  hasBonusFilter = false,
+): EffectRow[] {
   if (!item.augmentSlots.length) return []
   const baseRow: EffectRow = {
     notes: [],
     itemName: item.name,
     modifiers: [],
     setSlug: null,
-    hasBonusFilter: false,
+    hasBonusFilter,
     key: 'sockets',
     name: 'Sockets',
     type: null,
@@ -63,7 +74,16 @@ export function itemSocketRows(item: Item, picks: SocketPicks = EMPTY_SOCKET_PIC
   }
   function socketRows(socket: Socket, key: string, options?: ItemAugmentSlot): EffectRow[] {
     const pick = picks.get(key)
+    const matchedSocket =
+      !pick && options
+        ? itemMatch?.sockets.find((match) => match.sortOrder === options.sortOrder)
+        : undefined
     const choice = pick?.kind === 'option' ? pick.option : pick?.augment
+    const matchedChoice = matchedSocket?.first
+    const matchingSetLabel =
+      matchedChoice?.setName && matchedChoice.setName !== matchedChoice.name
+        ? ` (${matchedChoice.setName})`
+        : ''
     const effects = choice?.effects ?? []
     const displayName = titleCasedSlotLabel(socket.label)
     const setNames =
@@ -72,7 +92,7 @@ export function itemSocketRows(item: Item, picks: SocketPicks = EMPTY_SOCKET_PIC
         : pick?.augment.setBonusName
           ? [pick.augment.setBonusName]
           : []
-    const effectRow = effects.length === 1 ? toEffectRow(effects[0], new Set()) : null
+    const effectRow = effects.length === 1 ? toEffectRow(effects[0], false) : null
     const isSetBonus = effects.length === 0 && setNames.length > 0
     const row: EffectRow = {
       ...baseRow,
@@ -81,6 +101,7 @@ export function itemSocketRows(item: Item, picks: SocketPicks = EMPTY_SOCKET_PIC
       key,
       socketKey: key,
       headingKind: null,
+      isMatch: Boolean(matchedSocket),
       name:
         choice?.name ??
         `Empty ${displayName}${augmentSlotSymbol(socket.family, socket.label) ? ' Augment Slot' : ''}`,
@@ -91,20 +112,22 @@ export function itemSocketRows(item: Item, picks: SocketPicks = EMPTY_SOCKET_PIC
         displayName,
         isEmpty: !choice,
         augmentSlug: pick?.kind === 'augment' ? pick.augment.slug : null,
-        description: choice
-          ? displayName
-          : options?.optionSetSlug
-            ? options.options.length
-              ? `${options.options.length} ${options.options.length === 1 ? 'choice' : 'choices'}`
-              : 'No choices served'
-            : null,
+        description: matchedSocket
+          ? `can take ${matchedSocket.first.name}${matchingSetLabel}${matchedSocket.count > 1 ? ` and ${matchedSocket.count - 1} more` : ''}`
+          : choice
+            ? displayName
+            : options?.optionSetSlug
+              ? options.options.length
+                ? `${options.options.length} ${options.options.length === 1 ? 'choice' : 'choices'}`
+                : 'No choices served'
+              : null,
       },
     }
     return [
       row,
       ...(effects.length > 1
         ? effects.map((effect, position) => ({
-            ...toEffectRow(effect, new Set()),
+            ...toEffectRow(effect, false),
             key: `${key}/effect-${position}`,
             socketKey: key,
             itemName: item.name,
@@ -123,17 +146,7 @@ export function itemSocketRows(item: Item, picks: SocketPicks = EMPTY_SOCKET_PIC
   ]
 }
 
-function matchesBonusFilter(effect: Effect, selectedBonuses: ReadonlySet<string>): boolean {
-  if (selectedBonuses.has(effect.name.toLowerCase())) return true
-  return effect.bonuses.some(
-    (bonus) =>
-      (bonus.group?.name !== undefined && selectedBonuses.has(bonus.group.name.toLowerCase())) ||
-      selectedBonuses.has(bonus.statName.toLowerCase()) ||
-      selectedBonuses.has(`${bonus.statName}:${bonus.bonusType}`.toLowerCase()),
-  )
-}
-
-function toEffectRow(effect: Effect, selectedBonuses: ReadonlySet<string>, prefix = ''): EffectRow {
+function toEffectRow(effect: Effect, isMatch: boolean, prefix = ''): EffectRow {
   return {
     notes: effect.notes,
     key: `${prefix}effect-${effect.slug}-${effect.sortOrder}`,
@@ -149,11 +162,11 @@ function toEffectRow(effect: Effect, selectedBonuses: ReadonlySet<string>, prefi
     effect,
     enhancement: null,
     headingKind: null,
-    isMatch: matchesBonusFilter(effect, selectedBonuses),
+    isMatch,
   }
 }
 
-function setRows(setDetail: SetDetail, selectedBonuses: ReadonlySet<string>): EffectRow[] {
+function setRows(setDetail: SetDetail, itemMatch: ItemMatch | null): EffectRow[] {
   const rows: EffectRow[] = [
     {
       key: `set-${setDetail.slug}`,
@@ -189,8 +202,19 @@ function setRows(setDetail: SetDetail, selectedBonuses: ReadonlySet<string>): Ef
       isMatch: false,
     })
     rows.push(
-      ...tier.effects.map((effect) =>
-        toEffectRow(effect, selectedBonuses, `set-${setDetail.slug}-tier-${tier.equippedCount}-`),
+      ...tier.effects.map((effect, position) =>
+        toEffectRow(
+          effect,
+          Boolean(
+            itemMatch?.setTiers.some(
+              (match) =>
+                match.setSlug === setDetail.slug &&
+                match.tier === tier.equippedCount &&
+                match.effects.includes(position),
+            ),
+          ),
+          `set-${setDetail.slug}-tier-${tier.equippedCount}-`,
+        ),
       ),
     )
   }
@@ -200,19 +224,20 @@ function setRows(setDetail: SetDetail, selectedBonuses: ReadonlySet<string>): Ef
 export function itemEffectRows({
   item,
   effects,
-  matchingBonuses = [],
+  itemMatch = null,
+  hasBonusFilter = false,
   itemName = '',
   modifiers = [],
   onOpenItem,
 }: {
   item?: Item
   effects: Effect[]
-  matchingBonuses?: string[]
+  itemMatch?: ItemMatch | null
+  hasBonusFilter?: boolean
   itemName?: string
   modifiers?: ResourceModifier[]
   onOpenItem?: (slug: Slug, name: string) => void
 }): EffectRow[] {
-  const selectedBonuses = new Set(matchingBonuses.map((name) => name.toLowerCase()))
   const enhancement = item ? itemEnhancementRow(item) : null
   const enhancementRows: EffectRow[] =
     enhancement && item
@@ -231,35 +256,35 @@ export function itemEffectRows({
             modifiers,
             setSlug: null,
             onOpenItem,
-            hasBonusFilter: matchingBonuses.length > 0,
+            hasBonusFilter,
           },
         ]
       : []
   return [
     ...enhancementRows,
-    ...effects.map((effect) => ({
-      ...toEffectRow(effect, selectedBonuses),
+    ...effects.map((effect, position) => ({
+      ...toEffectRow(effect, itemMatch?.effects.includes(position) ?? false),
       itemName,
       modifiers,
       setSlug: null,
       onOpenItem,
-      hasBonusFilter: matchingBonuses.length > 0,
+      hasBonusFilter,
     })),
   ]
 }
 
 export function setEffectRows(
   setDetail: SetDetail,
-  matchingBonuses: string[] = [],
+  itemMatch: ItemMatch | null = null,
   onOpenItem?: (slug: Slug, name: string) => void,
+  hasBonusFilter = false,
 ): EffectRow[] {
-  const selectedBonuses = new Set(matchingBonuses.map((name) => name.toLowerCase()))
-  return setRows(setDetail, selectedBonuses).map((row) => ({
+  return setRows(setDetail, itemMatch).map((row) => ({
     ...row,
     itemName: setDetail.name,
     modifiers: [],
     setSlug: setDetail.slug,
     onOpenItem,
-    hasBonusFilter: matchingBonuses.length > 0,
+    hasBonusFilter,
   }))
 }
