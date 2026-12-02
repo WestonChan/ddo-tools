@@ -1,0 +1,69 @@
+# Frontend
+
+Conventions for the React app under `src/`. The root `AGENTS.md` covers the whole repo; this file adds what applies to code in this folder. `src/features/resources/AGENTS.md` adds the resource browser's rules.
+
+## Layout
+
+- `app/` — shell only: `AppLayout`, `AppNavBar` with `NavBarCharacterCard`, `StartupFontGate`, `routeComponents` (eager route views: landing, not found, the small wireframes for Damage calc and Farm checklist until their phases), `lazyRouteViews` (every feature view, loaded on demand from the feature's `lazyViews.ts`; see Loading in `docs/architecture.md`). There is no bottom bar: warnings and the bug-report row live in the rail. The shell should still render with every feature removed.
+- `router.tsx`, `appPaths.ts` — the TanStack Router tree and the path list.
+- `features/` — one folder per domain feature, each owning its views, components, types and CSS:
+  - `character/` — characters, lives, past lives, the build selection context (`useCharacters`, including the comparison build), and the `StatsPanel` shell with its placeholder data.
+  - `build/` — `BuildPlanView` (hash-anchored `PageSection`s and scroll-spy), `BuildOverviewView` with the `Hotbars` components (dnd-kit; pure state in `hotbars.ts`; placeholder catalogs in `data/`), and `BUILD_PLAN_SECTIONS` (the rail reads it through the feature barrel). Phases 7 and 12 fill the rest.
+  - `gear/` — the `GearView` scaffold (set tabs, Finder / Compare, the 15-slot tile grid). Phase 8 makes it real.
+  - `landing/` — wordmark, entry tiles (the Characters tile takes the active-character summary as a prop), site and DDO patch-notes cards, footer. `landing/data/sitePatchNotes.ts` is the user-facing changelog.
+  - `resources/` — the game-data browser, the only feature reading the API today. See its `AGENTS.md`.
+  - `settings/` — theme, accent and app settings (owned content and data sections are placeholders until Phase 13).
+- `components/` — shared UI: `Modal` (centered only), `ConfirmModal`, `ErrorScreen`, `ErrorCard`, `ApiGate`, `WikiLinkIcon`, `EditableText`, `AnchoredMenu` (the one popover: outside-click and Escape close), `Combobox` (the one searchable picker, single or multi), `LedgerTable/` (the one table: sort, resize, reorder, virtualized or plain body, heading rows, arrow-key rows), `HoverCard/` (`HoverCardProvider` mounted once in `AppLayout`; `useHoverCard` for cards, `HintAnchor` or `data-tip` for hints; there is no separate tooltip component), `DetailCard/` (the card shell detail views and hover cards share), `GitHubMark` (the one inline brand SVG), `PageSection` (titled, anchorable section header) and `WireframePlaceholder` (dashed block for views whose phase has not shipped). Icons come from `lucide-react`; there is no hand-rolled icon module.
+- `hooks/` — shared hooks only. A module with no React in it belongs in `lib/`. Server-data hooks live with their feature (`features/resources/queries/useItems.ts`) on top of `lib/api/`.
+- `lib/` — non-React helpers: `api/` (the client and response types for `ddo-api`), `sentry`, `githubIssue`, `accent`, `persistedState`, `wiki/`.
+- `stores/` — shared Zustand stores. Does not exist yet; Phase 5 introduces it.
+- `test/` — Vitest setup and helpers, and the repo-structure tests.
+
+## Dependency direction
+
+Imports flow downward only, enforced by `no-restricted-imports` in `eslint.config.js`:
+
+- `app/` may import from `features/` and shared code (`components/`, `hooks/`, `lib/`, `stores/`).
+- `features/` may import from shared code.
+- Shared code never imports from `features/` or `app/`.
+- Features never import from `app/` or from each other.
+
+When one feature needs another's data, `app/` composes them: the character feature exposes a hook (`useActiveCharacterSummary`) and `LandingRoute` in `app/routeComponents.tsx` passes its result into `LandingView` as a prop, whose shape the landing feature declares.
+
+## File naming
+
+Identifier naming is in the Naming section of the root `AGENTS.md` and in `docs/naming.md`; this section covers only file-system traps.
+
+- **Never put `foo.ts` and `Foo.tsx` in the same folder** (enforced by `local/no-case-colliding-modules`). macOS is case-insensitive, and Vite resolves an extensionless import by trying `.ts` before `.tsx`, so `./Foo` matches `foo.ts` and silently imports the wrong module. `tsc` does not catch this; it surfaces at runtime as `Element type is invalid`. Name each file after what it exports (`characterContext.ts` and `CharacterProvider.tsx`, not `characterContext.ts` and `CharacterContext.tsx`).
+- Name a context file after its context, as `features/resources/contexts/DetailNavigationContext.tsx` does, not `context.ts`.
+
+## Barrels (`index.ts`)
+
+- A barrel re-exports its own folder's public surface, never a sibling folder's module (enforced by `no-restricted-syntax` on `src/**/index.ts`). `hooks/index.ts` must not re-export from `lib/`: it would misreport what the folder owns and hide a cross-folder edge. `lib/` has no barrel at all by design.
+- A barrel lists what other folders import from it, nothing more. `noUnusedLocals` cannot see through a barrel (an entry counts as a use), which is how Phase 4k found 29 dead icon exports, so knip (`npm run lint:dead-code`, part of `npm run lint`) fails on any export, barrel entry or file nobody imports. Types used inside their own file may stay exported (`knip.json` `ignoreExportsUsedInFile`), since they document a public shape.
+- Import across folders through the barrel. Deep imports are fine inside a folder and where they are load-bearing (a test importing a test-only reset, or mocking that exact path).
+
+## Component gallery
+
+`/dev/components` (dev server only; `features/resources/dev/`) shows every branch of a shared interface component with static data, the detail pane and the tooltip side by side. When you add or change a component feature (a new section, row kind, chip, fact, source kind, status or hover card), add or adjust a specimen in the same change: an item in `galleryItems.ts` that triggers the branch (or, for a filter chip, seeded options in `galleryFilters.ts` and a selection in the specimen), a `gallerySpecimens.ts` entry that names what it exercises, and a section in `componentGallerySections.ts` if it is a new area. Every hover card the specimen can open and every option list a chip can load must be answered from the gallery's seed, never the API; `e2e/component-gallery.spec.ts` fails on any `/v1/` request. `ComponentGalleryView.test.tsx` enforces what it can: every section has a specimen, every item source kind, stat block kind and item-card section key (`ITEM_DETAIL_SECTION_KEYS`) is shown, every query a card can make is seeded, every filter option source is seeded, and every chip that labels a saved value from its option list has a selected specimen. A new section key, source kind or such a chip fails that test until the gallery shows it.
+
+## Interaction patterns
+
+- **Add and remove controls:** left-click adds or increments, right-click removes or decrements, following DDO's in-game patterns (enhancement spending, for example). Apply it to pip counters, stack selectors and similar controls; `hooks/useAddRemoveGestures.ts` implements it.
+
+## Docs to read first
+
+- **Styling** — before editing CSS or component styling, read `docs/styling.md`: design tokens (`--bg`, `--tint`, `--accent` and the derived ones), BEM naming, native CSS nesting and theming.
+- **State** — before adding or changing a shared-state hook in `hooks/`, read `docs/state-management.md`: when to use `useSyncExternalStore` (state many consumers share, or external and async) versus `useState` (one component) versus the persisted-state primitive (`lib/persistedState.ts` with `usePersistedState`, the only code allowed to touch `localStorage` or `sessionStorage`). The anti-pattern to avoid is `useState` plus `useEffect` for shared async data, which flashes stale state on every consumer's first render.
+- **Tests** — before writing or changing a test, read `docs/testing.md`. Vitest tests (`*.test.{ts,tsx}`, beside the code they cover) run in jsdom: mock the query hooks or `fetch`, never call the API, and don't duplicate a test that already exists. Playwright specs (`e2e/*.spec.ts`) run against the real dev server: don't mock React internals, and reset shared state in `test.beforeEach`.
+
+## Checking a change in the browser
+
+After building or changing a frontend feature, look at it in a browser. In Claude Code, use the built-in browser:
+
+1. Open the preview with `preview_start` (`name: "dev"` in `.claude/launch.json`), which attaches to the dev server on port 5173; if none is running, `name: "dev-start"` launches `npm run dev`.
+2. Navigate to the page (base URL `http://localhost:5173/`). The view reads from `VITE_API_URL`: run a local `ddo-api` or use the public one.
+3. Take a screenshot to inspect the rendered page, read the accessibility tree to check structure and find controls, and read the console for runtime errors.
+4. Check the layout, that the accent color is applied consistently (the accent color and light or dark mode are both user settings, so assume no particular hue or background), that nothing fails to render, and that the feature works.
+
+Leave the dev server running when you finish.
