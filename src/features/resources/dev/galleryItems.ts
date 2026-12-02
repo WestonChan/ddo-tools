@@ -9,6 +9,7 @@ import type {
   Item,
   ItemArmorStats,
   ItemAugmentSlot,
+  ItemAugmentSlotOption,
   ItemSource,
   ItemWeaponStats,
   LootQuest,
@@ -16,6 +17,7 @@ import type {
 import type { Note, NoteKind } from '../queries/notes'
 import type { SetDetail } from '../queries/sets'
 import type { SourceDetail, ItemListDefinition, ItemRuleDefinition } from '../queries/sources'
+import type { SocketPicks, SocketPick } from '../components/detail/socketPicks'
 
 export function gallerySlug(text: string): Slug {
   const slug = slugFromPathSegment(`gallery-${text}`)
@@ -339,6 +341,22 @@ const ENCHANTED_RING_EFFECTS: Effect[] = [
   }),
 ]
 
+function gallerySocketOption(
+  name: string,
+  overrides: Partial<ItemAugmentSlotOption> = {},
+): ItemAugmentSlotOption {
+  return {
+    name,
+    description: null,
+    minimumLevel: 20,
+    effects: [],
+    grantedSockets: [],
+    setNames: [],
+    recipes: [],
+    ...overrides,
+  }
+}
+
 const AUGMENT_SLOTS_EVERY_FAMILY: ItemAugmentSlot[] = [
   augmentSlot(0, 'blue', 'standard'),
   augmentSlot(1, 'red', 'standard'),
@@ -352,19 +370,35 @@ const AUGMENT_SLOTS_EVERY_FAMILY: ItemAugmentSlot[] = [
   augmentSlot(9, 'isle of dread: set bonus', 'dino'),
   augmentSlot(10, 'lamordia: melancholic (accessory)', 'lamordia', { qualifier: 'accessory' }),
   augmentSlot(11, 'crafting: upgradeable - primary augment', 'crafting', {
+    optionSetSlug: gallerySlug('primary-augment-options'),
     options: [
       {
         name: 'Add a Blue augment slot',
         description: 'Add a Blue augment slot to this item',
         minimumLevel: 27,
         effects: [],
-        grantedSockets: [],
+        grantedSockets: [augmentSlot(0, 'blue', 'standard')],
         setNames: [],
         recipes: [],
       },
     ],
   }),
 ]
+
+const SET_BONUS_AUGMENT: AugmentDetail = {
+  notes: [],
+  slug: gallerySlug('augment-crafting-set'),
+  name: 'Stormforged Set Choice',
+  minimumLevel: 20,
+  slots: ['crafting: set bonus'],
+  recipes: [],
+  description: null,
+  effectDescription: null,
+  grantedSockets: [],
+  setBonusName: STORMFORGED_SET.name,
+  effects: [],
+  modifiers: [],
+}
 
 export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
   {
@@ -455,6 +489,7 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     effects: [galleryEffect('augment-power', 'Melee Power', 'Enhancement', 8, 0)],
     modifiers: [],
   },
+  SET_BONUS_AUGMENT,
 ]
 
 const GALLERY_LONG_COST_ITEM = galleryItem(
@@ -498,7 +533,61 @@ const GALLERY_RECIPE_BASE: Recipe = {
   consumedOutputs: null,
 }
 
+const FILLED_SOCKET_ITEM = galleryItem('filled-sockets', 'Gallery Filled Sockets', {
+  effects: [galleryEffect('socket-carrier-constitution', 'Constitution', 'Enhancement', 6, 0)],
+  augmentSlots: [
+    augmentSlot(0, 'blue', 'standard'),
+    augmentSlot(1, 'crafting: set bonus', 'crafting'),
+    augmentSlot(2, 'crafting: ability', 'crafting', {
+      optionSetSlug: gallerySlug('ability-options'),
+      options: [
+        gallerySocketOption('Strength Choice', {
+          effects: [galleryEffect('socket-strength', 'Strength', 'Enhancement', 8, 0)],
+        }),
+      ],
+    }),
+    augmentSlot(3, 'crafting: defense', 'crafting', {
+      optionSetSlug: gallerySlug('defense-options'),
+      options: [
+        gallerySocketOption('Defense Choice', {
+          effects: [
+            galleryEffect('socket-armor', 'Armor Class', 'Insightful', 4, 0),
+            galleryEffect('socket-resistance', 'Resistance', 'Resistance', 8, 1),
+          ],
+        }),
+      ],
+    }),
+    augmentSlot(4, 'crafting: socket upgrade', 'crafting', {
+      optionSetSlug: gallerySlug('socket-upgrade-options'),
+      options: [
+        gallerySocketOption('Add a Purple socket', {
+          grantedSockets: [augmentSlot(0, 'purple', 'standard')],
+        }),
+      ],
+    }),
+    augmentSlot(5, 'crafting: unavailable choices', 'crafting', {
+      optionSetSlug: gallerySlug('empty-options'),
+    }),
+    augmentSlot(6, 'colorless', 'standard'),
+  ],
+})
+
+export const GALLERY_FILLED_SOCKET_PICKS: SocketPicks = new Map<string, SocketPick>([
+  ['socket-0', { kind: 'augment', augment: GALLERY_AUGMENTS[1], recipePosition: 0 }],
+  ['socket-1', { kind: 'augment', augment: SET_BONUS_AUGMENT, recipePosition: 0 }],
+  ...FILLED_SOCKET_ITEM.augmentSlots
+    .filter((socket) => socket.options.length)
+    .map(
+      (socket) =>
+        [
+          `socket-${socket.sortOrder}`,
+          { kind: 'option' as const, position: 0, option: socket.options[0], recipePosition: 0 },
+        ] as const,
+    ),
+])
+
 export const GALLERY_ITEMS: readonly Item[] = [
+  FILLED_SOCKET_ITEM,
   GALLERY_LONG_COST_ITEM,
   galleryItem('noted-augment', 'Noted Gem Carrier', {
     augmentSlots: [augmentSlot(0, 'blue', 'standard')],

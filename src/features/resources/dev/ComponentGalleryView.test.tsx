@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import { HoverCardProvider } from '../../../components'
 import { render as renderWithQueryClient } from '../../../test/renderWithQueryClient'
 import { API_COST_LINE_KINDS, API_NETWORK_ERROR, ApiError, type Slug } from '../../../lib/api'
@@ -20,6 +20,7 @@ import type { SourceDetail } from '../queries/sources'
 import type { NoteKind } from '../queries/notes'
 import {
   effectDetailQueryOptions,
+  augmentDetailQueryOptions,
   itemDetailQueryOptions,
   questDetailQueryOptions,
   setDetailQueryOptions,
@@ -40,6 +41,7 @@ import { seedGalleryQueries } from './gallerySeed'
 import { GALLERY_SPECIMENS } from './gallerySpecimens'
 import { StrictMode } from 'react'
 import { ITEM_LIST_FILTERS } from '../queries/itemList'
+import { EMPTY_SOCKET_PICKS } from '../components/detail/socketPicks'
 import { seedGalleryFilterVocabularies } from './galleryFilters'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
@@ -62,6 +64,102 @@ const EVERY_ITEM_SOURCE_KIND: Record<ItemSourceKind, true> = {
   event: true,
   starter: true,
 }
+
+it('seeds colour and crafting augments, fixed choices, multi-line choices and granted sockets', () => {
+  const picks = GALLERY_SPECIMENS.flatMap((specimen) =>
+    'itemSlug' in specimen && specimen.itemSlug
+      ? [...(specimen.socketPicks ?? EMPTY_SOCKET_PICKS)].map(([key, pick]) => ({
+          pick,
+          socket: galleryItemBySlug(specimen.itemSlug!).augmentSlots.find(
+            (socket) => key === `socket-${socket.sortOrder}`,
+          )!,
+        }))
+      : [],
+  )
+  const branches = {
+    colour: picks.some(
+      ({ pick, socket }) => socket.family === 'standard' && pick.kind === 'augment',
+    ),
+    craftingSetBonus: picks.some(
+      ({ pick, socket }) =>
+        socket.family === 'crafting' &&
+        pick.kind === 'augment' &&
+        pick.augment.setBonusName &&
+        !pick.augment.effects.length,
+    ),
+    fixedSet: picks.some(
+      ({ pick, socket }) =>
+        socket.optionSetSlug && pick.kind === 'option' && pick.option.effects.length === 1,
+    ),
+    multipleLines: picks.some(
+      ({ pick }) => pick.kind === 'option' && pick.option.effects.length > 1,
+    ),
+    grantedSocket: picks.some(
+      ({ pick }) => pick.kind === 'option' && pick.option.grantedSockets.length > 0,
+    ),
+  }
+  for (const [branch, isSeeded] of Object.entries(branches)) expect(isSeeded, branch).toBe(true)
+})
+
+it('shows the same socket row labels, types, values and hover targets in pane and tooltip', async () => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch')
+  const { container } = renderWithQueryClient(
+    <HoverCardProvider>
+      <GallerySections
+        sections={COMPONENT_GALLERY_SECTIONS.filter((section) => section.id === 'augments')}
+      />
+    </HoverCardProvider>,
+  )
+  const specimens = GALLERY_SPECIMENS.filter((specimen) => specimen.section === 'augments')
+  expect(
+    specimens.some((specimen) => 'socketPicks' in specimen && specimen.socketPicks?.size),
+  ).toBe(true)
+  for (const specimen of specimens) {
+    if (!('itemSlug' in specimen)) throw new Error('Expected an item specimen')
+    const article = [...container.querySelectorAll('article')].find(
+      (article) => article.querySelector('h3')?.textContent === specimen.title,
+    )!
+    const paneRows = [
+      ...article.querySelectorAll<HTMLElement>('.detail-card--pane [data-row-key^="socket-"]'),
+    ]
+    const hoverRows = [
+      ...article.querySelectorAll<HTMLElement>('.detail-card--hover [data-row-key^="socket-"]'),
+    ]
+    const cells = (rows: HTMLElement[]): unknown[] =>
+      rows.map((row) => ({
+        key: row.dataset.rowKey,
+        cells: [...row.querySelectorAll('[role="cell"]')].map((cell) => cell.textContent),
+      }))
+    expect(cells(hoverRows), specimen.title).toEqual(cells(paneRows))
+    expect(paneRows.length).toBeGreaterThanOrEqual(
+      galleryItemBySlug(specimen.itemSlug!).augmentSlots.length,
+    )
+    const targets = new Map<string, { kind: string; name: string }>()
+    for (const [key, pick] of specimen.socketPicks ?? EMPTY_SOCKET_PICKS) {
+      const choice = pick.kind === 'augment' ? pick.augment : pick.option
+      if (pick.kind === 'augment') targets.set(key, { kind: 'augment', name: choice.name })
+      else if (choice.effects.length === 1)
+        targets.set(key, { kind: 'enchantment', name: choice.effects[0].name })
+      if (choice.effects.length > 1)
+        for (const [position, effect] of choice.effects.entries())
+          targets.set(`${key}/effect-${position}`, { kind: 'enchantment', name: effect.name })
+    }
+    for (const rows of [paneRows, hoverRows])
+      for (const row of rows) {
+        const target = targets.get(row.dataset.rowKey!)
+        expect(row.getAttribute('data-hover-card-kind')).toBe(target?.kind ?? null)
+        fireEvent.mouseEnter(row)
+        if (target) {
+          const card = await screen.findByRole('dialog')
+          expect(card).toHaveAttribute('data-kind', target.kind)
+          expect(card.querySelector('.detail-card__name')).toHaveTextContent(target.name)
+        } else expect(screen.queryByRole('dialog')).toBeNull()
+        fireEvent.mouseLeave(row, { relatedTarget: document.body })
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      }
+  }
+  expect(fetchSpy).not.toHaveBeenCalled()
+})
 
 describe('gallery specimens', () => {
   it('seeds linked names with and without descenders in an item price and a recipe', () => {
@@ -476,8 +574,8 @@ describe('gallery specimens', () => {
         (specimen) =>
           specimen.section === 'augments' &&
           specimen.itemSlug !== null &&
-          galleryItemBySlug(specimen.itemSlug).augmentSlots.some((slot) =>
-            augment!.slots.includes(slot.label),
+          [...(specimen.socketPicks ?? EMPTY_SOCKET_PICKS).values()].some(
+            (pick) => pick.kind === 'augment' && pick.augment.slug === augment!.slug,
           ),
       ),
     ).toBe(true)
@@ -604,6 +702,10 @@ describe('gallery queries', () => {
       for (const set of item.sets) require('set', setDetailQueryOptions(set.slug).queryKey)
       for (const effect of item.effects)
         require('effect', effectDetailQueryOptions(effect.slug).queryKey)
+      for (const socket of item.augmentSlots)
+        for (const option of socket.options)
+          for (const effect of option.effects)
+            require('socket effect', effectDetailQueryOptions(effect.slug).queryKey)
       for (const quest of item.quests)
         require('quest', questDetailQueryOptions(quest.slug).queryKey)
       for (const chain of item.questChains)
@@ -616,6 +718,12 @@ describe('gallery queries', () => {
         require('source', sourceDetailQueryOptions(source.kind, source.slug).queryKey)
       }
     }
+    for (const specimen of GALLERY_SPECIMENS)
+      if ('itemSlug' in specimen) {
+        for (const pick of (specimen.socketPicks ?? EMPTY_SOCKET_PICKS).values())
+          if (pick.kind === 'augment')
+            require('picked augment', augmentDetailQueryOptions(pick.augment.slug).queryKey)
+      }
     for (const set of GALLERY_SETS) {
       for (const piece of set.items) requireItem(piece)
       for (const tier of set.tiers)

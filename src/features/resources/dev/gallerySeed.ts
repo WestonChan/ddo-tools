@@ -93,6 +93,9 @@ function effectDetailFor(effect: Effect, carrierCount: number): ApiEffectDetail 
 function allGalleryEffects(): Effect[] {
   return [
     ...GALLERY_ITEMS.flatMap((item) => item.effects),
+    ...GALLERY_ITEMS.flatMap((item) =>
+      item.augmentSlots.flatMap((socket) => socket.options.flatMap((option) => option.effects)),
+    ),
     ...GALLERY_SETS.flatMap((set) => set.tiers.flatMap((tier) => tier.effects)),
     ...GALLERY_AUGMENTS.flatMap((augment) => augment.effects),
   ]

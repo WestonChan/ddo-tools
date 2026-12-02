@@ -83,6 +83,7 @@ function ItemSpecimen({ specimen }: { specimen: GalleryItemSpecimen }): JSX.Elem
         : [],
     status: statusFor(specimen),
     matchingBonuses: specimen.matchingBonuses ? [...specimen.matchingBonuses] : [],
+    socketPicks: specimen.socketPicks,
     onOpenItem: () => {},
   }
   return (

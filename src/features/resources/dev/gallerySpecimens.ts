@@ -1,7 +1,8 @@
 import { EMPTY_ITEM_FILTERS, type ItemListFilters } from '../queries/itemList'
 import type { Slug } from '../../../lib/api'
 import type { SourceDetail } from '../queries/sources'
-import { gallerySlug } from './galleryItems'
+import { gallerySlug, GALLERY_AUGMENTS, GALLERY_FILLED_SOCKET_PICKS } from './galleryItems'
+import type { SocketPicks } from '../components/detail/socketPicks'
 import type { ComponentGallerySectionId } from './componentGallerySections'
 import type { CostLineTarget } from '../components/detail/costLineTargets'
 import type { ItemDefinitionState } from '../components/detail/itemDefinitionStatus'
@@ -14,6 +15,7 @@ export interface GalleryItemSpecimen {
   branch: string
   itemSlug: Slug | null
   matchingBonuses?: readonly string[]
+  socketPicks?: SocketPicks
   state?: GalleryItemState
 }
 
@@ -50,7 +52,7 @@ export const GALLERY_SECTION_SUBTITLES: Record<ComponentGallerySectionId, string
   armor: 'armor, shield and other items',
   enchantments: 'every kind of enchantment row, and the filter highlight',
   sets: 'set bands, tiers, two sets on one item',
-  augments: 'every socket family and its candidate list',
+  augments: 'empty and filled socket rows, choices, effects and granted sockets',
   sources: 'every way an item is obtained',
   'source-cards': 'accepted items, recipe outputs and every kind of cost',
   clickies: 'display under review',
@@ -203,6 +205,14 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
   },
   {
     section: 'augments',
+    title: 'Filled socket choices',
+    branch:
+      'A colour augment, a crafting set bonus, one-line and two-line choices, a granted socket and an empty option set; both cards read the same picks',
+    itemSlug: gallerySlug('filled-sockets'),
+    socketPicks: GALLERY_FILLED_SOCKET_PICKS,
+  },
+  {
+    section: 'augments',
     title: 'Every socket family',
     branch:
       'Standard colours, Sun and Moon, Isle of Dread, Lamordia, crafting upgrade; each is a read-only Enchantments row',
@@ -219,8 +229,11 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     section: 'augments',
     title: 'Augment notes',
     branch:
-      'The blue slot offers an Unverified Skill Gem with an entity chip and a Bug marker on its Spot line',
+      'The filled blue socket opens its Unverified Skill Gem card with an entity chip and a Bug marker on its Spot line',
     itemSlug: gallerySlug('noted-augment'),
+    socketPicks: new Map([
+      ['socket-0', { kind: 'augment', augment: GALLERY_AUGMENTS[0], recipePosition: 0 }],
+    ]),
   },
   {
     section: 'sources',
