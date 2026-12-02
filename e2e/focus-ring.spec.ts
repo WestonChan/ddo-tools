@@ -796,6 +796,8 @@ for (const viewportWidth of viewportWidths) {
     await page.goto('/dev/components')
     await expect(page.locator('.cost-line').first()).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
+    for (const toggle of await page.locator('.resources-item-source-cost-toggle').all())
+      await toggle.click()
     for (const [variant, blockClass, fontSize] of [
       ['pane', 'resources-item-source-price', '12px'],
       ['hover', 'resources-item-source-price', '12px'],

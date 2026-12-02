@@ -1062,6 +1062,18 @@ button.resources-hover-row {
   margin-top: var(--linked-name-row-gap);
 }
 
+.resources-item-source-cost-toggle {
+  --focus-ring-proxy-top: calc(var(--space-px) * -1.375);
+  --focus-ring-proxy-bottom: calc(var(--space-px) * -4.25);
+
+  display: block;
+  color: var(--text-link);
+}
+
+.resources-item-source-cost-toggle + .cost-line-list {
+  margin-top: var(--linked-name-row-gap);
+}
+
 .resources-item-source-descriptor {
   color: var(--text-muted);
 }

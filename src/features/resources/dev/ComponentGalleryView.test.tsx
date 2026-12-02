@@ -352,6 +352,24 @@ describe('gallery specimens', () => {
     client.clear()
   })
 
+  it('exhibits a folded three-line price in both item card variants', () => {
+    const item = galleryItemBySlug(gallerySlug('three-line-price'))
+    expect(
+      GALLERY_SPECIMENS.some(
+        (specimen) => specimen.section === 'sources' && specimen.itemSlug === item.slug,
+      ),
+    ).toBe(true)
+    for (const Card of [ItemDetailCard, ItemHoverCard]) {
+      const { container, unmount } = renderWithQueryClient(<Card item={item} />)
+      expect(screen.getByRole('button', { name: '3 ingredients · Show' })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      )
+      expect(container.querySelector('.cost-line-list')).toBeNull()
+      unmount()
+    }
+  })
+
   it('shows every seeded vendor price on item and vendor cards in pane and hover', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const item = galleryItemBySlug(gallerySlug('vendor-and-crafted'))
@@ -386,6 +404,8 @@ describe('gallery specimens', () => {
           <HoverCardProvider>{card}</HoverCardProvider>
         </QueryClientProvider>,
       )
+      for (const toggle of container.querySelectorAll('.resources-item-source-cost-toggle'))
+        fireEvent.click(toggle)
       expect
         .soft(Array.from(container.querySelectorAll('.cost-line'), (line) => line.textContent))
         .toEqual(prices.map((line) => `${line.quantity} × ${line.name}`))
@@ -479,7 +499,9 @@ describe('gallery specimens', () => {
           </HoverCardProvider>,
         )
         const section = container.querySelector('[data-section-key="sources"]')!
-        const more = section.querySelector('button.detail-card__more')
+        const more = section.querySelector(
+          'button.detail-card__more:not(.resources-item-source-cost-toggle)',
+        )
         if (more) fireEvent.click(more)
         const rows = Array.from(section.querySelectorAll('.resources-item-source-row'))
         expect(rows).toHaveLength(
@@ -655,11 +677,11 @@ describe('ComponentGalleryView', () => {
         <ComponentGalleryView />
       </HoverCardProvider>,
     )
-    for (const section of COMPONENT_GALLERY_SECTIONS)
-      expect(
-        screen.getByRole('heading', { level: 2, name: section.label }),
-        section.label,
-      ).toHaveAttribute('class', 'page-section-title')
+    expect(
+      [...container.querySelectorAll('h2.page-section-title')].map(
+        (heading) => heading.textContent,
+      ),
+    ).toEqual(COMPONENT_GALLERY_SECTIONS.map((section) => section.label))
     expect(container.querySelectorAll('.component-gallery__specimen')).toHaveLength(
       GALLERY_SPECIMENS.length,
     )

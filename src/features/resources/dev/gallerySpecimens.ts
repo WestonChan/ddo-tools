@@ -250,6 +250,12 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
   },
   {
     section: 'sources',
+    title: 'Folded three-line price',
+    branch: 'Three ingredients stay folded until Show; Hide folds them again',
+    itemSlug: gallerySlug('three-line-price'),
+  },
+  {
+    section: 'sources',
     title: 'Mixed prices and wrapped names',
     branch: 'Quantities 1, 10, 400 and 2500, with a long plain name and a long linked name',
     itemSlug: gallerySlug('mixed-costs'),

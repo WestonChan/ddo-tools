@@ -1,4 +1,4 @@
-import type { JSX, ReactNode } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import { WikiLinkIcon } from '../../../../components'
 import type { CostLine } from '../../../../lib/costLine'
 import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
@@ -26,6 +26,8 @@ export function SourceRow({
   owner: ItemDefinitionOwner | null
   onOpenItem?: OpenItem
 }): JSX.Element {
+  const [areCostsExpanded, setAreCostsExpanded] = useState(false)
+  const hasCostFold = costs.length > 2
   return (
     <li className="resources-item-source-row">
       <div className="resources-item-source-head">
@@ -52,7 +54,19 @@ export function SourceRow({
       )}
       {costs.length > 0 && (
         <div className="resources-item-source-details resources-item-source-price">
-          <ResourceCostLineList costs={costs} owner={owner} onOpenItem={onOpenItem} />
+          {hasCostFold && (
+            <button
+              type="button"
+              className="detail-card__more resources-item-source-cost-toggle focus-ring-proxy"
+              aria-expanded={areCostsExpanded}
+              onClick={() => setAreCostsExpanded((wasExpanded) => !wasExpanded)}
+            >
+              {costs.length} ingredients · {areCostsExpanded ? 'Hide' : 'Show'}
+            </button>
+          )}
+          {(!hasCostFold || areCostsExpanded) && (
+            <ResourceCostLineList costs={costs} owner={owner} onOpenItem={onOpenItem} />
+          )}
         </div>
       )}
     </li>

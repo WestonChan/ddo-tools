@@ -1,7 +1,36 @@
 import { expect, test } from '@playwright/test'
+import { auditFocusedRing, captureRestGeometry } from './focusRingAudit'
 import { COMPONENT_GALLERY_SECTIONS } from '../src/features/resources/dev/componentGallerySections'
 
 for (const width of [1440, 375]) {
+  test(`opening source costs keeps everything above the fold in place at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/dev/components')
+    const specimen = page.locator('.component-gallery__specimen').filter({
+      has: page.getByRole('heading', { name: 'Folded three-line price', exact: true }),
+    })
+    for (const variant of ['pane', 'hover']) {
+      const card = specimen.locator(`.detail-card--${variant}`)
+      const toggle = card.locator('.resources-item-source-cost-toggle')
+      await expect(toggle).toHaveText('3 ingredients · Show')
+      await toggle.scrollIntoViewIfNeeded()
+      await page.evaluate(captureRestGeometry)
+      await toggle.focus()
+      await page.keyboard.press('Shift')
+      expect((await page.evaluate(auditFocusedRing, 0.1)).issues).toEqual([])
+      const before = await card.locator('.resources-item-source-head').boundingBox()
+      await toggle.click()
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      await expect(card.locator('.cost-line')).toHaveCount(3)
+      await page.evaluate(captureRestGeometry)
+      await page.keyboard.press('Shift')
+      expect((await page.evaluate(auditFocusedRing, 0.1)).issues).toEqual([])
+      expect(await card.locator('.resources-item-source-head').boundingBox()).toEqual(before)
+    }
+  })
+
   test(`cost lists align quantities, names and wrapped lines in both card variants at ${width}px`, async ({
     page,
   }) => {
@@ -9,6 +38,8 @@ for (const width of [1440, 375]) {
     await page.goto('/dev/components')
     await expect(page.locator('.cost-line').first()).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
+    for (const toggle of await page.locator('.resources-item-source-cost-toggle').all())
+      await toggle.click()
     for (const variant of ['pane', 'hover']) {
       const priceGaps = await page
         .locator(`.detail-card--${variant} .resources-item-source-price`)
@@ -143,6 +174,8 @@ for (const width of [1440, 375]) {
 test('every gallery cost line uses the shared cost list', async ({ page }) => {
   await page.goto('/dev/components')
   await expect(page.locator('.cost-line').first()).toBeVisible()
+  for (const toggle of await page.locator('.resources-item-source-cost-toggle').all())
+    await toggle.click()
   const bypasses = await page.locator('.component-gallery__figure *').evaluateAll((elements) =>
     elements
       .filter(
@@ -353,6 +386,7 @@ test('every gallery section uses seeded data without requesting the API', async 
   const listPrice = `${listLine.quantity} × ${listLine.name}`
   for (const variant of ['pane', 'hover']) {
     const card = pricedSpecimen.locator(`.detail-card--${variant}`)
+    await card.getByRole('button', { name: /ingredients · Show$/ }).click()
     await expect(card.locator('.cost-line').filter({ hasText: listPrice })).toBeVisible()
   }
   await pricedSpecimen

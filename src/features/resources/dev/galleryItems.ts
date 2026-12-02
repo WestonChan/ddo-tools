@@ -758,6 +758,13 @@ export const GALLERY_ITEMS: readonly Item[] = [
       }),
     ],
   }),
+  galleryItem('three-line-price', 'Gallery Folded Price', {
+    sourcesBeyondQuests: [
+      itemSource('vendor', 'gallery-merchant', 'Raam Lukress', {
+        price: GALLERY_MIXED_COSTS.slice(0, 3),
+      }),
+    ],
+  }),
   galleryItem('mixed-costs', 'Gallery Mixed Prices', {
     sourcesBeyondQuests: [
       itemSource('vendor', 'gallery-merchant', 'Raam Lukress', { price: GALLERY_MIXED_COSTS }),
