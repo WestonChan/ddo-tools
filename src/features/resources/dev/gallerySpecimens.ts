@@ -205,7 +205,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     section: 'augments',
     title: 'Every socket family',
     branch:
-      'Standard colours, Sun and Moon, Isle of Dread, Lamordia, crafting upgrade; each opens its candidate ledger',
+      'Standard colours, Sun and Moon, Isle of Dread, Lamordia, crafting upgrade; each is a read-only Enchantments row',
     itemSlug: gallerySlug('socketed-bracers'),
   },
   {

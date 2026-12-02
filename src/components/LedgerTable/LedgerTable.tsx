@@ -151,6 +151,7 @@ function LedgerRow<Row>({
       id={`${bodyId}-row-${index}`}
       data-row-index={index}
       data-row-key={rowKey(row)}
+      data-hover-card-kind={hoverOptions?.kind}
       className={
         'ledger-row focus-ring-proxy focus-ring-row' +
         (isSelected ? ' ledger-row--selected' : '') +

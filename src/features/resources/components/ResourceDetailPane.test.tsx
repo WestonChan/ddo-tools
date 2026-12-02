@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { screen, cleanup } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import {
   slugFromPathSegment,
   type Slug,
@@ -25,17 +24,6 @@ const MELANCHOLIC_SLOT = {
   family: 'lamordia',
   qualifier: 'accessory',
   options: [],
-}
-const AUGMENTS_BY_SLOT_LABEL = {
-  [MELANCHOLIC_SLOT.label]: [
-    {
-      slug: slugFromPathSegment('test-1')!,
-      name: 'Melancholic Charisma',
-      minimumLevel: 8,
-      slots: ['lamordia: melancholic (accessory)'],
-      recipes: [],
-    },
-  ],
 }
 
 function itemDetailFor(slug: Slug): Item {
@@ -94,11 +82,6 @@ vi.mock('../queries/useItems', () => ({
     if (slug === 'test-406') return { data: undefined, isPending: true, error: null }
     return { data: itemDetailFor(slug), isPending: false, error: null }
   },
-  useFittingAugmentsBySlotLabel: (label: string | null) => ({
-    data: label === null ? undefined : (AUGMENTS_BY_SLOT_LABEL[label] ?? []),
-    isPending: false,
-    error: null,
-  }),
   useSets: () => [],
   useSet: () => ({ data: undefined, isPending: false, error: null }),
 }))
@@ -210,39 +193,5 @@ describe('ResourceDetailPane', () => {
     )
     expect(screen.getByRole('button', { name: /back to items/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /back one level/i })).toBeNull()
-  })
-
-  it('does not carry an expanded augment slot over to the next item', async () => {
-    const user = userEvent.setup()
-    const { rerender } = render(
-      <ResourceDetailPane
-        resourceInUrl={{
-          category: 'items',
-          slug: slugFromPathSegment('test-42')!,
-          name: 'Test Item',
-        }}
-        pickerCategory="items"
-      />,
-    )
-    await user.click(screen.getByRole('button', { name: /Lamordia: Melancholic/ }))
-    expect(screen.getByText('Melancholic Charisma')).toBeInTheDocument()
-
-    rerender(
-      <ResourceDetailPane
-        resourceInUrl={{
-          category: 'items',
-          slug: slugFromPathSegment('test-43')!,
-          name: 'Other Item',
-        }}
-        pickerCategory="items"
-      />,
-    )
-
-    expect(screen.getByRole('heading', { level: 2, name: 'Other Item' })).toBeInTheDocument()
-    expect(screen.queryByText('Melancholic Charisma')).toBeNull()
-    expect(screen.getByRole('button', { name: /Lamordia: Melancholic/ })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    )
   })
 })

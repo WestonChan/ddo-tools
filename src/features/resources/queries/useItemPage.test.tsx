@@ -8,7 +8,6 @@ import capturedTwoSetItemResponse from './fixtures/item-barbettes-bracers.json'
 import capturedNoSetItemResponse from './fixtures/item-stolen-necklace-level-25.json'
 import {
   useItemPage,
-  useFittingAugmentsBySlotLabel,
   useAdventurePack,
   useItem,
   useSet,
@@ -125,29 +124,6 @@ it('keeps a single-detail fallback error for the card without another request on
     '/v1/items',
     `/v1/items/${capturedRing.slug}`,
   ])
-})
-
-it('fetches only the opened socket label and reuses it after closing', async () => {
-  const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-    new Response(JSON.stringify({ augments: [], total: 0, limit: 10000, offset: 0 }), {
-      status: 200,
-    }),
-  )
-  const { rerender } = renderHook(({ label }) => useFittingAugmentsBySlotLabel(label), {
-    initialProps: { label: null as string | null },
-    wrapper: QueryWrapper,
-  })
-  expect(fetchMock).not.toHaveBeenCalled()
-  rerender({ label: 'red' })
-  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-  rerender({ label: null })
-  rerender({ label: 'red' })
-  expect(fetchMock).toHaveBeenCalledTimes(1)
-  rerender({ label: 'sun' })
-  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
-  expect(
-    fetchMock.mock.calls.map(([url]) => new URL(String(url)).searchParams.get('slot')),
-  ).toEqual(['red', 'sun'])
 })
 
 it('reopens a cached source card without a second request', async () => {

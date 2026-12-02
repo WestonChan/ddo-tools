@@ -7,7 +7,6 @@ import type { SourceDetail } from '../queries/sources'
 import {
   augmentDetailQueryOptions,
   effectDetailQueryOptions,
-  fittingAugmentsQueryKey,
   itemDetailQueryOptions,
   questDetailQueryOptions,
   setDetailQueryOptions,
@@ -17,7 +16,6 @@ import {
   GALLERY_AUGMENTS,
   GALLERY_ITEMS,
   GALLERY_SETS,
-  galleryAugmentSummary,
   gallerySourceDetail,
   gallerySlug,
 } from './galleryItems'
@@ -138,9 +136,7 @@ function galleryQueryEntries(): GalleryQueryEntry[] {
   for (const item of GALLERY_ITEMS)
     for (const effect of item.effects)
       effectCarrierCounts.set(effect.slug, (effectCarrierCounts.get(effect.slug) ?? 0) + 1)
-  const slotLabels = new Set(
-    GALLERY_ITEMS.flatMap((item) => item.augmentSlots.map((slot) => slot.label)),
-  )
+
   return [
     ...GALLERY_ITEMS.map((item) => ({
       queryKey: itemDetailQueryOptions(item.slug).queryKey,
@@ -179,12 +175,6 @@ function galleryQueryEntries(): GalleryQueryEntry[] {
           ]
         : [],
     ),
-    ...[...slotLabels].map((label) => ({
-      queryKey: fittingAugmentsQueryKey(label),
-      data: GALLERY_AUGMENTS.filter((augment) => augment.slots.includes(label)).map(
-        galleryAugmentSummary,
-      ),
-    })),
     ...GALLERY_AUGMENTS.map((augment) => ({
       queryKey: augmentDetailQueryOptions(augment.slug).queryKey,
       data: augment,

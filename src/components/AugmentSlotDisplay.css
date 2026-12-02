@@ -1,30 +1,3 @@
-.augment-slot-control {
-  position: relative;
-  display: inline-flex;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.augment-slot-control:focus-within {
-  z-index: 1;
-}
-
-.augment-slot-focus-ring {
-  --focus-ring-proxy-top: calc(var(--space-0-5) + var(--space-px));
-  --focus-ring-proxy-bottom: var(--space-1);
-
-  position: absolute;
-  inset: calc(-1 * var(--focus-ring-clearance));
-  display: none;
-
-  pointer-events: none;
-}
-
-:is(.augment-slot-symbol, .augment-slot-word):is(:focus-visible, [data-hover-card-pinned])
-  + .augment-slot-focus-ring {
-  display: block;
-}
-
 .augment-slot-symbol {
   --augment-color: var(--stone-400);
   --augment-fill: color-mix(in oklch, var(--augment-color) 82%, #000);
@@ -45,11 +18,7 @@
   font-size: var(--fs-body-sm);
   font-weight: var(--fw-bold);
   line-height: 1;
-  cursor: pointer;
-}
-
-:is(.augment-slot-symbol, .augment-slot-word):is(:focus-visible, [data-hover-card-pinned]) {
-  outline-color: transparent;
+  cursor: default;
 }
 
 .augment-slot-symbol--blue {
@@ -143,7 +112,7 @@
   line-height: 1;
   overflow: hidden;
   white-space: nowrap;
-  cursor: pointer;
+  cursor: default;
   border-radius: var(--radius-xs);
 }
 
@@ -152,15 +121,4 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.augment-slot-word + .augment-slot-focus-ring {
-  --focus-ring-proxy-top: calc(-1 * var(--space-px) * 0.75);
-  --focus-ring-proxy-right: var(--space-1);
-  --focus-ring-proxy-bottom: var(--space-px);
-  --focus-ring-proxy-left: calc(-1 * var(--space-1));
-}
-
-.augment-slot-word[aria-expanded='true'] {
-  text-decoration: underline;
 }

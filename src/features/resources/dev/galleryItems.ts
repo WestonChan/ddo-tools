@@ -3,7 +3,6 @@ import { createCostLine } from '../../../lib/costLine'
 import { slugFromPathSegment, type Slug } from '../../../lib/api'
 import type {
   AugmentDetail,
-  AugmentSummary,
   Effect,
   EffectBonus,
   EffectDamage,
@@ -1089,19 +1088,5 @@ export function gallerySourceDetail(
         : kind === 'vendor' && slug === gallerySlug('gallery-merchant')
           ? [GALLERY_ITEM_RULES[0], GALLERY_ATTUNED_ARMOR]
           : [],
-  }
-}
-
-export function galleryAugmentSummary(augment: AugmentDetail): AugmentSummary {
-  return {
-    slug: augment.slug,
-    name: augment.name,
-    minimumLevel: augment.minimumLevel,
-    slots: augment.slots,
-    recipes: augment.recipes,
-    effects: augment.effects,
-    grantedSockets: augment.grantedSockets,
-    setBonusName: augment.setBonusName,
-    description: augment.description,
   }
 }

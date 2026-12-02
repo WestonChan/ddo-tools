@@ -14,12 +14,10 @@ import {
 import { type Slug, API_HTTP_ERROR, isApiError, shouldRetryQuery } from '../../../lib/api'
 import {
   fetchAugment,
-  fetchAugmentsFittingSlot,
   fetchEffectDetail,
   fetchEffectBatch,
   fetchItem,
   fetchItemBatch,
-  type AugmentSummary,
   type AugmentDetail,
   type Item,
 } from './items'
@@ -69,7 +67,6 @@ const resourceQueryKeys = {
     ] as const,
   item: (slug: Slug | null) => ['items', 'detail', slug] as const,
   effectDetail: (slug: Slug | null) => ['effects', 'detail', slug] as const,
-  augmentsFittingSlot: (slotLabel: string) => ['augments', 'for-slot', slotLabel] as const,
   augment: (slug: Slug | null) => ['augments', 'detail', slug] as const,
   set: (slug: Slug | null) => ['sets', 'detail', slug] as const,
   quest: (slug: Slug | null) => ['quests', 'detail', slug] as const,
@@ -77,8 +74,6 @@ const resourceQueryKeys = {
 }
 
 export const itemPageQueryKey = resourceQueryKeys.itemPage
-
-export const fittingAugmentsQueryKey = resourceQueryKeys.augmentsFittingSlot
 
 export const itemDetailQueryOptions = (
   slug: Slug | null,
@@ -282,18 +277,6 @@ export function useEffectDetail(
   return useQuery({
     ...effectDetailQueryOptions(slug),
     enabled: isEnabled && slug !== null,
-  })
-}
-
-export function useFittingAugmentsBySlotLabel(
-  slotLabel: string | null,
-): UseQueryResult<AugmentSummary[]> {
-  return useQuery({
-    queryKey: resourceQueryKeys.augmentsFittingSlot(slotLabel ?? ''),
-    queryFn: () => fetchAugmentsFittingSlot(slotLabel as string),
-    enabled: slotLabel !== null,
-    retry: false,
-    ...NEVER_STALE_QUERY_OPTIONS,
   })
 }
 

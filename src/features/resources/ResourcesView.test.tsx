@@ -167,7 +167,6 @@ vi.mock('./queries/useItems', async (importOriginal) => ({
     }
   },
   useEffectDetail: () => ({ data: undefined, isPending: false }),
-  useFittingAugmentsBySlotLabel: () => ({ data: [], isPending: false, error: null }),
   useSets: (slugs: Slug[]) =>
     slugs.map((slug) => ({
       data: slug === stackedSet?.slug ? stackedSet : undefined,
@@ -668,33 +667,6 @@ describe('ResourcesView detail pane', () => {
 
     fireEvent.keyDown(backToItems, { key: 'Escape' })
     expect(navigateMock).toHaveBeenLastCalledWith({ to: '/resources/items', replace: true })
-  })
-
-  it('closes an open augment picker before closing the detail', async () => {
-    itemAugmentSlots = [
-      {
-        sortOrder: 0,
-        label: 'red',
-        family: 'standard',
-        qualifier: null,
-        options: [],
-        slotTypeSlug: slugFromPathSegment('red')!,
-        optionSetSlug: null,
-      },
-    ]
-    mockRouteParams = { category: 'items', slug: slugFromPathSegment('test-42')! }
-    render(<ResourcesView />)
-    const slotButton = screen.getByRole('button', { name: 'Red slot' })
-    await userEvent.click(slotButton)
-    expect(slotButton).toHaveAttribute('aria-expanded', 'true')
-
-    await userEvent.keyboard('{Escape}')
-
-    expect(slotButton).toHaveAttribute('aria-expanded', 'false')
-    expect(navigateMock).not.toHaveBeenCalled()
-
-    await userEvent.keyboard('{Escape}')
-    expect(navigateMock).toHaveBeenCalledWith({ to: '/resources/items', replace: true })
   })
 
   it('steps back one breadcrumb per Escape and closes only from the first item', () => {

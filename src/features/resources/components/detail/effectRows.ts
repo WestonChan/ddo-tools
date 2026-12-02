@@ -1,8 +1,12 @@
 import type { Slug } from '../../../../lib/api'
+import { AUGMENT_SYMBOL_BY_SLOT, augmentSlotSymbol } from '../../../../lib/augmentSlotSymbol'
 import type { SetDetail } from '../../queries/sets'
-import type { Effect, Item, ResourceModifier } from '../../queries/items'
+import type { Effect, Item, ItemAugmentSlot, ResourceModifier } from '../../queries/items'
+import type { Socket } from '../../queries/sockets'
 import type { Note } from '../../queries/notes'
 import { effectValue, itemEnhancementRow, type ItemEnhancementRow } from './structuredRows'
+import { EMPTY_SOCKET_PICKS, type SocketPicks } from './socketPicks'
+import { titleCasedSlotLabel } from './titleCasedSlotLabel'
 
 export interface EffectRow {
   notes: readonly Note[]
@@ -17,9 +21,106 @@ export interface EffectRow {
   value: string
   effect: Effect | null
   enhancement: ItemEnhancementRow | null
-  headingKind: 'set' | 'tier' | null
+  headingKind: 'set' | 'tier' | 'sockets' | null
+  socketKey?: string
+  socket?: {
+    definition: Socket
+    displayName: string
+    isEmpty: boolean
+    description: string | null
+    augmentSlug: Slug | null
+  }
   bonusCount?: number
   isMatch: boolean
+}
+
+function orderedItemSockets(sockets: readonly ItemAugmentSlot[]): ItemAugmentSlot[] {
+  const symbolOrder = Object.values(AUGMENT_SYMBOL_BY_SLOT)
+  const order = (socket: Socket): number => {
+    const symbol = augmentSlotSymbol(socket.family, socket.label)
+    const index = symbol ? symbolOrder.indexOf(symbol) : -1
+    return index < 0 ? symbolOrder.length : index
+  }
+  return [...sockets].sort((left, right) => order(left) - order(right))
+}
+
+export function itemSocketRows(item: Item, picks: SocketPicks = EMPTY_SOCKET_PICKS): EffectRow[] {
+  if (!item.augmentSlots.length) return []
+  const baseRow: EffectRow = {
+    notes: [],
+    itemName: item.name,
+    modifiers: [],
+    setSlug: null,
+    hasBonusFilter: false,
+    key: 'sockets',
+    name: 'Sockets',
+    type: null,
+    value: '',
+    effect: null,
+    enhancement: null,
+    headingKind: 'sockets',
+    isMatch: false,
+  }
+  function socketRows(socket: Socket, key: string, options?: ItemAugmentSlot): EffectRow[] {
+    const pick = picks.get(key)
+    const choice = pick?.kind === 'option' ? pick.option : pick?.augment
+    const effects = choice?.effects ?? []
+    const displayName = titleCasedSlotLabel(socket.label)
+    const setNames =
+      pick?.kind === 'option'
+        ? pick.option.setNames
+        : pick?.augment.setBonusName
+          ? [pick.augment.setBonusName]
+          : []
+    const effectRow = effects.length === 1 ? toEffectRow(effects[0], new Set()) : null
+    const isSetBonus = effects.length === 0 && setNames.length > 0
+    const row: EffectRow = {
+      ...baseRow,
+      ...effectRow,
+      itemName: item.name,
+      key,
+      socketKey: key,
+      headingKind: null,
+      name:
+        choice?.name ??
+        `Empty ${displayName}${augmentSlotSymbol(socket.family, socket.label) ? ' Augment Slot' : ''}`,
+      type: effectRow?.type ?? (isSetBonus ? 'Set bonus' : null),
+      value: effectRow?.value ?? (isSetBonus ? '—' : ''),
+      socket: {
+        definition: socket,
+        displayName,
+        isEmpty: !choice,
+        augmentSlug: pick?.kind === 'augment' ? pick.augment.slug : null,
+        description: choice
+          ? displayName
+          : options?.optionSetSlug
+            ? options.options.length
+              ? `${options.options.length} ${options.options.length === 1 ? 'choice' : 'choices'}`
+              : 'No choices served'
+            : null,
+      },
+    }
+    return [
+      row,
+      ...(effects.length > 1
+        ? effects.map((effect, position) => ({
+            ...toEffectRow(effect, new Set()),
+            key: `${key}/effect-${position}`,
+            socketKey: key,
+            itemName: item.name,
+          }))
+        : []),
+      ...(choice?.grantedSockets.flatMap((grant, position) =>
+        socketRows(grant, `${key}/grant-${position}`),
+      ) ?? []),
+    ]
+  }
+  return [
+    baseRow,
+    ...orderedItemSockets(item.augmentSlots).flatMap((socket) =>
+      socketRows(socket, `socket-${socket.sortOrder}`, socket),
+    ),
+  ]
 }
 
 function matchesBonusFilter(effect: Effect, selectedBonuses: ReadonlySet<string>): boolean {

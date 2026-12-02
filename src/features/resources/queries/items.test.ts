@@ -5,7 +5,6 @@ import {
   fetchSocketTypes,
   fetchCraftingSystemVocabulary,
   fetchAdventurePackNames,
-  fetchAugmentsFittingSlot,
   fetchEffectVocabulary,
   fetchEquipmentSlotNames,
   fetchItem,
@@ -19,7 +18,7 @@ import materialPage from './fixtures/item-materials.json'
 import socketPage from './fixtures/augment-slot-types-filter-families.json'
 import craftingPage from './fixtures/crafting-systems.json'
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { slugFromPathSegment, type Slug } from '../../../lib/api'
+import { slugFromPathSegment } from '../../../lib/api'
 import { apiFixture } from '../../../test/apiFixture'
 import twoSetItemResponse from './fixtures/item-barbettes-bracers.json'
 import recipeAugmentResponse from './fixtures/augment-alluring-elocution.json'
@@ -930,7 +929,6 @@ describe('fetchers', () => {
     { rowsKey: 'equipment_slots', fetchVocabulary: fetchEquipmentSlotNames },
     { rowsKey: 'effects', fetchVocabulary: fetchEffectVocabulary },
     { rowsKey: 'quests', fetchVocabulary: fetchRaidQuests },
-    { rowsKey: 'augments', fetchVocabulary: () => fetchAugmentsFittingSlot('sun') },
   ])('returns no options for an empty $rowsKey page', async ({ rowsKey, fetchVocabulary }) => {
     mockFetchResponse({ total: 0, limit: 10000, offset: 0, [rowsKey]: [] })
     await expect(fetchVocabulary()).resolves.toEqual(
@@ -954,38 +952,6 @@ describe('fetchers', () => {
       rows: rows.map(({ matched_alias, ...row }) => ({ ...row, matchedAlias: matched_alias })),
       total: 101,
     })
-  })
-
-  it('fetchAugmentsFittingSlot orders by level then name', async () => {
-    const createApiAugment = (slug: Slug, name: string, min_level: number | null): ApiAugment => ({
-      slug,
-
-      name,
-      family: 'Ruby',
-      description: null,
-      min_level,
-      icon: null,
-      slots: ['red'],
-      effects: [],
-      crafting: [],
-      grants_sockets: [],
-      set_bonus: null,
-    })
-    mockFetchResponse({
-      total: 3,
-      limit: 10000,
-      offset: 0,
-      augments: [
-        createApiAugment(slugFromPathSegment('test-1')!, 'Zed', 4),
-        createApiAugment(slugFromPathSegment('test-2')!, 'Abe', null),
-        createApiAugment(slugFromPathSegment('test-3')!, 'Bob', 4),
-      ],
-    })
-    const fittingAugments = await fetchAugmentsFittingSlot('red')
-    expect(fittingAugments.map((a) => a.name)).toEqual(['Bob', 'Zed', 'Abe'])
-    const url = new URL(String(vi.mocked(fetch).mock.calls[0][0]))
-    expect(url.pathname).toBe('/v1/augments')
-    expect(Object.fromEntries(url.searchParams)).toEqual({ slot: 'red', limit: '10000' })
   })
 })
 

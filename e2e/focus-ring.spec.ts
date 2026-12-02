@@ -370,35 +370,6 @@ for (const [variant, style] of [
 }
 
 for (const viewportWidth of viewportWidths) {
-  test(`word sockets stay below every symbol row at ${viewportWidth}px`, async ({ page }) => {
-    await page.setViewportSize({ width: viewportWidth, height: 900 })
-    await page.goto('/dev/components')
-    const specimen = page.locator('.component-gallery__specimen').filter({
-      has: page.getByRole('heading', { name: 'Every socket family', exact: true }),
-    })
-    await expect(specimen).toBeVisible()
-    await page.evaluate(() => document.fonts.ready)
-    await expect(specimen.locator('.resources-augment-slots')).toHaveCount(2)
-    for (const list of await specimen.locator('.resources-augment-slots').all()) {
-      const geometry = await list.evaluate((element) => ({
-        symbolBottom: Math.max(
-          ...Array.from(
-            element.querySelectorAll('.augment-slot-symbol'),
-            (symbol) => symbol.getBoundingClientRect().bottom,
-          ),
-        ),
-        wordTops: Array.from(
-          element.querySelectorAll('.augment-slot-word'),
-          (word) => word.getBoundingClientRect().top,
-        ),
-      }))
-      expect(geometry.wordTops.length).toBeGreaterThan(0)
-      for (const wordTop of geometry.wordTops) {
-        expect.soft(wordTop).toBeGreaterThan(geometry.symbolBottom)
-      }
-    }
-  })
-
   test(`a note marker follows its name's last word at ${viewportWidth}px`, async ({ page }) => {
     await page.setViewportSize({ width: viewportWidth, height: 900 })
     await page.goto('/dev/components')
@@ -1208,10 +1179,26 @@ test('quest title keeps the source text edge, rest row height and hover card pos
   await expect
     .poll(async () => {
       const cardBounds = await card.boundingBox()
-      const rowBounds = await sourceRow.boundingBox()
-      return cardBounds!.y - rowBounds!.y
+      const titleBounds = await sourceRow.locator('.resources-hover-anchor').boundingBox()
+      const canFitBelow =
+        cardBounds!.height <=
+        page.viewportSize()!.height - 8 - titleBounds!.y - titleBounds!.height - 6
+      const isBelow = cardBounds!.y >= titleBounds!.y + titleBounds!.height
+      const gap = isBelow
+        ? cardBounds!.y - titleBounds!.y - titleBounds!.height
+        : titleBounds!.y - cardBounds!.y - cardBounds!.height
+      return {
+        isOnExpectedSide: isBelow === canFitBelow,
+        gap,
+        isUncapped:
+          cardBounds!.height <
+          Math.max(
+            page.viewportSize()!.height - 8 - titleBounds!.y - titleBounds!.height - 6,
+            titleBounds!.y - 6 - 8,
+          ),
+      }
     })
-    .toBeCloseTo(32, 1)
+    .toEqual({ isOnExpectedSide: true, gap: 6, isUncapped: true })
 })
 
 for (const viewportWidth of viewportWidths) {

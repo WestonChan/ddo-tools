@@ -19,9 +19,7 @@ import type { Item, ItemSourceKind } from '../queries/items'
 import type { SourceDetail } from '../queries/sources'
 import type { NoteKind } from '../queries/notes'
 import {
-  augmentDetailQueryOptions,
   effectDetailQueryOptions,
-  fittingAugmentsQueryKey,
   itemDetailQueryOptions,
   questDetailQueryOptions,
   setDetailQueryOptions,
@@ -616,14 +614,6 @@ describe('gallery queries', () => {
         if (source.slug === null || source.kind === 'challengePack' || source.kind === 'starter')
           continue
         require('source', sourceDetailQueryOptions(source.kind, source.slug).queryKey)
-      }
-      for (const slot of item.augmentSlots) {
-        require('slot candidates', fittingAugmentsQueryKey(slot.label))
-        const candidates = queryClient.getQueryData<{ slug: Slug }[]>(
-          fittingAugmentsQueryKey(slot.label),
-        )
-        for (const augment of candidates ?? [])
-          require('augment', augmentDetailQueryOptions(augment.slug).queryKey)
       }
     }
     for (const set of GALLERY_SETS) {

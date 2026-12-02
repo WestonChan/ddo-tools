@@ -1,3 +1,4 @@
+export type { HoverCardOptions } from './HoverCard'
 export { ConfirmModal } from './ConfirmModal'
 export { CostLineList, type CostLineListEntry } from './CostLineList'
 export { EditableText } from './EditableText'
@@ -33,7 +34,7 @@ export { ApiGate } from './ApiGate'
 export { LoadingSkeleton } from './LoadingSkeleton'
 export { StatusNotice } from './StatusNotice'
 export { ApiErrorNotice } from './ApiErrorNotice'
-export { AugmentSlotButton, AugmentSlotDisplay } from './AugmentSlotButton'
+export { AugmentSlotDisplay } from './AugmentSlotDisplay'
 export { AnchoredMenu, type AnchoredMenuCloseReason } from './AnchoredMenu'
 export { Combobox, type FilterOption } from './Combobox'
 export {

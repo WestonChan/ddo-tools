@@ -763,9 +763,7 @@ test('capped list and nested cards keep their height and viewport margin', async
   await stableCap('[data-hover-card][data-depth="1"]')
 })
 
-test('augment symbols keep their shape, focus ring, colour, and mobile bounds', async ({
-  page,
-}) => {
+test('socket row symbols keep their shape, colour, and mobile bounds', async ({ page }) => {
   const apiSlot = capturedArmor.augment_slots[0]
   const itemResponses = [
     {
@@ -858,41 +856,11 @@ test('augment symbols keep their shape, focus ring, colour, and mobile bounds', 
 
   await page.goto('/resources/items/test-633')
   const pane = page.getByRole('region', { name: 'Item details', exact: true })
-  const sun = pane.getByRole('button', { name: 'Sun slot', exact: true })
+  const sun = pane.locator('.augment-slot-symbol--sun')
   await expect(sun).toHaveText('S')
   const sunBounds = await sun.boundingBox()
   expect(sunBounds?.width).toBe(26)
   expect(sunBounds?.height).toBe(26)
-  await pane.getByRole('button', { name: 'Blue slot', exact: true }).focus()
-  await page.keyboard.press('Tab')
-  await expect(sun).toBeFocused()
-  const focusRing = sun.locator('..').locator('.augment-slot-focus-ring')
-  for (const theme of ['dark', 'light']) {
-    await page.evaluate((chosenTheme) => {
-      document.documentElement.dataset.theme = chosenTheme
-    }, theme)
-    await expect(focusRing).toBeVisible()
-    const clearance = await focusRing.evaluate((ring) => {
-      const symbol = ring.parentElement!.querySelector('button')!
-      const ringBounds = ring.getBoundingClientRect()
-      const symbolBounds = symbol.getBoundingClientRect()
-      const ringStyle = getComputedStyle(ring, '::after')
-      return {
-        left: symbolBounds.left - ringBounds.left - Number.parseFloat(ringStyle.left),
-        top: symbolBounds.top - ringBounds.top - Number.parseFloat(ringStyle.top),
-        right: ringBounds.right - symbolBounds.right - Number.parseFloat(ringStyle.right),
-        bottom: ringBounds.bottom - symbolBounds.bottom - Number.parseFloat(ringStyle.bottom),
-      }
-    })
-    expect(clearance).toEqual({ left: 4, top: 1, right: 4, bottom: 0 })
-    expect(
-      await focusRing.evaluate((ring) => getComputedStyle(ring, '::after').borderLeftWidth),
-    ).toBe('2px')
-  }
-  await sun.click()
-  await expect(pane.locator('.resources-augment-candidates__heading')).toHaveText(
-    'Sun socket · 0 augments',
-  )
   await page.getByRole('row', { name: /Armor of Sunlight/ }).hover()
   await expect(page.locator('[data-hover-card] .augment-slot-symbol--sun')).toHaveText('S')
   await page.mouse.move(0, 0)
@@ -908,25 +876,18 @@ test('augment symbols keep their shape, focus ring, colour, and mobile bounds', 
 
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/resources/items/test-4022')
-  const longWord = pane.getByRole('button', {
-    name: 'Crafting: Nearly Complete: Quality Ability Score (Legendary)',
-    exact: true,
-  })
-  await expect(longWord).toHaveAttribute(
-    'data-tip',
-    'Crafting: Nearly Complete: Quality Ability Score (Legendary) slot',
+  const longWord = pane.locator('[data-row-key="socket-0"] .resources-effect-name')
+  await expect(longWord).toHaveText(
+    'Empty Crafting: Nearly Complete: Quality Ability Score (Legendary)',
   )
-  expect(
-    await longWord
-      .locator('.augment-slot-word-label')
-      .evaluate((label) => label.scrollWidth > label.clientWidth),
-  ).toBe(true)
+  const wordBounds = await longWord.boundingBox()
+  expect(wordBounds!.x + wordBounds!.width).toBeLessThanOrEqual(375)
   await expect(pane.locator('.augment-slot-symbol')).toHaveCount(3)
   const symbolRightEdges = await pane
     .locator('.augment-slot-symbol')
     .evaluateAll((symbols) => symbols.map((symbol) => symbol.getBoundingClientRect().right))
   expect(Math.max(...symbolRightEdges)).toBeLessThanOrEqual(375)
-  const colorless = pane.getByRole('button', { name: 'Colorless slot', exact: true })
+  const colorless = pane.locator('.augment-slot-symbol--colorless')
   for (const [theme, stoneToken] of [
     ['dark', '--stone-300'],
     ['light', '--stone-200'],
@@ -1117,77 +1078,6 @@ test('Escape cancels a keyboard column move in the detail enchantment ledger wit
   await page.keyboard.press('Escape')
 
   await expect(page).toHaveURL(/\/resources\/items$/)
-})
-
-test('Escape closes a socket from its header and keeps focus in the detail', async ({ page }) => {
-  await page.route('**/v1/**', async (route) => {
-    const path = new URL(route.request().url()).pathname
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(
-        path === `/v1/items/${capturedRing.slug}`
-          ? capturedRing
-          : path === `/v1/sets/${capturedSet.slug}`
-            ? capturedSet
-            : path === '/v1/items'
-              ? {
-                  total: 1,
-                  limit: 200,
-                  offset: 0,
-                  items: [
-                    {
-                      slug: capturedRing.slug,
-                      name: capturedRing.name,
-                      slot: capturedRing.slot,
-                      category: capturedRing.category,
-                      item_type: capturedRing.item_type,
-                      minimum_level: capturedRing.minimum_level,
-                      enhancement_bonus: capturedRing.enhancement_bonus,
-                      icon: capturedRing.icon,
-                      pack: null,
-                      is_raid: false,
-                      is_rare: false,
-                      is_legacy: capturedRing.is_legacy,
-                    },
-                  ],
-                }
-              : [],
-      ),
-    })
-  })
-  await page.setViewportSize({ width: 1440, height: 800 })
-  await page.goto('/resources/items')
-  const row = page.getByRole('row', { name: /Adversion/ })
-  await row.focus()
-  await page.keyboard.press('Enter')
-  const pane = page.getByRole('region', { name: 'Item details', exact: true })
-  const yellowSocket = pane.getByRole('button', { name: 'Yellow slot', exact: true })
-  await yellowSocket.click()
-  const nameHeader = pane.locator('.resources-augment-candidates').getByRole('columnheader', {
-    name: 'Name',
-    exact: true,
-  })
-  await expect(nameHeader).toBeVisible()
-  await nameHeader.focus()
-  await expect(nameHeader).toBeFocused()
-  await page.keyboard.press('Tab')
-  await page.keyboard.press('Shift+Tab')
-  await expect(nameHeader).toBeFocused()
-  await expect(page.getByRole('tooltip')).toBeVisible()
-
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('tooltip')).toHaveCount(0)
-  await expect(nameHeader).toBeFocused()
-  await expect(yellowSocket).toHaveAttribute('aria-expanded', 'true')
-  await page.keyboard.press('Escape')
-  await expect(yellowSocket).toHaveAttribute('aria-expanded', 'false')
-  await expect(yellowSocket).toBeFocused()
-  await page.waitForTimeout(300)
-  await expect(page.getByRole('tooltip')).toHaveCount(0)
-  await page.keyboard.press('Escape')
-  await expect(page).toHaveURL(/\/resources\/items$/)
-  await expect(row).toBeFocused()
 })
 
 test('detail sections share the title facts left edge at desktop and mobile widths', async ({
@@ -1831,14 +1721,15 @@ test("Legendary Bracers of the Demon's Consort keeps its set in the folded encha
     'Gear slot',
     'Raid',
     'Rare',
-    'Augments',
   ])
   const paneSetBand = pane.locator('.resources-effect-ledger .ledger-row--heading')
   await expect(paneSetBand).toBeVisible()
   await expect(paneSetBand).toHaveAttribute('aria-expanded', 'false')
   await expect(paneSetBand).toContainText(/set/i)
   await expect(paneSetBand).toContainText(/\d+ bonuses/)
-  await expect(pane.locator('.resources-effect-ledger .ledger-row--subheading')).toHaveCount(0)
+  await expect(
+    pane.locator('.resources-effect-ledger .ledger-row--subheading[data-row-key^="set-"]'),
+  ).toHaveCount(0)
 
   await page
     .getByRole('searchbox', { name: 'Search items', exact: true })
@@ -1861,9 +1752,7 @@ test("Legendary Bracers of the Demon's Consort keeps its set in the folded encha
   await expect(cardSetBand).toHaveAttribute('aria-expanded', 'false')
 })
 
-test('set band heights and opening an augment socket preserve the item detail layout', async ({
-  page,
-}) => {
+test('set band heights and socket rows preserve the item detail structure', async ({ page }) => {
   await page.route('**/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     const response =
@@ -1906,7 +1795,9 @@ test('set band heights and opening an augment socket preserve the item detail la
   await page.goto(`/resources/items/${capturedRing.slug}`)
   const detailPane = page.getByRole('region', { name: 'Item details', exact: true })
   const setHeading = detailPane.locator('.resources-effect-ledger .ledger-row--heading')
-  const tierEyebrow = detailPane.locator('.resources-effect-ledger .ledger-row--subheading')
+  const tierEyebrow = detailPane.locator(
+    '.resources-effect-ledger .ledger-row--subheading[data-row-key^="set-"]',
+  )
   await expect(setHeading).toHaveAttribute('aria-expanded', 'false')
   await expect(setHeading).toContainText(
     `${capturedSet.tiers.reduce((count, tier) => count + tier.effects.length, 0)} bonuses`,
@@ -1946,7 +1837,9 @@ test('set band heights and opening an augment socket preserve the item detail la
   await expect(page).toHaveURL(new RegExp(`/resources/items/${capturedRing.slug}$`))
   const header = detailPane.locator('.detail-card__header')
   const facts = header.locator('.detail-card__facts')
-  const socket = facts.getByRole('button', { name: 'Yellow slot', exact: true })
+  const socket = detailPane.locator(
+    '[data-section-key="enchantments"] .augment-slot-symbol--yellow',
+  )
   await expect(socket).toBeVisible()
   const symbolStyle = await socket.evaluate((symbol) => {
     const style = getComputedStyle(symbol)
@@ -1962,7 +1855,6 @@ test('set band heights and opening an augment socket preserve the item detail la
     'Gear slot',
     'Raid',
     'Rare',
-    'Augments',
   ])
   const factValueStyles = (grid: Element): Array<{ fontSize: string; fontWeight: string }> =>
     Array.from(grid.querySelectorAll('.detail-card__fact')).map((fact) => {
@@ -1975,46 +1867,17 @@ test('set band heights and opening an augment socket preserve the item detail la
     })
   expect(await facts.evaluate(factValueStyles)).toEqual([
     ...Array(4).fill({ fontSize: '15px', fontWeight: '600' }),
-    { fontSize: '13px', fontWeight: '700' },
   ])
   expect(await facts.evaluate((row) => getComputedStyle(row).columnGap)).toBe('28px')
   expect(await facts.evaluate((row) => getComputedStyle(row).rowGap)).toBe('10px')
-  const factPositions = (): Promise<
-    Array<{ label: string | null | undefined; offsetTop: number; offsetLeft: number }>
-  > =>
-    facts.evaluate((grid) =>
-      Array.from(grid.children).map((fact) => ({
-        label: fact.querySelector('.section-label')?.textContent,
-        offsetTop: (fact as HTMLElement).offsetTop,
-        offsetLeft: (fact as HTMLElement).offsetLeft,
-      })),
-    )
-  await page.evaluate(() => document.fonts.ready)
-  const closedPositions = await factPositions()
-  await socket.click()
-  const ledger = detailPane.locator('.resources-augment-candidates')
-  await expect(ledger).toBeVisible()
-  await expect(ledger.locator('.resources-augment-candidates__heading')).toHaveText(
-    'Yellow socket · 0 augments',
-  )
-  expect(await header.evaluate((titleBar) => titleBar.nextElementSibling?.className)).toBe(
-    'resources-augment-candidates',
-  )
-  const headerBounds = await header.boundingBox()
-  const ledgerBounds = await ledger.boundingBox()
-  expect(ledgerBounds?.x).toBe(headerBounds?.x)
-  expect(ledgerBounds?.width).toBe(headerBounds?.width)
-  expect(await factPositions()).toEqual(closedPositions)
-  await socket.click()
-  await expect(ledger).toHaveCount(0)
-  expect(await factPositions()).toEqual(closedPositions)
   await page.getByRole('row', { name: /Adversion/ }).hover()
   const hoverCard = page.locator('[data-hover-card]')
   await expect(hoverCard.locator('.detail-card__header .detail-card__facts')).toBeVisible()
-  await expect(hoverCard.locator('.detail-card__facts .augment-slot-symbol')).toBeVisible()
+  await expect(
+    hoverCard.locator('[data-section-key="enchantments"] .augment-slot-symbol'),
+  ).toBeVisible()
   expect(await hoverCard.locator('.detail-card__facts').evaluate(factValueStyles)).toEqual([
     ...Array(4).fill({ fontSize: '12.5px', fontWeight: '600' }),
-    { fontSize: '13px', fontWeight: '700' },
   ])
   await page.keyboard.press('Escape')
   await expect(hoverCard).toHaveCount(0)
@@ -2042,9 +1905,6 @@ test('set band heights and opening an augment socket preserve the item detail la
       ),
     }
   })
-  expect(mobileLayout.facts.some((fact) => fact.offsetTop > mobileLayout.facts[0].offsetTop)).toBe(
-    true,
-  )
   expect(mobileLayout.headerRight).toBeLessThanOrEqual(mobileLayout.viewportWidth)
   expect(
     mobileLayout.facts.every(
@@ -2114,7 +1974,9 @@ test('the detail pane displays the item name once beside the list and takes over
   const hoverCard = page.locator('[data-hover-card]')
   await expect(hoverCard).toBeVisible()
   await expect(hoverCard.locator('.detail-card__header .detail-card__facts')).toBeVisible()
-  await expect(hoverCard.locator('.detail-card__facts .augment-slot-word')).toBeVisible()
+  await expect(
+    hoverCard.locator('[data-section-key="enchantments"] .resources-socket-name'),
+  ).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(hoverCard).toBeVisible()
   await page.mouse.move(0, 0)
@@ -2133,7 +1995,9 @@ test('the detail pane displays the item name once beside the list and takes over
   await expect(picker).toHaveCount(0)
   await expect(detailPane).toBeInViewport()
   await expect(detailPane.locator('.detail-card__header .detail-card__facts')).toBeInViewport()
-  await expect(detailPane.locator('.detail-card__facts .augment-slot-word')).toBeVisible()
+  await expect(
+    detailPane.locator('[data-section-key="enchantments"] .resources-socket-name'),
+  ).toBeVisible()
   const mobileName = await detailPane.locator('.detail-card__name').boundingBox()
   const mobileActions = await detailPane.locator('.detail-card__actions').boundingBox()
   expect((mobileActions?.y ?? 0) >= (mobileName?.y ?? 0) + (mobileName?.height ?? 0)).toBe(true)

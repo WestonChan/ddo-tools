@@ -506,7 +506,9 @@ for (const width of [375, 1440]) {
       const doesOpenCard = await page
         .locator(':focus')
         .evaluate((element) =>
-          element.matches('.resources-hover-anchor, button.resources-source-item-row, .ledger-row'),
+          element.matches(
+            '.resources-hover-anchor, button.resources-source-item-row, .ledger-row[data-hover-card-kind]',
+          ),
         )
       if (!doesOpenCard) continue
       const anchor = await page.locator(':focus').elementHandle()

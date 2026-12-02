@@ -3,23 +3,17 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import {
   DetailMore,
+  AugmentSlotDisplay,
   DetailValueRow,
   LedgerTable,
-  NESTED_CARD_OPEN_DELAY_MS,
   useHoverCard,
   type LedgerColumn,
 } from '../../../../components'
 import type { EffectRow } from './effectRows'
+import { augmentSlotSymbol } from '../../../../lib/augmentSlotSymbol'
 import { EffectRowLabel } from './EffectRowLabel'
 import { effectDamageText, isCalculatedEffectBonus } from './structuredRows'
-import { SetHoverCard } from './ResourceHoverCards'
-import { BonusHoverCard } from './BonusDetailCard'
-import {
-  prefetchEffect,
-  isEffectReady,
-  isDetailQueryReady,
-  setDetailQueryOptions,
-} from '../../queries/useItems'
+import { effectRowHoverCard } from './effectRowHoverCard'
 
 function EmptyBonusCell(): JSX.Element {
   return <span className="resources-bonus-empty">—</span>
@@ -37,6 +31,40 @@ function CalculatedMarker(): JSX.Element {
   )
 }
 
+function EffectName({ row }: { row: EffectRow }): JSX.Element {
+  const socket = row.socket
+  const label = (
+    <>
+      <EffectRowLabel name={row.name} notes={row.notes} />
+      {row.effect?.damage.map((damage, index) => (
+        <span key={index} className="resources-effect-damage">
+          {effectDamageText(damage)}
+        </span>
+      ))}
+    </>
+  )
+  if (!socket) return <span className="resources-effect-name">{label}</span>
+  return (
+    <span
+      className={`resources-effect-name resources-socket-name${socket.isEmpty ? ' resources-socket-name--empty' : ''}`}
+    >
+      {augmentSlotSymbol(socket.definition.family, socket.definition.label) && (
+        <AugmentSlotDisplay
+          family={socket.definition.family}
+          label={socket.definition.label}
+          name={socket.displayName}
+        />
+      )}
+      <span className="resources-effect-name__text">
+        {label}
+        {socket.description && (
+          <span className="resources-socket-description">{socket.description}</span>
+        )}
+      </span>
+    </span>
+  )
+}
+
 const COLUMNS: LedgerColumn<EffectRow>[] = [
   {
     key: 'name',
@@ -44,7 +72,7 @@ const COLUMNS: LedgerColumn<EffectRow>[] = [
     isFlexible: true,
     isPrimary: true,
     minWidth: 120,
-    sortValue: (row) => row.name,
+    sortValue: (row) => (row.socketKey ? null : row.name),
     render: (row, heading) =>
       row.headingKind === 'set' ? (
         <span className="resources-set-heading">
@@ -58,17 +86,10 @@ const COLUMNS: LedgerColumn<EffectRow>[] = [
             {heading?.isExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           </span>
         </span>
-      ) : row.headingKind === 'tier' ? (
+      ) : row.headingKind ? (
         <span className="resources-set-tier-heading">{row.name}</span>
       ) : (
-        <span className="resources-effect-name">
-          <EffectRowLabel name={row.name} notes={row.notes} />
-          {row.effect?.damage.map((damage, index) => (
-            <span key={index} className="resources-effect-damage">
-              {effectDamageText(damage)}
-            </span>
-          ))}
-        </span>
+        <EffectName row={row} />
       ),
   },
   {
@@ -76,9 +97,9 @@ const COLUMNS: LedgerColumn<EffectRow>[] = [
     label: 'Type',
     width: 120,
     minWidth: 120,
-    sortValue: (row) => row.type ?? '',
+    sortValue: (row) => (row.socketKey ? null : (row.type ?? '')),
     render: (row) =>
-      row.headingKind ? null : row.type ? (
+      row.headingKind || (row.socket && !row.effect && !row.type) ? null : row.type ? (
         <span className="resources-effect-type">{row.type}</span>
       ) : (
         <EmptyBonusCell />
@@ -92,9 +113,12 @@ const COLUMNS: LedgerColumn<EffectRow>[] = [
     minWidth: 96,
     align: 'right',
     isMonospaced: true,
-    sortValue: (row) => row.enhancement?.amount ?? row.effect?.value ?? Number.NEGATIVE_INFINITY,
+    sortValue: (row) =>
+      row.socketKey
+        ? null
+        : (row.enhancement?.amount ?? row.effect?.value ?? Number.NEGATIVE_INFINITY),
     render: (row) =>
-      row.headingKind ? null : !row.value ? (
+      row.headingKind || (row.socket && !row.effect && !row.type) ? null : !row.value ? (
         <EmptyBonusCell />
       ) : (
         <span className="resources-effect-value num">
@@ -121,11 +145,7 @@ function EffectLedger({
         rowAt={(index) => entries[index]}
         rowKey={(row) => row.key}
         rowKind={(row) =>
-          row.headingKind === 'set'
-            ? 'collapsibleHeading'
-            : row.headingKind === 'tier'
-              ? 'subheading'
-              : 'row'
+          row.headingKind === 'set' ? 'collapsibleHeading' : row.headingKind ? 'subheading' : 'row'
         }
         onRowActivate={() => {}}
         isVirtualized={false}
@@ -133,39 +153,7 @@ function EffectLedger({
         hasColumnHeaders={hasColumnHeaders}
         label="Enchantments"
         isHighlighted={(row) => row.isMatch}
-        hoverCard={(row) =>
-          row.headingKind === 'set'
-            ? {
-                kind: 'set',
-                delayMs: NESTED_CARD_OPEN_DELAY_MS,
-                prefetch: () => queryClient.ensureQueryData(setDetailQueryOptions(row.setSlug!)),
-                isReady: () => isDetailQueryReady(queryClient, setDetailQueryOptions(row.setSlug!)),
-                render: () => <SetHoverCard setSlug={row.setSlug!} onOpenItem={row.onOpenItem} />,
-              }
-            : row.enhancement
-              ? {
-                  kind: 'enchantment',
-                  delayMs: NESTED_CARD_OPEN_DELAY_MS,
-                  render: () => (
-                    <BonusHoverCard enhancement={row.enhancement!} originName={row.itemName} />
-                  ),
-                }
-              : row.effect
-                ? {
-                    kind: 'enchantment',
-                    delayMs: NESTED_CARD_OPEN_DELAY_MS,
-                    prefetch: () => prefetchEffect(queryClient, row.effect!.slug),
-                    isReady: () => isEffectReady(queryClient, row.effect!.slug),
-                    render: () => (
-                      <BonusHoverCard
-                        effect={row.effect!}
-                        originName={row.itemName}
-                        modifiers={row.modifiers}
-                      />
-                    ),
-                  }
-                : null
-        }
+        hoverCard={(row) => effectRowHoverCard(row, queryClient)}
       />
     </div>
   )
@@ -196,34 +184,22 @@ function EffectListBriefRows({ entries }: { entries: readonly EffectRow[] }): JS
 }
 
 export function EffectListBriefView({ entries }: { entries: readonly EffectRow[] }): JSX.Element {
-  const setHeadingIndex = entries.findIndex((row) => row.headingKind === 'set')
-  const itemRows = setHeadingIndex === -1 ? entries : entries.slice(0, setHeadingIndex)
-  const setRows = setHeadingIndex === -1 ? [] : entries.slice(setHeadingIndex)
+  const headingIndex = entries.findIndex((row) => row.headingKind !== null)
+  const itemRows = headingIndex === -1 ? entries : entries.slice(0, headingIndex)
+  const sectionRows = headingIndex === -1 ? [] : entries.slice(headingIndex)
   return (
     <>
       {itemRows.length > 0 && (
         <DetailMore entries={itemRows} visibleCount={5} View={EffectListBriefRows} />
       )}
-      {setRows.length > 0 && <EffectLedger entries={setRows} hasColumnHeaders={false} />}
+      {sectionRows.length > 0 && <EffectLedger entries={sectionRows} hasColumnHeaders={false} />}
     </>
   )
 }
 
 function EffectHoverRow({ row }: { row: EffectRow }): JSX.Element {
   const queryClient = useQueryClient()
-  const anchor = useHoverCard({
-    kind: 'enchantment',
-    delayMs: NESTED_CARD_OPEN_DELAY_MS,
-    isRow: true,
-    prefetch: row.effect ? () => prefetchEffect(queryClient, row.effect!.slug) : undefined,
-    isReady: row.effect ? () => isEffectReady(queryClient, row.effect!.slug) : undefined,
-    render: () =>
-      row.enhancement ? (
-        <BonusHoverCard enhancement={row.enhancement} originName={row.itemName} />
-      ) : (
-        <BonusHoverCard effect={row.effect!} originName={row.itemName} modifiers={row.modifiers} />
-      ),
-  })
+  const anchor = useHoverCard({ ...effectRowHoverCard(row, queryClient)!, isRow: true })
   return (
     <div
       className="resources-hover-effect-row focus-ring-row focus-ring-proxy"

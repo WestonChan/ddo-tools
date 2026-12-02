@@ -48,6 +48,41 @@ const columns: LedgerColumn<(typeof rows)[number]>[] = [
 afterEach(cleanup)
 
 describe('LedgerTable', () => {
+  it('advertises exactly the rows whose declaration opens a hover card', () => {
+    const targets = [null, 'set', 'enchantment']
+    const { container, rerender } = render(
+      <LedgerTable
+        columns={columns}
+        rowCount={rows.length}
+        rowAt={(index) => rows[index]}
+        rowKey={(row) => row.id}
+        onRowActivate={() => {}}
+        isVirtualized={false}
+        hoverCard={(row) =>
+          targets[row.id - 1]
+            ? { kind: targets[row.id - 1]!, delayMs: 0, render: () => row.name }
+            : null
+        }
+      />,
+    )
+    const shownRows = [...container.querySelectorAll('.ledger-row')]
+    expect(shownRows.map((row) => row.getAttribute('data-hover-card-kind'))).toEqual(targets)
+    expect(container.querySelectorAll('[data-hover-card-kind]')).toHaveLength(
+      targets.filter(Boolean).length,
+    )
+    rerender(
+      <LedgerTable
+        columns={columns}
+        rowCount={rows.length}
+        rowAt={(index) => rows[index]}
+        rowKey={(row) => row.id}
+        onRowActivate={() => {}}
+        isVirtualized={false}
+      />,
+    )
+    expect(container.querySelector('[data-hover-card-kind]')).toBeNull()
+  })
+
   it('collapses each heading independently and navigates through visible rows', async () => {
     const groupedRows = [
       { id: 1, name: 'First set', ml: 0 },

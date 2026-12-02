@@ -155,7 +155,6 @@ vi.mock('../../queries/useItems', () => ({
             modifiers: augment.modifiers,
           }),
   }),
-  useFittingAugmentsBySlotLabel: () => ({ data: [], isPending: false, error: null }),
   useAdventurePack: () => ({
     isPending: pendingHoverKind === 'source',
     data:
@@ -376,14 +375,13 @@ const sectionKeysByKind: Record<string, string[]> = {
   event: ['items'],
 }
 
-it('keeps all five item fact values equal when the item belongs to a set', () => {
+it('keeps all item fact values equal when the item belongs to a set', () => {
   const item = toItem(capturedRing as ApiItemDetail)
   const pane = render(<ItemDetailCard item={item} />)
   const paneValues = [...pane.container.querySelectorAll('.detail-card__fact > div')].map(
     (fact) => fact.textContent,
   )
-  expect(paneValues).toHaveLength(5)
-  expect(paneValues[4]).toBe('Y')
+  expect(paneValues).toHaveLength(4)
   pane.unmount()
   const hover = render(<ItemHoverCard item={item} />)
   expect(
@@ -531,7 +529,7 @@ it.each([
   [
     'item',
     () => <ItemHoverContent itemSlug={slugFromPathSegment('test-7716')!} />,
-    ['ML', 'Gear slot', 'Raid', 'Rare', 'Augments'],
+    ['ML', 'Gear slot', 'Raid', 'Rare'],
   ],
   [
     'augment',
@@ -715,7 +713,7 @@ it.each([
         <ItemDetailCard item={toItem(capturedItem as ApiItemDetail)} />,
         <ItemHoverCard item={toItem(capturedItem as ApiItemDetail)} />,
       ),
-    ['ML', 'Gear slot', 'Raid', 'Rare', 'Augments'],
+    ['ML', 'Gear slot', 'Raid', 'Rare'],
     ['Obtained from'],
   ],
   [

@@ -2,7 +2,7 @@ import { createCostLine } from '../../../../lib/costLine'
 import { slugFromPathSegment, type Slug } from '../../../../lib/api'
 import { apiFixture } from '../../../../test/apiFixture'
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { act, fireEvent, screen, cleanup, within, type RenderResult } from '@testing-library/react'
+import { act, screen, cleanup, within, type RenderResult } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import capturedTwoSetItemResponse from '../../queries/fixtures/item-barbettes-bracers.json'
 import capturedCaptainSetResponse from '../../queries/fixtures/set-captains-set.json'
@@ -53,7 +53,6 @@ vi.mock('../../queries/useItems', () => ({
     queryKey: ['sets', 'detail', slug],
     queryFn: () => new Promise(() => {}),
   }),
-  useFittingAugmentsBySlotLabel: () => ({ data: [], isPending: false, error: null }),
   useEffectDetail: () => ({ data: { kind: 'effect', wiki_url: null, bonuses: [], damage: [] } }),
   useSet: () => ({ data: null, isPending: true, error: null, refetch: vi.fn() }),
 }))
@@ -478,89 +477,6 @@ describe('ItemDetailCard details', () => {
     expect(screen.queryByRole('row', { name: /Enhancement Bonus/ })).toBeNull()
   })
 
-  it('keeps every header fact in place when its socket opens and puts the ledger below the header', async () => {
-    const { container } = renderItemDetailCard(toCapturedItem(capturedRing))
-    const header = container.querySelector('.detail-card__header')!
-    const facts = header.querySelector('.detail-card__facts')!
-    const originalFacts = Array.from(facts.children) as HTMLElement[]
-    const originalPositions = originalFacts.map((fact) => ({
-      offsetTop: fact.offsetTop,
-      offsetLeft: fact.offsetLeft,
-    }))
-    const factLabels = (): Array<string | null | undefined> =>
-      Array.from(facts.children).map((fact) => fact.querySelector('.section-label')?.textContent)
-    const originalLabels = factLabels()
-    expect(originalLabels).toEqual(['ML', 'Gear slot', 'Raid', 'Rare', 'Augments'])
-    expect(originalFacts.at(-1)?.querySelector('.augment-slot-symbol')).toHaveTextContent('Y')
-    await userEvent.click(screen.getByRole('button', { name: 'Yellow slot' }))
-    const ledger = container.querySelector('.resources-augment-candidates')!
-    expect(ledger).not.toBeNull()
-    expect(facts.contains(ledger)).toBe(false)
-    expect(header.nextElementSibling).toBe(ledger)
-    expect(factLabels()).toEqual(originalLabels)
-    expect(Array.from(facts.children)).toEqual(originalFacts)
-    expect(
-      originalFacts.map((fact) => ({ offsetTop: fact.offsetTop, offsetLeft: fact.offsetLeft })),
-    ).toEqual(originalPositions)
-    expect(screen.getByText('Yellow socket · 0 augments')).toBeInTheDocument()
-    expect(
-      ledger.compareDocumentPosition(container.querySelector('.resources-detail-description')!) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
-    await userEvent.click(screen.getByRole('button', { name: 'Yellow slot' }))
-    expect(container.querySelector('.resources-augment-candidates')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Yellow slot' })).toHaveFocus()
-    expect(header.nextElementSibling).toHaveClass('detail-card__body')
-    expect(
-      originalFacts.map((fact) => ({ offsetTop: fact.offsetTop, offsetLeft: fact.offsetLeft })),
-    ).toEqual(originalPositions)
-  })
-
-  it('returns focus to the socket word when Escape closes its ledger from a header', async () => {
-    renderItemDetailCard(toItem(capturedRing as ApiItemDetail))
-    const yellowSocket = screen.getByRole('button', { name: 'Yellow slot' })
-    await userEvent.click(yellowSocket)
-    const nameHeader = screen.getByRole('columnheader', { name: 'Name' })
-    nameHeader.focus()
-
-    await userEvent.keyboard('{Escape}')
-
-    expect(screen.queryByRole('table', { name: /Augments that fit the Yellow slot/ })).toBeNull()
-    expect(yellowSocket).toHaveFocus()
-    expect(yellowSocket).toHaveAttribute('aria-expanded', 'false')
-  })
-
-  it('keeps the next Escape available to the detail after returning focus to a socket word', async () => {
-    const escapeFlags: boolean[] = []
-    render(
-      <HoverCardProvider>
-        <section
-          data-detail-pane=""
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') escapeFlags.push(event.defaultPrevented)
-          }}
-        >
-          <ItemDetailCard item={toItem(capturedRing as ApiItemDetail)} />
-        </section>
-      </HoverCardProvider>,
-    )
-    const yellowSocket = screen.getByRole('button', { name: 'Yellow slot' })
-    await userEvent.click(yellowSocket)
-    const nameHeader = screen.getByRole('columnheader', { name: 'Name' })
-    fireEvent.keyDown(yellowSocket, { key: 'Tab' })
-    nameHeader.focus()
-    expect(await screen.findByRole('tooltip')).toBeInTheDocument()
-
-    await userEvent.keyboard('{Escape}')
-    expect(screen.queryByRole('tooltip')).toBeNull()
-    await userEvent.keyboard('{Escape}')
-    expect(yellowSocket).toHaveFocus()
-    await new Promise<void>((resolve) => setTimeout(resolve, 300))
-    expect(screen.queryByRole('tooltip')).toBeNull()
-    await userEvent.keyboard('{Escape}')
-    expect(escapeFlags.at(-1)).toBe(false)
-  })
-
   it('keeps every title fact in order and marks missing values consistently', () => {
     const { container, rerender } = renderItemDetailCard({
       ...plainItem,
@@ -574,9 +490,8 @@ describe('ItemDetailCard details', () => {
       'Gear slot',
       'Raid',
       'Rare',
-      'Augments',
     ])
-    expect(facts.map((fact) => fact.lastElementChild?.textContent)).toEqual(Array(5).fill('—'))
+    expect(facts.map((fact) => fact.lastElementChild?.textContent)).toEqual(Array(4).fill('—'))
     expect(facts.every((fact) => fact.querySelector('.detail-card__fact-empty'))).toBe(true)
     expect(header.nextElementSibling).toHaveClass('detail-card__body')
     rerender(<ItemDetailCard item={plainItem} />)
@@ -585,47 +500,11 @@ describe('ItemDetailCard details', () => {
       'Trinket',
       '—',
       '—',
-      '—',
     ])
     rerender(
       <ItemDetailCard item={{ ...plainItem, minimumLevel: 0, equipmentSlot: '  ', sets: [] }} />,
     )
-    expect(facts.map((fact) => fact.lastElementChild?.textContent)).toEqual([
-      '0',
-      '—',
-      '—',
-      '—',
-      '—',
-    ])
-  })
-
-  it('keeps hover card sockets last in the header facts', () => {
-    const apiSlot = capturedRing.augment_slots[0]
-    const item = toItem({
-      ...capturedRing,
-      augment_slots: [
-        apiSlot,
-        { ...apiSlot, sort_order: 1, label: 'sun', variant: 'sun' },
-        { ...apiSlot, sort_order: 2, label: 'moon', variant: 'moon' },
-        {
-          ...apiSlot,
-          sort_order: 3,
-          family: 'dino',
-          label: 'isle of dread: artifact scale (accessory)',
-          variant: 'artifact scale (accessory)',
-        },
-      ],
-    } as ApiItemDetail)
-    const { container } = render(<ItemHoverCard item={item} />)
-    const header = container.querySelector('.detail-card--hover .detail-card__header')!
-    const facts = header.querySelector('.detail-card__facts')!
-    expect(facts.lastElementChild?.querySelector('.section-label')).toHaveTextContent('Augments')
-    expect(
-      Array.from(facts.lastElementChild?.querySelectorAll('.augment-slot-symbol') ?? []).map(
-        (symbol) => symbol.textContent,
-      ),
-    ).toEqual(['Y', 'S', 'M', 'D'])
-    expect(header.nextElementSibling).toHaveClass('detail-card__body')
+    expect(facts.map((fact) => fact.lastElementChild?.textContent)).toEqual(['0', '—', '—', '—'])
   })
 
   it('keeps the folded set band after hover enchantments across the five-row cap', async () => {
@@ -646,11 +525,13 @@ describe('ItemDetailCard details', () => {
       `${capturedSet.tiers.reduce((count, tier) => count + tier.effects.length, 0)} bonuses`,
     )
     expect(enchantments.querySelector('.ledger-header-row')).toBeNull()
-    expect(enchantments.querySelector('.ledger-row--subheading')).toBeNull()
+    expect(enchantments.querySelector('.ledger-row--subheading')).toHaveTextContent('Sockets')
     expect(enchantments.querySelector('.detail-card__more')).toBeNull()
     await userEvent.click(setBand)
     expect(setBand).toHaveAttribute('aria-expanded', 'true')
-    expect(enchantments.querySelector('.ledger-row--subheading')).toHaveTextContent('5 pieces')
+    expect(
+      enchantments.querySelector('.ledger-row--subheading[data-row-key^="set-"]'),
+    ).toHaveTextContent('5 pieces')
     setBand.focus()
     await userEvent.keyboard(' ')
     expect(setBand).toHaveAttribute('aria-expanded', 'false')
@@ -1760,7 +1641,7 @@ it.each([
         }
         expect(
           Array.from(
-            container.querySelectorAll('.ledger-row--subheading'),
+            container.querySelectorAll('.ledger-row--subheading[data-row-key^="set-"]'),
             (row) => row.textContent,
           ),
         ).toEqual(sets.flatMap((set) => set.tiers.map((tier) => `${tier.equipped_count} pieces`)))

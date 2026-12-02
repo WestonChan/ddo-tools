@@ -3,12 +3,10 @@ import {
   apiResponseDiagnosticPath,
   type Slug,
   assertApiResponseFields,
-  fetchApiPage,
   fetchValidatedApiJson,
   isApiEffectList,
   isApiEffectDetail,
   isApiEffectVocabularyRow,
-  WHOLE_LIST_PAGE_LIMIT,
   type ApiAdventurePack,
   type ApiWeaponAbility,
   type ApiItemMaterial,
@@ -883,19 +881,6 @@ export async function fetchEffectDetail(slug: Slug): Promise<ApiEffectDetail> {
     isApiEffectDetail,
     `Invalid effect detail for ${path}`,
   )
-}
-
-export async function fetchAugmentsFittingSlot(slotLabel: string): Promise<AugmentSummary[]> {
-  const page = await fetchApiPage<ApiAugment, 'augments'>('/v1/augments', 'augments', {
-    slot: slotLabel,
-    limit: WHOLE_LIST_PAGE_LIMIT,
-  })
-  return page.rows.map(toAugmentSummary).sort((a, b) => {
-    if (a.minimumLevel === null && b.minimumLevel !== null) return 1
-    if (b.minimumLevel === null && a.minimumLevel !== null) return -1
-    if (a.minimumLevel !== b.minimumLevel) return (a.minimumLevel ?? 0) - (b.minimumLevel ?? 0)
-    return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
-  })
 }
 
 export async function fetchAugment(augmentSlug: Slug): Promise<AugmentDetail> {

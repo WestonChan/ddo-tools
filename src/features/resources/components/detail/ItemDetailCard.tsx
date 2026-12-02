@@ -1,4 +1,4 @@
-import { Fragment, useId, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react'
+import { Fragment, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react'
 import type { Slug } from '../../../../lib/api'
 import {
   StructuredDetailCard,
@@ -6,17 +6,15 @@ import {
   type DetailCardDefinition,
   type DetailCardFact,
   DetailStats,
-  useClearHoverCards,
   type DetailStat,
   type CostLineListEntry,
 } from '../../../../components'
-import { AugmentCandidateLedger, AugmentSlotList } from './AugmentSlotList'
 import { ItemHeaderActions } from './ItemHeaderActions'
 import { itemDetailSection } from './itemDetailSections'
 import { DETAIL_TITLE_ID } from '../../resourceCategories'
 import { EffectListBriefView, EffectListFullView } from './EffectList'
 import { NoteBadges } from './NoteMarker'
-import { itemEffectRows, setEffectRows } from './effectRows'
+import { itemEffectRows, itemSocketRows, setEffectRows } from './effectRows'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
 import { ResourceStatusView } from './ResourceStatusView'
 import type { SetDetail } from '../../queries/sets'
@@ -35,6 +33,8 @@ import { resourceCostLines } from './resourceCostLines'
 import { recipeCostLines } from './recipeCostLines'
 import { sourceRecipeAlternatives } from './sourceRecipeAlternatives'
 import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
+
+import { EMPTY_SOCKET_PICKS, type SocketPicks } from './socketPicks'
 
 const ITEM_SOURCE_LABELS: Record<ItemSourceKind, string | null> = {
   adventurePack: 'Anywhere in the pack',
@@ -541,30 +541,20 @@ function ItemClickiesView({ entries }: { entries: readonly ItemClickie[] }): JSX
 interface ItemDetailCardProps {
   item: Item | null
   matchingBonuses?: string[]
+  socketPicks?: SocketPicks
   setDetails?: SetDetail[]
   onOpenItem?: (slug: Slug, name: string) => void
   status?: ReactNode
 }
 
-function useItemDetailDefinition({
+function itemDetailDefinition({
   item,
   matchingBonuses = [],
+  socketPicks = EMPTY_SOCKET_PICKS,
   setDetails = [],
   onOpenItem,
   status,
 }: ItemDetailCardProps): DetailCardDefinition {
-  const [expandedSlotSortOrder, setExpandedSlotSortOrder] = useState<number | null>(null)
-  const expandedSocketButtonRef = useRef<HTMLButtonElement | null>(null)
-  const clearHoverCards = useClearHoverCards()
-  const augmentLedgerSlug = useId()
-  const expandedSlot = item?.augmentSlots.find((slot) => slot.sortOrder === expandedSlotSortOrder)
-
-  function closeExpandedSocket(): void {
-    expandedSocketButtonRef.current?.focus()
-    clearHoverCards()
-    setExpandedSlotSortOrder(null)
-  }
-
   const facts: DetailCardFact[] = [
     {
       label: 'ML',
@@ -582,21 +572,6 @@ function useItemDetailDefinition({
         item?.sagas.some((saga) => saga.isRareLoot)
           ? 'Yes'
           : null,
-    },
-    {
-      label: 'Augments',
-      value: item?.augmentSlots.length ? (
-        <AugmentSlotList
-          augmentSlots={item.augmentSlots}
-          expandedSlotSortOrder={expandedSlotSortOrder}
-          ledgerId={augmentLedgerSlug}
-          expandedSocketButtonRef={expandedSocketButtonRef}
-          onToggleSlot={(sortOrder) =>
-            setExpandedSlotSortOrder((current) => (current === sortOrder ? null : sortOrder))
-          }
-          onClose={closeExpandedSocket}
-        />
-      ) : null,
     },
   ]
   if (!item)
@@ -617,6 +592,7 @@ function useItemDetailDefinition({
       modifiers: item.modifiers,
       onOpenItem,
     }),
+    ...itemSocketRows(item, socketPicks),
     ...setDetails.flatMap((set) => setEffectRows(set, matchingBonuses, onOpenItem)),
   ]
   const sources = itemSourceEntries(item, onOpenItem)
@@ -726,18 +702,11 @@ function useItemDetailDefinition({
     sections,
     paneActions: <ItemHeaderActions name={item.name} />,
     paneFooter,
-    afterHeader: expandedSlot ? (
-      <AugmentCandidateLedger
-        slot={expandedSlot}
-        ledgerId={augmentLedgerSlug}
-        onClose={closeExpandedSocket}
-      />
-    ) : null,
   }
 }
 
 export function ItemDetailCard(props: ItemDetailCardProps): JSX.Element {
-  const definition = useItemDetailDefinition(props)
+  const definition = itemDetailDefinition(props)
   return (
     <div
       className={`resources-detail-body${props.item && itemDetailKind(props.item) === 'weapon' ? ' resources-detail-body--weapon' : ''}`}
@@ -748,6 +717,6 @@ export function ItemDetailCard(props: ItemDetailCardProps): JSX.Element {
 }
 
 export function ItemHoverCard(props: ItemDetailCardProps): JSX.Element {
-  const definition = useItemDetailDefinition(props)
+  const definition = itemDetailDefinition(props)
   return <StructuredDetailCard variant="hover" {...definition} />
 }
