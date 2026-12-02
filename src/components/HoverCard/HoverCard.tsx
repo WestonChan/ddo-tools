@@ -99,6 +99,10 @@ interface PendingCard {
   prefetchTimer: number | null
 }
 
+function cardAnchorGap(isCapped: boolean, focusRingClearance: number): number {
+  return isCapped ? Math.max(CARD_ANCHOR_GAP, focusRingClearance) : CARD_ANCHOR_GAP
+}
+
 export function positionedCard({
   anchorRect,
   besideRect,
@@ -109,6 +113,7 @@ export function positionedCard({
   viewportHeight,
   isRow = false,
   shouldPreferRoomierSide = false,
+  focusRingClearance = 0,
 }: {
   anchorRect: DOMRect
   besideRect?: DOMRect
@@ -119,9 +124,9 @@ export function positionedCard({
   viewportHeight: number
   isRow?: boolean
   shouldPreferRoomierSide?: boolean
+  focusRingClearance?: number
 }): { left: number; top: number; maxHeight?: number } {
   const margin = CARD_VIEWPORT_MARGIN
-  const gap = CARD_ANCHOR_GAP
   if (isRow && pointerX === null && besideRect) {
     const right = besideRect.right + CARD_ROW_HORIZONTAL_GAP
     const left = besideRect.left - cardWidth - CARD_ROW_HORIZONTAL_GAP
@@ -136,6 +141,7 @@ export function positionedCard({
         viewportWidth,
         viewportHeight,
         shouldPreferRoomierSide,
+        focusRingClearance,
       })
       return { ...verticalPosition, left: besideLeft }
     }
@@ -147,11 +153,12 @@ export function positionedCard({
       viewportWidth - cardWidth - margin,
     ),
   )
+  const canFitBelow = cardHeight <= viewportHeight - margin - anchorRect.bottom - CARD_ANCHOR_GAP
+  const canFitAbove = cardHeight <= anchorRect.top - CARD_ANCHOR_GAP - margin
+  const gap = cardAnchorGap(!canFitBelow && !canFitAbove, focusRingClearance)
   const below = anchorRect.bottom + gap
   const availableBelow = viewportHeight - margin - below
   const availableAbove = anchorRect.top - gap - margin
-  const canFitBelow = cardHeight <= availableBelow
-  const canFitAbove = cardHeight <= availableAbove
   const isBelow = shouldPreferRoomierSide
     ? availableBelow >= availableAbove
     : canFitBelow || (!canFitAbove && availableBelow >= availableAbove)
@@ -229,6 +236,13 @@ function CardLayer({
 }): JSX.Element {
   const elementRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
+  const [focusRingClearance] = useState(() => {
+    const style = window.getComputedStyle(document.documentElement)
+    return (
+      (Number.parseFloat(style.getPropertyValue('--focus-ring-vertical-reach')) || 0) +
+      (Number.parseFloat(style.getPropertyValue('--focus-ring-neighbour-clearance')) || 0)
+    )
+  })
   useTabFocusWrap(elementRef, isTopPinnedCard)
   const hasFocusedPinnedCard = useRef(false)
   const [position, setPosition] = useState<{
@@ -271,9 +285,10 @@ function CardLayer({
         viewportHeight: window.innerHeight,
         isRow: card.isRow,
         shouldPreferRoomierSide: card.isLoading,
+        focusRingClearance,
       })
     },
-    [card],
+    [card, focusRingClearance],
   )
   const positionCard = useCallback(() => {
     if (card.isPinned && placedPosition.current) return

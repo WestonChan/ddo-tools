@@ -184,6 +184,7 @@
   --focus-ring-clearance: calc(var(--focus-ring-width) + var(--focus-ring-gap));
   --focus-ring-text-clearance: 4px;
   --focus-ring-neighbour-clearance: 3px;
+  --focus-ring-vertical-reach: 6px;
   --focus-ring-corner-radius: var(--radius-sm);
   --focus-ring-scrollport-backdrop: inset 0 0 0
     calc(var(--focus-ring-width) + var(--focus-ring-text-clearance)) var(--bg-app);

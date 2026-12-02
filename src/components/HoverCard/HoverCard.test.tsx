@@ -1476,6 +1476,35 @@ it('places cards above crowded anchors and caps a too-tall card without covering
   expect(middleCard.top).toBeGreaterThanOrEqual(middleAnchor.bottom + 6)
 })
 
+it.each([150, 400])('keeps a capped card clear of the anchor ring at y=%i', (y) => {
+  const anchorRect = DOMRect.fromRect({ x: 100, y, width: 100, height: 24 })
+  const measurements = {
+    anchorRect,
+    pointerX: null,
+    cardWidth: 300,
+    viewportWidth: 1440,
+    viewportHeight: 600,
+    focusRingClearance: 9,
+  }
+  const capped = positionedCard({ ...measurements, cardHeight: 700 })
+  const isBelow = y === 150
+  expect(capped.maxHeight).toBe(isBelow ? 600 - 8 - anchorRect.bottom - 9 : anchorRect.top - 9 - 8)
+  expect(
+    isBelow ? capped.top - anchorRect.bottom : anchorRect.top - capped.top - capped.maxHeight!,
+  ).toBe(9)
+  const uncapped = positionedCard({ ...measurements, cardHeight: 50 })
+  expect(uncapped.maxHeight).toBeUndefined()
+  expect(uncapped.top - anchorRect.bottom).toBe(6)
+  const beside = positionedCard({
+    ...measurements,
+    cardHeight: 700,
+    isRow: true,
+    besideRect: anchorRect,
+  })
+  expect(beside.top).toBe(capped.top)
+  expect(beside.maxHeight).toBe(capped.maxHeight)
+})
+
 it('places a short loading card on the side with more room', () => {
   const rowRect = DOMRect.fromRect({ x: 400, y: 650, width: 280, height: 32 })
   const position = positionedCard({

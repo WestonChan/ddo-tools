@@ -13,11 +13,16 @@ function cssFiles(directory: string): string[] {
   })
 }
 
-async function auditedCss(
-  css: string,
-): Promise<{ layoutDeclarations: string[]; invalidTokens: string[] }> {
+async function auditedCss(css: string): Promise<{
+  layoutDeclarations: string[]
+  invalidTokens: string[]
+  proxyInsets: { selector: string; property: string; value: string }[]
+  rootTokens: Map<string, string>
+}> {
   const layoutDeclarations: string[] = []
   const invalidTokens: string[] = []
+  const proxyInsets: { selector: string; property: string; value: string }[] = []
+  const rootTokens = new Map<string, string>()
   const auditRule: stylelint.Rule = Object.assign(
     () => (root: Parameters<ReturnType<stylelint.Rule>>[0]) => {
       root.walkRules((rule) => {
@@ -31,6 +36,12 @@ async function auditedCss(
         }
         const isHoverScope =
           selector.includes('.detail-card--hover') || selector.includes('.hover-card')
+        rule.walkDecls((declaration) => {
+          if (declaration.parent !== rule) return
+          if (selector === ':root') rootTokens.set(declaration.prop, declaration.value)
+          if (/^--focus-ring-proxy-(top|bottom)$/.test(declaration.prop))
+            proxyInsets.push({ selector, property: declaration.prop, value: declaration.value })
+        })
         if (isHoverScope && sharedCardClass.test(selector)) {
           rule.walkDecls((declaration) => {
             if (declaration.parent === rule && !declaration.prop.startsWith('--')) {
@@ -59,8 +70,77 @@ async function auditedCss(
     code: css,
     config: { plugins: [auditPlugin], rules: { 'detail-card/no-hover-layout': true } },
   })
-  return { layoutDeclarations, invalidTokens }
+  return { layoutDeclarations, invalidTokens, proxyInsets, rootTokens }
 }
+
+function cssPixels(value: string, tokens: ReadonlyMap<string, string>): number {
+  const expression = value
+    .replace(/var\((--[\w-]+)\)/g, (_, token: string) => {
+      const tokenValue = tokens.get(token)
+      if (tokenValue === undefined) throw new Error(`Unknown CSS token: ${token}`)
+      return String(cssPixels(tokenValue, tokens))
+    })
+    .replace(/([\d.]+)rem/g, (_, number: string) => String(Number(number) * 16))
+    .replaceAll('px', '')
+    .replaceAll('calc', '')
+    .replace(/\s/g, '')
+  const terms = expression.match(/\d*\.?\d+|[()+*/-]/g) ?? []
+  if (terms.join('') !== expression) throw new Error(`Unresolved CSS expression: ${value}`)
+  let position = 0
+  function factor(): number {
+    const term = terms[position++]
+    if (term === '-') return -factor()
+    if (term === '+') return factor()
+    if (term === '(') {
+      const result = sum()
+      if (terms[position++] !== ')') throw new Error(`Unclosed CSS expression: ${value}`)
+      return result
+    }
+    if (term === undefined || !Number.isFinite(Number(term)))
+      throw new Error(`Invalid CSS factor: ${value}`)
+    return Number(term)
+  }
+  function product(): number {
+    let result = factor()
+    while (terms[position] === '*' || terms[position] === '/') {
+      const operator = terms[position++]
+      const operand = factor()
+      result = operator === '*' ? result * operand : result / operand
+    }
+    return result
+  }
+  function sum(): number {
+    let result = product()
+    while (terms[position] === '+' || terms[position] === '-') {
+      const operator = terms[position++]
+      const operand = product()
+      result = operator === '+' ? result + operand : result - operand
+    }
+    return result
+  }
+  const result = sum()
+  if (position !== terms.length || !Number.isFinite(result))
+    throw new Error(`Invalid CSS expression: ${value}`)
+  return result
+}
+
+it('bounds every proxy inset and the native ring by the declared vertical reach', async () => {
+  const { rootTokens } = await auditedCss(readFileSync('src/index.css', 'utf8'))
+  const reach = cssPixels('var(--focus-ring-vertical-reach)', rootTokens)
+  const nativeReach = cssPixels(
+    'calc(var(--focus-ring-outset) + var(--focus-ring-width))',
+    rootTokens,
+  )
+  expect(nativeReach).toBeLessThanOrEqual(reach)
+  for (const path of cssFiles('src')) {
+    for (const { selector, property, value } of (await auditedCss(readFileSync(path, 'utf8')))
+      .proxyInsets)
+      expect(
+        -cssPixels(value, rootTokens),
+        `${path}: ${selector}: ${property}`,
+      ).toBeLessThanOrEqual(reach)
+  }
+})
 
 it('finds direct and nested hover layout overrides in any stylesheet', async () => {
   for (const className of ['cost-line-list', 'cost-line', 'cost-line__name'])
