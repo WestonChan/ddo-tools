@@ -477,6 +477,7 @@ export function HoverCardPreview({ children }: { children: ReactNode }): JSX.Ele
 }
 
 export function HoverCardProvider({ children }: { children: ReactNode }): JSX.Element {
+  const hasParentProvider = useContext(ControllerContext) !== null
   const [cards, setCards] = useState<CardEntry[]>([])
   const cardsRef = useRef(cards)
   const previousCardsRef = useRef(cards)
@@ -868,6 +869,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
   }, [])
 
   useEffect(() => {
+    if (hasParentProvider) return
     function openHint(anchor: HTMLElement, openedBy: CardEntry['openedBy']): void {
       const hint = anchor.dataset.tip
       if (!hint) return
@@ -936,7 +938,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
       document.removeEventListener('focusin', onFocusIn)
       document.removeEventListener('focusout', onFocusOut)
     }
-  }, [open, cancelPending, isNavigationFocus])
+  }, [open, cancelPending, isNavigationFocus, hasParentProvider])
 
   const topPinnedCardId = cards.reduce<number | null>(
     (topId, card) => (card.isPinned ? card.id : topId),

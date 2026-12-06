@@ -1326,6 +1326,27 @@ it('keeps a data-tip hint through mousedown until mouseout', () => {
   expect(screen.queryByRole('tooltip')).toBeNull()
 })
 
+it('owns document hints once when a card surface has its own provider', () => {
+  vi.useFakeTimers()
+  render(
+    <HoverCardProvider>
+      <button data-tip="Outer hint">Outer anchor</button>
+      <HoverCardProvider>
+        <button data-tip="Inner hint">Inner anchor</button>
+      </HoverCardProvider>
+    </HoverCardProvider>,
+  )
+  for (const name of ['Outer', 'Inner']) {
+    const anchor = screen.getByRole('button', { name: `${name} anchor` })
+    fireEvent.mouseOver(anchor)
+    act(() => vi.advanceTimersByTime(300))
+    expect(screen.getAllByRole('tooltip')).toHaveLength(1)
+    expect(screen.getByRole('tooltip')).toHaveTextContent(`${name} hint`)
+    fireEvent.mouseOut(anchor)
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  }
+})
+
 it('opens a data-tip hint from focus and dismisses it on Escape without moving focus', () => {
   vi.useFakeTimers()
   const onEscape = vi.fn()

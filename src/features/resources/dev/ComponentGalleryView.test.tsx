@@ -39,6 +39,7 @@ import {
   gallerySlug,
 } from './galleryItems'
 import { seedGalleryQueries } from './gallerySeed'
+import { GalleryQueryClient } from './GalleryQueryClient'
 import { GALLERY_SPECIMENS, type GalleryItemSpecimen } from './gallerySpecimens'
 import { StrictMode } from 'react'
 import { ITEM_LIST_FILTERS } from '../queries/itemList'
@@ -56,6 +57,39 @@ afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
 })
+it.each(['Colour socket', 'Dinosaur Bone mirror slot'])(
+  'answers arbitrary searches in %s from the gallery',
+  async (title) => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('{}', { status: 500 }))
+    const section = COMPONENT_GALLERY_SECTIONS.find((section) => section.id === 'augments')!
+    const { container } = renderWithQueryClient(<GallerySections sections={[section]} />)
+    const article = screen.getByRole('heading', { name: title }).closest('article')!
+    fireEvent.click(article.querySelector('.detail-card--pane [data-row-key^="socket-"]')!)
+    const search = await screen.findByRole('searchbox')
+    const names = [
+      ...container.ownerDocument.querySelectorAll(
+        '.resources-socket-choice__name > span:first-child',
+      ),
+    ].map((name) => name.textContent!)
+    expect(names.length).toBeGreaterThan(0)
+    for (const query of ['Defense', names[0].slice(0, 4).toUpperCase(), 'no seeded choice 3491']) {
+      fireEvent.change(search, { target: { value: query } })
+      const expected = names.filter((name) => name.toLowerCase().includes(query.toLowerCase()))
+      await waitFor(() => {
+        expect(
+          [
+            ...container.ownerDocument.querySelectorAll(
+              '.resources-socket-choice__name > span:first-child',
+            ),
+          ].map((name) => name.textContent),
+        ).toEqual(expected)
+      })
+      expect(fetchSpy).not.toHaveBeenCalled()
+    }
+  },
+)
 const EVERY_ITEM_SOURCE_KIND: Record<ItemSourceKind, true> = {
   adventurePack: true,
   craftingSystem: true,
@@ -97,8 +131,8 @@ it.each([
   expect(rows('pane').length).toBeGreaterThan(0)
   expect(rows('pane')).toEqual(rows('hover'))
 })
-it('seeds every own and granted slot picker without an API request', () => {
-  const client = new QueryClient()
+it('seeds every own and granted slot picker without an API request', async () => {
+  const client = new GalleryQueryClient()
   seedGalleryQueries(client)
   let count = 0
   for (const specimen of GALLERY_SPECIMENS) {
@@ -107,10 +141,9 @@ it('seeds every own and granted slot picker without an API request', () => {
     for (const row of rows) {
       if (!row.socket?.choiceAddress) continue
       count++
-      for (const query of ['', 'Gem']) {
-        const choices = client.getQueryData<SocketChoice[]>(
-          socketChoicesQueryOptions(row.socket.choiceAddress, query, specimen.matchParameters)
-            .queryKey!,
+      for (const query of ['', 'Gem', 'Defense', 'no seed 3491']) {
+        const choices = await client.fetchQuery(
+          socketChoicesQueryOptions(row.socket.choiceAddress, query, specimen.matchParameters),
         )
         expect(choices, `${specimen.title}: ${row.key}: ${query}`).toBeDefined()
         for (const choice of choices!) {
@@ -513,7 +546,7 @@ describe('gallery specimens', () => {
   })
   it('exhibits source cards and every seeded recipe in both card variants', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    const client = new QueryClient()
+    const client = new GalleryQueryClient()
     const { container } = render(
       <QueryClientProvider client={client}>
         <HoverCardProvider>
@@ -999,8 +1032,6 @@ describe('ComponentGalleryView', () => {
         ),
       )
       if (section.id === 'filters') expect(container.querySelector('.detail-card')).toBeNull()
-      for (const item of GALLERY_ITEMS)
-        expect(queryClient.getQueryData(itemDetailQueryOptions(item.slug).queryKey)).toBe(item)
       expect(fetchSpy).not.toHaveBeenCalled()
     },
   )

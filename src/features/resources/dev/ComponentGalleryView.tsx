@@ -1,6 +1,11 @@
-import { useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { ApiErrorNotice, HoverCardPreview, PageSection } from '../../../components'
+import { useRef, useState, type JSX, type ReactNode } from 'react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import {
+  ApiErrorNotice,
+  HoverCardPreview,
+  HoverCardProvider,
+  PageSection,
+} from '../../../components'
 import { useSectionScrollSpy } from '../../../hooks'
 import { API_NETWORK_ERROR, ApiError, apiDetailPath } from '../../../lib/api'
 import { ItemDetailCard, ItemHoverCard } from '../components/detail/ItemDetailCard'
@@ -20,7 +25,7 @@ import {
   type ComponentGallerySection,
 } from './componentGallerySections'
 import { GALLERY_SETS, gallerySlug, galleryItemBySlug, gallerySourceDetail } from './galleryItems'
-import { removeGalleryQueries, seedGalleryQueries } from './gallerySeed'
+import { GalleryQueryClient } from './GalleryQueryClient'
 import { GalleryFilterSpecimen } from './GalleryFilterSpecimen'
 import {
   GALLERY_SECTION_SUBTITLES,
@@ -30,15 +35,6 @@ import {
 } from './gallerySpecimens'
 
 const SECTION_IDS = COMPONENT_GALLERY_SECTIONS.map((section) => section.id)
-
-function useSeededGalleryQueries(): void {
-  const queryClient = useQueryClient()
-  const [seededQueryKeys] = useState(() => seedGalleryQueries(queryClient))
-  useLayoutEffect(() => {
-    seedGalleryQueries(queryClient)
-    return () => removeGalleryQueries(queryClient, seededQueryKeys)
-  }, [queryClient, seededQueryKeys])
-}
 
 function statusFor(specimen: GalleryItemSpecimen): JSX.Element | string | null {
   const missingItemPath = apiDetailPath('items', gallerySlug('missing'))
@@ -175,40 +171,42 @@ export function GallerySections({
 }: {
   sections: readonly ComponentGallerySection[]
 }): JSX.Element {
-  useSeededGalleryQueries()
+  const [queryClient] = useState(() => new GalleryQueryClient())
   return (
-    <>
-      {sections.map((section) => (
-        <PageSection
-          key={section.id}
-          id={section.id}
-          title={section.label}
-          subtitle={GALLERY_SECTION_SUBTITLES[section.id]}
-        >
-          <div className="component-gallery__specimens">
-            {GALLERY_SPECIMENS.filter((specimen) => specimen.section === section.id).map(
-              (specimen) => (
-                <article key={specimen.title} className="component-gallery__specimen">
-                  <header className="component-gallery__specimen-header">
-                    <h3 className="component-gallery__specimen-title">{specimen.title}</h3>
-                    <p className="component-gallery__specimen-branch">{specimen.branch}</p>
-                  </header>
-                  {specimen.section === 'filters' ? (
-                    <GalleryFilterSpecimen specimen={specimen} />
-                  ) : specimen.section === 'source-cards' ? (
-                    <SourceSpecimen specimen={specimen} />
-                  ) : 'kind' in specimen ? (
-                    <ItemDefinitionStatusSpecimen specimen={specimen} />
-                  ) : (
-                    <ItemSpecimen specimen={specimen} />
-                  )}
-                </article>
-              ),
-            )}
-          </div>
-        </PageSection>
-      ))}
-    </>
+    <QueryClientProvider client={queryClient}>
+      <HoverCardProvider>
+        {sections.map((section) => (
+          <PageSection
+            key={section.id}
+            id={section.id}
+            title={section.label}
+            subtitle={GALLERY_SECTION_SUBTITLES[section.id]}
+          >
+            <div className="component-gallery__specimens">
+              {GALLERY_SPECIMENS.filter((specimen) => specimen.section === section.id).map(
+                (specimen) => (
+                  <article key={specimen.title} className="component-gallery__specimen">
+                    <header className="component-gallery__specimen-header">
+                      <h3 className="component-gallery__specimen-title">{specimen.title}</h3>
+                      <p className="component-gallery__specimen-branch">{specimen.branch}</p>
+                    </header>
+                    {specimen.section === 'filters' ? (
+                      <GalleryFilterSpecimen specimen={specimen} />
+                    ) : specimen.section === 'source-cards' ? (
+                      <SourceSpecimen specimen={specimen} />
+                    ) : 'kind' in specimen ? (
+                      <ItemDefinitionStatusSpecimen specimen={specimen} />
+                    ) : (
+                      <ItemSpecimen specimen={specimen} />
+                    )}
+                  </article>
+                ),
+              )}
+            </div>
+          </PageSection>
+        ))}
+      </HoverCardProvider>
+    </QueryClientProvider>
   )
 }
 

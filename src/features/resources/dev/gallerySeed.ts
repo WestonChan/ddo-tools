@@ -1,5 +1,5 @@
 import { itemSlots, type Effect, type Item, type ItemSource } from '../queries/items'
-import type { QueryClient, QueryKey } from '@tanstack/react-query'
+import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { GALLERY_SPECIMENS } from './gallerySpecimens'
 import { itemSlotRows, SLOT_ROW_DECLARATIONS } from '../components/detail/effectRows'
 import { socketChoiceKey, type SocketChoice } from '../queries/socketChoices'
@@ -161,39 +161,31 @@ function galleryQueryEntries(): GalleryQueryEntry[] {
                 itemSlots(item).find((slot) => slot.optionSetSlug === address.optionSetSlug)
                   ?.options ?? []
               ).map((option, position) => ({ kind: 'option', option, position }))
-        return [undefined, specimen.matchParameters].flatMap((parameters) =>
-          ['', 'Gem'].map((query) => ({
-            queryKey: socketChoicesQueryOptions(address, query, parameters).queryKey!,
-            data: choices
-              .filter((choice) =>
-                (choice.kind === 'augment' ? choice.augment.name : choice.option.name).includes(
-                  query,
-                ),
-              )
-              .map((choice) => {
-                const matchingChoice = parameters
-                  ? example?.matchingChoices?.find(
-                      (matched) => socketChoiceKey(matched) === socketChoiceKey(choice),
-                    )
-                  : undefined
-                const isFirst =
-                  first?.kind === 'augment'
-                    ? choice.kind === 'augment' && first.slug === choice.augment.slug
-                    : first?.kind === 'option' &&
-                      address.kind === 'option' &&
-                      first.optionSetSlug === address.optionSetSlug &&
-                      choice.kind === 'option' &&
-                      first.position === choice.position
-                const matched = parameters && isFirst ? first!.matched : null
-                return (
-                  matchingChoice ??
-                  (choice.kind === 'augment'
-                    ? { ...choice, augment: { ...choice.augment, matched } }
-                    : { ...choice, option: { ...choice.option, matched } })
+        return [undefined, specimen.matchParameters].map((parameters) => ({
+          queryKey: socketChoicesQueryOptions(address, '', parameters).queryKey!,
+          data: choices.map((choice) => {
+            const matchingChoice = parameters
+              ? example?.matchingChoices?.find(
+                  (matched) => socketChoiceKey(matched) === socketChoiceKey(choice),
                 )
-              }),
-          })),
-        )
+              : undefined
+            const isFirst =
+              first?.kind === 'augment'
+                ? choice.kind === 'augment' && first.slug === choice.augment.slug
+                : first?.kind === 'option' &&
+                  address.kind === 'option' &&
+                  first.optionSetSlug === address.optionSetSlug &&
+                  choice.kind === 'option' &&
+                  first.position === choice.position
+            const matched = parameters && isFirst ? first!.matched : null
+            return (
+              matchingChoice ??
+              (choice.kind === 'augment'
+                ? { ...choice, augment: { ...choice.augment, matched } }
+                : { ...choice, option: { ...choice.option, matched } })
+            )
+          }),
+        }))
       })
     }),
     ...GALLERY_ITEMS.map((item) => ({
@@ -244,9 +236,21 @@ export function seedGalleryQueries(queryClient: QueryClient): QueryKey[] {
   for (const { queryKey, data } of entries) queryClient.setQueryData(queryKey, data)
   return entries.map(({ queryKey }) => queryKey)
 }
-export function removeGalleryQueries(
-  queryClient: QueryClient,
-  queryKeys: readonly QueryKey[],
-): void {
-  for (const queryKey of queryKeys) queryClient.removeQueries({ queryKey, exact: true })
+export function galleryQueryResponse(queryKey: QueryKey): unknown {
+  const entries = galleryQueryEntries()
+  const exact = entries.find((entry) => hashKey(entry.queryKey) === hashKey(queryKey))
+  if (exact) return exact.data
+  if (queryKey[0] === 'socket-choices') {
+    const [kind, address, searchQuery, parameters] = queryKey
+    const unfiltered = entries.find(
+      (entry) => hashKey(entry.queryKey) === hashKey([kind, address, '', parameters]),
+    )
+    const query = String(searchQuery).trim().toLowerCase()
+    return ((unfiltered?.data ?? []) as SocketChoice[]).filter((choice) =>
+      (choice.kind === 'augment' ? choice.augment.name : choice.option.name)
+        .toLowerCase()
+        .includes(query),
+    )
+  }
+  throw new Error(`Unseeded gallery query: ${hashKey(queryKey)}`)
 }

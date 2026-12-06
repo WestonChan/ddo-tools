@@ -437,67 +437,90 @@ for (const width of [1440, 375]) {
   })
 }
 
-test('every gallery slot picker uses seeded choices and match marks', async ({ page }) => {
-  const requests: string[] = []
-  await page.route('**/v1/**', async (route) => {
-    requests.push(route.request().url())
-    await route.fulfill({ status: 500, body: 'Unexpected gallery API request' })
-  })
-  await page.goto('/dev/components')
-  const slots = await page.evaluate(async () => {
-    const itemsPath = '/src/features/resources/dev/galleryItems.ts'
-    const specimensPath = '/src/features/resources/dev/gallerySpecimens.ts'
-    const rowsPath = '/src/features/resources/components/detail/effectRows.ts'
-    const { galleryItemBySlug } = (await import(
-      itemsPath
-    )) as typeof import('../src/features/resources/dev/galleryItems')
-    const { GALLERY_SPECIMENS } = (await import(
-      specimensPath
-    )) as typeof import('../src/features/resources/dev/gallerySpecimens')
-    const { itemSlotRows } = (await import(
-      rowsPath
-    )) as typeof import('../src/features/resources/components/detail/effectRows')
-    return GALLERY_SPECIMENS.flatMap((specimen) =>
-      specimen.section === 'augments' && 'itemSlug' in specimen && specimen.itemSlug
-        ? itemSlotRows(galleryItemBySlug(specimen.itemSlug), specimen.socketPicks).flatMap((row) =>
-            row.socket?.choiceAddress
-              ? [
-                  {
-                    title: specimen.title,
-                    key: row.key,
-                    kind: row.socket.choiceAddress.kind,
-                    isPicked: specimen.socketPicks?.has(row.key) ?? false,
-                  },
-                ]
-              : [],
-          )
-        : [],
-    )
-  })
-  expect(slots.length).toBeGreaterThan(0)
-  for (const slot of slots) {
-    const specimen = page
-      .locator('.component-gallery__specimen')
-      .filter({ has: page.getByRole('heading', { name: slot.title, exact: true }) })
-    const row = specimen.locator(`.detail-card--pane [data-row-key="${slot.key}"]`)
-    await row.click()
-    const picker = page.locator('.resources-socket-picker')
-    await expect(picker).toBeVisible()
-    await expect(picker.getByText('Loading choices…')).toHaveCount(0)
-    await expect(picker.locator('input[type="search"]')).toHaveCount(
-      slot.kind === 'augment' ? 1 : 0,
-    )
-    if (slot.title === 'Picked matching choice' && slot.isPicked) {
-      await expect(picker.locator('.resources-socket-choice--matched')).toHaveCount(1)
-      await expect(picker.locator('.resources-effect-legend')).toBeVisible()
+for (const searchKind of ['initial', 'arbitrary', 'case variant', 'empty'] as const) {
+  test(`every gallery slot picker uses seeded choices for ${searchKind}`, async ({ page }) => {
+    const requests: string[] = []
+    await page.route('**/v1/**', async (route) => {
+      requests.push(route.request().url())
+      await route.fulfill({ status: 500, body: 'Unexpected gallery API request' })
+    })
+    await page.goto('/dev/components')
+    const slots = await page.evaluate(async () => {
+      const itemsPath = '/src/features/resources/dev/galleryItems.ts'
+      const specimensPath = '/src/features/resources/dev/gallerySpecimens.ts'
+      const rowsPath = '/src/features/resources/components/detail/effectRows.ts'
+      const { galleryItemBySlug } = (await import(
+        itemsPath
+      )) as typeof import('../src/features/resources/dev/galleryItems')
+      const { GALLERY_SPECIMENS } = (await import(
+        specimensPath
+      )) as typeof import('../src/features/resources/dev/gallerySpecimens')
+      const { itemSlotRows } = (await import(
+        rowsPath
+      )) as typeof import('../src/features/resources/components/detail/effectRows')
+      return GALLERY_SPECIMENS.flatMap((specimen) =>
+        specimen.section === 'augments' && 'itemSlug' in specimen && specimen.itemSlug
+          ? itemSlotRows(galleryItemBySlug(specimen.itemSlug), specimen.socketPicks).flatMap(
+              (row) =>
+                row.socket?.choiceAddress
+                  ? [
+                      {
+                        title: specimen.title,
+                        key: row.key,
+                        kind: row.socket.choiceAddress.kind,
+                        isPicked: specimen.socketPicks?.has(row.key) ?? false,
+                      },
+                    ]
+                  : [],
+            )
+          : [],
+      )
+    })
+    expect(slots.length).toBeGreaterThan(0)
+    for (const slot of slots) {
+      if (searchKind !== 'initial' && slot.kind !== 'augment') continue
+      const specimen = page
+        .locator('.component-gallery__specimen')
+        .filter({ has: page.getByRole('heading', { name: slot.title, exact: true }) })
+      const row = specimen.locator(`.detail-card--pane [data-row-key="${slot.key}"]`)
+      await row.click()
+      const picker = page.locator('.resources-socket-picker')
+      await expect(picker).toBeVisible()
+      await expect(picker.getByText('Loading choices…')).toHaveCount(0)
+      await expect(picker.locator('input[type="search"]')).toHaveCount(
+        slot.kind === 'augment' ? 1 : 0,
+      )
+      if (slot.title === 'Picked matching choice' && slot.isPicked) {
+        await expect(picker.locator('.resources-socket-choice--matched')).toHaveCount(1)
+        await expect(picker.locator('.resources-effect-legend')).toBeVisible()
+      }
+      if (searchKind !== 'initial') {
+        const names = await picker
+          .locator('.resources-socket-choice__name > span:first-child')
+          .allTextContents()
+        const query =
+          searchKind === 'arbitrary'
+            ? 'Defense'
+            : searchKind === 'empty'
+              ? 'no seeded choice 3491'
+              : (names[0]?.slice(0, 4).toUpperCase() ?? 'UNSEEDED')
+        await picker.getByRole('searchbox').fill(query)
+        const expected = names.filter((name) => name.toLowerCase().includes(query.toLowerCase()))
+        await expect(
+          picker.locator('.resources-socket-choice__name > span:first-child'),
+        ).toHaveText(expected)
+        if (expected.length === 0)
+          await expect(picker.getByText('Nothing matches that filter.')).toBeVisible()
+        expect(requests, `${slot.title}: ${slot.key}: ${query}`).toEqual([])
+      }
+      expect(requests, `${slot.title}: ${slot.key}`).toEqual([])
+      await page.keyboard.press('Escape')
+      await expect(picker).toHaveCount(0)
+      await expect(row).toBeFocused()
     }
-    expect(requests, `${slot.title}: ${slot.key}`).toEqual([])
-    await page.keyboard.press('Escape')
-    await expect(picker).toHaveCount(0)
-    await expect(row).toBeFocused()
-  }
-  expect(requests).toEqual([])
-})
+    expect(requests).toEqual([])
+  })
+}
 
 test('every gallery section uses seeded data without requesting the API', async ({ page }) => {
   const apiRequests: string[] = []

@@ -1,11 +1,11 @@
 import { useState, type JSX } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { API_HTTP_ERROR, ApiError } from '../../../lib/api'
 import { DeclaredFilterChipRow } from '../filters/DeclaredFilterChipRow'
 import { FilteredListErrorNotice } from '../filters/FilteredListErrorNotice'
 import { locallySearched } from '../filters/filterOptionSources'
 import { EMPTY_ITEM_FILTERS, declaredItemFilters } from '../queries/itemList'
-import { seedGalleryFilterVocabularies } from './galleryFilters'
+import { GalleryQueryClient } from './GalleryQueryClient'
 import type { GallerySpecimen } from './gallerySpecimens'
 
 const GALLERY_FILTER_DECLARATIONS = locallySearched(declaredItemFilters({ canListWeapons: true }))
@@ -23,11 +23,7 @@ export function GalleryFilterSpecimen({
     responseErrorText === null
       ? null
       : new ApiError(API_HTTP_ERROR, 400, responseErrorText, { responseErrorText })
-  const [queryClient] = useState(() => {
-    const client = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } })
-    seedGalleryFilterVocabularies(client)
-    return client
-  })
+  const [queryClient] = useState(() => new GalleryQueryClient())
   return (
     <QueryClientProvider client={queryClient}>
       <DeclaredFilterChipRow
