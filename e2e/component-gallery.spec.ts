@@ -4,6 +4,53 @@ import { expect, test } from '@playwright/test'
 import { auditFocusedRing, captureRestGeometry } from './focusRingAudit'
 import { COMPONENT_GALLERY_SECTIONS } from '../src/features/resources/dev/componentGallerySections'
 
+for (const section of COMPONENT_GALLERY_SECTIONS) {
+  test(`gallery walk partitions cover every rendered Tab stop exactly once in ${section.id}`, async ({
+    page,
+  }) => {
+    await page.goto('/dev/components')
+    await expect(page.locator('.component-gallery__specimen').last()).toBeVisible()
+    await expect(page.locator('.component-gallery .page-section header[id]')).toHaveCount(
+      COMPONENT_GALLERY_SECTIONS.length,
+    )
+    const expected = await page
+      .locator(`.component-gallery header[id="${section.id}"]`)
+      .evaluate((header) => {
+        const stops = [
+          ...header
+            .closest('.page-section')!
+            .querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]'),
+        ].filter(
+          (element) =>
+            element.tabIndex >= 0 &&
+            !element.matches(':disabled') &&
+            element.getClientRects().length > 0 &&
+            getComputedStyle(element).visibility !== 'hidden',
+        )
+        return stops.map((element, index) => {
+          element.dataset.galleryStopIndex = String(index)
+          return index
+        })
+      })
+    const visited: number[] = []
+    for (const scope of GALLERY_FOCUS_SCOPES.filter((scope) => scope.section === section.id)) {
+      await page.locator('[data-gallery-focus-walk]').evaluateAll((elements) => {
+        for (const element of elements) element.removeAttribute('data-gallery-focus-walk')
+      })
+      await startGalleryFocusWalk(page, scope)
+      visited.push(
+        ...(await page
+          .locator('[data-gallery-focus-walk][data-gallery-stop-index]')
+          .evaluateAll((elements) =>
+            elements.map((element) => Number((element as HTMLElement).dataset.galleryStopIndex)),
+          )),
+      )
+    }
+    expect(expected.length).toBeGreaterThan(0)
+    expect(visited.sort((left, right) => left - right)).toEqual(expected)
+  })
+}
+
 test('card link underlines take no layout space', async ({ page }) => {
   await page.goto('/dev/components')
   await page.evaluate(() => document.fonts.ready)
@@ -438,89 +485,96 @@ for (const width of [1440, 375]) {
   })
 }
 
-for (const searchKind of ['initial', 'arbitrary', 'case variant', 'empty'] as const) {
-  test(`every gallery slot picker uses seeded choices for ${searchKind}`, async ({ page }) => {
-    const requests: string[] = []
-    await page.route('**/v1/**', async (route) => {
-      requests.push(route.request().url())
-      await route.fulfill({ status: 500, body: 'Unexpected gallery API request' })
-    })
-    await page.goto('/dev/components')
-    const slots = await page.evaluate(async () => {
-      const itemsPath = '/src/features/resources/dev/galleryItems.ts'
-      const specimensPath = '/src/features/resources/dev/gallerySpecimens.ts'
-      const rowsPath = '/src/features/resources/components/detail/effectRows.ts'
-      const { galleryItemBySlug } = (await import(
-        itemsPath
-      )) as typeof import('../src/features/resources/dev/galleryItems')
-      const { GALLERY_SPECIMENS } = (await import(
-        specimensPath
-      )) as typeof import('../src/features/resources/dev/gallerySpecimens')
-      const { itemSlotRows } = (await import(
-        rowsPath
-      )) as typeof import('../src/features/resources/components/detail/effectRows')
-      return GALLERY_SPECIMENS.flatMap((specimen) =>
-        specimen.section === 'augments' && 'itemSlug' in specimen && specimen.itemSlug
-          ? itemSlotRows(galleryItemBySlug(specimen.itemSlug), specimen.socketPicks).flatMap(
-              (row) =>
-                row.socket?.choiceAddress
-                  ? [
-                      {
-                        title: specimen.title,
-                        key: row.key,
-                        kind: row.socket.choiceAddress.kind,
-                        isPicked: specimen.socketPicks?.has(row.key) ?? false,
-                      },
-                    ]
-                  : [],
-            )
-          : [],
-      )
-    })
-    expect(slots.length).toBeGreaterThan(0)
-    for (const slot of slots) {
-      if (searchKind !== 'initial' && slot.kind !== 'augment') continue
-      const specimen = page
-        .locator('.component-gallery__specimen')
-        .filter({ has: page.getByRole('heading', { name: slot.title, exact: true }) })
-      const row = specimen.locator(`.detail-card--pane [data-row-key="${slot.key}"]`)
-      await row.click()
-      const picker = page.locator('.resources-socket-picker')
-      await expect(picker).toBeVisible()
-      await expect(picker.getByText('Loading choices…')).toHaveCount(0)
-      await expect(picker.locator('input[type="search"]')).toHaveCount(
-        slot.kind === 'augment' ? 1 : 0,
-      )
-      if (slot.title === 'Picked matching choice' && slot.isPicked) {
-        await expect(picker.locator('.resources-socket-choice--matched')).toHaveCount(1)
-        await expect(picker.locator('.resources-effect-legend')).toBeVisible()
+const pickerPartitionCount = 8
+
+for (const partition of Array.from({ length: pickerPartitionCount }, (_, index) => index)) {
+  for (const searchKind of ['initial', 'arbitrary', 'case variant', 'empty'] as const) {
+    test(`every gallery slot picker uses seeded choices for ${searchKind} in part ${partition + 1}`, async ({
+      page,
+    }) => {
+      const requests: string[] = []
+      await page.route('**/v1/**', async (route) => {
+        requests.push(route.request().url())
+        await route.fulfill({ status: 500, body: 'Unexpected gallery API request' })
+      })
+      await page.goto('/dev/components')
+      const slots = await page.evaluate(async () => {
+        const itemsPath = '/src/features/resources/dev/galleryItems.ts'
+        const specimensPath = '/src/features/resources/dev/gallerySpecimens.ts'
+        const rowsPath = '/src/features/resources/components/detail/effectRows.ts'
+        const { galleryItemBySlug } = (await import(
+          itemsPath
+        )) as typeof import('../src/features/resources/dev/galleryItems')
+        const { GALLERY_SPECIMENS } = (await import(
+          specimensPath
+        )) as typeof import('../src/features/resources/dev/gallerySpecimens')
+        const { itemSlotRows } = (await import(
+          rowsPath
+        )) as typeof import('../src/features/resources/components/detail/effectRows')
+        return GALLERY_SPECIMENS.flatMap((specimen) =>
+          specimen.section === 'augments' && 'itemSlug' in specimen && specimen.itemSlug
+            ? itemSlotRows(galleryItemBySlug(specimen.itemSlug), specimen.socketPicks).flatMap(
+                (row) =>
+                  row.socket?.choiceAddress
+                    ? [
+                        {
+                          title: specimen.title,
+                          key: row.key,
+                          kind: row.socket.choiceAddress.kind,
+                          isPicked: specimen.socketPicks?.has(row.key) ?? false,
+                        },
+                      ]
+                    : [],
+              )
+            : [],
+        )
+      })
+      expect(slots.length).toBeGreaterThan(0)
+      for (const [index, slot] of slots.entries()) {
+        if (index % pickerPartitionCount !== partition) continue
+        if (searchKind !== 'initial' && slot.kind !== 'augment') continue
+        const specimen = page
+          .locator('.component-gallery__specimen')
+          .filter({ has: page.getByRole('heading', { name: slot.title, exact: true }) })
+        const row = specimen.locator(`.detail-card--pane [data-row-key="${slot.key}"]`)
+        await row.click()
+        const picker = page.locator('.resources-socket-picker')
+        await expect(picker).toBeVisible()
+        await expect(picker.getByText('Loading choices…')).toHaveCount(0)
+        await expect(picker.locator('input[type="search"]')).toHaveCount(
+          slot.kind === 'augment' ? 1 : 0,
+        )
+        if (slot.title === 'Picked matching choice' && slot.isPicked) {
+          await expect(picker.locator('.resources-socket-choice--matched')).toHaveCount(1)
+          await expect(picker.locator('.resources-effect-legend')).toBeVisible()
+        }
+        if (searchKind !== 'initial') {
+          const names = await picker
+            .locator('.resources-socket-choice__name > span:first-child')
+            .allTextContents()
+          const query =
+            searchKind === 'arbitrary'
+              ? 'Defense'
+              : searchKind === 'empty'
+                ? 'no seeded choice 3491'
+                : (names[0]?.slice(0, 4).toUpperCase() ?? 'UNSEEDED')
+          await picker.getByRole('searchbox').fill(query)
+          const expected = names.filter((name) => name.toLowerCase().includes(query.toLowerCase()))
+          await expect(
+            picker.locator('.resources-socket-choice__name > span:first-child'),
+          ).toHaveText(expected)
+          if (expected.length === 0)
+            await expect(picker.getByText('Nothing matches that filter.')).toBeVisible()
+          expect(requests, `${slot.title}: ${slot.key}: ${query}`).toEqual([])
+        }
+        expect(requests, `${slot.title}: ${slot.key}`).toEqual([])
+        await page.keyboard.press('Escape')
+        await expect(picker).toHaveCount(0)
+        await expect(row).toBeFocused()
       }
-      if (searchKind !== 'initial') {
-        const names = await picker
-          .locator('.resources-socket-choice__name > span:first-child')
-          .allTextContents()
-        const query =
-          searchKind === 'arbitrary'
-            ? 'Defense'
-            : searchKind === 'empty'
-              ? 'no seeded choice 3491'
-              : (names[0]?.slice(0, 4).toUpperCase() ?? 'UNSEEDED')
-        await picker.getByRole('searchbox').fill(query)
-        const expected = names.filter((name) => name.toLowerCase().includes(query.toLowerCase()))
-        await expect(
-          picker.locator('.resources-socket-choice__name > span:first-child'),
-        ).toHaveText(expected)
-        if (expected.length === 0)
-          await expect(picker.getByText('Nothing matches that filter.')).toBeVisible()
-        expect(requests, `${slot.title}: ${slot.key}: ${query}`).toEqual([])
-      }
-      expect(requests, `${slot.title}: ${slot.key}`).toEqual([])
-      await page.keyboard.press('Escape')
-      await expect(picker).toHaveCount(0)
-      await expect(row).toBeFocused()
-    }
-    expect(requests).toEqual([])
-  })
+      expect(requests).toEqual([])
+    })
+  }
 }
 
 test('every gallery section uses seeded data without requesting the API', async ({ page }) => {
@@ -624,17 +678,18 @@ test('every gallery section uses seeded data without requesting the API', async 
 
 for (const width of [375, 1440]) {
   for (const scope of GALLERY_FOCUS_SCOPES) {
-    test(`capped gallery cards keep their anchors clear at ${width}px in ${scope}`, async ({
+    test(`capped gallery cards keep their anchors clear at ${width}px in ${scope.section} part ${scope.partition + 1}`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: 600 })
       await page.goto('/dev/components')
       await expect(page.locator('.component-gallery__specimen').last()).toBeVisible()
       await page.evaluate(() => document.fonts.ready)
-      await startGalleryFocusWalk(page, scope)
+      expect(await startGalleryFocusWalk(page, scope)).toBe(true)
       const candidateCount = await page
         .locator('a[href], button, input, select, textarea, [tabindex], .app-content')
         .count()
+      const assignedStopCount = await page.locator('[data-gallery-focus-walk]').count()
       const visited = new Set<string>()
       const measurements = []
       let pinnedCount = 0
@@ -656,6 +711,9 @@ for (const width of [375, 1440]) {
           return {
             stop: `${element.tagName}.${element.className} ${element.textContent?.trim().slice(0, 35)}`,
             stopPath: element === document.body ? 'body' : path.join('.'),
+            doesOpenCard: element.matches(
+              '.resources-hover-anchor, button.resources-source-item-row, .ledger-row[data-hover-card-kind]',
+            ),
           }
         })
         if ((stop.stopPath === 'body' && visited.size > 5) || visited.has(stop.stopPath)) {
@@ -663,25 +721,18 @@ for (const width of [375, 1440]) {
           break
         }
         visited.add(stop.stopPath)
-        const doesOpenCard = await page
-          .locator(':focus')
-          .evaluate((element) =>
-            element.matches(
-              '.resources-hover-anchor, button.resources-source-item-row, .ledger-row[data-hover-card-kind]',
-            ),
+        if (!stop.doesOpenCard) continue
+        const geometryHandle = await page.waitForFunction(() => {
+          const element = [
+            ...document.querySelectorAll('.hover-card:not(.hover-card--preview)'),
+          ].at(-1)
+          if (
+            !element ||
+            getComputedStyle(element).visibility !== 'visible' ||
+            element.getBoundingClientRect().width <= 0 ||
+            element.getBoundingClientRect().height <= 0
           )
-        if (!doesOpenCard) continue
-        const anchor = await page.locator(':focus').elementHandle()
-        const card = page.locator('.hover-card:not(.hover-card--preview)').last()
-        await page.waitForFunction(() => {
-          const card = document.querySelector('.hover-card:not(.hover-card--preview)')
-          return (
-            card &&
-            getComputedStyle(card).visibility === 'visible' &&
-            card.getBoundingClientRect().height > 0
-          )
-        })
-        const geometry = await card.evaluate((element) => {
+            return null
           const anchor = document.activeElement!.getBoundingClientRect()
           const card = element.getBoundingClientRect()
           const style = getComputedStyle(element)
@@ -707,6 +758,7 @@ for (const width of [375, 1440]) {
                   : null,
           }
         })
+        const geometry = (await geometryHandle.jsonValue())!
         const audit = await page.evaluate(auditFocusedRing, 0.1)
         measurements.push({
           stop: stop.stop,
@@ -716,6 +768,7 @@ for (const width of [375, 1440]) {
         })
         expect.soft(audit.issues, stop.stop).toEqual([])
         if (geometry.isCapped && pinnedCount === 0) {
+          const anchor = await page.locator(':focus').elementHandle()
           await page.keyboard.press('t')
           await expect(page.locator('.hover-card--pinned')).toBeVisible()
           await anchor!.focus()
@@ -731,7 +784,9 @@ for (const width of [375, 1440]) {
       await testInfo.attach('capped-card-measurements', { path, contentType: 'application/json' })
       expect(didWrap).toBe(true)
       const cappedCount = measurements.filter((measurement) => measurement.isCapped).length
-      if (scope === 'source-cards') expect(cappedCount).toBeGreaterThan(0)
+      if (scope.section !== 'shell') expect(visited.size).toBe(assignedStopCount)
+      if (scope.section === 'source-cards' && scope.partition === 0)
+        expect(cappedCount).toBeGreaterThan(0)
       expect(pinnedCount).toBe(Math.min(1, cappedCount))
       console.info(
         `${width}px capped card stops: ${measurements.filter((measurement) => measurement.isCapped).length}`,

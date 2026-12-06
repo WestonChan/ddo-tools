@@ -1,6 +1,11 @@
 import { focusRingItemFixture } from './itemFixtures'
 import { recordConsoleErrors } from './consoleErrors'
-import { GALLERY_FOCUS_SCOPES, startGalleryFocusWalk, galleryFocusStop } from './galleryFocusWalk'
+import {
+  GALLERY_FOCUS_SCOPES,
+  startGalleryFocusWalk,
+  galleryFocusStop,
+  type GalleryFocusScope,
+} from './galleryFocusWalk'
 import { auditFocusedRing, captureRestGeometry } from './focusRingAudit'
 import { expect, test } from '@playwright/test'
 import capturedRing from '../src/features/resources/queries/fixtures/item-adversion.json' with { type: 'json' }
@@ -64,13 +69,15 @@ test.beforeEach(async ({ page }) => {
 })
 
 for (const viewportWidth of viewportWidths) {
-  for (const { route, scope } of focusedRoutes.flatMap<{ route: string; scope: string | null }>(
-    (route) =>
-      route === '/dev/components'
-        ? GALLERY_FOCUS_SCOPES.map((scope) => ({ route, scope }))
-        : [{ route, scope: null }],
+  for (const { route, scope } of focusedRoutes.flatMap<{
+    route: string
+    scope: GalleryFocusScope | null
+  }>((route) =>
+    route === '/dev/components'
+      ? GALLERY_FOCUS_SCOPES.map((scope) => ({ route, scope }))
+      : [{ route, scope: null }],
   )) {
-    test(`every Tab stop keeps its box and has a clear, rounded, unclipped ring at ${viewportWidth}px on ${route}${scope ? ` in ${scope}` : ''}`, async ({
+    test(`every Tab stop keeps its box and has a clear, rounded, unclipped ring at ${viewportWidth}px on ${route}${scope ? ` in ${scope.section} part ${scope.partition + 1}` : ''}`, async ({
       page,
     }) => {
       if (route === '/dev/components') test.slow()
@@ -102,11 +109,12 @@ for (const viewportWidth of viewportWidths) {
         await expect(page.locator('.component-gallery__specimen').last()).toBeVisible()
       }
       await page.evaluate(() => document.fonts.ready)
-      if (scope) await startGalleryFocusWalk(page, scope)
+      if (scope) expect(await startGalleryFocusWalk(page, scope)).toBe(true)
       const focusableCandidateCount = await page
         .locator('a[href], button, input, select, textarea, [tabindex], .app-content')
         .count()
 
+      const assignedStopCount = await page.locator('[data-gallery-focus-walk]').count()
       const ringFailures: string[] = []
       const visitedStops = new Set<string>()
       const verticalCenteringStops = new Set<string>()
@@ -144,8 +152,9 @@ for (const viewportWidth of viewportWidths) {
         }
       }
       expect(didWrap).toBe(true)
-      expect(visitedStops.size).toBeGreaterThan(scope && scope !== 'shell' ? 0 : 5)
-      if (!scope || scope === 'shell') expect(opticallyAuditedStops).toBeGreaterThan(0)
+      if (scope && scope.section !== 'shell') expect(visitedStops.size).toBe(assignedStopCount)
+      else expect(visitedStops.size).toBeGreaterThan(5)
+      if (!scope || scope.section === 'shell') expect(opticallyAuditedStops).toBeGreaterThan(0)
       console.info(
         `${viewportWidth}px ${route} ink centring stops: ${JSON.stringify({ vertical: [...verticalCenteringStops].sort(), horizontal: [...horizontalCenteringStops].sort() })}`,
       )
@@ -768,21 +777,21 @@ test('source title ring clears the chest line and centres on its lettering', asy
 })
 
 for (const viewportWidth of viewportWidths) {
-  test(`inline cost name rings cover each font and lettering shape at ${viewportWidth}px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: viewportWidth, height: 900 })
-    await page.goto('/dev/components')
-    await expect(page.locator('.cost-line').first()).toBeVisible()
-    await page.evaluate(() => document.fonts.ready)
-    for (const toggle of await page.locator('.resources-item-source-cost-toggle').all())
-      await toggle.click()
-    for (const [variant, blockClass, fontSize] of [
-      ['pane', 'resources-item-source-price', '12px'],
-      ['hover', 'resources-item-source-price', '12px'],
-      ['pane', 'resources-recipe-row__costs', '14px'],
-      ['hover', 'resources-recipe-row__costs', '12.5px'],
-    ] as const) {
+  for (const [variant, blockClass, fontSize] of [
+    ['pane', 'resources-item-source-price', '12px'],
+    ['hover', 'resources-item-source-price', '12px'],
+    ['pane', 'resources-recipe-row__costs', '14px'],
+    ['hover', 'resources-recipe-row__costs', '12.5px'],
+  ] as const) {
+    test(`inline cost name rings cover each lettering shape at ${viewportWidth}px in ${variant} ${blockClass} ${fontSize}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: viewportWidth, height: 900 })
+      await page.goto('/dev/components')
+      await expect(page.locator('.cost-line').first()).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      for (const toggle of await page.locator('.resources-item-source-cost-toggle').all())
+        await toggle.click()
       const anchors = page.locator(
         `.component-gallery__figure .detail-card--${variant} .${blockClass} .resources-hover-anchor`,
       )
@@ -846,8 +855,8 @@ for (const viewportWidth of viewportWidths) {
           )
         }
       }
-    }
-  })
+    })
+  }
 
   test(`cost-line name ring clears its price and keeps its layout at ${viewportWidth}px`, async ({
     page,
