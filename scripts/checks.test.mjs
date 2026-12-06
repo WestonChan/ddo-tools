@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { setTimeout as wait } from 'node:timers/promises'
+import { verifyChecks } from './checks.mjs'
+
+async function temporaryReport(testContext) {
+  const directory = await mkdtemp(join(tmpdir(), 'ddo-verification-'))
+  testContext.after(() => rm(directory, { recursive: true, force: true }))
+  return directory
+}
+
+const nodeCheck = (name, script, dependsOn = []) => ({
+  name,
+  command: [process.execPath, '-e', script],
+  dependsOn,
+})
+
+test('records exit status and output, blocks dependents and still runs independent checks', async (context) => {
+  const out = await temporaryReport(context)
+  const report = await verifyChecks({
+    root: process.cwd(),
+    out,
+    checks: [
+      nodeCheck('failure', 'console.error("specific failure"); process.exit(3)'),
+      nodeCheck('dependent', 'throw new Error("must not run")', ['failure']),
+      nodeCheck('independent', 'console.log("still checked")'),
+    ],
+  })
+  assert.equal(report.status, 'failed')
+  assert.deepEqual(
+    report.checks.map(({ status }) => status),
+    ['failed', 'blocked', 'passed'],
+  )
+  assert.equal(report.checks[0].exitCode, 3)
+  assert.match(await readFile(join(out, 'failure.log'), 'utf8'), /specific failure/)
+  assert.match(await readFile(join(out, 'independent.log'), 'utf8'), /still checked/)
+  assert.deepEqual(JSON.parse(await readFile(join(out, 'report.json'), 'utf8')), report)
+  assert.match(report.revision, /^[a-f0-9]{40}$/)
+  assert.ok(report.checks.every(({ durationMs }) => durationMs >= 0))
+})
+
+test('a missing executable becomes a failed check with a diagnostic', async (context) => {
+  const out = await temporaryReport(context)
+  const report = await verifyChecks({
+    root: process.cwd(),
+    out,
+    checks: [{ name: 'missing', command: ['/no/such/ddo-command'] }],
+  })
+  assert.equal(report.status, 'failed')
+  assert.match(await readFile(join(out, 'missing.log'), 'utf8'), /ENOENT/)
+})
+
+test('rejects invalid dependencies and unsafe log names before starting commands', async (context) => {
+  const out = await temporaryReport(context)
+  for (const checks of [
+    [nodeCheck('../escape', '')],
+    [nodeCheck('one', '', ['absent'])],
+    [nodeCheck('same', ''), nodeCheck('same', '')],
+    [],
+  ]) {
+    await assert.rejects(verifyChecks({ root: process.cwd(), out, checks }), /check|dependenc/i)
+  }
+})
+
+test('a cancelled run records failure and does not start its next check', async (context) => {
+  const out = await temporaryReport(context)
+  const controller = new AbortController()
+  controller.abort()
+  const report = await verifyChecks({
+    root: process.cwd(),
+    out,
+    signal: controller.signal,
+    checks: [nodeCheck('first', ''), nodeCheck('second', '')],
+  })
+  assert.equal(report.status, 'failed')
+  assert.ok(report.checks.every(({ status }) => status === 'cancelled'))
+})
+
+test(
+  'cancellation terminates descendants even after their parent exits',
+  { skip: process.platform === 'win32' },
+  async (context) => {
+    const out = await temporaryReport(context)
+    const controller = new AbortController()
+    let descendantPid
+    context.after(() => {
+      if (descendantPid) {
+        try {
+          process.kill(descendantPid, 'SIGKILL')
+        } catch (error) {
+          if (error.code !== 'ESRCH') throw error
+        }
+      }
+    })
+    const descendant =
+      'process.on("SIGTERM", () => {}); console.log(process.pid); setInterval(() => {}, 1000)'
+    const pending = verifyChecks({
+      root: process.cwd(),
+      out,
+      signal: controller.signal,
+      checks: [
+        nodeCheck(
+          'parent',
+          `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(descendant)}], { stdio: 'inherit' }); setInterval(() => {}, 1000)`,
+        ),
+        nodeCheck('next', 'throw new Error("must not run")'),
+      ],
+    })
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const output = await readFile(join(out, 'parent.log'), 'utf8').catch(() => '')
+      descendantPid = Number(output.trim()) || undefined
+      if (descendantPid) break
+      await wait(20)
+    }
+    assert.ok(descendantPid, 'the descendant must be ready before cancellation')
+    controller.abort()
+    const report = await pending
+    assert.deepEqual(
+      report.checks.map(({ status }) => status),
+      ['cancelled', 'cancelled'],
+    )
+    await wait(100)
+    assert.throws(() => process.kill(descendantPid, 0), { code: 'ESRCH' })
+  },
+)

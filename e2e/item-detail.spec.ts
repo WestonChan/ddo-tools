@@ -130,15 +130,13 @@ test('startup waits for requested fonts while item data loads and the first hove
     releaseFontResponses = resolve
   })
   await page.route(
-    (url) => url.hostname === 'fonts.gstatic.com',
+    (url) => url.pathname.startsWith('/e2e/fonts/') && url.pathname.endsWith('.woff2'),
     async (route) => {
       await heldFontResponses
       await route.continue()
     },
   )
-  const fontRequest = page.waitForRequest(
-    (request) => new URL(request.url()).hostname === 'fonts.gstatic.com',
-  )
+  const fontRequest = page.waitForRequest((request) => request.resourceType() === 'font')
   const itemPageRequest = page.waitForRequest(
     (request) => new URL(request.url()).pathname === '/v1/items',
   )
@@ -459,24 +457,18 @@ for (const responseDelayMs of [350, 1500]) {
     await page.waitForTimeout(350)
     await expect(card).toHaveCount(0)
 
-    const cardMountCount = page.evaluate(
-      () =>
-        new Promise<number>((resolve) => {
-          let mountedCards = 0
-          const observer = new MutationObserver((records) => {
-            for (const record of records) {
-              for (const node of record.addedNodes) {
-                if (node instanceof HTMLElement && node.matches('[data-hover-card]')) mountedCards++
-              }
-            }
-          })
-          observer.observe(document.body, { childList: true })
-          window.setTimeout(() => {
-            observer.disconnect()
-            resolve(mountedCards)
-          }, 1500)
-        }),
-    )
+    const cardMounts = await page.evaluateHandle(() => {
+      const count = { value: 0 }
+      const observer = new MutationObserver((records) => {
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (node instanceof HTMLElement && node.matches('[data-hover-card]')) count.value++
+          }
+        }
+      })
+      observer.observe(document.body, { childList: true })
+      return { count, observer }
+    })
     if (responseDelayMs === 1500) {
       await page.waitForTimeout(responseDelayMs - 350)
       await expect(card).toContainText('Loading item…')
@@ -495,7 +487,13 @@ for (const responseDelayMs of [350, 1500]) {
     expect(loadedCardBounds.y + loadedCardBounds.height).toBeLessThanOrEqual(rowBounds.y - 6)
     await page.waitForTimeout(100)
     expect((await card.boundingBox())?.y).toBeCloseTo(loadedCardBounds.y, 0)
-    expect(await cardMountCount).toBe(1)
+    expect(
+      await cardMounts.evaluate(({ count, observer }) => {
+        observer.disconnect()
+        return count.value
+      }),
+    ).toBe(1)
+    await cardMounts.dispose()
     const cardSpace = await card.evaluate(
       (element, anchor) => {
         const content = element.querySelector<HTMLElement>('.hover-card__content')!

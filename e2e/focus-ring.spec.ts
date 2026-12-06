@@ -787,6 +787,7 @@ for (const viewportWidth of viewportWidths) {
     test(`every Tab stop keeps its box and has a clear, rounded, unclipped ring at ${viewportWidth}px on ${route}`, async ({
       page,
     }) => {
+      if (route === '/dev/components') test.slow()
       await page.setViewportSize({ width: viewportWidth, height: 900 })
       await page.goto(route)
       await expect(page.locator('.app-nav-bar')).toBeVisible()

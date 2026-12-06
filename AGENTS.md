@@ -14,6 +14,8 @@ Before editing a file, read every `AGENTS.md` between the repo root and that fil
 ```bash
 # Frontend
 npm run dev          # Dev server at http://localhost:5173/ (needs VITE_API_URL in .env, or the public API)
+npm run dev:ready    # Select Node, check the API and warm imports on an unused port
+npm run verify -- --browser  # Lint, unit tests, build and browser tests with logs and a JSON report
 npm run build        # Production build
 npm run lint         # ESLint, Stylelint, test type-check (tsconfig.test.json), knip dead code, Prettier check
 npm run lint:fix     # Autofix all three; strips comments and docblocks, formats
@@ -40,7 +42,7 @@ Two repos, side by side under `~/Documents/Personal Projects/`:
 **Running locally, end to end.**
 
 1. On the Node major in `.nvmrc` (`fnm use` or `nvm use`), `npm install && npm run dev` — the site on http://localhost:5173/, reading the public API. That is enough for most frontend work. When another Node major is the one installed, prefix a script with `npx -y -p node@$(cat .nvmrc) --` (for example `npx -y -p node@$(cat .nvmrc) -- npm run lint`), or `npm install` prints `EBADENGINE` and tests run on an unsupported Node.
-2. To run against a local API (schema changes, new endpoints): in `ddo-data`, `export PATH="/opt/homebrew/opt/rustup/bin:$PATH"`, build the DB with `cargo run --release -p ddo-etl -- build --source upstream/Output/DataFiles --out ddo.db`, serve it with `DDO_DB_PATH=ddo.db ICONS_DIR=icons PORT=8089 cargo run --release -p ddo-api`, and set `VITE_API_URL=http://localhost:8089` in this repo's `.env`. Docker is not installed on the maintainer's Mac; the image is CI-only.
+2. To run against a local API (schema changes, new endpoints): in `ddo-data`, `export PATH="/opt/homebrew/opt/rustup/bin:$PATH"` and run `cargo xtask dev --port 8089`. It builds the authored `data/` tree and icons, watches data edits and keeps the previous API available if a rebuild fails. In this repo, run `npm run dev:ready -- --api http://127.0.0.1:8089`; it selects Node, checks API compatibility and prints the warmed frontend URL. See [`docs/development.md`](docs/development.md) for startup, verification reports, failure traces and captured-response fixtures. Docker is not installed on the maintainer's Mac; the image is CI-only.
 3. `.env` is gitignored; `.env.example` lists every variable (`VITE_API_URL`, Sentry's `SENTRY_*`).
 
 **Where things are.**

@@ -175,7 +175,7 @@ for (const width of [1440, 375]) {
   for (const captionCase of [
     {
       picker: 'Raid',
-      path: '**/v1/quests?*',
+      path: '/v1/quests',
       response: capturedRaidPage,
       query: capturedRaidPage.quests[0].name,
       name: capturedRaidPage.quests[0].name,
@@ -183,7 +183,7 @@ for (const width of [1440, 375]) {
     },
     {
       picker: 'Bonuses',
-      path: '**/v1/effects?*',
+      path: '/v1/effects',
       response: mightyResponse,
       query: 'mighty',
       name: mightyResponse.effects[0].name,
@@ -196,11 +196,25 @@ for (const width of [1440, 375]) {
       }) => {
         await page.addInitScript(() => localStorage.clear())
         await page.setViewportSize({ width, height: 900 })
-        await page.route(captionCase.path, (route) => route.fulfill({ json: captionCase.response }))
+        await page.route(
+          (url) => url.pathname === captionCase.path,
+          (route) => route.fulfill({ json: captionCase.response }),
+        )
         await page.goto('/resources/items')
         await page.getByRole('button', { name: captionCase.picker, exact: true }).click()
         const search = page.getByRole('combobox', { name: captionCase.picker, exact: true })
+        const filteredOptionsResponse =
+          captionCase.picker === 'Bonuses'
+            ? page.waitForResponse((response) => {
+                const url = new URL(response.url())
+                return (
+                  url.pathname === captionCase.path &&
+                  url.searchParams.get('q') === captionCase.query
+                )
+              })
+            : Promise.resolve()
         await search.fill(captionCase.query)
+        await filteredOptionsResponse
         await page
           .getByRole('listbox', { name: captionCase.picker, exact: true })
           .evaluate((element) => {

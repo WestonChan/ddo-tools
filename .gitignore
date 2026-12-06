@@ -44,3 +44,5 @@ screenshots/
 # Misc
 *.log
 docs/.obsidian/
+
+/.verification/

@@ -303,7 +303,13 @@ const booleanNamingRules = {
 }
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores(['dist', '.verification']),
+  {
+    files: ['scripts/**/*.mjs'],
+    extends: [js.configs.recommended],
+    languageOptions: { globals: globals.node },
+    rules: { 'local/no-comments': 'error' },
+  },
   {
     plugins: {
       local: {

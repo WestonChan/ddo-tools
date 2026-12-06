@@ -1,0 +1,44 @@
+# Local development and verification
+
+Run these commands from the checkout being worked on. Each worktree gets its own server and reports.
+
+## Start the frontend
+
+```sh
+npm run dev:ready
+npm run dev:ready -- --api http://127.0.0.1:8089
+```
+
+The command selects the Node major in `.nvmrc` through npm's cached Node package when the shell uses another major. On the first use, npm may need network access to obtain that runtime. It checks `/v1/version` against the schema in the captured OpenAPI document, reports the API commit and dataset, warms the frontend entry modules and starts Vite on an unused loopback port. `--port 5173` requests a specific port and fails if it is occupied. `--api-commit SHA` also requires a particular API build. Stop the server with Ctrl-C.
+
+For a local API that rebuilds authored data after saves, run `cargo xtask dev --port 8089` from the `ddo-data` checkout. Reload the frontend after the API reports a new generation to fetch the changed data. The backend's `docs/development.md` describes its watcher and verification command. Ordinary `npm run dev` remains available for the usual Vite workflow.
+
+## Verify a change
+
+```sh
+npm run verify
+npm run verify -- --browser
+```
+
+Lint (including tooling tests), the full unit suite and the production build run sequentially, limiting competing heavy jobs. `--browser` adds Playwright after a successful build. An independent check still runs after another check fails; a dependent check is reported as blocked. Any failed, blocked or cancelled check gives the command a nonzero exit code.
+
+Each invocation creates `.verification/<timestamp>-<pid>/report.json` and a log per check. The report includes the Git revision, dirty file list, Node version, exact commands, exit codes and durations. It is written before and after each check, so an interrupted run retains completed results; unfinished work must be rerun. Cancellation terminates the check's process group on macOS and Linux, allowing five seconds before forcing remaining descendants to exit. `--out DIRECTORY` chooses the report directory. Do not change source files during verification or treat a report from another revision as evidence for the current tree.
+
+## Browser tests
+
+```sh
+npm run test:e2e
+npm run test:e2e -- e2e/item-detail.spec.ts --workers=1
+```
+
+The wrapper selects Node and an unused port. Playwright starts a fresh Vite server and waits for `/__development_ready`, which answers successfully only after the entry modules finish warming. `npx playwright test` still works with the project Node version, using port 5181 unless `DDO_E2E_PORT` is set. `PLAYWRIGHT_WS_ENDPOINT` continues to select an external browser server for sandboxes.
+
+Every failed attempt retains its trace and screenshot, even with zero retries. Wrapper runs keep separate artifacts in `.verification/browser-<timestamp>-<pid>/`, with an HTML report under `report/` and traces under `results/`. Open a trace with `npx playwright show-trace PATH/trace.zip`. A passing retry does not erase the original failure evidence.
+
+CI uploads failed browser runs as the `browser-failures` artifact for 14 days. Browser tests serve captured copies of the page's existing fonts from `e2e/fonts/`, avoiding external stylesheet timeouts while preserving the actual typefaces. `node scripts/capture-browser-fonts.mjs` refreshes those files and their Open Font Licenses; the manifest records the stylesheet URL, asset URLs and hashes. Tooling tests reject a changed page font request or modified capture until the fixtures are refreshed. Ordinary development and production keep their existing font loading.
+
+## Captured API responses
+
+`scripts/api-captures.mjs` is the shared manifest for recording and replaying fixtures. Capture a new response through `scripts/capture-api-fixtures.mjs`, including the expected status for errors. Import `test` from `e2e/capturedApi.ts`, then call the `capturedApi` fixture with the manifest's file paths before navigation. It serves those exact GET requests and recorded bodies; unknown requests are aborted and fail the test at teardown. There is no fallback to the public API. `e2e/captured-api.spec.ts` exercises both successful and rejected responses.
+
+Use this fixture for flows backed entirely by captures. Tests intentionally exercising redirects, malformed bodies or transport failures still need explicit routes for those failure conditions. Existing API response contracts remain covered by the backend suite.

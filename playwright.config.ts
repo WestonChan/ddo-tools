@@ -1,15 +1,34 @@
 import { defineConfig, devices } from '@playwright/test'
 
+const port = Number(process.env.DDO_E2E_PORT ?? 5181)
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid DDO_E2E_PORT')
+const origin = `http://127.0.0.1:${port}`
+
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
-  reporter: process.env.CI ? 'github' : 'list',
+  reporter: process.env.CI
+    ? 'github'
+    : [
+        ['list'],
+        [
+          'html',
+          {
+            open: 'never',
+            outputFolder: `${process.env.DDO_E2E_ARTIFACTS ?? 'playwright-report'}/report`,
+          },
+        ],
+      ],
+  outputDir: process.env.DDO_E2E_ARTIFACTS
+    ? `${process.env.DDO_E2E_ARTIFACTS}/results`
+    : 'test-results',
   use: {
-    baseURL: 'http://127.0.0.1:5181/',
-    trace: 'on-first-retry',
+    baseURL: `${origin}/`,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
     ...(process.env.PLAYWRIGHT_WS_ENDPOINT
       ? { connectOptions: { wsEndpoint: process.env.PLAYWRIGHT_WS_ENDPOINT } }
       : {}),
@@ -21,8 +40,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run dev -- --host 127.0.0.1 --port 5181 --strictPort --configLoader runner',
-    url: 'http://127.0.0.1:5181/',
+    command: 'node scripts/develop.mjs --test',
+    url: `${origin}/__development_ready`,
+    timeout: 120_000,
     reuseExistingServer: false,
   },
 })

@@ -73,3 +73,7 @@ step — merging to `main` is the release. Game-data deployments are scheduled s
 DDO Tools is an unaffiliated fan project. Dungeons & Dragons Online is © Standing Stone Games;
 game content, names, imagery, and data belong to their respective owners. The MIT license covers
 this repository's code, not the game data it displays or the wiki content it links to.
+
+## Development tooling
+
+Use `npm run dev:ready` to select Node, check the API and start a warmed server; use `npm run verify -- --browser` for the full verification report. See [Local development and verification](docs/development.md).

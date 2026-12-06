@@ -79,6 +79,15 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run E2E Tests
         run: npm run test:e2e
+      - name: Keep Browser Failure Evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-failures
+          path: .verification/browser-*/
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
 
   build:
     name: Build

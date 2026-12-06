@@ -58,6 +58,7 @@ test('note marker kinds receive their token colours from CSS', async ({ page }) 
       has: page.getByRole('heading', { name: title, exact: true }),
     })
     const markers = specimen.locator('.resources-note-marker')
+    await expect(markers.first()).toBeVisible()
     for (const marker of await markers.all()) {
       await expect(marker).toHaveAttribute('data-note-kind', kind)
       await expect(marker).not.toHaveAttribute('style')

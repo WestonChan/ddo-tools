@@ -5,6 +5,7 @@
     "type": true
   },
   "entry": [
-    "scripts/capture-api-fixtures.mjs"
+    "scripts/capture-*.mjs",
+    "scripts/*.test.mjs"
   ]
 }
