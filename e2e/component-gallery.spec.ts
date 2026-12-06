@@ -3,7 +3,73 @@ import { expect, test } from '@playwright/test'
 import { auditFocusedRing, captureRestGeometry } from './focusRingAudit'
 import { COMPONENT_GALLERY_SECTIONS } from '../src/features/resources/dev/componentGallerySections'
 
+test('card link underlines take no layout space', async ({ page }) => {
+  await page.goto('/dev/components')
+  await page.evaluate(() => document.fonts.ready)
+  const anchor = page.locator('.component-gallery__figure .resources-hover-anchor').first()
+  await expect(anchor).toHaveCSS('text-decoration-line', 'underline')
+  const before = await anchor.boundingBox()
+  await anchor.evaluate((element) => {
+    element.style.textDecorationLine = 'none'
+  })
+  expect(await anchor.boundingBox()).toEqual(before)
+  await anchor.evaluate((element) => {
+    element.style.removeProperty('text-decoration-line')
+  })
+  expect(await anchor.boundingBox()).toEqual(before)
+})
+
 for (const width of [1440, 375]) {
+  test(`recipe selections keep both card layouts still at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/dev/components')
+    await page.evaluate(() => document.fonts.ready)
+    const specimen = page
+      .locator('.component-gallery__specimen')
+      .filter({ has: page.getByRole('heading', { name: 'Filled socket choices', exact: true }) })
+    for (const variant of ['pane', 'hover']) {
+      const card = specimen.locator(`.detail-card--${variant}`)
+      await card.getByRole('button', { name: /Cost to craft/ }).click()
+    }
+    for (const variant of ['pane', 'hover']) {
+      const card = specimen.locator(`.detail-card--${variant}`)
+      const select = card.getByRole('combobox', { name: 'Recipe', exact: true })
+      await select.scrollIntoViewIfNeeded()
+      const geometry = (): Promise<
+        { top: number; left: number; width: number; height: number }[]
+      > =>
+        card
+          .locator(
+            '.resources-craft-cost, .resources-craft-cost .resources-item-source-row, .resources-craft-cost-note',
+          )
+          .evaluateAll((elements) =>
+            elements.map((element) => {
+              const rect = element.getBoundingClientRect()
+              const origin = element.closest('.detail-card')!.getBoundingClientRect()
+              return {
+                top: rect.top - origin.top,
+                left: rect.left - origin.left,
+                width: rect.width,
+                height: rect.height,
+              }
+            }),
+          )
+      const before = await geometry()
+      for (const option of await select.locator('option').all()) {
+        await select.selectOption((await option.getAttribute('value'))!)
+        await expect(select).toHaveValue((await option.getAttribute('value'))!)
+        await expect(
+          card
+            .locator('.resources-item-source-cost-options')
+            .first()
+            .locator('.resources-item-source-cost-option')
+            .nth(Number(await option.getAttribute('value'))),
+        ).toHaveAttribute('data-active', 'true')
+        expect(await geometry()).toEqual(before)
+      }
+    }
+  })
+
   test(`opening source costs keeps everything above the fold in place at ${width}px`, async ({
     page,
   }) => {

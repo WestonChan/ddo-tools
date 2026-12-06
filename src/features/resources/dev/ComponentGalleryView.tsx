@@ -97,7 +97,7 @@ export function ItemSpecimen({ specimen }: { specimen: GalleryItemSpecimen }): J
           socketPicks={specimen.section === 'augments' ? socketPreview : cardProps.socketPicks}
         />
       }
-      hover={<ItemHoverCard {...cardProps} />}
+      hover={<ItemHoverCard {...cardProps} socketPicks={socketPreview} />}
     />
   )
 }

@@ -617,8 +617,15 @@
 
 .resources-hover-anchor {
   color: var(--text-link);
+  text-decoration: underline solid rgb(from var(--text-link) r g b / 0.35);
+  text-underline-offset: 0.2em;
   cursor: default;
   border-radius: var(--radius-xs);
+}
+
+.resources-hover-anchor:hover,
+.resources-hover-anchor[data-hover-card-pinned] {
+  text-decoration-color: var(--text-link);
 }
 
 .resources-hover-anchor--inline {
@@ -1164,6 +1171,60 @@ button.resources-hover-row {
 .resources-item-source-cost-alternative {
   display: block;
   margin-block: var(--linked-name-row-gap);
+}
+
+.resources-item-source-cost-options {
+  display: grid;
+}
+
+.resources-item-source-cost-option {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.resources-item-source-cost-option[data-active='false'] {
+  visibility: hidden;
+}
+
+.resources-item-source-price--reserved {
+  min-height: calc(
+    var(--cost-line-minimum-rows) * 1.5em + (var(--cost-line-minimum-rows) - 1) *
+      var(--linked-name-row-gap)
+  );
+}
+
+.resources-craft-cost-toggle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 40px;
+  padding: var(--space-2);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  color: var(--text-heading);
+  font: inherit;
+  cursor: pointer;
+}
+
+.resources-craft-cost-toggle > span {
+  color: var(--text-muted);
+}
+
+.resources-craft-cost-toggle > .resources-craft-cost-action {
+  margin-left: auto;
+  color: var(--text-link);
+}
+
+.resources-craft-cost-body {
+  padding: var(--space-1) var(--space-2);
+}
+
+.resources-craft-cost-note {
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
 }
 
 .resources-item-source-descriptor {

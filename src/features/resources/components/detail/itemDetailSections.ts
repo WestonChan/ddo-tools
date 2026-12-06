@@ -12,6 +12,7 @@ export const ITEM_DETAIL_SECTION_KEYS = [
   'sources',
   'source-location',
   'set-status',
+  'cost-to-craft',
 ] as const
 
 export function itemDetailSection<Entry>(

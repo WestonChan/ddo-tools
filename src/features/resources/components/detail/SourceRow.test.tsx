@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { render } from '../../../../test/renderWithQueryClient'
 import { galleryItemBySlug, gallerySlug } from '../../dev/galleryItems'
 import { resourceCostLines } from './resourceCostLines'
@@ -61,4 +61,29 @@ it('keeps an empty alternative visible beside one that lists a cost', () => {
   )
   expect(screen.getByText('No cost listed')).toBeInTheDocument()
   expect(screen.getByText('or', { exact: true })).toBeInTheDocument()
+})
+
+it('keeps every alternative in the overlay while only the selected recipe is exposed', () => {
+  const alternatives = [prices.slice(0, 2), prices.slice(1)].map((lines) =>
+    resourceCostLines(lines, null),
+  )
+  const onSelect = vi.fn()
+  const props = {
+    title: 'Forge',
+    costAlternatives: alternatives,
+    canFoldCosts: false,
+    costSelection: { labels: ['First recipe', 'Second recipe'], index: 0, onSelect },
+  }
+  const { container, rerender } = render(<SourceRow {...props} />)
+  const overlay = container.querySelector('.resources-item-source-cost-options')!
+  expect(overlay.querySelectorAll('.cost-line-list')).toHaveLength(2)
+  expect(overlay.children[0]).not.toHaveAttribute('inert')
+  expect(overlay.children[1]).toHaveAttribute('inert')
+  expect(overlay.children[1]).toHaveAttribute('aria-hidden', 'true')
+  fireEvent.change(screen.getByRole('combobox', { name: 'Recipe' }), { target: { value: '1' } })
+  expect(onSelect).toHaveBeenCalledWith(1)
+  expect(overlay.children[0]).toHaveAttribute('data-active', 'true')
+  rerender(<SourceRow {...props} costSelection={{ ...props.costSelection, index: 1 }} />)
+  expect(overlay.children[0]).toHaveAttribute('inert')
+  expect(overlay.children[1]).not.toHaveAttribute('inert')
 })

@@ -35,7 +35,9 @@ import type {
 } from '../../queries/items'
 import { resourceCostLines } from './resourceCostLines'
 import { recipeCostLines } from './recipeCostLines'
-import { sourceRecipeAlternatives } from './sourceRecipeAlternatives'
+import { CostToCraft } from './CostToCraft'
+import { craftingPickCosts } from './craftingPickCosts'
+import { recipeAlternatives } from './recipeAlternatives'
 import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
 import { SocketPicksContext } from '../../contexts/SocketPicksContext'
 
@@ -288,7 +290,7 @@ function itemSourceEntries(
       noRecipeReason: source.noRecipeReason,
       costAlternatives:
         source.kind === 'craftingSystem'
-          ? sourceRecipeAlternatives(source).map((recipes) =>
+          ? recipeAlternatives(source.recipes).map(({ recipes }) =>
               recipeCostLines(recipes[0], owner, onOpenItem),
             )
           : [resourceCostLines(source.price, owner, onOpenItem)],
@@ -622,6 +624,14 @@ function useItemDetailDefinition({
     })
   const detailKind = itemDetailKind(item)
   const statSection = itemStatSection(item, detailKind)
+  const slotRows = itemSlotRows(
+    item,
+    socketPicks.picks,
+    itemMatch,
+    Boolean(matchParameters.bonus),
+    pickedMatches,
+    matchParameters,
+  )
   const enchantments = [
     ...itemEffectRows({
       item,
@@ -632,14 +642,7 @@ function useItemDetailDefinition({
       modifiers: item.modifiers,
       onOpenItem,
     }),
-    ...itemSlotRows(
-      item,
-      socketPicks.picks,
-      itemMatch,
-      Boolean(matchParameters.bonus),
-      pickedMatches,
-      matchParameters,
-    ),
+    ...slotRows,
     ...setDetails.flatMap((set) =>
       setEffectRows(set, itemMatch, onOpenItem, Boolean(matchParameters.bonus)),
     ),
@@ -693,6 +696,14 @@ function useItemDetailDefinition({
       FullView: ResourceStatusView,
     }),
   ]
+  const craftEntry = { rows: slotRows, input: socketPicks, onOpenItem }
+  sections.push(
+    itemDetailSection({
+      key: 'cost-to-craft',
+      entries: craftingPickCosts(slotRows, socketPicks.picks).length ? [craftEntry] : [],
+      FullView: CostToCraft,
+    }),
+  )
   const badges = (
     <>
       <NoteBadges notes={item.notes} />

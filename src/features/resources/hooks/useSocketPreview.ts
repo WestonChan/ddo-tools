@@ -21,10 +21,20 @@ export function useSocketPreview(
     })
   }, [])
   const clearAll = useCallback(() => setPicks(EMPTY_SOCKET_PICKS), [])
+  const chooseRecipe = useCallback((key: string, position: number) => {
+    setPicks((previous) => {
+      const pick = previous.get(key)
+      if (!pick) return previous
+      const recipes = pick.kind === 'option' ? pick.option.recipes : pick.augment.recipes
+      if (!Number.isInteger(position) || position < 0 || position >= recipes.length) return previous
+      return new Map(previous).set(key, { ...pick, recipePosition: position })
+    })
+  }, [])
   return {
     kind: 'preview',
     picks,
     choose,
+    chooseRecipe,
     clear,
     clearAll,
   }

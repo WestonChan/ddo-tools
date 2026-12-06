@@ -12,6 +12,7 @@ export type SocketPicksInput =
       kind: 'preview'
       picks: SocketPicks
       choose: (key: string, pick: SocketPick) => void
+      chooseRecipe: (key: string, position: number) => void
       clear: (key: string) => void
       clearAll: () => void
     }

@@ -40,6 +40,7 @@ it('opens an augment picker on its ledger row, searches remotely, and keeps the 
     kind: 'preview',
     picks: EMPTY_SOCKET_PICKS,
     choose: vi.fn(),
+    chooseRecipe: vi.fn(),
     clear: vi.fn(),
     clearAll: vi.fn(),
   }

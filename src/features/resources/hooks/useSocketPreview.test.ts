@@ -60,3 +60,18 @@ it('resets the recipe position when choosing an augment with alternative recipes
     recipePosition: 0,
   })
 })
+
+it('changes a recipe without replacing its choice and ignores invalid positions', () => {
+  const augment = toAugmentSummary(apiFixture(recipesResponse.augments[0]) as ApiAugment)
+  const { result } = renderHook(useSocketPreview)
+  act(() => result.current.choose('socket-0', { kind: 'augment', augment, recipePosition: 0 }))
+  const pick = result.current.picks.get('socket-0')!
+  act(() => result.current.chooseRecipe('socket-0', 1))
+  expect(result.current.picks.get('socket-0')).toEqual({ ...pick, recipePosition: 1 })
+  for (const position of [-1, 0.5, augment.recipes.length])
+    act(() => result.current.chooseRecipe('socket-0', position))
+  act(() => result.current.chooseRecipe('missing', 0))
+  expect(result.current.picks.get('socket-0')?.recipePosition).toBe(1)
+  act(() => result.current.choose('socket-0', pick))
+  expect(result.current.picks.get('socket-0')?.recipePosition).toBe(0)
+})

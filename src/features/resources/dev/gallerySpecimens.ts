@@ -222,7 +222,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     section: 'augments',
     title: 'Filled socket choices',
     branch:
-      'A colour augment, a crafting set bonus, one-line and two-line choices, a granted socket and an empty option set; Reset clears the preview in both cards',
+      'A colour augment, a crafting set bonus, one-line and two-line choices, a granted socket, an empty option set and folded Cost to craft with a no-cost note; Reset clears the preview in both cards',
     itemSlug: gallerySlug('filled-sockets'),
     socketPicks: GALLERY_FILLED_SOCKET_PICKS,
   },

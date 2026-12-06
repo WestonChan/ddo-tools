@@ -526,6 +526,18 @@ const FILLED_SOCKET_ITEM = galleryItem('filled-sockets', 'Gallery Filled Sockets
       optionSetSlug: gallerySlug('ability-options'),
       options: [
         gallerySocketOption('Strength Choice', {
+          recipes: [
+            ['dust', 'thread', 'powder'],
+            ['token', 'thread'],
+          ].map((ingredients) => ({
+            ...GALLERY_RECIPE_BASE,
+            name: 'Strength Choice',
+            systemName: 'Gallery Forge',
+            recipeGroup: 'Ability',
+            costLines: ingredients.map((ingredient) =>
+              createCostLine('ingredient', gallerySlug(ingredient), `Gallery ${ingredient}`, 10),
+            ),
+          })),
           effects: [galleryEffect('socket-strength', 'Strength', 'Enhancement', 8, 0)],
         }),
       ],

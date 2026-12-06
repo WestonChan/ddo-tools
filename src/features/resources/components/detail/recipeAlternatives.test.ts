@@ -1,15 +1,36 @@
 import { expect, it } from 'vitest'
-import type { ApiItemDetail } from '../../../../lib/api'
+import type { ApiItemDetail, ApiAugment } from '../../../../lib/api'
 import { apiFixture } from '../../../../test/apiFixture'
 import { createCostLine } from '../../../../lib/costLine'
 import shadowArmorResponse from '../../queries/fixtures/item-flawless-shadow-dragonplate-armor.json'
-import { toItem } from '../../queries/items'
-import { sourceRecipeAlternatives } from './sourceRecipeAlternatives'
+import { toItem, toAugmentSummary } from '../../queries/items'
+import { recipeAlternatives } from './recipeAlternatives'
+import charisma from '../../queries/fixtures/augments-page-greensteel-charisma.json'
 const item = toItem(apiFixture(shadowArmorResponse) as ApiItemDetail)
 const source = item.sourcesBeyondQuests.find((source) => source.kind === 'craftingSystem')!
+it('names the two captured alternatives by their different focuses', () => {
+  const recipes = toAugmentSummary(apiFixture(charisma.augments[0]) as ApiAugment).recipes
+  const alternatives = recipeAlternatives(recipes)
+  expect(alternatives.map((alternative) => Reflect.get(alternative, 'label'))).toEqual(
+    charisma.augments[0].crafting.map((recipe, position, all) =>
+      recipe.cost
+        .filter((line) =>
+          all.every(
+            (other, otherPosition) =>
+              otherPosition === position ||
+              other.cost.every(
+                (candidate) => candidate.kind !== line.kind || candidate.slug !== line.slug,
+              ),
+          ),
+        )
+        .map((line) => line.name)
+        .join(' · '),
+    ),
+  )
+})
 it('groups all captured Dragonplate recipes under their identical cost without losing a recipe', () => {
   expect(source.recipes.length).toBeGreaterThan(1)
-  expect(sourceRecipeAlternatives(source)).toEqual([source.recipes])
+  expect(recipeAlternatives(source.recipes).map((group) => group.recipes)).toEqual([source.recipes])
 })
 it('ignores served line order and display names when comparing the same cost identities', () => {
   const first = source.recipes[0]
@@ -19,17 +40,18 @@ it('ignores served line order and display names when comparing the same cost ide
       .reverse()
       .map((line) => createCostLine(line.kind, line.slug, `${line.name} renamed`, line.quantity)),
   }
-  expect(sourceRecipeAlternatives({ ...source, recipes: [first, renamed] })).toEqual([
+  expect(recipeAlternatives([first, renamed]).map((group) => group.recipes)).toEqual([
     [first, renamed],
   ])
 })
-it.each(['kind', 'slug', 'quantity', 'consumedOutputs'] as const)(
+it.each(['kind', 'slug', 'quantity', 'consumedOutputs', 'systemName'] as const)(
   'keeps a different %s as a separate alternative',
   (field) => {
     const first = source.recipes[0]
     const [line, other] = first.costLines
     const changed = {
       ...first,
+      systemName: field === 'systemName' ? 'Another system' : first.systemName,
       consumedOutputs: field === 'consumedOutputs' ? 2 : first.consumedOutputs,
       costLines: [
         createCostLine(
@@ -41,17 +63,18 @@ it.each(['kind', 'slug', 'quantity', 'consumedOutputs'] as const)(
         ...first.costLines.slice(1),
       ],
     }
-    expect(sourceRecipeAlternatives({ ...source, recipes: [first, changed] })).toEqual([
+    expect(recipeAlternatives([first, changed]).map((group) => group.recipes)).toEqual([
       [first],
       [changed],
     ])
+    expect(new Set(recipeAlternatives([first, changed]).map((group) => group.label)).size).toBe(2)
   },
 )
 it('has no alternatives when no recipe is served', () => {
-  expect(sourceRecipeAlternatives({ ...source, recipes: [] })).toEqual([])
+  expect(recipeAlternatives([])).toEqual([])
 })
 it('treats zero and absent consumed outputs as the same lack of a line', () => {
   const recipe = source.recipes[0]
   const zero = { ...recipe, consumedOutputs: 0 }
-  expect(sourceRecipeAlternatives({ ...source, recipes: [recipe, zero] })).toEqual([[recipe, zero]])
+  expect(recipeAlternatives([recipe, zero]).map((group) => group.recipes)).toEqual([[recipe, zero]])
 })

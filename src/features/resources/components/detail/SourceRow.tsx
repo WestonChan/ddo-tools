@@ -1,5 +1,5 @@
-import { Fragment, useState, type JSX, type ReactNode } from 'react'
-import { CostLineList, type CostLineListEntry, WikiLinkIcon } from '../../../../components'
+import { Fragment, useState, type JSX, type ReactNode, type CSSProperties } from 'react'
+import { CostLineList, type CostLineListEntry, WikiLinkIcon, Select } from '../../../../components'
 
 export function SourceRow({
   title,
@@ -10,6 +10,9 @@ export function SourceRow({
   breadcrumb,
   costAlternatives,
   noRecipeReason,
+  costSelection,
+  canFoldCosts = true,
+  minimumCostLineCount,
 }: {
   title: ReactNode
   wikiPageName?: string
@@ -19,10 +22,13 @@ export function SourceRow({
   breadcrumb?: ReactNode
   costAlternatives: readonly (readonly CostLineListEntry[])[]
   noRecipeReason?: string | null
+  costSelection?: { labels: readonly string[]; index: number; onSelect?: (index: number) => void }
+  canFoldCosts?: boolean
+  minimumCostLineCount?: number
 }): JSX.Element {
   const [areCostsExpanded, setAreCostsExpanded] = useState(false)
   const costLineCount = costAlternatives.reduce((count, lines) => count + lines.length, 0)
-  const hasCostFold = costLineCount > 2
+  const hasCostFold = canFoldCosts && costLineCount > 2
   return (
     <li className="resources-item-source-row">
       <div className="resources-item-source-head">
@@ -41,14 +47,33 @@ export function SourceRow({
         </div>
         {fact && <div className="resources-item-source-right">{fact}</div>}
       </div>
-      {(details || breadcrumb) && (
+      {(details || breadcrumb || (costSelection && costSelection.labels.length > 1)) && (
         <div className="resources-item-source-subline">
           {details && <div className="resources-item-source-details">{details}</div>}
           {breadcrumb && <span className="resources-item-source-location">{breadcrumb}</span>}
+          {costSelection && costSelection.labels.length > 1 && (
+            <Select
+              label="Recipe"
+              value={String(costSelection.index)}
+              options={costSelection.labels.map((label, index) => ({
+                label,
+                value: String(index),
+              }))}
+              onChange={(value) => costSelection.onSelect?.(Number(value))}
+              isDisabled={!costSelection.onSelect}
+            />
+          )}
         </div>
       )}
-      {(costLineCount > 0 || noRecipeReason) && (
-        <div className="resources-item-source-details resources-item-source-price">
+      {(costLineCount > 0 || noRecipeReason || minimumCostLineCount) && (
+        <div
+          className={`resources-item-source-details resources-item-source-price${minimumCostLineCount ? ' resources-item-source-price--reserved' : ''}`}
+          style={
+            minimumCostLineCount
+              ? ({ '--cost-line-minimum-rows': minimumCostLineCount } as CSSProperties)
+              : undefined
+          }
+        >
           {costLineCount === 0 && noRecipeReason}
           {hasCostFold && (
             <button
@@ -60,14 +85,30 @@ export function SourceRow({
               {costLineCount} ingredients · {areCostsExpanded ? 'Hide' : 'Show'}
             </button>
           )}
-          {costLineCount > 0 &&
+          {costSelection ? (
+            <div className="resources-item-source-cost-options">
+              {costAlternatives.map((lines, index) => (
+                <div
+                  key={index}
+                  className="resources-item-source-cost-option"
+                  inert={index !== costSelection.index}
+                  aria-hidden={index !== costSelection.index}
+                  data-active={index === costSelection.index}
+                >
+                  {lines.length ? <CostLineList lines={lines} /> : <span>No cost listed</span>}
+                </div>
+              ))}
+            </div>
+          ) : (
+            costLineCount > 0 &&
             (!hasCostFold || areCostsExpanded) &&
             costAlternatives.map((lines, index) => (
               <Fragment key={index}>
                 {index > 0 && <span className="resources-item-source-cost-alternative">or</span>}
                 {lines.length > 0 ? <CostLineList lines={lines} /> : <span>No cost listed</span>}
               </Fragment>
-            ))}
+            ))
+          )}
         </div>
       )}
     </li>
