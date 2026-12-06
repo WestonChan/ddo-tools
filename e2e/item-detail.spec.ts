@@ -16,6 +16,67 @@ import capturedDampenedCacophonic from '../src/features/resources/queries/fixtur
 import capturedSunlight from '../src/features/resources/queries/fixtures/item-armor-of-sunlight.json' with { type: 'json' }
 import capturedDinosaur from '../src/features/resources/queries/fixtures/item-dinosaur-bone-belt.json' with { type: 'json' }
 import capturedRedArmor from '../src/features/resources/queries/fixtures/item-epic-red-dragonscale-armor.json' with { type: 'json' }
+import capturedGreensteel from '../src/features/resources/queries/fixtures/item-legendary-green-steel-bastard-sword.json' with { type: 'json' }
+import capturedTierOne from '../src/features/resources/queries/fixtures/augments-legendary-greensteel-tier-one.json' with { type: 'json' }
+
+test('wrapped recipe alternatives keep the Total and following content still at 375px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 900 })
+  const choice = capturedTierOne.augments.find(
+    (augment) => augment.slug === '15-charisma-enhancement',
+  )!
+  const slot = capturedGreensteel.crafting_slots.find((slot) => choice.slots.includes(slot.label))!
+  await page.route('**/v1/**', async (route) => {
+    const url = new URL(route.request().url())
+    const response =
+      url.pathname === `/v1/items/${capturedGreensteel.slug}`
+        ? capturedGreensteel
+        : url.pathname === '/v1/items'
+          ? { items: [], total: 0, limit: 200, offset: 0 }
+          : url.pathname === `/v1/crafting-systems/${slot.crafting_system!.slug}/augments`
+            ? capturedTierOne
+            : undefined
+    expect(response, url.href).toBeDefined()
+    await route.fulfill({ json: response })
+  })
+  await page.goto(`/resources/items/${capturedGreensteel.slug}`)
+  const detail = page.getByRole('region', { name: 'Item details', exact: true })
+  await detail.locator(`[data-row-key="socket-${slot.sort_order}"]`).click()
+  const picker = page.locator('.resources-socket-picker')
+  await picker
+    .locator('.resources-socket-choice')
+    .filter({ has: page.getByText(choice.name, { exact: true }) })
+    .click()
+  await expect(picker).toHaveCount(0)
+  await detail.getByRole('button', { name: /Cost to craft/ }).click()
+  await page.evaluate(() => document.fonts.ready)
+  const select = detail.getByRole('combobox', { name: 'Recipe', exact: true })
+  await select.scrollIntoViewIfNeeded()
+  const geometry = (): Promise<{ top: number; height: number }[]> =>
+    detail
+      .locator(
+        '.resources-craft-cost, .resources-craft-cost .resources-item-source-row, .resources-detail-actions',
+      )
+      .evaluateAll((elements) =>
+        elements.map((element) => {
+          const box = element.getBoundingClientRect()
+          const origin = element.closest('.detail-card')!.getBoundingClientRect()
+          return { top: box.top - origin.top, height: box.height }
+        }),
+      )
+  const before = await geometry()
+  const values = await select
+    .locator('option')
+    .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value))
+  expect(values).toHaveLength(choice.crafting.length)
+  expect(values.length).toBeGreaterThan(1)
+  for (const value of [...values.slice(1), ...values]) {
+    await select.selectOption(value)
+    await expect(select).toHaveValue(value)
+    expect(await geometry()).toEqual(before)
+  }
+})
 
 test('a crafting recipe item cost opens its item card', async ({ page }) => {
   const captures = new Map<string, unknown>([

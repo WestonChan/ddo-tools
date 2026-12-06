@@ -52,7 +52,11 @@ it.each([ItemDetailCard, ItemHoverCard])(
       }
     expect(rows.at(-1)).toHaveTextContent('Total')
     expect(
-      [...rows.at(-1)!.querySelectorAll('.cost-line')].map((line) => line.textContent),
+      [
+        ...rows
+          .at(-1)!
+          .querySelectorAll('.resources-item-source-price > .cost-line-list > .cost-line'),
+      ].map((line) => line.textContent),
     ).toEqual(
       [...expected.values()]
         .sort((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name))

@@ -1,4 +1,8 @@
 export const manifest = {
+  'src/features/resources/queries/fixtures/item-legendary-green-steel-bastard-sword.json':
+    '/v1/items/legendary-green-steel-bastard-sword',
+  'src/features/resources/queries/fixtures/augments-legendary-greensteel-tier-one.json':
+    '/v1/crafting-systems/legendary-green-steel-items/augments?slot=crafting%3A%20greensteel%20weapon%20tier%201&sort=min_level&sort=name&limit=10000',
   'src/features/resources/queries/fixtures/augment-claw-spell-penetration.json':
     '/v1/augments/claw--10-spell-penetration',
   'src/features/resources/queries/fixtures/item-armor-of-sunlight.json':

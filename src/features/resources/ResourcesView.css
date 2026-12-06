@@ -1187,10 +1187,17 @@ button.resources-hover-row {
 }
 
 .resources-item-source-price--reserved {
-  min-height: calc(
-    var(--cost-line-minimum-rows) * 1.5em + (var(--cost-line-minimum-rows) - 1) *
-      var(--linked-name-row-gap)
-  );
+  display: grid;
+
+  & > * {
+    grid-area: 1 / 1;
+    align-self: start;
+    min-width: 0;
+  }
+}
+
+.resources-item-source-cost-reserve {
+  visibility: hidden;
 }
 
 .resources-craft-cost-toggle {

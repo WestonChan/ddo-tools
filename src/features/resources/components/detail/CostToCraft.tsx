@@ -15,16 +15,10 @@ export interface CostToCraftEntry {
   onOpenItem?: OpenItem
 }
 
-export function CostToCraft({ entries }: { entries: readonly CostToCraftEntry[] }): JSX.Element {
-  const { rows, input, onOpenItem } = entries[0]
-  const [isExpanded, setIsExpanded] = useState(false)
-  const picks = craftingPickCosts(rows, input.picks)
-  const costed = picks.filter((pick) =>
-    pick.alternatives.some((alternative) => alternative.recipes[0].costLines.length > 0),
-  )
+function costLineTotals(groups: readonly (readonly CostLine[])[]): CostLine[] {
   const totals = new Map<string, CostLine>()
-  for (const pick of costed)
-    for (const line of pick.alternatives[pick.index].recipes[0].costLines) {
+  for (const lines of groups)
+    for (const line of lines) {
       const key = JSON.stringify([line.kind, line.slug])
       totals.set(
         key,
@@ -36,16 +30,32 @@ export function CostToCraft({ entries }: { entries: readonly CostToCraftEntry[] 
         ),
       )
     }
-  const lines = [...totals.values()].sort(
+  return [...totals.values()].sort(
     (left, right) => right.quantity - left.quantity || left.name.localeCompare(right.name),
   )
-  const maximumLineCount = new Set(
-    costed.flatMap((pick) =>
-      pick.alternatives.flatMap((alternative) =>
-        alternative.recipes[0].costLines.map((line) => JSON.stringify([line.kind, line.slug])),
-      ),
-    ),
-  ).size
+}
+
+export function CostToCraft({ entries }: { entries: readonly CostToCraftEntry[] }): JSX.Element {
+  const { rows, input, onOpenItem } = entries[0]
+  const [isExpanded, setIsExpanded] = useState(false)
+  const picks = craftingPickCosts(rows, input.picks)
+  const costed = picks.filter((pick) =>
+    pick.alternatives.some((alternative) => alternative.recipes[0].costLines.length > 0),
+  )
+  const lines = costLineTotals(
+    costed.map((pick) => pick.alternatives[pick.index].recipes[0].costLines),
+  )
+  const reservedLines = costLineTotals(
+    costed.map((pick) => {
+      const maximums = new Map<string, CostLine>()
+      for (const alternative of pick.alternatives)
+        for (const line of costLineTotals([alternative.recipes[0].costLines])) {
+          const key = JSON.stringify([line.kind, line.slug])
+          if ((maximums.get(key)?.quantity ?? -Infinity) < line.quantity) maximums.set(key, line)
+        }
+      return [...maximums.values()]
+    }),
+  )
   return (
     <div className="resources-craft-cost">
       <button
@@ -101,7 +111,7 @@ export function CostToCraft({ entries }: { entries: readonly CostToCraftEntry[] 
                 fact={`all ${costed.length} ${costed.length === 1 ? 'pick' : 'picks'}`}
                 costAlternatives={[resourceCostLines(lines, null, onOpenItem)]}
                 canFoldCosts={false}
-                minimumCostLineCount={maximumLineCount}
+                reservedCostLines={resourceCostLines(reservedLines, null, onOpenItem)}
               />
             )}
           </ul>

@@ -1,4 +1,4 @@
-import { Fragment, useState, type JSX, type ReactNode, type CSSProperties } from 'react'
+import { Fragment, useState, type JSX, type ReactNode } from 'react'
 import { CostLineList, type CostLineListEntry, WikiLinkIcon, Select } from '../../../../components'
 
 export function SourceRow({
@@ -12,7 +12,7 @@ export function SourceRow({
   noRecipeReason,
   costSelection,
   canFoldCosts = true,
-  minimumCostLineCount,
+  reservedCostLines,
 }: {
   title: ReactNode
   wikiPageName?: string
@@ -24,7 +24,7 @@ export function SourceRow({
   noRecipeReason?: string | null
   costSelection?: { labels: readonly string[]; index: number; onSelect?: (index: number) => void }
   canFoldCosts?: boolean
-  minimumCostLineCount?: number
+  reservedCostLines?: readonly CostLineListEntry[]
 }): JSX.Element {
   const [areCostsExpanded, setAreCostsExpanded] = useState(false)
   const costLineCount = costAlternatives.reduce((count, lines) => count + lines.length, 0)
@@ -65,15 +65,15 @@ export function SourceRow({
           )}
         </div>
       )}
-      {(costLineCount > 0 || noRecipeReason || minimumCostLineCount) && (
+      {(costLineCount > 0 || noRecipeReason || reservedCostLines) && (
         <div
-          className={`resources-item-source-details resources-item-source-price${minimumCostLineCount ? ' resources-item-source-price--reserved' : ''}`}
-          style={
-            minimumCostLineCount
-              ? ({ '--cost-line-minimum-rows': minimumCostLineCount } as CSSProperties)
-              : undefined
-          }
+          className={`resources-item-source-details resources-item-source-price${reservedCostLines ? ' resources-item-source-price--reserved' : ''}`}
         >
+          {reservedCostLines && (
+            <div className="resources-item-source-cost-reserve" aria-hidden inert>
+              <CostLineList lines={reservedCostLines} />
+            </div>
+          )}
           {costLineCount === 0 && noRecipeReason}
           {hasCostFold && (
             <button
