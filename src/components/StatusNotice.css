@@ -5,7 +5,7 @@
   justify-content: center;
   gap: var(--space-2);
   width: 100%;
-  min-height: 140px;
+  min-height: var(--status-notice-min-height, 140px);
   padding: var(--space-3);
   background: var(--surface-card);
   border: 1px dashed var(--border-strong);
@@ -41,5 +41,5 @@
 }
 
 [data-hover-card] .status-notice {
-  min-height: 0;
+  --status-notice-min-height: 0;
 }

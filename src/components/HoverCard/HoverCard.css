@@ -1,4 +1,6 @@
 .hover-card {
+  --hover-card-pin-color: var(--text-faint);
+
   position: fixed;
   display: flex;
   flex-direction: column;
@@ -41,13 +43,13 @@
   position: absolute;
   inset-block-start: var(--space-3);
   inset-inline-end: var(--space-3);
-  color: var(--text-faint);
+  color: var(--hover-card-pin-color);
   font-size: var(--fs-micro);
   pointer-events: none;
 }
 
-.hover-card--pinned .hover-card__pin-status {
-  color: var(--text-accent);
+.hover-card--pinned {
+  --hover-card-pin-color: var(--text-accent);
 }
 
 .hover-card--pinned:focus-visible {
@@ -64,10 +66,18 @@
   font-size: var(--fs-hover-copy);
 }
 
+.hover-card-row {
+  min-height: var(--hover-card-row-min-height, auto);
+  padding: var(--hover-card-row-padding, 0);
+  column-gap: var(--hover-card-row-gap, normal);
+  border-bottom: var(--hover-card-row-border, 0);
+  font-size: var(--hover-card-row-font-size, inherit);
+}
+
 .hover-card[data-hover-card] .hover-card-row {
-  min-height: var(--space-7);
-  padding: var(--space-0-5) var(--space-1);
-  column-gap: var(--space-2-5);
-  border-bottom: 1px solid var(--border-hairline);
-  font-size: var(--fs-hover-copy);
+  --hover-card-row-min-height: var(--space-7);
+  --hover-card-row-padding: var(--space-0-5) var(--space-1);
+  --hover-card-row-gap: var(--space-2-5);
+  --hover-card-row-border: 1px solid var(--border-hairline);
+  --hover-card-row-font-size: var(--fs-hover-copy);
 }

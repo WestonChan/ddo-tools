@@ -3,9 +3,6 @@ import { join, relative } from 'node:path'
 import stylelint from 'stylelint'
 import { expect, it } from 'vitest'
 
-const sharedCardClass =
-  /\.(?:cost-line(?:-list|__[-\w]+)?|detail-card(?:__[-\w]+)?|detail-fact-grid(?:__[-\w]+)?|detail-stats(?:__[-\w]+)?|detail-dr-bypass(?:__[-\w]+)?|detail-extras(?:__[-\w]+)?|detail-value-row(?:__[-\w]+)?|augment-slot-word(?:__[-\w]+)?|resources-(?:detail-description|augment-candidates|augment-slot-display|effect-ledger|effect-bonus-group|effect-group-member|effect-ungrouped-bonus|effect-damage|item-source-[-\w]+|clicky-[-\w]+|hover-row|hover-rows|hover-definition|hover-origin|source-item-details|set-tier))\b/
-
 function cssFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name)
@@ -19,7 +16,12 @@ async function auditedCss(css: string): Promise<{
   proxyInsets: { selector: string; property: string; value: string }[]
   rootTokens: Map<string, string>
 }> {
-  const layoutDeclarations: string[] = []
+  const checked = await stylelint.lint({ code: css, configFile: 'stylelint.config.mjs' })
+  const layoutDeclarations = checked.results.flatMap((result) =>
+    result.warnings
+      .filter((warning) => warning.rule === 'ddo/no-hover-layout')
+      .map((warning) => warning.text.replace(/ \(ddo\/no-hover-layout\)$/, '')),
+  )
   const invalidTokens: string[] = []
   const proxyInsets: { selector: string; property: string; value: string }[] = []
   const rootTokens = new Map<string, string>()
@@ -34,21 +36,12 @@ async function auditedCss(css: string): Promise<{
             : `${parent.selector} ${selector}`
           parent = parent.parent
         }
-        const isHoverScope =
-          selector.includes('.detail-card--hover') || selector.includes('.hover-card')
         rule.walkDecls((declaration) => {
           if (declaration.parent !== rule) return
           if (selector === ':root') rootTokens.set(declaration.prop, declaration.value)
           if (/^--focus-ring-proxy-(top|bottom)$/.test(declaration.prop))
             proxyInsets.push({ selector, property: declaration.prop, value: declaration.value })
         })
-        if (isHoverScope && sharedCardClass.test(selector)) {
-          rule.walkDecls((declaration) => {
-            if (declaration.parent === rule && !declaration.prop.startsWith('--')) {
-              layoutDeclarations.push(`${selector}: ${declaration.prop}`)
-            }
-          })
-        }
       })
       root.walkDecls(/^--detail-card-/, (declaration) => {
         const property = declaration.prop
@@ -142,7 +135,31 @@ it('bounds every proxy inset and the native ring by the declared vertical reach'
   }
 })
 
+it.each([
+  '.hover-card .resources-socket-name',
+  '.hover-card .resources-craft-cost',
+  '.hover-card .a-new-descendant',
+  '.hover-card p',
+  '.hover-card [data-row-key]',
+  '.detail-card--hover > *',
+  ':is(.hover-card, .detail-card--hover) .new-piece',
+  '[data-hover-card] .new-piece',
+  '[class~="hover-card"] .new-piece',
+  ':where(.hover-card) > .new-piece',
+  ':is(.hover-card .new-piece)',
+  '.hover-card .resources\\-socket-name',
+  ':nth-child(1 of .hover-card .new-piece)',
+])('rejects an ordinary declaration on %s', async (selector) => {
+  expect((await auditedCss(`${selector} { display: none }`)).layoutDeclarations).toEqual([
+    `${selector}: display`,
+  ])
+})
+
 it('finds direct and nested hover layout overrides in any stylesheet', async () => {
+  expect(
+    (await auditedCss('.hover-card .new-piece { --focus-ring-proxy-top: var(--space-1); }'))
+      .layoutDeclarations,
+  ).toEqual([])
   for (const className of ['cost-line-list', 'cost-line', 'cost-line__name'])
     expect(
       (await auditedCss(`.hover-card .${className} { display: block }`)).layoutDeclarations,
@@ -155,6 +172,41 @@ it('finds direct and nested hover layout overrides in any stylesheet', async () 
     (await auditedCss('.hover-card { & .resources-detail-description { color: red } }'))
       .layoutDeclarations,
   ).toEqual(['.hover-card .resources-detail-description: color'])
+  expect(
+    (
+      await auditedCss(
+        '.hover-card, .detail-card--hover { @media (width > 1px) { & > [data-row-key] { display: none } } }',
+      )
+    ).layoutDeclarations,
+  ).toEqual([
+    '.hover-card > [data-row-key]: display',
+    ' .detail-card--hover > [data-row-key]: display',
+  ])
+  expect(
+    (await auditedCss('.hover-card .new-piece { @media (width > 1px) { display: none } }'))
+      .layoutDeclarations,
+  ).toEqual(['.hover-card .new-piece: display'])
+  expect(
+    (await auditedCss('@scope (.hover-card) { .new-piece { display: none } }')).layoutDeclarations,
+  ).toEqual(['.hover-card .new-piece: display'])
+  expect(
+    (
+      await auditedCss(
+        '@scope (:is(.hover-card, .detail-card--hover)) to (.boundary) { .new-piece { display: none } }',
+      )
+    ).layoutDeclarations,
+  ).toEqual([':is(.hover-card, .detail-card--hover) .new-piece: display'])
+  expect(
+    (await auditedCss('.hover-card { @scope (.inner) { .new-piece { display: none } } }'))
+      .layoutDeclarations,
+  ).toEqual(['.hover-card .inner .new-piece: display'])
+  expect(
+    (
+      await auditedCss(
+        '.hover-card, .unrelated { padding: var(--space-1) } .hover-card__content { display: flex } :not(.hover-card) .unrelated { display: block }',
+      )
+    ).layoutDeclarations,
+  ).toEqual([])
   expect(
     (await auditedCss('.detail-card { --detail-card-body-padding: 7px }')).invalidTokens,
   ).toEqual(['--detail-card-body-padding: 7px'])

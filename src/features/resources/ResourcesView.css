@@ -710,7 +710,7 @@
 }
 
 .resources-accepted-items > .resources-hover-row {
-  column-gap: var(--space-2-5);
+  column-gap: var(--hover-card-row-gap, var(--space-2-5));
 }
 
 .resources-accepted-items .resources-hover-row > .resources-hover-anchor {
@@ -768,7 +768,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: start;
-  column-gap: var(--space-1-5);
+  column-gap: var(--hover-card-row-gap, var(--space-1-5));
   row-gap: var(--linked-name-row-gap);
 }
 
@@ -795,7 +795,7 @@
 
 .resources-recipe-row {
   display: block;
-  padding-block: calc(var(--space-0-5) + var(--space-px));
+  padding: var(--hover-card-row-padding, calc(var(--space-0-5) + var(--space-px)) 0);
   border-bottom: 1px solid var(--border-hairline);
   color: var(--text-body);
   overflow-wrap: anywhere;
@@ -832,6 +832,8 @@
 button.resources-hover-row {
   width: 100%;
   border: 0;
+  border-bottom: var(--hover-card-row-border, 0);
+  font-size: var(--hover-card-row-font-size, revert);
   background: transparent;
   font-family: var(--font-ui);
   text-align: left;
@@ -842,6 +844,7 @@ button.resources-hover-row {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  column-gap: var(--hover-card-row-gap, var(--space-1));
   color: var(--text-muted);
 }
 

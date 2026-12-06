@@ -1,4 +1,100 @@
 import stylelint from 'stylelint'
+import selectorParser from 'postcss-selector-parser'
+
+const HOVER_LAYOUT_RULE = 'ddo/no-hover-layout'
+
+function expandedSelectors(rule) {
+  const selectors = selectorParser().astSync(rule.selector).nodes
+  let parent = rule.parent
+  while (
+    parent &&
+    parent.type !== 'rule' &&
+    !(parent.type === 'atrule' && parent.name === 'scope' && parent.params.startsWith('('))
+  )
+    parent = parent.parent
+  if (!parent) return selectors
+  const ancestors =
+    parent.type === 'rule'
+      ? expandedSelectors(parent)
+      : selectorParser()
+          .astSync(`:is${parent.params}`)
+          .first.first.nodes.flatMap((selector) =>
+            expandedSelectors({ selector: selector.toString(), parent: parent.parent }),
+          )
+  return ancestors.flatMap((ancestor) =>
+    selectors.map((selector) => {
+      const expanded = selector.clone()
+      let hasNesting = false
+      expanded.walkNesting((nesting) => {
+        hasNesting = true
+        nesting.replaceWith(...ancestor.nodes.map((node) => node.clone()))
+      })
+      if (!hasNesting) {
+        expanded.prepend(selectorParser.combinator({ value: ' ' }))
+        for (const node of [...ancestor.nodes].reverse()) expanded.prepend(node.clone())
+      }
+      return expanded
+    }),
+  )
+}
+
+function hoverScope(node) {
+  if (node.type === 'class')
+    return node.value === 'detail-card--hover' || /^hover-card(?:--|$)/.test(node.value)
+  if (node.type === 'attribute')
+    return (
+      node.attribute === 'data-hover-card' ||
+      (node.attribute === 'class' &&
+        node.value?.split(/\s+/).some((value) => hoverScope(selectorParser.className({ value }))))
+    )
+  return (
+    node.type === 'pseudo' &&
+    [':is', ':where', ':nth-child', ':nth-last-child'].includes(node.value) &&
+    node.nodes.some((selector) => selector.nodes.some(hoverScope))
+  )
+}
+
+function hoverDescendant(selector) {
+  let hasHoverAncestor = false
+  let followsHoverAncestor = false
+  for (const node of selector.nodes) {
+    if (node.type === 'combinator') {
+      if (hasHoverAncestor && [' ', '>'].includes(node.value.trim() || ' '))
+        followsHoverAncestor = true
+      else if (['+', '~'].includes(node.value.trim())) hasHoverAncestor = false
+      continue
+    }
+    if (followsHoverAncestor) return true
+    if (node.type === 'class' && node.value === 'detail-card--hover') return true
+    if (
+      node.type === 'pseudo' &&
+      [':is', ':where', ':nth-child', ':nth-last-child'].includes(node.value) &&
+      node.nodes.some(hoverDescendant)
+    )
+      return true
+    hasHoverAncestor ||= hoverScope(node)
+  }
+  return false
+}
+
+const hoverLayoutRule = stylelint.createPlugin(HOVER_LAYOUT_RULE, () => (root, result) => {
+  const hoverSelectors = new Map()
+  root.walkRules((rule) => {
+    hoverSelectors.set(rule, expandedSelectors(rule).filter(hoverDescendant))
+  })
+  root.walkDecls((node) => {
+    if (node.prop.startsWith('--')) return
+    let rule = node.parent
+    while (rule && rule.type !== 'rule') rule = rule.parent
+    for (const selector of hoverSelectors.get(rule) ?? [])
+      stylelint.utils.report({
+        result,
+        ruleName: HOVER_LAYOUT_RULE,
+        node,
+        message: `${selector}: ${node.prop}`,
+      })
+  })
+})
 
 const RAW_COLOR_PATTERNS = [
   '/#[0-9a-fA-F]{3,8}\\b/',
@@ -28,7 +124,8 @@ const LINKED_NAME_SPACING_TOKEN = 'var\\(--linked-name-row-gap\\)'
 const DETAIL_CARD_FONT_TOKEN = 'var\\(--detail-card-(?:title-size|fact-size)\\)'
 const SPACE_CALCULATION_TERMS = `(?:[\\s*+()/\\-]|\\d+(?:\\.\\d+)?|${SPACE_TOKEN})+`
 const CALC_OF_SPACE_TOKENS = `calc\\(${SPACE_CALCULATION_TERMS}\\)`
-const SPACING_VALUE_PATTERN = `/^(?:(?:${SPACE_TOKEN}|${DETAIL_CARD_SPACING_TOKEN}|${LINKED_NAME_SPACING_TOKEN}|0|auto|${CALC_OF_SPACE_TOKENS})(?:\\s+|$))+$/`
+const HOVER_ROW_SPACING_TOKEN = `var\\(--hover-card-row-(?:padding|gap)(?:, (?:${SPACE_TOKEN}|${CALC_OF_SPACE_TOKENS}|0)(?: (?:${SPACE_TOKEN}|0))*)?\\)`
+const SPACING_VALUE_PATTERN = `/^(?:(?:${SPACE_TOKEN}|${DETAIL_CARD_SPACING_TOKEN}|${LINKED_NAME_SPACING_TOKEN}|${HOVER_ROW_SPACING_TOKEN}|0|auto|${CALC_OF_SPACE_TOKENS})(?:\\s+|$))+$/`
 const FOCUS_RING_CALC_OF_SPACE_TOKENS = `calc\\((?=[\\s\\S]*${SPACE_TOKEN})${SPACE_CALCULATION_TERMS}\\)`
 const FOCUS_RING_SPACING_VALUE_PATTERN = `/^(?:${SPACE_TOKEN}|0|${FOCUS_RING_CALC_OF_SPACE_TOKENS})$/`
 const FOCUS_RING_SELECTOR_RULE = 'ddo/focus-ring-selector'
@@ -121,6 +218,7 @@ const ALLOWED_PROPERTY_VALUES = {
   'font-size': [
     '/^var\\(--fs-[a-z0-9-]+\\)$/',
     `/^${DETAIL_CARD_FONT_TOKEN}$/`,
+    '/^var\\(--hover-card-row-font-size(?:, (?:inherit|revert|var\\(--fs-[a-z0-9-]+\\)))?\\)$/',
     'inherit',
     '/^\\d*\\.?\\d+em$/',
   ],
@@ -130,8 +228,9 @@ const ALLOWED_PROPERTY_VALUES = {
 }
 
 export default {
-  plugins: [focusRingSelectorRule],
+  plugins: [focusRingSelectorRule, hoverLayoutRule],
   rules: {
+    [HOVER_LAYOUT_RULE]: true,
     'comment-pattern': [
       STYLELINT_DIRECTIVE_PATTERN,
       { message: 'No comments in CSS: names and tokens carry the meaning (CLAUDE.md)' },

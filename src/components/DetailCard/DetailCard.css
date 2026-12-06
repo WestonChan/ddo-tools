@@ -273,10 +273,11 @@
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-1-5);
-  min-height: 26px;
-  padding: var(--space-1) 0;
+  column-gap: var(--hover-card-row-gap, var(--space-1-5));
+  min-height: var(--hover-card-row-min-height, 26px);
+  padding: var(--hover-card-row-padding, var(--space-1) 0);
   border-bottom: 1px solid var(--border-hairline);
-  font-size: var(--fs-label);
+  font-size: var(--hover-card-row-font-size, var(--fs-label));
 }
 
 .detail-value-row__label {
