@@ -1,9 +1,10 @@
+import { itemSlots, type Effect, type Item, type ItemSource } from '../queries/items'
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { GALLERY_SPECIMENS } from './gallerySpecimens'
 import { itemSocketRows } from '../components/detail/effectRows'
 import { socketChoicesQueryOptions } from '../queries/useSocketChoices'
 import type { ApiEffectDetail, ApiNote, Slug } from '../../../lib/api'
-import type { Effect, Item, ItemSource } from '../queries/items'
+
 import type { QuestDetail } from '../queries/quests'
 import type { SourceDetail } from '../queries/sources'
 import {
@@ -21,12 +22,10 @@ import {
   gallerySourceDetail,
   gallerySlug,
 } from './galleryItems'
-
 interface GalleryQueryEntry {
   queryKey: QueryKey
   data: unknown
 }
-
 const SOURCE_DETAIL_KIND_BY_ITEM_SOURCE_KIND: Partial<
   Record<ItemSource['kind'], SourceDetail['kind']>
 > = {
@@ -35,7 +34,6 @@ const SOURCE_DETAIL_KIND_BY_ITEM_SOURCE_KIND: Partial<
   vendor: 'vendor',
   event: 'event',
 }
-
 const EFFECT_NOTES_BY_SLUG = new Map<Slug, ApiNote[]>([
   [
     gallerySlug('noted-resistance'),
@@ -53,18 +51,20 @@ const EFFECT_NOTES_BY_SLUG = new Map<Slug, ApiNote[]>([
     ],
   ],
 ])
-
 function emptyEffectCarrierPage<Key extends 'items' | 'augments' | 'set_tiers'>(
   key: Key,
   total: number,
-): { total: number; limit: number; offset: number } & Record<Key, never[]> {
+): {
+  total: number
+  limit: number
+  offset: number
+} & Record<Key, never[]> {
   return { total, limit: 0, offset: 0, [key]: [] } as {
     total: number
     limit: number
     offset: number
   } & Record<Key, never[]>
 }
-
 function effectDetailFor(effect: Effect, carrierCount: number): ApiEffectDetail {
   return {
     notes: EFFECT_NOTES_BY_SLUG.get(effect.slug) ?? [],
@@ -91,18 +91,16 @@ function effectDetailFor(effect: Effect, carrierCount: number): ApiEffectDetail 
     set_tiers: emptyEffectCarrierPage('set_tiers', 0),
   }
 }
-
 function allGalleryEffects(): Effect[] {
   return [
     ...GALLERY_ITEMS.flatMap((item) => item.effects),
     ...GALLERY_ITEMS.flatMap((item) =>
-      item.augmentSlots.flatMap((socket) => socket.options.flatMap((option) => option.effects)),
+      itemSlots(item).flatMap((socket) => socket.options.flatMap((option) => option.effects)),
     ),
     ...GALLERY_SETS.flatMap((set) => set.tiers.flatMap((tier) => tier.effects)),
     ...GALLERY_AUGMENTS.flatMap((augment) => augment.effects),
   ]
 }
-
 function questDetailFor(quest: Item['quests'][number]): QuestDetail {
   return {
     slug: quest.slug,
@@ -122,10 +120,11 @@ function questDetailFor(quest: Item['quests'][number]): QuestDetail {
     })),
   }
 }
-
-function sourceReferences(
-  item: Item,
-): Array<{ kind: SourceDetail['kind']; slug: Slug; name: string }> {
+function sourceReferences(item: Item): Array<{
+  kind: SourceDetail['kind']
+  slug: Slug
+  name: string
+}> {
   return [
     ...[...item.adventurePackDrops, ...item.sourcesBeyondQuests].flatMap((source) => {
       const kind = SOURCE_DETAIL_KIND_BY_ITEM_SOURCE_KIND[source.kind]
@@ -135,13 +134,11 @@ function sourceReferences(
     ...item.sagas.map(({ slug, name }) => ({ kind: 'saga' as const, slug, name })),
   ]
 }
-
 function galleryQueryEntries(): GalleryQueryEntry[] {
   const effectCarrierCounts = new Map<Slug, number>()
   for (const item of GALLERY_ITEMS)
     for (const effect of item.effects)
       effectCarrierCounts.set(effect.slug, (effectCarrierCounts.get(effect.slug) ?? 0) + 1)
-
   return [
     ...GALLERY_SPECIMENS.flatMap((specimen) =>
       'itemSlug' in specimen && specimen.itemSlug
@@ -149,7 +146,7 @@ function galleryQueryEntries(): GalleryQueryEntry[] {
             GALLERY_ITEMS.find((item) => item.slug === specimen.itemSlug)!,
             specimen.socketPicks,
           ).flatMap((row) =>
-            row.socket?.definition.family === 'standard'
+            row.socket?.definition.kind === 'augment_socket'
               ? ['', 'Gem'].map((query) => ({
                   queryKey: socketChoicesQueryOptions(row.socket!.choiceAddress, query).queryKey!,
                   data: GALLERY_AUGMENTS.filter(
@@ -205,13 +202,11 @@ function galleryQueryEntries(): GalleryQueryEntry[] {
     })),
   ]
 }
-
 export function seedGalleryQueries(queryClient: QueryClient): QueryKey[] {
   const entries = galleryQueryEntries()
   for (const { queryKey, data } of entries) queryClient.setQueryData(queryKey, data)
   return entries.map(({ queryKey }) => queryKey)
 }
-
 export function removeGalleryQueries(
   queryClient: QueryClient,
   queryKeys: readonly QueryKey[],

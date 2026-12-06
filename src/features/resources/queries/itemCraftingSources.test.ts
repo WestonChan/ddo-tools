@@ -7,7 +7,6 @@ import shadowArmorResponse from './fixtures/item-flawless-shadow-dragonplate-arm
 import cutlassResponse from './fixtures/item-brigands-cutlass-level-16-pre-u39.json'
 import goldenAgeResponse from './fixtures/item-bastard-sword-of-the-golden-age.json'
 import { toItem } from './items'
-
 const captures = [
   pendantResponse,
   redArmorResponse,
@@ -15,7 +14,6 @@ const captures = [
   cutlassResponse,
   goldenAgeResponse,
 ].map(apiFixture)
-
 it.each(captures)('maps every crafting source recipe and reason on $name', (capture) => {
   const sources = toItem(capture as ApiItemDetail).sourcesBeyondQuests.filter(
     (source) => source.kind === 'craftingSystem',
@@ -29,21 +27,20 @@ it.each(captures)('maps every crafting source recipe and reason on $name', (capt
       recipes: source.recipes.map((recipe) => ({
         name: recipe.option,
         tier: recipe.tier,
-        step: recipe.step,
+        recipeGroup: recipe.recipe_group,
         systemName: recipe.system,
         outputs: [],
         consumedOutputs: recipe.consumed_outputs,
-        ownCostLines: recipe.cost
-          .filter((line) => !line.from_step)
-          .map(({ kind, slug, name, quantity }) => ({ kind, slug, name, quantity })),
-        stepCostLines: recipe.cost
-          .filter((line) => line.from_step)
-          .map(({ kind, slug, name, quantity }) => ({ kind, slug, name, quantity })),
+        costLines: recipe.cost.map(({ kind, slug, name, quantity }) => ({
+          kind,
+          slug,
+          name,
+          quantity,
+        })),
       })),
     })
   }
 })
-
 it.each([
   ['kind', undefined],
   ['name', undefined],

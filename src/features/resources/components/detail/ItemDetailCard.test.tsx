@@ -1,5 +1,12 @@
 import { createCostLine } from '../../../../lib/costLine'
-import { slugFromPathSegment, type Slug } from '../../../../lib/api'
+import {
+  slugFromPathSegment,
+  type Slug,
+  type ApiItemDetail,
+  type ApiSetDetail,
+  type ApiWeaponStats,
+  type ApiItemMatch,
+} from '../../../../lib/api'
 import { apiFixture } from '../../../../test/apiFixture'
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { act, screen, cleanup, within, type RenderResult } from '@testing-library/react'
@@ -11,7 +18,7 @@ import pricedItemResponse from '../../queries/fixtures/item-barovian-handwraps.j
 import shiningReliquaryResponse from '../../queries/fixtures/item-shining-reliquary-longsword.json'
 import { render } from '../../../../test/renderWithQueryClient'
 import { HoverCardProvider } from '../../../../components'
-import type { ApiItemDetail, ApiSetDetail, ApiWeaponStats, ApiItemMatch } from '../../../../lib/api'
+
 import capturedWeaponResponse from '../../queries/fixtures/item-greatsword-of-the-fallen-age.json'
 import capturedRapierResponse from '../../queries/fixtures/item-legendary-rapier-of-the-oozing-hunger.json'
 import capturedRuneArmResponse from '../../queries/fixtures/item-blight-inferno.json'
@@ -26,10 +33,17 @@ import plagueWolfResponse from '../../queries/fixtures/feat-wild-shape-plague-wo
 import rampartResponse from '../../queries/fixtures/item-epic-deaths-rampart.json'
 import smallbladeResponse from '../../queries/fixtures/item-cutthroats-smallblade-level-8.json'
 import type { NoteKind } from '../../queries/notes'
-import { toItem, toItemMatch } from '../../queries/items'
+import {
+  toItem,
+  toItemMatch,
+  type Item,
+  type ItemSource,
+  type LootQuest,
+  itemSlotCollections,
+} from '../../queries/items'
 import { toSetDetail } from '../../queries/sets'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
-import type { Item, ItemSource, LootQuest } from '../../queries/items'
+
 import * as itemDetailSections from './itemDetailSections'
 
 const capturedTwoSetItem = apiFixture(capturedTwoSetItemResponse)
@@ -45,7 +59,6 @@ const capturedRing = apiFixture(capturedRingResponse)
 const capturedSet = apiFixture(capturedSetResponse)
 const capturedNecklace = apiFixture(capturedNecklaceResponse)
 const capturedBracers = apiFixture(capturedBracersResponse)
-
 vi.mock('../../queries/useItems', () => ({
   isItemCardReady: () => true,
   isEffectReady: () => true,
@@ -57,11 +70,9 @@ vi.mock('../../queries/useItems', () => ({
   useEffectDetail: () => ({ data: { kind: 'effect', wiki_url: null, bonuses: [], damage: [] } }),
   useSet: () => ({ data: null, isPending: true, error: null, refetch: vi.fn() }),
 }))
-
 afterEach(() => {
   cleanup()
 })
-
 const plainItem: Item = {
   notes: [],
   slug: slugFromPathSegment('test-42')!,
@@ -82,7 +93,7 @@ const plainItem: Item = {
   isLegacy: false,
   weaponStats: null,
   armorStats: null,
-  augmentSlots: [],
+  ...itemSlotCollections([]),
   modifiers: [],
   effects: [],
   clickies: [],
@@ -92,7 +103,6 @@ const plainItem: Item = {
   adventurePackDrops: [],
   sourcesBeyondQuests: [],
 }
-
 function quest(overrides: Partial<LootQuest> = {}): LootQuest {
   return {
     slug: slugFromPathSegment('test-7')!,
@@ -109,7 +119,6 @@ function quest(overrides: Partial<LootQuest> = {}): LootQuest {
     ...overrides,
   }
 }
-
 function itemSource(overrides: Partial<ItemSource> = {}): ItemSource {
   return {
     kind: 'craftingSystem',
@@ -127,7 +136,6 @@ function itemSource(overrides: Partial<ItemSource> = {}): ItemSource {
     ...overrides,
   }
 }
-
 function packDrop(overrides: Partial<ItemSource> = {}): ItemSource {
   return itemSource({
     kind: 'adventurePack',
@@ -139,15 +147,12 @@ function packDrop(overrides: Partial<ItemSource> = {}): ItemSource {
     ...overrides,
   })
 }
-
 function renderItemDetailCard(item: Item): RenderResult {
   return render(<ItemDetailCard item={item} />)
 }
-
 function toCapturedItem(apiItem: unknown): Item {
   return toItem(apiItem as ApiItemDetail)
 }
-
 function weaponItem(weaponOverrides: Partial<ApiWeaponStats> = {}): Item {
   return toItem({
     ...(capturedWeapon as unknown as ApiItemDetail),
@@ -157,13 +162,11 @@ function weaponItem(weaponOverrides: Partial<ApiWeaponStats> = {}): Item {
     },
   })
 }
-
 function detailStatText(container: HTMLElement): Array<string | null> {
   return Array.from(
     container.querySelectorAll('.detail-fact-grid__cell, .detail-extras__entry'),
   ).map((stat) => stat.textContent)
 }
-
 describe('ItemDetailCard details', () => {
   it('shows several abilities as comma-joined abbreviations identically in pane and hover', () => {
     const item = toCapturedItem(apiFixture(capturedRapierResponse))
@@ -192,7 +195,6 @@ describe('ItemDetailCard details', () => {
     rerender(<ItemHoverCard item={item} />)
     expect(detailStatText(container)).toEqual(paneStats)
   })
-
   it('shows mapped weapon modifiers as hinted facts and keeps DR bypass visible outside extras', async () => {
     const item = weaponItem()
     const { container } = renderItemDetailCard(item)
@@ -218,7 +220,6 @@ describe('ItemDetailCard details', () => {
     expect(container.querySelector('.detail-extras')).not.toHaveTextContent('Enhancement')
     expect(container.querySelector('.detail-fact-grid')).not.toHaveTextContent('Enhancement')
   })
-
   it('omits empty modifiers and shows distinct ability abbreviations with their full-name hints', () => {
     const { container, rerender } = renderItemDetailCard(
       weaponItem({ attack_abilities: [], damage_abilities: [] }),
@@ -236,7 +237,6 @@ describe('ItemDetailCard details', () => {
     expect(container.querySelector('[title="Dexterity"]')).toHaveTextContent('DEX')
     expect(container.querySelector('[title="Intelligence"]')).toHaveTextContent('INT')
   })
-
   it('keeps an unfamiliar ability name visible instead of dropping its fact', () => {
     const { container } = renderItemDetailCard(
       weaponItem({ attack_abilities: ['Unfamiliar ability'], damage_abilities: [] }),
@@ -245,7 +245,6 @@ describe('ItemDetailCard details', () => {
       'Unfamiliar ability',
     )
   })
-
   it('keeps a weapon’s primary rows above one toggle and reveals its attributes and extras', async () => {
     const { container } = renderItemDetailCard(weaponItem())
     expect(detailStatText(container)).toEqual([
@@ -307,7 +306,6 @@ describe('ItemDetailCard details', () => {
     expect(detailStatText(container)).toHaveLength(5)
     expect(button).toHaveAttribute('aria-expanded', 'false')
   })
-
   it('keeps an armor’s bonuses visible and reveals its remaining stats', async () => {
     const { container } = renderItemDetailCard(toCapturedItem(capturedArmor))
     expect(container.querySelector('.resources-kv-grid')).toBeNull()
@@ -340,7 +338,6 @@ describe('ItemDetailCard details', () => {
     ])
     expect(screen.getByText('Obtained from')).toBeInTheDocument()
   })
-
   it('reveals damage reduction only when the API supplies it', async () => {
     const item = toCapturedItem({
       ...capturedArmor,
@@ -351,7 +348,6 @@ describe('ItemDetailCard details', () => {
     expect(detailStatText(container)).toContain('DR5')
     expect(screen.getByText('DR')).toHaveAttribute('title', 'Damage reduction')
   })
-
   it('keeps an unsplittable critical in one row and omits blank stats', async () => {
     const { container } = renderItemDetailCard(
       weaponItem({
@@ -372,7 +368,6 @@ describe('ItemDetailCard details', () => {
     await userEvent.click(screen.getByRole('button', { name: 'More details' }))
     expect(screen.queryByText('DR bypass')).toBeNull()
   })
-
   it('uses numeric dice, bonus and threat range in place of descriptive strings', () => {
     const { container } = renderItemDetailCard(
       weaponItem({
@@ -390,7 +385,6 @@ describe('ItemDetailCard details', () => {
       'Damage modSTR',
     ])
   })
-
   it('adds the enhancement bonus to the dice and drops a unit multiplier', () => {
     const { container } = renderItemDetailCard(
       weaponItem({
@@ -408,7 +402,6 @@ describe('ItemDetailCard details', () => {
       'Damage modSTR',
     ])
   })
-
   it('falls back to the critical string when numeric critical fields are null', () => {
     const { container } = renderItemDetailCard(
       weaponItem({
@@ -426,7 +419,6 @@ describe('ItemDetailCard details', () => {
       'Damage modSTR',
     ])
   })
-
   it('shows a rune arm’s extras after expanding without an empty primary grid', async () => {
     const item = toCapturedItem(capturedRuneArm)
     const { container, rerender } = renderItemDetailCard(item)
@@ -447,7 +439,6 @@ describe('ItemDetailCard details', () => {
       'false',
     )
   })
-
   it('shows only a toggle for a ring with an attribute row', async () => {
     const { container } = renderItemDetailCard(toCapturedItem(capturedRing))
     expect(container.querySelector('.detail-card__header .section-label')).toHaveTextContent(
@@ -458,7 +449,6 @@ describe('ItemDetailCard details', () => {
     await userEvent.click(screen.getByRole('button', { name: 'More details' }))
     expect(detailStatText(container)).toEqual(['MaterialSteel'])
   })
-
   it('shows a ring’s enhancement only in the effect table and keeps material in extras', async () => {
     const item = toCapturedItem({ ...capturedRing, enhancement_bonus: 2 })
     const { container } = renderItemDetailCard(item)
@@ -470,14 +460,12 @@ describe('ItemDetailCard details', () => {
     await userEvent.click(screen.getByRole('button', { name: 'More details' }))
     expect(detailStatText(container)).toEqual(['MaterialSteel'])
   })
-
   it('omits a zero enhancement from the effect table', () => {
     const item = toCapturedItem({ ...capturedRing, enhancement_bonus: 0 })
     const { container } = renderItemDetailCard(item)
     expect(detailStatText(container)).toEqual([])
     expect(screen.queryByRole('row', { name: /Enhancement Bonus/ })).toBeNull()
   })
-
   it('keeps every title fact in order and marks missing values consistently', () => {
     const { container, rerender } = renderItemDetailCard({
       ...plainItem,
@@ -507,7 +495,6 @@ describe('ItemDetailCard details', () => {
     )
     expect(facts.map((fact) => fact.lastElementChild?.textContent)).toEqual(['0', '—', '—', '—'])
   })
-
   it('keeps the folded set band after hover enchantments across the five-row cap', async () => {
     const item = toCapturedItem({ ...capturedRing, enhancement_bonus: 2 })
     const setDetail = toSetDetail(capturedSet as ApiSetDetail)
@@ -536,7 +523,6 @@ describe('ItemDetailCard details', () => {
     setBand.focus()
     await userEvent.keyboard(' ')
     expect(setBand).toHaveAttribute('aria-expanded', 'false')
-
     const sixRowItem = toCapturedItem({
       ...capturedRing,
       enhancement_bonus: 2,
@@ -557,7 +543,6 @@ describe('ItemDetailCard details', () => {
     )
     expect(enchantments.querySelectorAll('.resources-hover-effect-row')).toHaveLength(6)
     expect(setBand).toHaveAttribute('aria-expanded', 'false')
-
     rerender(
       <HoverCardProvider>
         <ItemHoverCard
@@ -570,7 +555,6 @@ describe('ItemDetailCard details', () => {
     expect(setBand).toHaveAttribute('aria-expanded', 'false')
     expect(enchantments.querySelector('.detail-card__more')).toBeNull()
   })
-
   it('shows the hover legend only while its set band has matched rows', async () => {
     const item = toCapturedItem(capturedRing)
     const setDetail = toSetDetail(capturedSet as ApiSetDetail)
@@ -595,7 +579,6 @@ describe('ItemDetailCard details', () => {
     expect(container.querySelector('.ledger-row--highlighted')).not.toBeNull()
     expect(container).toHaveTextContent('Matches your Bonuses filter')
   })
-
   it('shows shield primary rows and reserves the remaining shield stats for its toggle', async () => {
     const item = toCapturedItem(capturedShield)
     const { container, rerender } = renderItemDetailCard(item)
@@ -632,7 +615,6 @@ describe('ItemDetailCard details', () => {
       item.description!,
     )
   })
-
   it('shows armor primary cells and description while leaving extras collapsed in hover', () => {
     const { container } = render(<ItemHoverCard item={toCapturedItem(capturedArmor)} />)
     expect(detailStatText(container)).toEqual(['Armor bonus16', 'Max Dex bonus1'])
@@ -644,13 +626,11 @@ describe('ItemDetailCard details', () => {
       'false',
     )
   })
-
   it('shows no toggle when an item has no details to reveal', () => {
     const { container } = renderItemDetailCard(plainItem)
     expect(container.querySelector('.detail-stats')).toBeNull()
     expect(screen.queryByRole('button', { name: 'More details' })).toBeNull()
   })
-
   it('uses the fact grid for weapon stats and keeps effect rows in hover', () => {
     const { container, rerender } = render(<ItemHoverCard item={weaponItem()} />)
     expect(container.querySelector('.detail-stats .detail-fact-grid')).not.toBeNull()
@@ -661,7 +641,6 @@ describe('ItemDetailCard details', () => {
     expect(effectRow?.querySelector('.detail-value-row__type')).toHaveTextContent('Enhancement')
     expect(effectRow?.querySelector('.detail-value-row__value')).toHaveTextContent('+8')
   })
-
   it('keeps each captured effect value in the item hover rows', () => {
     const { container } = render(<ItemHoverCard item={toItem(capturedBracers as ApiItemDetail)} />)
     const rows = [...container.querySelectorAll('.resources-hover-effect-row .detail-value-row')]
@@ -678,7 +657,6 @@ describe('ItemDetailCard details', () => {
         expect(row.querySelector('.detail-value-row__type')).toHaveTextContent(type)
     }
   })
-
   it('shows an armor enhancement first among the item hover rows', () => {
     const { container } = render(<ItemHoverCard item={toCapturedItem(capturedArmor)} />)
     const firstRow = container.querySelector('.resources-hover-effect-row .detail-value-row')
@@ -688,7 +666,6 @@ describe('ItemDetailCard details', () => {
     expect(firstRow?.querySelector('.detail-value-row__type')).toHaveTextContent('Enhancement')
     expect(firstRow?.querySelector('.detail-value-row__value')).toHaveTextContent('+5')
   })
-
   it('omits the enchantment enhancement row for zero or missing values', () => {
     const { rerender } = renderItemDetailCard(
       toCapturedItem({ ...capturedArmor, enhancement_bonus: 0 }),
@@ -699,7 +676,6 @@ describe('ItemDetailCard details', () => {
     )
     expect(screen.queryByRole('row', { name: /Enhancement Bonus/ })).toBeNull()
   })
-
   it('uses the same columns and ordering for pane and hover extras', async () => {
     const item = weaponItem()
     const pane = render(<ItemDetailCard item={item} />)
@@ -719,7 +695,6 @@ describe('ItemDetailCard details', () => {
     expect(hover.container.querySelector('.detail-extras')).not.toBeNull()
     expect(detailStatText(hover.container).slice(5)).toEqual(paneExtraText)
   })
-
   it('keeps long values in their own column entry without dotted rules', async () => {
     const item = weaponItem({
       weapon_type: '1234567890123456789012',
@@ -737,7 +712,6 @@ describe('ItemDetailCard details', () => {
     )
   })
 })
-
 describe('ItemDetailCard obtained-from layout', () => {
   it('declares one source view for both card variants', () => {
     const sectionSpy = vi.spyOn(itemDetailSections, 'itemDetailSection')
@@ -747,7 +721,6 @@ describe('ItemDetailCard obtained-from layout', () => {
     expect(sourceSection.briefEntryLimit).toBe(3)
     sectionSpy.mockRestore()
   })
-
   it('places mapped quest details and raid and rare words in two columns without chips', () => {
     const apiItem = capturedNecklace as ApiItemDetail
     const { container } = renderItemDetailCard(
@@ -779,7 +752,6 @@ describe('ItemDetailCard obtained-from layout', () => {
     )
     expect(row.querySelector('.resources-chip')).toBeNull()
   })
-
   it('places mapped adventure-pack descriptors beneath their names', () => {
     const { container } = renderItemDetailCard(toItem(capturedWeapon as ApiItemDetail))
     const rows = Array.from(container.querySelectorAll('.resources-item-source-row'))
@@ -792,7 +764,6 @@ describe('ItemDetailCard obtained-from layout', () => {
     ).toHaveTextContent(/Anywhere in the pack\s*·\s*Any end chest/)
     expect(packRow.querySelector('.resources-item-source-right')).toBeNull()
   })
-
   it('places mapped quest-chain descriptors beneath their names', () => {
     const { container } = renderItemDetailCard(toItem(capturedArmor as ApiItemDetail))
     const rows = Array.from(container.querySelectorAll('.resources-item-source-row'))
@@ -806,7 +777,6 @@ describe('ItemDetailCard obtained-from layout', () => {
     expect(chainRow.querySelector('.resources-item-source-right')).toBeNull()
     expect(container.querySelector('.resources-item-source-list .resources-chip')).toBeNull()
   })
-
   it('separates each pack descriptor and Rare with the same faint dot', () => {
     const apiItem = capturedWeapon as ApiItemDetail
     const { container } = renderItemDetailCard(
@@ -838,7 +808,6 @@ describe('ItemDetailCard obtained-from layout', () => {
       'Rare',
     ])
   })
-
   it('shows an epic-only level and omits missing pack and patron details', () => {
     const apiItem = capturedNecklace as ApiItemDetail
     const { container } = renderItemDetailCard(
@@ -856,7 +825,6 @@ describe('ItemDetailCard obtained-from layout', () => {
     expect(container.querySelector('.resources-item-source-level')).not.toHaveAttribute('data-tip')
     expect(container.querySelector('.resources-item-source-location')).toBeNull()
   })
-
   it('omits the right column when both quest levels and location are absent', () => {
     const apiItem = capturedNecklace as ApiItemDetail
     const { container } = renderItemDetailCard(
@@ -874,7 +842,6 @@ describe('ItemDetailCard obtained-from layout', () => {
     expect(container.querySelector('.resources-item-source-right')).toBeNull()
   })
 })
-
 describe('ItemDetailCard drop locations', () => {
   it('shows a weapon’s primary rows with facts, effects, and drops for hover', () => {
     render(
@@ -914,14 +881,12 @@ describe('ItemDetailCard drop locations', () => {
     expect(level).toHaveTextContent('Level 25')
     expect(level.querySelector('.num')).toBeNull()
   })
-
   it('renders a wiki link icon next to each quest in Obtained from', () => {
     renderItemDetailCard({ ...plainItem, quests: [quest()] })
     const link = screen.getByRole('link', { name: "Open Delera's Tomb on DDO Wiki" })
     expect(link).toHaveAttribute('href', "https://ddowiki.com/page/Delera's_Tomb")
     expect(link.parentElement).toHaveAttribute('data-tip', 'Open on ddowiki')
   })
-
   it('marks a raid drop beneath the quest name', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -935,7 +900,6 @@ describe('ItemDetailCard drop locations', () => {
       'The Free Agents',
     )
   })
-
   it('marks a rare drop after the raid word', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -946,7 +910,6 @@ describe('ItemDetailCard drop locations', () => {
     )
     expect(container.querySelector('.resources-item-source-list .resources-chip')).toBeNull()
   })
-
   it('shows Rare only on the quests where the item is rare', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -959,7 +922,6 @@ describe('ItemDetailCard drop locations', () => {
     expect(rows[0].querySelector('.resources-item-source-rare')).toHaveTextContent('Rare')
     expect(rows[1].querySelector('.resources-item-source-rare')).toBeNull()
   })
-
   it('labels an end reward beneath the name when there is no chest', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -970,7 +932,6 @@ describe('ItemDetailCard drop locations', () => {
     )
     expect(container.querySelector('.resources-item-source-level')).toHaveTextContent('Level 8')
   })
-
   it('names the chest after the quest name in sentence case', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -980,7 +941,6 @@ describe('ItemDetailCard drop locations', () => {
       container.querySelector('.resources-item-source-details .resources-item-source-chest'),
     ).toHaveTextContent("Althea's chest")
   })
-
   it('renders one row for a quest that is both a chest drop and the end reward', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { container } = renderItemDetailCard({
@@ -997,7 +957,6 @@ describe('ItemDetailCard drop locations', () => {
     expect(consoleError).not.toHaveBeenCalled()
     consoleError.mockRestore()
   })
-
   it('lists a quest chain end reward after the quest rows with Rare and a wiki link', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -1024,7 +983,6 @@ describe('ItemDetailCard drop locations', () => {
       screen.getByRole('link', { name: 'Open The Lost Seekers on DDO Wiki' }),
     ).toBeInTheDocument()
   })
-
   it('lists a saga reward per tier with the tier in sentence case', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -1063,7 +1021,6 @@ describe('ItemDetailCard drop locations', () => {
       screen.getAllByRole('link', { name: 'Open Masterminds of Sharn on DDO Wiki' }),
     ).toHaveLength(2)
   })
-
   it('lists a saga reward with no tier as Saga reward alone', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -1081,7 +1038,6 @@ describe('ItemDetailCard drop locations', () => {
       /^Saga reward$/,
     )
   })
-
   it('lists an adventure pack drop as Anywhere in the pack with the chest, Rare and wiki link', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -1101,7 +1057,6 @@ describe('ItemDetailCard drop locations', () => {
       screen.getByRole('link', { name: 'Open The Isle of Dread on DDO Wiki' }),
     ).toHaveAttribute('href', 'https://ddowiki.com/page/The_Isle_of_Dread')
   })
-
   it('lists an adventure pack drop with no chest as Anywhere in the pack alone', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -1111,7 +1066,6 @@ describe('ItemDetailCard drop locations', () => {
       /^Anywhere in the pack$/,
     )
   })
-
   it('links quest chain and saga rows to their wiki_url when the API gives one', () => {
     renderItemDetailCard({
       ...plainItem,
@@ -1141,7 +1095,6 @@ describe('ItemDetailCard drop locations', () => {
       screen.getByRole('link', { name: 'Open Masterminds of Sharn on DDO Wiki' }),
     ).toHaveAttribute('href', 'https://ddowiki.com/page/Masterminds_of_Sharn_(saga)')
   })
-
   it('builds the quest chain and saga wiki links from the name when the API gives no wiki_url', () => {
     renderItemDetailCard({
       ...plainItem,
@@ -1171,25 +1124,21 @@ describe('ItemDetailCard drop locations', () => {
       screen.getByRole('link', { name: 'Open Masterminds of Sharn on DDO Wiki' }),
     ).toHaveAttribute('href', 'https://ddowiki.com/page/Masterminds_of_Sharn')
   })
-
   it('shows no chest when the drop text names none', () => {
     const { container } = renderItemDetailCard({ ...plainItem, quests: [quest()] })
     expect(container.querySelector('.resources-item-source-chest')).toBeNull()
   })
-
   it('falls back to the free-text drop location when no quests are linked', () => {
     renderItemDetailCard({ ...plainItem, dropLocation: 'Vendor: House Kundarak' })
     expect(screen.getByText('Obtained from')).toBeInTheDocument()
     expect(screen.getByText('Vendor: House Kundarak')).toBeInTheDocument()
   })
-
   it('renders no Obtained from section when the item has no source at all', () => {
     renderItemDetailCard(plainItem)
     expect(screen.queryByText('Obtained from')).toBeNull()
     expect(screen.queryByText('Drops from')).toBeNull()
   })
 })
-
 describe('ItemDetailCard sources beyond quests', () => {
   function rowDescriptorText(container: HTMLElement): string[] {
     return Array.from(container.querySelectorAll('.resources-item-source-row')).map((row) =>
@@ -1198,7 +1147,6 @@ describe('ItemDetailCard sources beyond quests', () => {
         .join(' · '),
     )
   }
-
   it('lists a crafting system as Crafted at with a wiki link to its page', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -1214,7 +1162,6 @@ describe('ItemDetailCard sources beyond quests', () => {
       'https://ddowiki.com/page/Thunder-Forged',
     )
   })
-
   it('lists a challenge pack as Challenge rewards with Rare', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -1231,7 +1178,6 @@ describe('ItemDetailCard sources beyond quests', () => {
     expect(rowDescriptorText(container)).toEqual(['Challenge rewards'])
     expect(container.querySelector('.resources-item-source-rare')).toHaveTextContent('Rare')
   })
-
   it('lists a vendor as Sold by with its location and cost', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -1250,7 +1196,6 @@ describe('ItemDetailCard sources beyond quests', () => {
     expect(rowDescriptorText(container)).toEqual(['Sold by · The Harbor'])
     expect(container.querySelector('.cost-line')).toHaveTextContent('50 × Token')
   })
-
   it('lists a vendor with no location or cost as Sold by alone', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -1258,7 +1203,6 @@ describe('ItemDetailCard sources beyond quests', () => {
     })
     expect(rowDescriptorText(container)).toEqual(['Sold by'])
   })
-
   it('lists an event as Event reward', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -1268,7 +1212,6 @@ describe('ItemDetailCard sources beyond quests', () => {
     })
     expect(rowDescriptorText(container)).toEqual(['Event reward'])
   })
-
   it('names starter gear by its level and shows no wiki link when the API gives no page', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -1287,7 +1230,6 @@ describe('ItemDetailCard sources beyond quests', () => {
     )
     expect(container.querySelector('.resources-item-source-row .wiki-link-icon')).toBeNull()
   })
-
   it('lists adventure pack drops after the quests and sources beyond quests after the chain and saga rows', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -1324,7 +1266,6 @@ describe('ItemDetailCard sources beyond quests', () => {
       'Thunder-Forged',
     ])
   })
-
   it('shows the linked sources instead of the free-text drop location', () => {
     renderItemDetailCard({
       ...plainItem,
@@ -1334,7 +1275,6 @@ describe('ItemDetailCard sources beyond quests', () => {
     expect(screen.queryByText('Thunder-Forged, Crafted from various ingredients')).toBeNull()
   })
 })
-
 describe('ItemDetailCard header attributes', () => {
   it('keeps every note kind on its affected row and entity chip in both card variants', async () => {
     const cases = {
@@ -1407,7 +1347,6 @@ describe('ItemDetailCard header attributes', () => {
       }
     }
   })
-
   it.each([
     ['detail pane', (item: Item) => <ItemDetailCard item={item} />],
     ['hover card', (item: Item) => <ItemHoverCard item={item} />],
@@ -1423,7 +1362,6 @@ describe('ItemDetailCard header attributes', () => {
     expect(link.parentElement).toHaveAttribute('data-tip', 'Open on ddowiki')
     expect(link.parentElement?.previousElementSibling).toHaveTextContent('Voice of the Master')
   })
-
   it('shows the wiki link once in the pane header', () => {
     renderItemDetailCard({
       ...plainItem,
@@ -1433,7 +1371,6 @@ describe('ItemDetailCard header attributes', () => {
       screen.getAllByRole('link', { name: 'Open Voice of the Master on DDO Wiki' }),
     ).toHaveLength(1)
   })
-
   it('shows the signed enhancement in the table without a Set title fact', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
@@ -1447,7 +1384,6 @@ describe('ItemDetailCard header attributes', () => {
     expect(container.querySelector('.detail-card__header')).not.toHaveTextContent('Set')
     expect(screen.queryByRole('button', { name: 'More details' })).toBeNull()
   })
-
   it('lists clickies with their description', () => {
     renderItemDetailCard({
       ...plainItem,
@@ -1456,7 +1392,6 @@ describe('ItemDetailCard header attributes', () => {
     expect(screen.getByText('Clickies')).toBeInTheDocument()
     expect(screen.getByText('Haste (3 charges)')).toBeInTheDocument()
   })
-
   it('keeps the pane description and clickies in the hover variant', () => {
     const item = {
       ...plainItem,
@@ -1470,7 +1405,6 @@ describe('ItemDetailCard header attributes', () => {
     expect(screen.getByText('A useful trinket.')).toBeInTheDocument()
     expect(screen.getByText('Haste (3 charges)')).toBeInTheDocument()
   })
-
   it('reveals and collapses an overflowing hover description without losing its text', async () => {
     const scrollHeight = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120)
     const clientHeight = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(48)
@@ -1499,7 +1433,6 @@ describe('ItemDetailCard header attributes', () => {
     scrollHeight.mockRestore()
     clientHeight.mockRestore()
   })
-
   it('keeps a three-line hover description collapsed when overflow rounds to one pixel', () => {
     let measuredScrollHeight = 49
     let notifyResize = (): void => {}
@@ -1535,7 +1468,6 @@ describe('ItemDetailCard header attributes', () => {
       vi.unstubAllGlobals()
     }
   })
-
   it('remeasures a clipped description after its font loads without a box resize', () => {
     let measuredScrollHeight = 78
     const fontSet = new EventTarget()
@@ -1564,7 +1496,6 @@ describe('ItemDetailCard header attributes', () => {
     }
   })
 })
-
 describe('ItemDetailCard data source', () => {
   it('shows no Source row for an item the wiki supplied', () => {
     renderItemDetailCard({
@@ -1575,7 +1506,6 @@ describe('ItemDetailCard data source', () => {
     expect(screen.queryByText('DDO Wiki (not yet in DDOBuilderV2)')).toBeNull()
   })
 })
-
 describe('ItemDetailCard legacy chip', () => {
   it('shows a Legacy chip next to the name of a legacy item', () => {
     const { container } = renderItemDetailCard({ ...plainItem, isLegacy: true })
@@ -1583,13 +1513,11 @@ describe('ItemDetailCard legacy chip', () => {
     expect(chip).toHaveTextContent('Legacy')
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(/^Voice of the Master$/)
   })
-
   it('shows no Legacy chip on a current item', () => {
     const { container } = renderItemDetailCard(plainItem)
     expect(container.querySelector('.resources-chip[data-kind="legacy"]')).toBeNull()
   })
 })
-
 describe('ItemDetailCard action row', () => {
   it.each(['Add to compare', 'Compare in Gear', 'Add to farm list'])(
     'renders %s disabled',
@@ -1598,7 +1526,6 @@ describe('ItemDetailCard action row', () => {
       expect(screen.getByRole('button', { name: label })).toBeDisabled()
     },
   )
-
   it('explains when the actions arrive', () => {
     renderItemDetailCard(plainItem)
     expect(
@@ -1606,7 +1533,6 @@ describe('ItemDetailCard action row', () => {
     ).toBeInTheDocument()
   })
 })
-
 it.each(pricedItems)(
   'renders every captured vendor price for $name in pane and hover',
   (response) => {
@@ -1622,7 +1548,6 @@ it.each(pricedItems)(
     }
   },
 )
-
 it.each([
   { name: 'no sets', response: capturedNecklace, sets: [] },
   { name: 'one set', response: capturedRing, sets: [capturedSet] },
@@ -1679,7 +1604,6 @@ it.each([
     }
   },
 )
-
 it('places hover quest metadata in the shared source row', () => {
   const { container } = render(<ItemHoverCard item={toItem(capturedTwoSetItem as ApiItemDetail)} />)
   const row = Array.from(container.querySelectorAll('.resources-item-source-row')).find((row) =>
@@ -1697,7 +1621,6 @@ it('places hover quest metadata in the shared source row', () => {
   )
   expect(row.querySelector('span:empty')).toBeNull()
 })
-
 it.each(pricedItems)(
   'keeps $name priced source details identical in pane and hover',
   (response) => {

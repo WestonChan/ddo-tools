@@ -119,7 +119,7 @@ async function routeItemError(
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ ...capturedItem, augment_slots: null }),
+          body: JSON.stringify({ ...capturedItem, augment_sockets: null }),
         })
       } else {
         await route.abort('failed')
@@ -167,7 +167,7 @@ test('malformed item detail offers a prefilled bug report', async ({ page }) => 
   const report = detail.getByRole('link', { name: 'Report a bug', exact: true })
   const issueUrl = new URL((await report.getAttribute('href')) ?? '')
   expect(issueUrl.searchParams.get('body')).toContain(
-    `/v1/items/${capturedItem.slug}: augment_slots`,
+    `/v1/items/${capturedItem.slug}: augment_sockets`,
   )
   expect(issueUrl.searchParams.get('body')).toContain(`/resources/items/${capturedItem.slug}`)
   expect(issueUrl.searchParams.get('body')).not.toContain('private=ignored')

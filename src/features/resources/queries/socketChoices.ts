@@ -6,11 +6,11 @@ import {
   type Slug,
   type ApiAugment,
 } from '../../../lib/api'
-import { toAugmentSummary, type AugmentSummary, type ItemAugmentSlotOption } from './items'
+import { toAugmentSummary, type AugmentSummary, type SlotOption } from './items'
 
 export type SocketChoice =
   | { kind: 'augment'; augment: AugmentSummary }
-  | { kind: 'option'; position: number; option: ItemAugmentSlotOption }
+  | { kind: 'option'; position: number; option: SlotOption }
 
 export type SocketChoiceAddress =
   | { kind: 'augment'; slotLabel: string; family: string }

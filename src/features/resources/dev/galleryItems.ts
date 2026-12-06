@@ -1,31 +1,33 @@
+import {
+  itemSlots,
+  itemSlotCollections,
+  type AugmentDetail,
+  type Effect,
+  type EffectBonus,
+  type EffectDamage,
+  type Item,
+  type ItemMatch,
+  type ItemArmorStats,
+  type ItemSlot,
+  type SlotOption,
+  type ItemSource,
+  type ItemWeaponStats,
+  type LootQuest,
+} from '../queries/items'
+
 import type { Recipe } from '../queries/recipes'
 import { createCostLine } from '../../../lib/costLine'
 import { slugFromPathSegment, type Slug } from '../../../lib/api'
-import type {
-  AugmentDetail,
-  Effect,
-  EffectBonus,
-  EffectDamage,
-  Item,
-  ItemMatch,
-  ItemArmorStats,
-  ItemAugmentSlot,
-  ItemAugmentSlotOption,
-  ItemSource,
-  ItemWeaponStats,
-  LootQuest,
-} from '../queries/items'
+
 import type { Note, NoteKind } from '../queries/notes'
 import type { SetDetail } from '../queries/sets'
 import type { SourceDetail, ItemListDefinition, ItemRuleDefinition } from '../queries/sources'
 import type { SocketPicks, SocketPick } from '../components/detail/socketPicks'
-
 export function gallerySlug(text: string): Slug {
   const slug = slugFromPathSegment(`gallery-${text}`)
   if (slug === null) throw new Error(`Invalid gallery slug: ${text}`)
   return slug
 }
-
 function galleryItem(slugText: string, name: string, overrides: Partial<Item> = {}): Item {
   return {
     notes: [],
@@ -47,7 +49,7 @@ function galleryItem(slugText: string, name: string, overrides: Partial<Item> = 
     isLegacy: false,
     weaponStats: null,
     armorStats: null,
-    augmentSlots: [],
+    ...itemSlotCollections([]),
     modifiers: [],
     effects: [],
     clickies: [],
@@ -59,7 +61,6 @@ function galleryItem(slugText: string, name: string, overrides: Partial<Item> = 
     ...overrides,
   }
 }
-
 function galleryEffect(
   slugText: string,
   name: string,
@@ -84,7 +85,6 @@ function galleryEffect(
     ...overrides,
   }
 }
-
 function effectBonus(
   statName: string,
   bonusType: string,
@@ -102,7 +102,6 @@ function effectBonus(
     ...overrides,
   }
 }
-
 const FIRE_DAMAGE: EffectDamage = {
   trigger: 'On hit',
   damageType: 'Fire',
@@ -112,7 +111,6 @@ const FIRE_DAMAGE: EffectDamage = {
   amountFrom: 1,
   scale: 1,
 }
-
 function weaponStats(overrides: Partial<ItemWeaponStats>): ItemWeaponStats {
   return {
     critical: null,
@@ -131,7 +129,6 @@ function weaponStats(overrides: Partial<ItemWeaponStats>): ItemWeaponStats {
     ...overrides,
   }
 }
-
 function armorStats(overrides: Partial<ItemArmorStats>): ItemArmorStats {
   return {
     armorType: 'Heavy',
@@ -144,7 +141,6 @@ function armorStats(overrides: Partial<ItemArmorStats>): ItemArmorStats {
     ...overrides,
   }
 }
-
 function questDrop(slugText: string, name: string, overrides: Partial<LootQuest> = {}): LootQuest {
   return {
     slug: gallerySlug(slugText),
@@ -161,7 +157,6 @@ function questDrop(slugText: string, name: string, overrides: Partial<LootQuest>
     ...overrides,
   }
 }
-
 function itemSource(
   kind: ItemSource['kind'],
   slugText: string | null,
@@ -184,25 +179,26 @@ function itemSource(
     ...overrides,
   }
 }
-
 function augmentSlot(
   sortOrder: number,
   label: string,
   family: string,
-  overrides: Partial<ItemAugmentSlot> = {},
-): ItemAugmentSlot {
+  overrides: Partial<ItemSlot> = {},
+): ItemSlot {
   return {
     sortOrder,
     label,
-    family,
-    qualifier: null,
+    kind: family === 'standard' ? 'augment_socket' : 'crafting_slot',
+    craftingSystem:
+      family === 'standard' ? null : { slug: gallerySlug('gallery-forge'), name: 'Gallery Forge' },
+    name: null,
+    notCraftingReason: null,
     options: [],
     slotTypeSlug: gallerySlug(`slot-${sortOrder}`),
     optionSetSlug: null,
     ...overrides,
   }
 }
-
 const GALLERY_NOTES: Record<NoteKind, Note> = {
   game_bug: {
     kind: 'game_bug',
@@ -225,7 +221,6 @@ const GALLERY_NOTES: Record<NoteKind, Note> = {
     recorded: '2026-10-23',
   },
 }
-
 const DAMAGE_NOTES: Note[] = [
   {
     ...GALLERY_NOTES.game_bug,
@@ -242,14 +237,12 @@ const DAMAGE_NOTES: Note[] = [
     assumed: 'Fire',
   },
 ]
-
 const STORMFORGED_SET = {
   slug: gallerySlug('stormforged'),
   name: 'Stormforged',
   icon: null,
 }
 const MOONLIT_SET = { slug: gallerySlug('moonlit-guard'), name: 'Moonlit Guard', icon: null }
-
 const STORMFORGED_BONUS_EFFECTS = [
   galleryEffect('storm-resistance', 'Electric Resistance', 'Enhancement', 10, 0, {
     notes: [{ ...GALLERY_NOTES.unverified, qualifier: 'Electric Resistance / Enhancement' }],
@@ -259,7 +252,6 @@ const STORMFORGED_BONUS_EFFECTS = [
   }),
   galleryEffect('storm-fury', 'Stormfury', 'Quality', 3, 0, { damage: [FIRE_DAMAGE] }),
 ]
-
 export const GALLERY_SETS: readonly SetDetail[] = [
   {
     notes: [],
@@ -312,7 +304,6 @@ export const GALLERY_SETS: readonly SetDetail[] = [
     ],
   },
 ]
-
 const ENCHANTED_RING_EFFECTS: Effect[] = [
   galleryEffect('plain', 'Constitution', 'Enhancement', 6, 0),
   galleryEffect('tiered', 'Sheltering', 'Quality', 30, 1, {
@@ -341,12 +332,9 @@ const ENCHANTED_RING_EFFECTS: Effect[] = [
     description: 'Immune to effects that kill outright.',
   }),
 ]
-
-function gallerySocketOption(
-  name: string,
-  overrides: Partial<ItemAugmentSlotOption> = {},
-): ItemAugmentSlotOption {
+function gallerySocketOption(name: string, overrides: Partial<SlotOption> = {}): SlotOption {
   return {
+    matched: null,
     name,
     description: null,
     minimumLevel: 20,
@@ -357,8 +345,7 @@ function gallerySocketOption(
     ...overrides,
   }
 }
-
-const AUGMENT_SLOTS_EVERY_FAMILY: ItemAugmentSlot[] = [
+const AUGMENT_SLOTS_EVERY_FAMILY: ItemSlot[] = [
   augmentSlot(0, 'blue', 'standard'),
   augmentSlot(1, 'red', 'standard'),
   augmentSlot(2, 'yellow', 'standard'),
@@ -369,11 +356,12 @@ const AUGMENT_SLOTS_EVERY_FAMILY: ItemAugmentSlot[] = [
   augmentSlot(7, 'sun', 'standard'),
   augmentSlot(8, 'moon', 'standard'),
   augmentSlot(9, 'isle of dread: set bonus', 'dino'),
-  augmentSlot(10, 'lamordia: melancholic (accessory)', 'lamordia', { qualifier: 'accessory' }),
+  augmentSlot(10, 'lamordia: melancholic (accessory)', 'lamordia', {}),
   augmentSlot(11, 'crafting: upgradeable - primary augment', 'crafting', {
     optionSetSlug: gallerySlug('primary-augment-options'),
     options: [
       {
+        matched: null,
         name: 'Add a Blue augment slot',
         description: 'Add a Blue augment slot to this item',
         minimumLevel: 27,
@@ -385,8 +373,8 @@ const AUGMENT_SLOTS_EVERY_FAMILY: ItemAugmentSlot[] = [
     ],
   }),
 ]
-
 const SET_BONUS_AUGMENT: AugmentDetail = {
+  matched: null,
   notes: [],
   slug: gallerySlug('augment-crafting-set'),
   name: 'Stormforged Set Choice',
@@ -400,9 +388,9 @@ const SET_BONUS_AUGMENT: AugmentDetail = {
   effects: [],
   modifiers: [],
 }
-
 export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
   {
+    matched: null,
     notes: [
       {
         ...GALLERY_NOTES.unverified,
@@ -436,6 +424,7 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     modifiers: [],
   },
   {
+    matched: null,
     notes: [],
     slug: gallerySlug('augment-blue-skill'),
     name: 'Blue Skill Gem',
@@ -450,6 +439,7 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     modifiers: [],
   },
   {
+    matched: null,
     notes: [],
     slug: gallerySlug('augment-blue-ward'),
     name: 'Blue Warding Gem',
@@ -459,14 +449,13 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
       {
         name: 'Blue Warding Gem',
         systemName: 'Cannith',
-        step: null,
+        recipeGroup: null,
         consumedOutputs: null,
         outputs: [],
-        stepCostLines: [],
-        tier: 'heroic',
-        ownCostLines: [
+        costLines: [
           createCostLine('ingredient', gallerySlug('cannith-essence'), 'Cannith Essence', 3),
         ],
+        tier: 'heroic',
       },
     ],
     description: null,
@@ -477,6 +466,7 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     modifiers: [],
   },
   {
+    matched: null,
     notes: [],
     slug: gallerySlug('augment-red-power'),
     name: 'Red Power Gem',
@@ -492,12 +482,10 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
   },
   SET_BONUS_AUGMENT,
 ]
-
 const GALLERY_LONG_COST_ITEM = galleryItem(
   'long-cost-item',
   'Gallery Weapon with a Long Linked Name for Testing Wrapped Price and Recipe Lines',
 )
-
 const GALLERY_MIXED_COSTS = [
   createCostLine('vendor_currency', gallerySlug('tokens'), 'Gallery Tokens', 1),
   createCostLine(
@@ -509,7 +497,6 @@ const GALLERY_MIXED_COSTS = [
   createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 400),
   createCostLine('item', GALLERY_LONG_COST_ITEM.slug, GALLERY_LONG_COST_ITEM.name, 2500),
 ]
-
 const GALLERY_ATTUNED_ARMOR: ItemRuleDefinition = {
   slug: gallerySlug('attuned-armor'),
   name: 'Attuned Armor',
@@ -517,26 +504,22 @@ const GALLERY_ATTUNED_ARMOR: ItemRuleDefinition = {
   alternatives: [{ conditions: [{ fact: 'category', values: ['Armor'] }] }],
   itemCount: 20,
 }
-
 const GALLERY_LONG_ITEM_LIST = {
   slug: gallerySlug('accepted-weapons-and-armor'),
   name: 'Gallery Weapons and Armor Accepted for Shining Reliquary Trades',
 }
-
 const GALLERY_RECIPE_BASE: Recipe = {
   name: '',
   tier: 'any',
-  step: null,
+  recipeGroup: null,
   systemName: null,
   outputs: [],
-  ownCostLines: [],
-  stepCostLines: [],
+  costLines: [],
   consumedOutputs: null,
 }
-
 const FILLED_SOCKET_ITEM = galleryItem('filled-sockets', 'Gallery Filled Sockets', {
   effects: [galleryEffect('socket-carrier-constitution', 'Constitution', 'Enhancement', 6, 0)],
-  augmentSlots: [
+  ...itemSlotCollections([
     augmentSlot(0, 'blue', 'standard'),
     augmentSlot(1, 'crafting: set bonus', 'crafting'),
     augmentSlot(2, 'crafting: ability', 'crafting', {
@@ -570,13 +553,12 @@ const FILLED_SOCKET_ITEM = galleryItem('filled-sockets', 'Gallery Filled Sockets
       optionSetSlug: gallerySlug('empty-options'),
     }),
     augmentSlot(6, 'colorless', 'standard'),
-  ],
+  ]),
 })
-
 export const GALLERY_FILLED_SOCKET_PICKS: SocketPicks = new Map<string, SocketPick>([
   ['socket-0', { kind: 'augment', augment: GALLERY_AUGMENTS[1], recipePosition: 0 }],
   ['socket-1', { kind: 'augment', augment: SET_BONUS_AUGMENT, recipePosition: 0 }],
-  ...FILLED_SOCKET_ITEM.augmentSlots
+  ...itemSlots(FILLED_SOCKET_ITEM)
     .filter((socket) => socket.options.length)
     .map(
       (socket) =>
@@ -586,23 +568,23 @@ export const GALLERY_FILLED_SOCKET_PICKS: SocketPicks = new Map<string, SocketPi
         ] as const,
     ),
 ])
-
 export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch> = {
   bonus: {
     effects: [0],
     sets: [],
     setTiers: [],
-    sockets: [
+    augmentSockets: [],
+    randomEffects: [],
+    craftingSlots: [
       {
         sortOrder: 2,
         count: 1,
         first: {
           kind: 'option',
-          name: FILLED_SOCKET_ITEM.augmentSlots[2].options[0].name,
-          optionSetSlug: FILLED_SOCKET_ITEM.augmentSlots[2].optionSetSlug!,
+          name: itemSlots(FILLED_SOCKET_ITEM)[2].options[0].name,
+          optionSetSlug: itemSlots(FILLED_SOCKET_ITEM)[2].optionSetSlug!,
           position: 0,
-          setSlug: null,
-          setName: null,
+          matched: { effects: [0], sets: [], setTiers: [] },
         },
       },
     ],
@@ -611,7 +593,9 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
     effects: [],
     sets: [],
     setTiers: [],
-    sockets: [
+    augmentSockets: [],
+    randomEffects: [],
+    craftingSlots: [
       {
         sortOrder: 1,
         count: 1,
@@ -619,8 +603,11 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
           kind: 'augment',
           slug: SET_BONUS_AUGMENT.slug,
           name: SET_BONUS_AUGMENT.name,
-          setSlug: gallerySlug('stormforged'),
-          setName: SET_BONUS_AUGMENT.setBonusName,
+          matched: {
+            effects: [],
+            sets: [{ slug: gallerySlug('stormforged'), name: SET_BONUS_AUGMENT.setBonusName! }],
+            setTiers: [],
+          },
         },
       },
     ],
@@ -629,7 +616,9 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
     effects: [],
     sets: [],
     setTiers: [],
-    sockets: [
+    craftingSlots: [],
+    randomEffects: [],
+    augmentSockets: [
       {
         sortOrder: 0,
         count: 1,
@@ -637,19 +626,17 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
           kind: 'augment',
           slug: GALLERY_AUGMENTS[1].slug,
           name: GALLERY_AUGMENTS[1].name,
-          setSlug: null,
-          setName: null,
+          matched: { effects: [0], sets: [], setTiers: [] },
         },
       },
     ],
   },
 }
-
 export const GALLERY_ITEMS: readonly Item[] = [
   FILLED_SOCKET_ITEM,
   GALLERY_LONG_COST_ITEM,
   galleryItem('noted-augment', 'Noted Gem Carrier', {
-    augmentSlots: [augmentSlot(0, 'blue', 'standard')],
+    ...itemSlotCollections([augmentSlot(0, 'blue', 'standard')]),
   }),
   galleryItem('game-bug-note', 'Observed Penalty', {
     notes: [{ ...GALLERY_NOTES.game_bug, field: 'remove', qualifier: 'Intelligence / Penalty' }],
@@ -696,7 +683,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
     isLegacy: true,
     description:
       'A ring from an older age of the world, forged for adventurers who delved into the deepest vaults. Its band hums faintly whenever a spellcaster stands nearby, and the stone at its centre shifts colour with the mood of its wearer. Few of these remain, and fewer still keep their full power.',
-    augmentSlots: [augmentSlot(0, 'blue', 'standard'), augmentSlot(1, 'red', 'standard')],
+    ...itemSlotCollections([augmentSlot(0, 'blue', 'standard'), augmentSlot(1, 'red', 'standard')]),
     effects: [galleryEffect('plain', 'Constitution', 'Enhancement', 6, 0)],
     quests: [
       questDrop('vault-of-shadows', 'The Vault of Shadows', {
@@ -841,16 +828,16 @@ export const GALLERY_ITEMS: readonly Item[] = [
     equipmentSlot: 'Wrist',
     category: 'Bracers',
     minimumLevel: 28,
-    augmentSlots: AUGMENT_SLOTS_EVERY_FAMILY,
+    ...itemSlotCollections(AUGMENT_SLOTS_EVERY_FAMILY),
   }),
   galleryItem('unordered-sockets', 'Gallery Unordered Sockets', {
-    augmentSlots: [
+    ...itemSlotCollections([
       augmentSlot(0, 'lamordia: melancholic (accessory)', 'lamordia'),
       augmentSlot(1, 'sun', 'standard'),
       augmentSlot(2, 'crafting: upgradeable - primary augment', 'crafting'),
       augmentSlot(3, 'blue', 'standard'),
       augmentSlot(4, 'red', 'standard'),
-    ],
+    ]),
   }),
   galleryItem('quest-drops', 'Gallery Quest Drops', {
     quests: [
@@ -962,7 +949,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
             ...GALLERY_RECIPE_BASE,
             name: 'Gallery Crafted Item',
             systemName: 'Gallery Forge',
-            ownCostLines: [createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 2)],
+            costLines: [createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 2)],
           },
         ],
       }),
@@ -976,7 +963,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
             ...GALLERY_RECIPE_BASE,
             name: 'Gallery Folded Recipe',
             systemName: 'Gallery Forge',
-            ownCostLines: GALLERY_MIXED_COSTS,
+            costLines: GALLERY_MIXED_COSTS,
           },
         ],
       }),
@@ -989,7 +976,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
           ...GALLERY_RECIPE_BASE,
           name,
           systemName: 'Gallery Forge',
-          stepCostLines: [createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 2)],
+          costLines: [createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 2)],
         })),
       }),
     ],
@@ -1001,9 +988,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
           ...GALLERY_RECIPE_BASE,
           name: 'Gallery Alternative Costs',
           systemName: 'Gallery Forge',
-          stepCostLines: [
-            createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', quantity),
-          ],
+          costLines: [createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', quantity)],
         })),
       }),
     ],
@@ -1045,17 +1030,14 @@ export const GALLERY_ITEMS: readonly Item[] = [
     ],
   }),
 ]
-
 const GALLERY_ITEM_BY_SLUG: ReadonlyMap<Slug, Item> = new Map(
   GALLERY_ITEMS.map((item) => [item.slug, item]),
 )
-
 const GALLERY_ITEM_LIST: ItemListDefinition = {
   slug: gallerySlug('heroic-shining-reliquary-weapons'),
   name: 'Heroic Shining Reliquary Weapons',
   items: GALLERY_ITEMS.map(({ slug, name }) => ({ slug, name })),
 }
-
 const GALLERY_ITEM_RULES: ItemRuleDefinition[] = [
   {
     slug: gallerySlug('attuned-weapons'),
@@ -1083,19 +1065,18 @@ const GALLERY_ITEM_RULES: ItemRuleDefinition[] = [
   },
   GALLERY_ATTUNED_ARMOR,
 ]
-
 const GALLERY_RECIPES: Recipe[] = [
   {
     ...GALLERY_RECIPE_BASE,
     name: 'Gallery Mixed Costs Recipe',
     outputs: [{ kind: 'item', name: 'Gallery Crafted Item' }],
-    ownCostLines: GALLERY_MIXED_COSTS,
+    costLines: GALLERY_MIXED_COSTS,
   },
   {
     ...GALLERY_RECIPE_BASE,
     name: 'Gallery Augment Recipe',
     tier: 'heroic',
-    step: 'Prefix',
+    recipeGroup: 'Prefix',
     outputs: [
       { kind: 'augment', name: GALLERY_AUGMENTS[0].name },
       {
@@ -1103,12 +1084,12 @@ const GALLERY_RECIPES: Recipe[] = [
         socket: {
           slotTypeSlug: gallerySlug('purple'),
           label: 'purple',
-          family: 'standard',
-          qualifier: null,
+          kind: 'augment_socket',
+          craftingSystem: null,
         },
       },
     ],
-    ownCostLines: [
+    costLines: [
       createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 2),
       createCostLine('item_rule', GALLERY_ITEM_RULES[0].slug, GALLERY_ITEM_RULES[0].name, 1),
       createCostLine('item_rule', GALLERY_ATTUNED_ARMOR.slug, GALLERY_ATTUNED_ARMOR.name, 1),
@@ -1118,9 +1099,9 @@ const GALLERY_RECIPES: Recipe[] = [
     ...GALLERY_RECIPE_BASE,
     name: 'Gallery Set Recipe',
     tier: 'legendary',
-    step: 'Legendary set bonus',
+    recipeGroup: 'Legendary set bonus',
     outputs: [{ kind: 'setOption', setName: GALLERY_SETS[0].name, name: 'Gallery Warding' }],
-    ownCostLines: [
+    costLines: [
       createCostLine(
         'item',
         galleryItemBySlug(gallerySlug('legacy-craftable-ring')).slug,
@@ -1128,8 +1109,8 @@ const GALLERY_RECIPES: Recipe[] = [
         1,
       ),
       createCostLine('vendor_currency', gallerySlug('tokens'), 'Gallery Tokens', 10),
+      createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 5),
     ],
-    stepCostLines: [createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 5)],
   },
   {
     ...GALLERY_RECIPE_BASE,
@@ -1141,8 +1122,8 @@ const GALLERY_RECIPES: Recipe[] = [
         socket: {
           slotTypeSlug: gallerySlug('purple'),
           label: 'purple',
-          family: 'standard',
-          qualifier: null,
+          kind: 'augment_socket',
+          craftingSystem: null,
         },
       },
       {
@@ -1150,21 +1131,21 @@ const GALLERY_RECIPES: Recipe[] = [
         socket: {
           slotTypeSlug: gallerySlug('blue'),
           label: 'blue',
-          family: 'standard',
-          qualifier: null,
+          kind: 'augment_socket',
+          craftingSystem: null,
         },
       },
     ],
-    stepCostLines: [
+    costLines: [
       createCostLine('item_rule', GALLERY_ITEM_RULES[1].slug, GALLERY_ITEM_RULES[1].name, 1),
     ],
   },
   {
     ...GALLERY_RECIPE_BASE,
     name: 'Gallery Ingredient Recipe',
-    step: 'Ingredient',
+    recipeGroup: 'Ingredient',
     outputs: [{ kind: 'ingredient', name: 'Gallery Ingot' }],
-    ownCostLines: [
+    costLines: [
       createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 3),
       createCostLine('item_list', GALLERY_ITEM_LIST.slug, GALLERY_ITEM_LIST.name, 2),
       createCostLine('vendor_currency', gallerySlug('tokens'), 'Gallery Tokens', 10),
@@ -1175,18 +1156,16 @@ const GALLERY_RECIPES: Recipe[] = [
   {
     ...GALLERY_RECIPE_BASE,
     name: 'Gallery Unrestricted Recipe',
-    ownCostLines: [
+    costLines: [
       createCostLine('item_rule', GALLERY_ITEM_RULES[2].slug, GALLERY_ITEM_RULES[2].name, 1),
     ],
   },
 ]
-
 export function galleryItemBySlug(slug: Slug): Item {
   const item = GALLERY_ITEM_BY_SLUG.get(slug)
   if (!item) throw new Error(`Unknown gallery item: ${slug}`)
   return item
 }
-
 export function gallerySourceDetail(
   kind: SourceDetail['kind'],
   slug: Slug,

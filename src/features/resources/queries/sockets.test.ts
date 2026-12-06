@@ -1,3 +1,4 @@
+import type { ApiSocket } from '../../../lib/api'
 import { expect, it } from 'vitest'
 import openapi from '../../../lib/api/openapi/v1.json'
 import { apiFixture } from '../../../test/apiFixture'
@@ -13,7 +14,7 @@ it('accounts for every served socket field', () => {
 it.each(Object.keys(SOCKET_RESPONSE_FIELDS))('rejects a granted socket without %s', (field) => {
   const socket = apiFixture(structuredClone(purpleAugmentsResponse.augments[0].grants_sockets[0]))
   Reflect.deleteProperty(socket, field)
-  expect(() => toSocket(socket, '/v1/augments', 'grants_sockets[0].')).toThrow(
+  expect(() => toSocket(socket as ApiSocket, '/v1/augments', 'grants_sockets[0].')).toThrow(
     `grants_sockets[0].${field}`,
   )
 })

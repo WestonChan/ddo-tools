@@ -12,18 +12,27 @@ import {
   toAugmentSummary,
   toItem,
   toItemSummary,
+  itemSlots,
 } from './items'
 import abilityPage from './fixtures/weapon-abilities.json'
 import materialPage from './fixtures/item-materials.json'
 import socketPage from './fixtures/augment-slot-types-filter-families.json'
 import craftingPage from './fixtures/crafting-systems.json'
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { slugFromPathSegment } from '../../../lib/api'
+import {
+  slugFromPathSegment,
+  type ApiAugment,
+  type ApiCostLine,
+  type ApiItemDetail,
+  type ApiItemRow,
+  type ApiItemCraftingSlot,
+  type ApiItemRandomEffect,
+} from '../../../lib/api'
 import { apiFixture } from '../../../test/apiFixture'
 import twoSetItemResponse from './fixtures/item-barbettes-bracers.json'
 import recipeAugmentResponse from './fixtures/augment-alluring-elocution.json'
 import pricedItemResponse from './fixtures/item-barovian-handwraps.json'
-import type { ApiAugment, ApiCostLine, ApiItemDetail, ApiItemRow } from '../../../lib/api'
+
 import capturedItemResponse from './fixtures/item-stolen-necklace-level-25.json'
 import capturedWeaponResponse from './fixtures/item-greatsword-of-the-fallen-age.json'
 import capturedRuneArmResponse from './fixtures/item-rune-arm-of-the-great-decay.json'
@@ -55,11 +64,9 @@ const socketItems: ApiItemDetail[] = [
   untoldCrackResponse,
   gemOfManyFacetsResponse,
 ].map((response) => apiFixture(response) as ApiItemDetail)
-
 afterEach(() => {
   vi.restoreAllMocks()
 })
-
 function createApiItemRow(overrides: Partial<ApiItemRow> = {}): ApiItemRow {
   return {
     slug: slugFromPathSegment('test-1')!,
@@ -79,7 +86,6 @@ function createApiItemRow(overrides: Partial<ApiItemRow> = {}): ApiItemRow {
     ...overrides,
   }
 }
-
 const API_ITEM_DETAIL: ApiItemDetail = {
   notes: [],
   slug: slugFromPathSegment('test-7')!,
@@ -131,15 +137,19 @@ const API_ITEM_DETAIL: ApiItemDetail = {
       damage: [],
     },
   ],
-  augment_slots: [
+  augment_sockets: [
+    { sort_order: 1, slot_type_slug: slugFromPathSegment('test-1')!, label: 'red' },
+  ],
+  random_effects: [],
+  crafting_slots: [
     {
       sort_order: 0,
       slot_type_slug: slugFromPathSegment('test-4')!,
       option_set_slug: slugFromPathSegment('test-4-options')!,
       label: 'crafting: attuned to heroism 1',
-      family: 'crafting',
-      variant: 'attuned to heroism 1',
-      qualifier: null,
+      name: 'Attuned to heroism',
+      crafting_system: null,
+      not_crafting_reason: 'Legacy upgrade',
       options: [
         {
           name: 'Planar Conflux',
@@ -151,16 +161,6 @@ const API_ITEM_DETAIL: ApiItemDetail = {
           crafting: [],
         },
       ],
-    },
-    {
-      sort_order: 1,
-      slot_type_slug: slugFromPathSegment('test-1')!,
-      option_set_slug: null,
-      label: 'red',
-      family: 'standard',
-      variant: 'red',
-      qualifier: null,
-      options: [],
     },
   ],
   clickies: [
@@ -221,18 +221,16 @@ const API_ITEM_DETAIL: ApiItemDetail = {
   starter_rewards: [],
   sources: [],
 }
-
 describe('mappers', () => {
   it('reports a missing item field with the item path', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ ...capturedItem, augment_slots: undefined })),
+      new Response(JSON.stringify({ ...capturedItem, augment_sockets: undefined })),
     )
     await expect(fetchItem(slugFromPathSegment('test-7716')!)).rejects.toMatchObject({
       kind: 'api-response',
-      message: expect.stringContaining('/v1/items/test-7716: augment_slots'),
+      message: expect.stringContaining('/v1/items/test-7716: augment_sockets'),
     })
   })
-
   it('reports a missing item scalar instead of showing an incomplete detail', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ ...capturedItem, slot: undefined })),
@@ -242,7 +240,6 @@ describe('mappers', () => {
       message: expect.stringContaining('/v1/items/test-7716: slot'),
     })
   })
-
   it('reports a malformed list row with the list path and field', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
@@ -261,7 +258,6 @@ describe('mappers', () => {
       message: expect.stringContaining('/v1/items: items[0].name'),
     })
   })
-
   it('reports a malformed filter vocabulary row with its path and field', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
@@ -296,7 +292,6 @@ describe('mappers', () => {
       damage: 'Fire',
     })
   })
-
   it('toItemSummary renames the API columns the picker reads', () => {
     expect(toItemSummary(createApiItemRow())).toEqual({
       slug: slugFromPathSegment('test-1')!,
@@ -311,100 +306,121 @@ describe('mappers', () => {
       matched: null,
     })
   })
-
   it('toItemSummary and toItem carry the legacy flag', () => {
     expect(toItemSummary(createApiItemRow({ is_legacy: true })).isLegacy).toBe(true)
     expect(toItem({ ...API_ITEM_DETAIL, is_legacy: true }).isLegacy).toBe(true)
     expect(toItem(API_ITEM_DETAIL).isLegacy).toBe(false)
   })
-
   it('toItemSummary carries the rare-loot flag', () => {
     expect(toItemSummary(createApiItemRow({ is_rare: true })).isRareLoot).toBe(true)
   })
-
-  it.each(socketItems)('maps every socket and option from $slug', (response) => {
+  it.each(socketItems)('maps every collection and its choices from $slug', (response) => {
     const item = toItem(response as ApiItemDetail)
-    expect(item.augmentSlots).toHaveLength(response.augment_slots.length)
-    response.augment_slots.forEach((socket, index) => {
-      const mapped = item.augmentSlots[index]
-      expect(mapped).toMatchObject({
-        slotTypeSlug: socket.slot_type_slug,
-        optionSetSlug: socket.option_set_slug,
-        label: socket.label,
-        family: socket.family,
-        qualifier: socket.qualifier,
-        sortOrder: socket.sort_order,
-      })
-      expect(mapped.options).toHaveLength(socket.options.length)
-      socket.options.forEach((option, position) => {
-        const choice = mapped.options[position]
-        expect(choice).toMatchObject({
-          name: option.name,
-          description: option.description,
-          minimumLevel: option.min_level,
-          setNames: option.sets.map((set) => set.name),
-          grantedSockets: option.grants_sockets.map((grant) => ({
-            slotTypeSlug: grant.slot_type_slug,
-            label: grant.label,
-            family: grant.family,
-            qualifier: grant.qualifier,
-          })),
+    for (const [wireKey, siteKey, kind] of [
+      ['augment_sockets', 'augmentSockets', 'augment_socket'],
+      ['crafting_slots', 'craftingSlots', 'crafting_slot'],
+      ['random_effects', 'randomEffects', 'random_effect'],
+    ] as const) {
+      const slots = response[wireKey]
+      expect(item[siteKey]).toHaveLength(slots.length)
+      slots.forEach((slot, index) => {
+        const mapped = item[siteKey][index]
+        expect(mapped).toMatchObject({
+          kind,
+          label: slot.label,
+          sortOrder: slot.sort_order,
+          slotTypeSlug: slot.slot_type_slug,
         })
-        expect(
-          choice.effects.map(({ slug, name, sortOrder, value }) => ({
-            slug,
-            name,
-            sortOrder,
-            value,
-          })),
-        ).toEqual(
-          option.effects.map((effect, sortOrder) => ({
-            slug: effect.effect_slug,
-            name: effect.name,
-            sortOrder,
-            value: effect.value ?? null,
-          })),
-        )
-        expect(
-          choice.recipes.map((recipe) => ({
-            name: recipe.name,
-            system: recipe.systemName,
-            cost: [...recipe.ownCostLines, ...recipe.stepCostLines],
-          })),
-        ).toEqual(
-          option.crafting.map((recipe) => ({
-            name: recipe.option,
-            system: recipe.system,
-            cost: [
-              ...recipe.cost.filter((line) => !line.from_step),
-              ...recipe.cost.filter((line) => line.from_step),
-            ].map(({ kind, slug, name, quantity }) => ({ kind, slug, name, quantity })),
-          })),
-        )
+        if ('crafting_system' in slot)
+          expect(mapped.craftingSystem).toEqual(
+            slot.crafting_system
+              ? {
+                  slug: (slot as ApiItemCraftingSlot).crafting_system!.slug,
+                  name: (slot as ApiItemCraftingSlot).crafting_system!.name,
+                }
+              : null,
+          )
+        if (!('options' in slot)) return
+        const optionsSlot = slot as ApiItemCraftingSlot | ApiItemRandomEffect
+        expect(mapped.optionSetSlug).toBe(optionsSlot.option_set_slug)
+        expect(mapped.options).toHaveLength(optionsSlot.options.length)
+        optionsSlot.options.forEach((option, position) => {
+          const choice = mapped.options[position]
+          expect(choice).toMatchObject({
+            name: option.name,
+            description: option.description,
+            minimumLevel: option.min_level,
+            setNames: option.sets.map((set) => set.name),
+            grantedSockets: option.grants_sockets.map((grant) => ({
+              slotTypeSlug: grant.slot_type_slug,
+              label: grant.label,
+              kind: grant.kind,
+              craftingSystem: grant.crafting_system
+                ? { slug: grant.crafting_system.slug, name: grant.crafting_system.name }
+                : null,
+            })),
+          })
+          expect(
+            choice.effects.map(({ slug, name, sortOrder, value }) => ({
+              slug,
+              name,
+              sortOrder,
+              value,
+            })),
+          ).toEqual(
+            option.effects.map((effect, sortOrder) => ({
+              slug: effect.effect_slug,
+              name: effect.name,
+              sortOrder,
+              value: effect.value ?? null,
+            })),
+          )
+          expect(
+            choice.recipes.map((recipe) => ({
+              name: recipe.name,
+              system: recipe.systemName,
+              cost: recipe.costLines,
+            })),
+          ).toEqual(
+            option.crafting.map((recipe) => ({
+              name: recipe.option,
+              system: recipe.system,
+              cost: recipe.cost.map(({ kind, slug, name, quantity }) => ({
+                kind,
+                slug,
+                name,
+                quantity,
+              })),
+            })),
+          )
+        })
       })
-    })
+    }
   })
-
-  it.each(['slot_type_slug', 'label', 'family', 'qualifier', 'option_set_slug', 'options'])(
-    'rejects a captured socket without %s',
-    (field) => {
-      const response = structuredClone(socketItems[0])
-      Reflect.deleteProperty(response.augment_slots[0], field)
-      expect(() => toItem(response as ApiItemDetail)).toThrow(`augment_slots[0].${field}`)
-    },
-  )
-
+  it.each([
+    'slot_type_slug',
+    'label',
+    'sort_order',
+    'name',
+    'crafting_system',
+    'option_set_slug',
+    'options',
+    'not_crafting_reason',
+  ])('rejects a captured crafting slot without %s', (field) => {
+    const response = structuredClone(socketItems[0])
+    Reflect.deleteProperty(response.crafting_slots[0], field)
+    expect(() => toItem(response as ApiItemDetail)).toThrow(`crafting_slots[0].${field}`)
+  })
   it.each(['effects', 'grants_sockets', 'sets', 'crafting'])(
     'rejects a captured option without %s',
     (field) => {
       const response = structuredClone(socketItems[0])
-      Reflect.deleteProperty(response.augment_slots[0].options[0], field)
+      Reflect.deleteProperty(response.crafting_slots[0].options[0], field)
       expect(() => toItem(response as ApiItemDetail)).toThrow(
-        `augment_slots[0].options[0].${field}`,
+        `crafting_slots[0].options[0].${field}`,
       )
     },
   )
-
   it('toItem nests every satellite the detail pane renders', () => {
     const item = toItem(API_ITEM_DETAIL)
     expect(item.equipmentSlot).toBe('Main Hand')
@@ -426,7 +442,7 @@ describe('mappers', () => {
       damage: [],
       sortOrder: 0,
     })
-    expect(item.augmentSlots[0].options[0].name).toBe('Planar Conflux')
+    expect(itemSlots(item)[0].options[0].name).toBe('Planar Conflux')
     expect(item.clickies).toEqual([{ name: 'Acid Shot', description: 'Shoots acid.' }])
     expect(item.quests[0]).toEqual({
       slug: slugFromPathSegment('test-11')!,
@@ -442,14 +458,12 @@ describe('mappers', () => {
       chests: ['raid warded chest'],
     })
   })
-
   it('carries heroic and epic quest levels from a captured item response', () => {
     expect(toItem(capturedItem as ApiItemDetail).quests[0]).toMatchObject({
       level: 16,
       epicLevel: 26,
     })
   })
-
   it('maps the structured weapon fields from an API item detail', () => {
     expect(toItem({ ...capturedWeapon, effects: [] } as ApiItemDetail).weaponStats).toMatchObject({
       baseDiceCount: 2,
@@ -463,7 +477,6 @@ describe('mappers', () => {
       damageReductionBypasses: ['Chaotic', 'Evil', 'Good', 'Lawful', 'Magic', 'Slash'],
     })
   })
-
   it('preserves empty ability lists from a captured weapon', () => {
     expect(capturedRuneArm.weapon.attack_abilities).toHaveLength(0)
     expect(capturedRuneArm.weapon.damage_abilities).toHaveLength(0)
@@ -472,7 +485,6 @@ describe('mappers', () => {
       damageAbilities: capturedRuneArm.weapon.damage_abilities,
     })
   })
-
   it.each(['attack_abilities', 'damage_abilities'])(
     'rejects null or missing %s instead of treating it as an empty list',
     (field) => {
@@ -483,7 +495,6 @@ describe('mappers', () => {
       }
     },
   )
-
   it('maps a captured shield with both armor and weapon blocks as a shield', () => {
     const item = toItem({ ...capturedShield, effects: [] } as ApiItemDetail)
     expect(item.category).toBe('Shield')
@@ -495,7 +506,6 @@ describe('mappers', () => {
       damageReduction: 13,
     })
   })
-
   it('toItem carries the quest chains and sagas whose end reward offers the item', () => {
     const item = toItem(API_ITEM_DETAIL)
     expect(item.questChains).toEqual([
@@ -523,7 +533,6 @@ describe('mappers', () => {
       },
     ])
   })
-
   it('toItem carries the adventure packs that drop the item anywhere in the pack', () => {
     const item = toItem({
       ...API_ITEM_DETAIL,
@@ -531,7 +540,6 @@ describe('mappers', () => {
         {
           slug: slugFromPathSegment('test-25')!,
           name: 'The Isle of Dread',
-
           loot_type: 'chest',
           chest: 'any legendary chest',
           is_rare: true,
@@ -540,7 +548,6 @@ describe('mappers', () => {
         {
           slug: slugFromPathSegment('test-40')!,
           name: 'Magic of Myth Drannor',
-
           loot_type: 'chest',
           chest: null,
           is_rare: false,
@@ -580,7 +587,6 @@ describe('mappers', () => {
     ])
     expect(item.sourcesBeyondQuests).toEqual([])
   })
-
   it('toItem lists challenge packs, vendors, events and starter gear as sources beyond quests', () => {
     const item = toItem({
       ...API_ITEM_DETAIL,
@@ -676,11 +682,9 @@ describe('mappers', () => {
       },
     ])
   })
-
   it('toItem gives an item with only quest sources no sources beyond quests', () => {
     expect(toItem(API_ITEM_DETAIL).sourcesBeyondQuests).toEqual([])
   })
-
   it('toItem groups the loot rows of one quest into one quest with every source', () => {
     const chestDrop = {
       ...API_ITEM_DETAIL.quests[0],
@@ -700,7 +704,6 @@ describe('mappers', () => {
       isRaid: false,
     })
   })
-
   it('toItem marks a grouped quest raid when any of its loot rows is a raid drop', () => {
     const raidDrop = { ...API_ITEM_DETAIL.quests[0], is_rare: false }
     const endReward = { ...raidDrop, is_raid: false, loot_type: 'reward', chest: null }
@@ -711,7 +714,6 @@ describe('mappers', () => {
       chests: ['raid warded chest'],
     })
   })
-
   it.each(
     [
       ...slaveLordsAugmentsResponse.augments,
@@ -727,8 +729,10 @@ describe('mappers', () => {
       grantedSockets: response.grants_sockets.map((socket) => ({
         slotTypeSlug: socket.slot_type_slug,
         label: socket.label,
-        family: socket.family,
-        qualifier: socket.qualifier,
+        kind: socket.kind,
+        craftingSystem: socket.crafting_system
+          ? { slug: socket.crafting_system.slug, name: socket.crafting_system.name }
+          : null,
       })),
     })
     expect(augment.effects.map(({ slug, name, value }) => ({ slug, name, value }))).toEqual(
@@ -742,7 +746,6 @@ describe('mappers', () => {
       response.crafting.map(({ option }) => option),
     )
   })
-
   it.each(['description', 'effects', 'grants_sockets', 'set_bonus'])(
     'rejects a captured augment without %s',
     (field) => {
@@ -751,11 +754,9 @@ describe('mappers', () => {
       expect(() => toAugmentSummary(response as ApiAugment)).toThrow(field)
     },
   )
-
   it('toAugmentSummary keeps the augment identity and slots', () => {
     const a: ApiAugment = {
       slug: slugFromPathSegment('test-2')!,
-
       name: 'Silverscale',
       family: 'DinosaurBone',
       description: null,
@@ -780,7 +781,6 @@ describe('mappers', () => {
       recipes: [],
     })
   })
-
   it('toAugmentSummary keeps each captured recipe with its system, tier and cost lines', () => {
     const augment = apiFixture(recipeAugmentResponse)
     expect(toAugmentSummary(augment as ApiAugment).recipes).toEqual(
@@ -788,51 +788,37 @@ describe('mappers', () => {
         name: recipe.option,
         systemName: recipe.system,
         tier: recipe.tier,
-        step: recipe.step,
+        recipeGroup: recipe.recipe_group,
         outputs: [],
         consumedOutputs: recipe.consumed_outputs,
-        ownCostLines: recipe.cost
-          .filter((line) => !line.from_step)
-          .map(({ kind, slug, name, quantity }) => ({
-            kind,
-            slug,
-            name,
-            quantity,
-          })),
-        stepCostLines: recipe.cost
-          .filter((line) => line.from_step)
-          .map(({ kind, slug, name, quantity }) => ({
-            kind,
-            slug,
-            name,
-            quantity,
-          })),
+        costLines: recipe.cost.map(({ kind, slug, name, quantity }) => ({
+          kind,
+          slug,
+          name,
+          quantity,
+        })),
       })),
     )
   })
 })
-
 describe('fetchers', () => {
   function mockFetchResponse(responseBody: unknown): void {
     vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
       Promise.resolve(new Response(JSON.stringify(responseBody), { status: 200 })),
     )
   }
-
   it('maps the captured weapon-abilities vocabulary in served order', async () => {
     mockFetchResponse(abilityPage)
     await expect(fetchWeaponAbilities()).resolves.toEqual(abilityPage.weapon_abilities)
     const url = new URL(String(vi.mocked(fetch).mock.calls[0][0]))
     expect(url.pathname).toBe('/v1/weapon-abilities')
   })
-
   it('maps the captured item-materials vocabulary in served order', async () => {
     mockFetchResponse(materialPage)
     await expect(fetchItemMaterials()).resolves.toEqual(materialPage.item_materials)
     const url = new URL(String(vi.mocked(fetch).mock.calls[0][0]))
     expect(url.pathname).toBe('/v1/item-materials')
   })
-
   it('maps the captured augment-slot-types vocabulary in served order', async () => {
     mockFetchResponse(socketPage)
     await expect(fetchSocketTypes()).resolves.toEqual(socketPage.augment_slot_types)
@@ -840,7 +826,6 @@ describe('fetchers', () => {
     expect(url.pathname).toBe('/v1/augment-slot-types')
     expect(url.searchParams.getAll('family')).toEqual(['standard', 'dino', 'lamordia', 'upgrade'])
   })
-
   it('maps the captured crafting-systems vocabulary in served order', async () => {
     mockFetchResponse(craftingPage)
     await expect(fetchCraftingSystemVocabulary()).resolves.toEqual(craftingPage.crafting_systems)
@@ -848,7 +833,6 @@ describe('fetchers', () => {
     expect(url.pathname).toBe('/v1/crafting-systems')
     expect(url.searchParams.get('has_items')).toBe('true')
   })
-
   it('keeps effect and stat vocabulary rows in API order and sends the search query', async () => {
     mockFetchResponse(effectPage)
     await expect(fetchEffectVocabulary('acid')).resolves.toMatchObject({
@@ -863,7 +847,6 @@ describe('fetchers', () => {
     expect(url.searchParams.get('q')).toBe('acid')
     expect(url.searchParams.get('limit')).toBe('10000')
   })
-
   it.each([
     {
       path: '/v1/adventure-packs',
@@ -925,7 +908,6 @@ describe('fetchers', () => {
       expect(vi.mocked(fetch)).toHaveBeenCalledOnce()
     },
   )
-
   it.each([
     { rowsKey: 'adventure_packs', fetchVocabulary: fetchAdventurePackNames },
     { rowsKey: 'equipment_slots', fetchVocabulary: fetchEquipmentSlotNames },
@@ -937,7 +919,6 @@ describe('fetchers', () => {
       rowsKey === 'effects' ? { rows: [], total: 0 } : [],
     )
   })
-
   it('keeps effects beyond the default 100-row page', async () => {
     const rows = Array.from({ length: 101 }, (_, index) => ({
       ...effectPage.effects[0],
@@ -956,7 +937,6 @@ describe('fetchers', () => {
     })
   })
 })
-
 describe('schema 37 item fields', () => {
   it('maps all sets in API order', () => {
     expect(toItem(twoSetItem as ApiItemDetail)).toMatchObject({ sets: twoSetItem.sets })

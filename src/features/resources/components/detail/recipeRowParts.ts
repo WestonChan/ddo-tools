@@ -18,9 +18,9 @@ type RecipeRowPart = {
 
 export const RECIPE_ROW_PARTS = {
   heading: {
-    systemKeys: ['option', 'tier', 'step'],
-    augmentKeys: ['option', 'tier', 'step'],
-    variants: ['stepNamesTier', 'tierAndStep', 'tier', 'step', 'none'],
+    systemKeys: ['option', 'tier', 'recipe_group'],
+    augmentKeys: ['option', 'tier', 'recipe_group'],
+    variants: ['groupNamesTier', 'tierAndGroup', 'tier', 'group', 'none'],
     View: RecipeHeading,
   },
   system: {
@@ -43,14 +43,14 @@ export const RECIPE_ROW_PARTS = {
   costs: {
     systemKeys: ['cost', 'consumed_outputs'],
     augmentKeys: ['cost', 'consumed_outputs'],
-    variants: ['own', 'step', 'both', 'none', 'consumedOutputs'],
+    variants: ['lines', 'none', 'consumedOutputs'],
     View: RecipeCosts,
   },
 } as const satisfies Record<string, RecipeRowPart>
 
 export const RECIPE_UNSHOWN_KEYS = {
-  system: ['cost_from_step', 'grants_slot', 'note', 'slot', 'unlocks', 'yields_ingredient_slug'],
-  augment: ['cost_from_step'],
+  system: ['grants_slot', 'note', 'slot', 'unlocks', 'yields_ingredient_slug'],
+  augment: [],
 } as const satisfies {
   system: readonly (keyof ApiCraftingSystemRecipe)[]
   augment: readonly (keyof ApiCraftingRecipeEntry)[]

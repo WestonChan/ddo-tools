@@ -1,11 +1,25 @@
-import type { ItemMatch } from '../../queries/items'
+import {
+  type ItemMatch,
+  toEffect,
+  toItem,
+  type Effect,
+  type Item,
+  type ResourceModifier,
+} from '../../queries/items'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { slugFromPathSegment, type Slug } from '../../../../lib/api'
+import {
+  slugFromPathSegment,
+  type Slug,
+  type ApiEffect,
+  type ApiEffectDetail,
+  type ApiItemDetail,
+  type ApiSetDetail,
+} from '../../../../lib/api'
 import { apiFixture } from '../../../../test/apiFixture'
 import { render } from '../../../../test/renderWithQueryClient'
 import { HoverCardProvider, StructuredDetailCard, detailCardSection } from '../../../../components'
-import type { ApiEffect, ApiEffectDetail, ApiItemDetail, ApiSetDetail } from '../../../../lib/api'
+
 import capturedItemResponse from '../../queries/fixtures/item-stolen-necklace-level-25.json'
 import capturedWeaponResponse from '../../queries/fixtures/item-greatsword-of-the-fallen-age.json'
 import capturedShieldResponse from '../../queries/fixtures/item-tower-shield-of-the-fallen-age.json'
@@ -20,13 +34,7 @@ import capturedSetResponse from '../../queries/fixtures/set-devoted-heart.json'
 import capturedLargerSetResponse from '../../queries/fixtures/set-adherent-of-the-mists-set-heroic.json'
 import capturedGroupAugmentResponse from '../../queries/fixtures/augment-eldritch-rune-of-skill--charisma.json'
 import capturedMixedGroupItemResponse from '../../queries/fixtures/item-absolute-judgement.json'
-import {
-  toEffect,
-  toItem,
-  type Effect,
-  type Item,
-  type ResourceModifier,
-} from '../../queries/items'
+
 import { toSetDetail, type SetDetail } from '../../queries/sets'
 import { EffectListFullView, EffectListBriefView } from './EffectList'
 import { itemEffectRows, setEffectRows } from './effectRows'
@@ -144,7 +152,14 @@ function renderEffects(effects: Effect[], matchedEffects: number[] = []): void {
         effects={effects}
         itemMatch={
           matchedEffects.length
-            ? { effects: matchedEffects, sets: [], setTiers: [], sockets: [] }
+            ? {
+                effects: matchedEffects,
+                sets: [],
+                setTiers: [],
+                augmentSockets: [],
+                craftingSlots: [],
+                randomEffects: [],
+              }
             : null
         }
       />
@@ -236,7 +251,14 @@ it('puts a weapon enhancement first, sorts it with effects, and never marks it a
       <EffectList
         item={item}
         effects={item.effects}
-        itemMatch={{ effects: [], sets: [], setTiers: [], sockets: [] }}
+        itemMatch={{
+          effects: [],
+          sets: [],
+          setTiers: [],
+          augmentSockets: [],
+          craftingSlots: [],
+          randomEffects: [],
+        }}
       />
     </HoverCardProvider>,
   )
@@ -329,7 +351,9 @@ it('folds set tiers by default, then shows the matching effect line when opened'
         itemMatch={{
           effects: [],
           sets: [],
-          sockets: [],
+          augmentSockets: [],
+          craftingSlots: [],
+          randomEffects: [],
           setTiers: [{ setSlug: set.slug, tier: set.tiers[0].equippedCount, effects: [0] }],
         }}
       />
@@ -670,7 +694,9 @@ it('bands set tier effect lines after the item and keeps the value column sortab
         itemMatch={{
           effects: [],
           sets: [],
-          sockets: [],
+          augmentSockets: [],
+          craftingSlots: [],
+          randomEffects: [],
           setTiers: [{ setSlug: set.slug, tier: set.tiers[0].equippedCount, effects: [0] }],
         }}
       />

@@ -13,6 +13,10 @@ import capturedDampened from '../src/features/resources/queries/fixtures/craftin
 import capturedCacophonic from '../src/features/resources/queries/fixtures/item-cacophonic-verge.json' with { type: 'json' }
 import capturedDampenedCacophonic from '../src/features/resources/queries/fixtures/item-dampened-cacophonic-verge.json' with { type: 'json' }
 
+import capturedSunlight from '../src/features/resources/queries/fixtures/item-armor-of-sunlight.json' with { type: 'json' }
+import capturedDinosaur from '../src/features/resources/queries/fixtures/item-dinosaur-bone-belt.json' with { type: 'json' }
+import capturedRedArmor from '../src/features/resources/queries/fixtures/item-epic-red-dragonscale-armor.json' with { type: 'json' }
+
 test('a crafting recipe item cost opens its item card', async ({ page }) => {
   const captures = new Map<string, unknown>([
     [`/v1/items/${capturedCacophonic.slug}`, capturedCacophonic],
@@ -768,61 +772,7 @@ test('capped list and nested cards keep their height and viewport margin', async
 })
 
 test('socket row symbols keep their shape, colour, and mobile bounds', async ({ page }) => {
-  const apiSlot = capturedArmor.augment_slots[0]
-  const itemResponses = [
-    {
-      ...capturedArmor,
-      slug: 'test-633',
-      name: 'Armor of Sunlight',
-      augment_slots: ['blue', 'sun'].map((label, sort_order) => ({
-        ...apiSlot,
-        family: 'standard',
-        label,
-        variant: label,
-        sort_order,
-      })),
-    },
-    {
-      ...capturedRing,
-      slug: 'test-1837',
-      name: 'Dinosaur Bone Belt',
-      slot: 'Waist',
-      sets: [],
-      augment_slots: [
-        'isle of dread: artifact scale (accessory)',
-        'isle of dread: artifact fang (accessory)',
-        'isle of dread: artifact claw (accessory)',
-        'isle of dread: artifact horn (accessory)',
-        'blue',
-        'green',
-        'yellow',
-      ].map((label, sort_order) => ({
-        ...apiSlot,
-        family: sort_order < 4 ? 'dino' : 'standard',
-        label,
-        variant: label,
-        sort_order,
-      })),
-    },
-    {
-      ...capturedRing,
-      slug: 'test-4022',
-      name: 'Item 4022',
-      sets: [],
-      augment_slots: [
-        'crafting: nearly complete: quality ability score (legendary)',
-        'green',
-        'colorless',
-        'moon',
-      ].map((label, sort_order) => ({
-        ...apiSlot,
-        family: sort_order === 0 ? 'crafting' : 'standard',
-        label,
-        variant: label,
-        sort_order,
-      })),
-    },
-  ]
+  const itemResponses = [capturedSunlight, capturedDinosaur, capturedRedArmor]
   await page.route('**/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     const item = itemResponses.find((response) => path === `/v1/items/${response.slug}`)
@@ -859,35 +809,39 @@ test('socket row symbols keep their shape, colour, and mobile bounds', async ({ 
     })
   })
 
-  await page.goto('/resources/items/test-633')
+  await page.goto(`/resources/items/${capturedSunlight.slug}`)
   const pane = page.getByRole('region', { name: 'Item details', exact: true })
   const sun = pane.locator('.augment-slot-symbol--sun')
   await expect(sun).toHaveText('S')
   const sunBounds = await sun.boundingBox()
   expect(sunBounds?.width).toBe(26)
   expect(sunBounds?.height).toBe(26)
-  await page.getByRole('row', { name: /Armor of Sunlight/ }).hover()
+  await page.getByRole('row', { name: new RegExp(capturedSunlight.name) }).hover()
   await expect(page.locator('[data-hover-card] .augment-slot-symbol--sun')).toHaveText('S')
   await page.mouse.move(0, 0)
 
-  await page.goto('/resources/items/test-1837')
-  const dinosaurSymbols = pane.locator('.augment-slot-symbol--dino')
-  await expect(dinosaurSymbols).toHaveCount(4)
-  await expect(dinosaurSymbols.first()).toHaveText('D')
-  const dinosaurBounds = await dinosaurSymbols.first().boundingBox()
-  expect(dinosaurBounds?.width).toBe(26)
-  expect(dinosaurBounds?.height).toBeCloseTo(22.52, 1)
-  await expect(pane.locator('.augment-slot-symbol')).toHaveCount(7)
-
-  await page.setViewportSize({ width: 375, height: 800 })
-  await page.goto('/resources/items/test-4022')
-  const longWord = pane.locator('[data-row-key="socket-0"] .resources-effect-name')
-  await expect(longWord).toHaveText(
-    'Empty Crafting: Nearly Complete: Quality Ability Score (Legendary)',
+  await page.goto(`/resources/items/${capturedDinosaur.slug}`)
+  await expect(pane.locator('.augment-slot-symbol--dino')).toHaveCount(0)
+  await expect(pane.locator('.augment-slot-symbol')).toHaveCount(
+    capturedDinosaur.augment_sockets.length,
   )
-  const wordBounds = await longWord.boundingBox()
-  expect(wordBounds!.x + wordBounds!.width).toBeLessThanOrEqual(375)
-  await expect(pane.locator('.augment-slot-symbol')).toHaveCount(3)
+  for (const slot of capturedDinosaur.crafting_slots) {
+    await expect(pane.locator(`[data-row-key="socket-${slot.sort_order}"]`)).toBeVisible()
+  }
+  await page.setViewportSize({ width: 375, height: 800 })
+  const longWord = pane.locator(
+    `[data-row-key="socket-${capturedDinosaur.crafting_slots[0].sort_order}"] .resources-effect-name`,
+  )
+  await expect
+    .poll(async () => {
+      const bounds = await longWord.boundingBox()
+      return bounds ? bounds.x + bounds.width : Infinity
+    })
+    .toBeLessThanOrEqual(375)
+  await page.goto(`/resources/items/${capturedRedArmor.slug}`)
+  await expect(pane.locator('.augment-slot-symbol')).toHaveCount(
+    capturedRedArmor.augment_sockets.length,
+  )
   const symbolRightEdges = await pane
     .locator('.augment-slot-symbol')
     .evaluateAll((symbols) => symbols.map((symbol) => symbol.getBoundingClientRect().right))
@@ -2036,14 +1990,14 @@ test('pinned item cards keep one fact row, three weapon stat columns, and expand
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  const slot = capturedArmor.augment_slots[0]
+  const slot = { slot_type_slug: 'blue' }
   const items = [
     {
       ...capturedArmor,
       slug: 'test-9001',
       name: 'Three Socket Armor',
       sets: [],
-      augment_slots: ['blue', 'green', 'colorless'].map((label, sort_order) => ({
+      augment_sockets: ['blue', 'green', 'colorless'].map((label, sort_order) => ({
         ...slot,
         family: 'standard',
         label,

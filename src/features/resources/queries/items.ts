@@ -27,6 +27,11 @@ import {
   type ApiItemVendor,
   type ApiItemRow,
   type ApiItemMatch,
+  type ApiMatchedSlot,
+  type ApiSlotOption,
+  type ApiItemAugmentSocket,
+  type ApiItemCraftingSlot,
+  type ApiItemRandomEffect,
   type ApiQueryParameters,
   fetchApiPage,
   ApiError,
@@ -45,6 +50,8 @@ import { detailBatchFetcher } from './fetchDetailBatch'
 import { toCostLine } from './costLines'
 import { toCraftingRecipeEntry, type Recipe } from './recipes'
 import { toSocket, type Socket } from './sockets'
+import { toEntityReference, type EntityReference } from './entityReferences'
+import { toMatchEvidence, type MatchEvidence } from './matchEvidence'
 
 export interface ItemSummary {
   matched: ItemMatch | null
@@ -59,17 +66,18 @@ export interface ItemSummary {
   isLegacy: boolean
 }
 
-export interface ItemMatch {
-  effects: number[]
-  sets: Slug[]
-  setTiers: { setSlug: Slug; tier: number; effects: number[] }[]
-  sockets: {
-    sortOrder: number
-    count: number
-    first: { name: string; setSlug: Slug | null; setName: string | null } & (
-      { kind: 'augment'; slug: Slug } | { kind: 'option'; optionSetSlug: Slug; position: number }
-    )
-  }[]
+export interface ItemMatch extends MatchEvidence {
+  augmentSockets: MatchedSlot[]
+  craftingSlots: MatchedSlot[]
+  randomEffects: MatchedSlot[]
+}
+
+export interface MatchedSlot {
+  sortOrder: number
+  count: number
+  first: { name: string; matched: MatchEvidence } & (
+    { kind: 'augment'; slug: Slug } | { kind: 'option'; optionSetSlug: Slug; position: number }
+  )
 }
 
 export interface ItemAttributes {
@@ -117,7 +125,8 @@ export interface ItemArmorStats {
   damageReduction: number | null
 }
 
-export interface ItemAugmentSlotOption {
+export interface SlotOption {
+  matched: MatchEvidence | null
   name: string
   description: string | null
   minimumLevel: number | null
@@ -127,13 +136,16 @@ export interface ItemAugmentSlotOption {
   recipes: Recipe[]
 }
 
-export interface ItemAugmentSlot extends Socket {
+export interface ItemSlot extends Socket {
+  name: string | null
+  notCraftingReason: string | null
   sortOrder: number
   optionSetSlug: Slug | null
-  options: ItemAugmentSlotOption[]
+  options: SlotOption[]
 }
 
 export interface AugmentSummary {
+  matched: MatchEvidence | null
   slug: Slug
   name: string
   minimumLevel: number | null
@@ -264,7 +276,9 @@ export interface Item extends ItemAttributes {
   notes: Note[]
   weaponStats: ItemWeaponStats | null
   armorStats: ItemArmorStats | null
-  augmentSlots: ItemAugmentSlot[]
+  augmentSockets: ItemSlot[]
+  craftingSlots: ItemSlot[]
+  randomEffects: ItemSlot[]
   modifiers: ResourceModifier[]
   effects: Effect[]
   clickies: ItemClickie[]
@@ -275,85 +289,181 @@ export interface Item extends ItemAttributes {
   sourcesBeyondQuests: ItemSource[]
 }
 
+export function itemSlots(item: Item): ItemSlot[] {
+  return [...item.augmentSockets, ...item.craftingSlots, ...item.randomEffects].sort(
+    (left, right) => left.sortOrder - right.sortOrder,
+  )
+}
+
+export function itemSlotCollections(
+  slots: ItemSlot[],
+): Pick<Item, 'augmentSockets' | 'craftingSlots' | 'randomEffects'> {
+  return {
+    augmentSockets: slots.filter((slot) => slot.kind === 'augment_socket'),
+    craftingSlots: slots.filter((slot) => slot.kind === 'crafting_slot'),
+    randomEffects: slots.filter((slot) => slot.kind === 'random_effect'),
+  }
+}
+
+function toMatchedSlot(slot: ApiMatchedSlot, prefix: string): MatchedSlot {
+  const path = '/v1/items'
+  assertApiResponseFields(
+    slot,
+    path,
+    { sort_order: 'number', count: 'number', first: 'nullable-object' },
+    prefix,
+  )
+  const first = slot.first
+  assertApiResponseFields(
+    first,
+    path,
+    { kind: 'string', name: 'string', matched: 'nullable-object' },
+    `${prefix}first.`,
+  )
+  const choice = {
+    name: first.name,
+    matched: toMatchEvidence(first.matched, path, `${prefix}first.matched.`),
+  }
+  if (first.kind === 'augment') {
+    assertApiResponseFields(first, path, { slug: 'string' }, `${prefix}first.`)
+    return {
+      sortOrder: slot.sort_order,
+      count: slot.count,
+      first: { ...choice, kind: first.kind, slug: first.slug },
+    }
+  }
+  if (first.kind !== 'option')
+    throw new ApiError(API_RESPONSE_ERROR, 0, `Invalid response for ${path}: ${prefix}first.kind`)
+  assertApiResponseFields(
+    first,
+    path,
+    { option_set_slug: 'string', position: 'number' },
+    `${prefix}first.`,
+  )
+  return {
+    sortOrder: slot.sort_order,
+    count: slot.count,
+    first: {
+      ...choice,
+      kind: first.kind,
+      optionSetSlug: first.option_set_slug,
+      position: first.position,
+    },
+  }
+}
+
 export function toItemMatch(match: ApiItemMatch | null, prefix = 'matched.'): ItemMatch | null {
   if (match === null) return null
   assertApiResponseFields(
     match,
     '/v1/items',
+    { augment_sockets: 'array', crafting_slots: 'array', random_effects: 'array' },
+    prefix,
+  )
+  return {
+    ...toMatchEvidence(match, '/v1/items', prefix),
+    augmentSockets: match.augment_sockets.map((slot, index) =>
+      toMatchedSlot(slot, `${prefix}augment_sockets[${index}].`),
+    ),
+    craftingSlots: match.crafting_slots.map((slot, index) =>
+      toMatchedSlot(slot, `${prefix}crafting_slots[${index}].`),
+    ),
+    randomEffects: match.random_effects.map((slot, index) =>
+      toMatchedSlot(slot, `${prefix}random_effects[${index}].`),
+    ),
+  }
+}
+
+function toSlotOption(option: ApiSlotOption, path: string, prefix: string): SlotOption {
+  assertApiResponseFields(
+    option,
+    path,
     {
+      name: 'string',
+      description: 'nullable-string',
+      min_level: 'nullable-number',
       effects: 'array',
+      grants_sockets: 'array',
       sets: 'array',
-      set_tiers: 'array',
-      sockets: 'array',
+      crafting: 'array',
     },
     prefix,
   )
   return {
-    effects: match.effects,
-    sets: match.sets,
-    setTiers: match.set_tiers.map((tier, index) => {
-      assertApiResponseFields(
-        tier,
-        '/v1/items',
-        { set_slug: 'string', tier: 'number', effects: 'array' },
-        `${prefix}set_tiers[${index}].`,
+    matched:
+      option.matched == null ? null : toMatchEvidence(option.matched, path, `${prefix}matched.`),
+    name: option.name,
+    description: option.description,
+    minimumLevel: option.min_level,
+    effects: option.effects.map((effect, index) =>
+      toEffect(effect, index, path, `${prefix}effects[${index}].`),
+    ),
+    grantedSockets: option.grants_sockets.map((grant, index) =>
+      toSocket(grant, path, `${prefix}grants_sockets[${index}].`),
+    ),
+    setNames: option.sets.map(
+      (set, index) => toEntityReference(set, path, `${prefix}sets[${index}].`).name,
+    ),
+    recipes: option.crafting.map((recipe, index) =>
+      toCraftingRecipeEntry(recipe, path, `${prefix}crafting[${index}].`),
+    ),
+  }
+}
+
+function toItemSlot(
+  slot: ApiItemAugmentSocket | ApiItemCraftingSlot | ApiItemRandomEffect,
+  kind: Socket['kind'],
+  path: string,
+  prefix: string,
+): ItemSlot {
+  assertApiResponseFields(
+    slot,
+    path,
+    { sort_order: 'number', label: 'string', slot_type_slug: 'string' },
+    prefix,
+  )
+  let craftingSystem: EntityReference | null = null
+  if (kind === 'crafting_slot') {
+    const craftingSlot = slot as ApiItemCraftingSlot
+    assertApiResponseFields(
+      slot,
+      path,
+      { crafting_system: 'nullable-object', name: 'nullable-string' },
+      prefix,
+    )
+    if (craftingSlot.crafting_system)
+      craftingSystem = toEntityReference(
+        craftingSlot.crafting_system,
+        path,
+        `${prefix}crafting_system.`,
       )
-      return { setSlug: tier.set_slug, tier: tier.tier, effects: tier.effects }
-    }),
-    sockets: match.sockets.map((socket, index) => {
-      const socketPath = `${prefix}sockets[${index}].`
-      assertApiResponseFields(
-        socket,
-        '/v1/items',
-        { sort_order: 'number', count: 'number', first: 'nullable-object' },
-        socketPath,
-      )
-      const first = socket.first
-      assertApiResponseFields(
-        first,
-        '/v1/items',
-        { kind: 'string', name: 'string', set_slug: 'nullable-string' },
-        `${socketPath}first.`,
-      )
-      if (first.kind !== 'augment' && first.kind !== 'option')
-        throw new ApiError(
-          API_RESPONSE_ERROR,
-          0,
-          `Invalid response for /v1/items: ${socketPath}first.kind`,
-        )
-      if (first.set_name !== undefined)
-        assertApiResponseFields(
-          first,
-          '/v1/items',
-          { set_name: 'nullable-string' },
-          `${socketPath}first.`,
-        )
-      const choice = { name: first.name, setSlug: first.set_slug, setName: first.set_name ?? null }
-      if (first.kind === 'augment') {
-        assertApiResponseFields(first, '/v1/items', { slug: 'string' }, `${socketPath}first.`)
-        return {
-          sortOrder: socket.sort_order,
-          count: socket.count,
-          first: { ...choice, kind: first.kind, slug: first.slug },
-        }
-      }
-      assertApiResponseFields(
-        first,
-        '/v1/items',
-        { option_set_slug: 'string', position: 'number' },
-        `${socketPath}first.`,
-      )
-      return {
-        sortOrder: socket.sort_order,
-        count: socket.count,
-        first: {
-          ...choice,
-          kind: first.kind,
-          optionSetSlug: first.option_set_slug,
-          position: first.position,
-        },
-      }
-    }),
+  }
+  if (kind !== 'augment_socket')
+    assertApiResponseFields(
+      slot,
+      path,
+      {
+        options: 'array',
+        option_set_slug: 'nullable-string',
+        not_crafting_reason: 'nullable-string',
+      },
+      prefix,
+    )
+  return {
+    kind,
+    craftingSystem,
+    name: 'name' in slot ? slot.name : null,
+    notCraftingReason: 'not_crafting_reason' in slot ? slot.not_crafting_reason : null,
+    slotTypeSlug: slot.slot_type_slug,
+    label: slot.label,
+    sortOrder: slot.sort_order,
+    optionSetSlug: 'option_set_slug' in slot ? slot.option_set_slug : null,
+    options:
+      'options' in slot
+        ? slot.options.map((option, index) =>
+            toSlotOption(option, path, `${prefix}options[${index}].`),
+          )
+        : [],
   }
 }
 
@@ -406,7 +516,9 @@ export function toItem(
   path = apiResponseDiagnosticPath('items', apiItemDetail?.slug),
 ): Item {
   assertApiResponseFields(apiItemDetail, path, {
-    augment_slots: 'array',
+    augment_sockets: 'array',
+    crafting_slots: 'array',
+    random_effects: 'array',
     modifiers: 'array',
     effects: 'array',
     clickies: 'array',
@@ -450,9 +562,6 @@ export function toItem(
       },
       'weapon.',
     )
-  apiItemDetail.augment_slots.forEach((slot, index) => {
-    assertApiResponseFields(slot, path, { options: 'array' }, `augment_slots[${index}].`)
-  })
   return {
     slug: apiItemDetail.slug,
     name: apiItemDetail.name,
@@ -498,64 +607,15 @@ export function toItem(
           damageReduction: apiItemDetail.armor.damage_reduction,
         }
       : null,
-    augmentSlots: apiItemDetail.augment_slots.map((socket, index) => {
-      const prefix = `augment_slots[${index}].`
-      assertApiResponseFields(
-        socket,
-        path,
-        {
-          sort_order: 'number',
-          option_set_slug: 'nullable-string',
-          options: 'array',
-        },
-        prefix,
-      )
-      return {
-        ...toSocket(socket, path, prefix),
-        sortOrder: socket.sort_order,
-        optionSetSlug: socket.option_set_slug,
-        options: socket.options.map((option, position) => {
-          const optionPrefix = `${prefix}options[${position}].`
-          assertApiResponseFields(
-            option,
-            path,
-            {
-              name: 'string',
-              description: 'nullable-string',
-              min_level: 'nullable-number',
-              effects: 'array',
-              grants_sockets: 'array',
-              sets: 'array',
-              crafting: 'array',
-            },
-            optionPrefix,
-          )
-          return {
-            name: option.name,
-            description: option.description,
-            minimumLevel: option.min_level,
-            effects: option.effects.map((effect, index) =>
-              toEffect(effect, index, path, `${optionPrefix}effects[${index}].`),
-            ),
-            grantedSockets: option.grants_sockets.map((grant, index) =>
-              toSocket(grant, path, `${optionPrefix}grants_sockets[${index}].`),
-            ),
-            setNames: option.sets.map((set, index) => {
-              assertApiResponseFields(
-                set,
-                path,
-                { name: 'string' },
-                `${optionPrefix}sets[${index}].`,
-              )
-              return set.name
-            }),
-            recipes: option.crafting.map((recipe, index) =>
-              toCraftingRecipeEntry(recipe, path, `${optionPrefix}crafting[${index}].`),
-            ),
-          }
-        }),
-      }
-    }),
+    augmentSockets: apiItemDetail.augment_sockets.map((slot, index) =>
+      toItemSlot(slot, 'augment_socket', path, `augment_sockets[${index}].`),
+    ),
+    craftingSlots: apiItemDetail.crafting_slots.map((slot, index) =>
+      toItemSlot(slot, 'crafting_slot', path, `crafting_slots[${index}].`),
+    ),
+    randomEffects: apiItemDetail.random_effects.map((slot, index) =>
+      toItemSlot(slot, 'random_effect', path, `random_effects[${index}].`),
+    ),
     modifiers: apiItemDetail.modifiers.map(toResourceModifier),
     notes: toNotes(apiItemDetail, path),
     effects: apiItemDetail.effects.map((effect, index) =>
@@ -701,6 +761,8 @@ export function toAugmentSummary(apiAugment: ApiAugment): AugmentSummary {
     description: 'nullable-string',
   })
   return {
+    matched:
+      apiAugment.matched == null ? null : toMatchEvidence(apiAugment.matched, path, 'matched.'),
     slug: apiAugment.slug,
     name: apiAugment.name,
     minimumLevel: apiAugment.min_level,

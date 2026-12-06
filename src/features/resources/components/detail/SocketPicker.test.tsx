@@ -1,3 +1,4 @@
+import { itemSlots, toItem, toAugmentSummary } from '../../queries/items'
 import { useRef, type JSX } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, screen, fireEvent, waitFor } from '@testing-library/react'
@@ -10,7 +11,7 @@ import {
   type ApiItemDetail,
   type ApiAugment,
 } from '../../../../lib/api'
-import { toItem, toAugmentSummary } from '../../queries/items'
+
 import scepterResponse from '../../queries/fixtures/item-magistrates-scepter-level-28.json'
 import { ItemDetailCard } from './ItemDetailCard'
 import { EFFECT_LINE_COLUMNS } from './effectLineColumns'
@@ -20,15 +21,13 @@ import { SocketPicker, type SocketPickerProps } from './SocketPicker'
 import type { SocketChoice } from '../../queries/socketChoices'
 import { EMPTY_SOCKET_PICKS } from './socketPicks'
 import { titleCasedSlotLabel } from './titleCasedSlotLabel'
-
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
 })
-
 const item = toItem(apiFixture(collectiveResponse) as ApiItemDetail)
-const fixedSocket = item.augmentSlots.find((socket) => socket.options.length > 0)!
-const colorSocket = item.augmentSlots.find((socket) => socket.family === 'standard')!
+const fixedSocket = itemSlots(item).find((socket) => socket.options.length > 0)!
+const colorSocket = itemSlots(item).find((socket) => socket.kind === 'augment_socket')!
 const fixedChoices: SocketChoice[] = fixedSocket.options.map((option, position) => ({
   kind: 'option',
   position,
@@ -38,7 +37,6 @@ const augmentChoices: SocketChoice[] = augmentResponse.augments.map((augment) =>
   kind: 'augment',
   augment: toAugmentSummary(apiFixture(augment) as ApiAugment),
 }))
-
 function Picker(props: Omit<SocketPickerProps, 'anchorRef'>): JSX.Element {
   const anchorRef = useRef<HTMLButtonElement>(null)
   return (
@@ -48,7 +46,6 @@ function Picker(props: Omit<SocketPickerProps, 'anchorRef'>): JSX.Element {
     </>
   )
 }
-
 function pickerProps(): Omit<SocketPickerProps, 'anchorRef'> {
   return {
     socket: fixedSocket,
@@ -67,7 +64,6 @@ function pickerProps(): Omit<SocketPickerProps, 'anchorRef'> {
     onClose: vi.fn(),
   }
 }
-
 it('chooses through the input, shows only returned picks as pressed, and clears a fixed choice', async () => {
   const props = pickerProps()
   const { rerender } = render(<Picker {...props} />)
@@ -92,7 +88,6 @@ it('chooses through the input, shows only returned picks as pressed, and clears 
   await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
   expect(props.input.clear).toHaveBeenCalledWith(props.socketKey)
 })
-
 it('searches augments, removes a pick, and returns focus on Escape', async () => {
   const props = pickerProps()
   props.socket = colorSocket
@@ -111,7 +106,6 @@ it('searches augments, removes a pick, and returns focus on Escape', async () =>
   await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(2))
   expect(screen.getByRole('button', { name: 'Socket row' })).toHaveFocus()
 })
-
 it('shows loading, retry, and the distinct unfiltered and searched empty states', async () => {
   const props = pickerProps()
   const { rerender } = render(<Picker {...props} state={{ kind: 'loading' }} />)
@@ -142,10 +136,9 @@ it('shows loading, retry, and the distinct unfiltered and searched empty states'
   )
   expect(screen.getByText('Nothing matches that filter.')).toBeVisible()
 })
-
 it('renders every multi-line effect from the socket row cell declaration', () => {
   const item = toItem(apiFixture(scepterResponse) as ApiItemDetail)
-  const socket = item.augmentSlots.find((socket) =>
+  const socket = itemSlots(item).find((socket) =>
     socket.options.some((option) => option.effects.length > 1),
   )!
   const position = socket.options.findIndex((option) => option.effects.length > 1)

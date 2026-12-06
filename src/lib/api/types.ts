@@ -28,17 +28,29 @@ export interface ApiItemRow {
   sets: string[]
 }
 
-export interface ApiItemMatch {
+export interface ApiEntityReference {
+  slug: Slug
+  name: string
+}
+
+export interface ApiMatchEvidence {
   effects: number[]
-  sets: Slug[]
+  sets: ApiEntityReference[]
   set_tiers: { set_slug: Slug; tier: number; effects: number[] }[]
-  sockets: {
-    sort_order: number
-    count: number
-    first: { name: string; set_slug: Slug | null; set_name?: string | null } & (
-      { kind: 'augment'; slug: Slug } | { kind: 'option'; option_set_slug: Slug; position: number }
-    )
-  }[]
+}
+
+export interface ApiItemMatch extends ApiMatchEvidence {
+  augment_sockets: ApiMatchedSlot[]
+  crafting_slots: ApiMatchedSlot[]
+  random_effects: ApiMatchedSlot[]
+}
+
+export interface ApiMatchedSlot {
+  sort_order: number
+  count: number
+  first: { name: string; matched: ApiMatchEvidence } & (
+    { kind: 'augment'; slug: Slug } | { kind: 'option'; option_set_slug: Slug; position: number }
+  )
 }
 
 export interface ApiEffectBonusGroup {
@@ -110,7 +122,8 @@ export interface ApiModifier {
   cap: string | null
 }
 
-export interface ApiAugmentSlotOption {
+export interface ApiSlotOption {
+  matched?: ApiMatchEvidence | null
   name: string
   description: string | null
   min_level: number | null
@@ -121,6 +134,8 @@ export interface ApiAugmentSlotOption {
 }
 
 export interface ApiSocket {
+  kind: 'augment_socket' | 'crafting_slot' | 'random_effect'
+  crafting_system: ApiEntityReference | null
   slot_type_slug: Slug
   label: string
   family: string
@@ -128,10 +143,25 @@ export interface ApiSocket {
   qualifier: string | null
 }
 
-export interface ApiItemAugmentSlot extends ApiSocket {
+export interface ApiItemAugmentSocket {
+  label: string
+  slot_type_slug: Slug
   sort_order: number
+}
+
+export interface ApiItemCraftingSlot extends ApiItemAugmentSocket {
+  name: string | null
+  crafting_system: ApiEntityReference | null
+  not_crafting_reason: string | null
   option_set_slug: Slug | null
-  options: ApiAugmentSlotOption[]
+  options: ApiSlotOption[]
+}
+
+export interface ApiItemRandomEffect extends ApiItemAugmentSocket {
+  sort_order: number
+  not_crafting_reason: string | null
+  option_set_slug: Slug | null
+  options: ApiSlotOption[]
 }
 
 export interface ApiItemClickie {
@@ -298,7 +328,9 @@ export interface ApiItemDetail {
   armor: ApiArmorStats | null
   effects: ApiEffect[]
   modifiers: ApiModifier[]
-  augment_slots: ApiItemAugmentSlot[]
+  augment_sockets: ApiItemAugmentSocket[]
+  crafting_slots: ApiItemCraftingSlot[]
+  random_effects: ApiItemRandomEffect[]
   clickies: ApiItemClickie[]
   sets: ApiItemSet[]
   quests: ApiLootQuest[]
@@ -314,6 +346,7 @@ export interface ApiItemDetail {
 }
 
 export interface ApiAugment {
+  matched?: ApiMatchEvidence | null
   slug: Slug
   name: string
   family: string
@@ -355,16 +388,14 @@ export interface ApiCostLine {
 
 export interface ApiCraftingCost extends ApiCostLine {
   tier: string
-  from_step: boolean
 }
 
 export interface ApiCraftingRecipeEntry {
   system: string
   tier: ApiCraftingTier
   option: string
-  step?: string | null
+  recipe_group?: string | null
   consumed_outputs?: number | null
-  cost_from_step: boolean
   cost: ApiCraftingCost[]
 }
 
@@ -439,16 +470,15 @@ export interface ApiCraftingSystemDetail {
 export interface ApiCraftingSystemRecipe {
   option: string
   tier: ApiCraftingTier
-  step?: string | null
+  recipe_group?: string | null
   consumed_outputs?: number | null
-  items: Array<{ slug: Slug; name: string }>
-  augments: Array<{ slug: Slug; name: string; min_level: number | null }>
-  set_options: Array<{ set: string; set_slug: Slug; name: string }>
+  items: ApiEntityReference[]
+  augments: Array<ApiEntityReference & { min_level: number | null }>
+  set_options: Array<{ set: ApiEntityReference; name: string }>
   grants_sockets: ApiSocket[]
   yields_ingredient?: string | null
   yields_ingredient_slug?: Slug | null
   cost: ApiCraftingCost[]
-  cost_from_step: boolean
   grants_slot?: string | null
   slot?: string | null
   note?: string | null

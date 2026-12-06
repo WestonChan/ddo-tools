@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "DDO Tools data API",
-    "description": "Dungeons & Dragons Online game data, parsed from Maetrim's DDOBuilderV2 data files and served read-only. Items, augments, set bonuses, filigrees, sentient gems, feats, stances, guild and optional buffs, races, classes, enhancement trees, spells and clickies, plus the reference vocabularies they share, and the quest facts, quest chains, sagas, vendors, events and crafting recipes read from ddowiki.\n\n**Caching.** The dataset is rebuilt only when DDOBuilderV2 changes, so a response changes only with a new deployment. Each successful response carries a strong `ETag`, an `X-Dataset-Version` header naming the DDOBuilderV2 commit and `Cache-Control: public, max-age=300, stale-while-revalidate=3600`: fresh for five minutes, then revalidated with `If-None-Match`, which answers 304 unless the dataset or the API build changed (the `ETag` hashes both), so a deploy is visible within minutes. `/v1/dump.sqlite` and the icons follow the same policy. Redirects carry the data cache policy and no `ETag`. `/v1/version` reports the current commit and carries `Cache-Control: no-cache`, so every use revalidates it. Error responses (every 4xx and 5xx, 429 included) carry `Cache-Control: no-store` and no `ETag`.\n\n**Shapes.** Entities are addressed by slugs unique within their kind. Effects, groups and stats share one slug space. Numeric ids remain accepted. Renamed slugs redirect with 308 for one year. Every list returns `{ total, limit, offset, <name>: [...] }`, and detail routes return an entity with its related collections. Booleans are JSON booleans, absent values are `null`, and unknown slugs or ids return 404.\n\n**Query parameters.** Different filters are AND-ed. On `/v1/items`, repeat `slot`, `category`, `pack`, `set`, `quest`, `quest_chain`, `saga`, `bonus`, `attack_ability`, `damage_ability`, `material`, `socket` or `crafting_system` for any matching value; comma-separated lists are never used. `pack_match`, `set_match`, `quest_match`, `quest_chain_match`, `saga_match`, `bonus_match`, `attack_ability_match`, `damage_ability_match`, `socket_match` and `crafting_system_match` accept `any` (default) or `all`; `slot_match`, `category_match` and `material_match` return 400 because an item has one slot, category and material. Filter vocabulary counts exclude legacy items and are independent of active item filters. `q` matches a case-insensitive name substring unless a route says otherwise. `limit` defaults to 100 and clamps to 1–10000, or 50 for full item, effect and set views; `offset` defaults to zero and clamps to nonnegative values; `total` counts before paging. Repeat `sort` keys in priority order and prefix `-` for descending; nulls sort last in either direction. Each route lists its sort fields, and invalid or unknown query keys return 400 naming the bad key and accepted keys. Unknown vocabulary filter values return 400 listing every accepted value; `bonus` resolves names instead. On `/v1/items`, `/v1/effects` and `/v1/sets`, repeat `slug` to match any current or redirected slug or numeric id; unknown slugs contribute no row, blank values apply no filter, and results follow list sort order. These lists accept `view=full` for detail records; `summary` is the default. Effect full rows accept the same carrier limits, offsets and `include_legacy` as effect detail, applied to every row; summary rows ignore them. Carrier limits default to 100 and clamp to 0–10000; zero keeps totals and returns no carrier rows.\n\n**Effects and bonuses.** An effect is one line of equipment text; its owner link carries values and sometimes a bonus type, while its bonus rows derive zero or more typed bonuses from those amounts. Stats are effects identified by `is_stat`; direct stat links carry a value and type. Groups expand one level into member stats, with the group named on each derived bonus. Item, augment and set details render effect templates in owner order. Each line has a concise `name`, a displayed `verbose_name`, and a separate prose `description`; effect detail carriers include the same line under `line`. `/v1/effects` lists effects, groups and stats in one id space; each row's `kind` and `detail_path` identify the detail route. Its `q` also finds effects through aliases and granted stat names, never stats through effect names, and returns each effect once. Item `bonus` filters accept an effect, group, tier group or stat name, or an alias name or slug, and `stat:bonus type` narrows a stat to that type. Family and stat detail page items, augments and set tiers independently with their own limit and offset parameters; each owner is one row holding every one of its lines, so a `total` matches the vocabulary row's count. Effect lists and details include `aliases`. A line may choose alias wording while keeping its canonical effect slug and description. Alias slugs redirect to the canonical effect; member-stat aliases only change display wording. Effect lines and item, augment, set, feat and effect details add `notes` for game bugs and open verification questions. Notes appear on every affected line, or at the top level when no line is affected; game-bug notes come first.\n\n**Filter evidence.** Item list rows carry `matched` with own effect positions, member sets, matching set tiers and socket choice counts and first choices when `bonus` or `set` is present; otherwise it is null. Repeat `item` slugs or ids to retrieve the same evidence independently of other filters or paging. Socket choices use a fixed minimum-level then name order with nulls last and identity ties, and reject `sort`. The choices route returns all direct choices, with matching effect positions and a matching set slug; granted sockets are not traversed.\n\n**Bulk.** Download `/v1/dump.sqlite` once instead of paging. Icons are at `/icons/{kind}/{icon}.png`, where `kind` is `items`, `augments`, `feats`, `enhancements`, `spells`, `classes`, `filigrees`, `sets`, `sentient-gems` or `ui` and `icon` is the row's `icon` field.\n\nRequests are rate limited per IP (5 per second, bursts of 100); a limited request gets 429 with `Retry-After` in seconds. CORS allows any origin for GET, on error responses too, and exposes `Retry-After`.",
+    "description": "Dungeons & Dragons Online game data, parsed from Maetrim's DDOBuilderV2 data files and served read-only. Items, augments, set bonuses, filigrees, sentient gems, feats, stances, guild and optional buffs, races, classes, enhancement trees, spells and clickies, plus the reference vocabularies they share, and the quest facts, quest chains, sagas, vendors, events and crafting recipes read from ddowiki.\n\n**Caching.** The dataset is rebuilt only when DDOBuilderV2 changes, so a response changes only with a new deployment. Each successful response carries a strong `ETag`, an `X-Dataset-Version` header naming the DDOBuilderV2 commit and `Cache-Control: public, max-age=300, stale-while-revalidate=3600`: fresh for five minutes, then revalidated with `If-None-Match`, which answers 304 unless the dataset or the API build changed (the `ETag` hashes both), so a deploy is visible within minutes. `/v1/dump.sqlite` and the icons follow the same policy. Redirects carry the data cache policy and no `ETag`. `/v1/version` reports the current commit and carries `Cache-Control: no-cache`, so every use revalidates it. Error responses (every 4xx and 5xx, 429 included) carry `Cache-Control: no-store` and no `ETag`.\n\n**Shapes.** Entities are addressed by slugs unique within their kind. Effects, groups and stats share one slug space. Numeric ids remain accepted. Renamed slugs redirect with 308 for one year. Every list returns `{ total, limit, offset, <name>: [...] }`, and detail routes return an entity with its related collections. Booleans are JSON booleans, absent values are `null`, and unknown slugs or ids return 404.\n\n**Query parameters.** Different filters are AND-ed. On `/v1/items`, repeat `slot`, `category`, `pack`, `set`, `quest`, `quest_chain`, `saga`, `bonus`, `attack_ability`, `damage_ability`, `material`, `socket` or `crafting_system` for any matching value; comma-separated lists are never used. `pack_match`, `set_match`, `quest_match`, `quest_chain_match`, `saga_match`, `bonus_match`, `attack_ability_match`, `damage_ability_match`, `socket_match` and `crafting_system_match` accept `any` (default) or `all`; `slot_match`, `category_match` and `material_match` return 400 because an item has one slot, category and material. Filter vocabulary counts exclude legacy items and are independent of active item filters. `q` matches a case-insensitive name substring unless a route says otherwise. `limit` defaults to 100 and clamps to 1–10000, or 50 for full item, effect and set views; `offset` defaults to zero and clamps to nonnegative values; `total` counts before paging. Repeat `sort` keys in priority order and prefix `-` for descending; nulls sort last in either direction. Each route lists its sort fields, and invalid or unknown query keys return 400 naming the bad key and accepted keys. Unknown vocabulary filter values return 400 listing every accepted value; `bonus` resolves names instead. On `/v1/items`, `/v1/effects` and `/v1/sets`, repeat `slug` to match any current or redirected slug or numeric id; unknown slugs contribute no row, blank values apply no filter, and results follow list sort order. These lists accept `view=full` for detail records; `summary` is the default. Effect full rows accept the same carrier limits, offsets and `include_legacy` as effect detail, applied to every row; summary rows ignore them. Carrier limits default to 100 and clamp to 0–10000; zero keeps totals and returns no carrier rows.\n\n**Effects and bonuses.** An effect is one line of equipment text; its owner link carries values and sometimes a bonus type, while its bonus rows derive zero or more typed bonuses from those amounts. Stats are effects identified by `is_stat`; direct stat links carry a value and type. Groups expand one level into member stats, with the group named on each derived bonus. Item, augment and set details render effect templates in owner order. Each line has a concise `name`, a displayed `verbose_name`, and a separate prose `description`; effect detail carriers include the same line under `line`. `/v1/effects` lists effects, groups and stats in one id space; each row's `kind` and `detail_path` identify the detail route. Its `q` also finds effects through aliases and granted stat names, never stats through effect names, and returns each effect once. Item `bonus` filters accept an effect, group, tier group or stat name, or an alias name or slug, and `stat:bonus type` narrows a stat to that type. Family and stat detail page items, augments and set tiers independently with their own limit and offset parameters; each owner is one row holding every one of its lines, so a `total` matches the vocabulary row's count. Effect lists and details include `aliases`. A line may choose alias wording while keeping its canonical effect slug and description. Alias slugs redirect to the canonical effect; member-stat aliases only change display wording. Effect lines and item, augment, set, feat and effect details add `notes` for game bugs and open verification questions. Notes appear on every affected line, or at the top level when no line is affected; game-bug notes come first.\n\n**Match evidence.** The same object appears on item rows, choice rows and each first choice. `effects` lists positions of own effects matching `bonus`. `sets` lists granted or member sets named by `set`, as id, slug and name references. With `include_set_bonuses=true`, `set_tiers` lists sets whose tier effects match `bonus`, with each set slug, tier and effect positions. Sets and set tiers are ordered by set name, then slug and tier; each set and each set-tier pair appears once, and a set can answer both filters. Item rows also carry their three slot collections.\n\n**Filter evidence.** Item list rows carry `matched` with own effect positions, member sets, matching set tiers and socket choice counts and first choices when `bonus` or `set` is present; otherwise it is null. Repeat `slug` on `/v1/items` to retrieve the same evidence independently of other filters or paging. `/v1/augments` lists fitting augment socket choices; `/v1/crafting-systems/{slug}/augments` and `/v1/crafting-systems/{slug}/options` list a system's crafting slot choices; `/v1/random-effects` lists rolled options. Use `slot` and, for options, `option_set` to address a slot. Without `bonus` or `set`, row evidence is null; with them each route returns only matching choices and their match evidence. Item evidence unions the contributors to each selected bonus and set; choice routes apply the request's match modes and require both filter groups. Query each selected bonus or set separately and union choice identities to reproduce an item's count and first choice. Use `sort=min_level` then `sort=name` for picker order, with nulls last and identity ties. Granted slots are not traversed for filter evidence.\n\n**Bulk.** Download `/v1/dump.sqlite` once instead of paging. Icons are at `/icons/{kind}/{icon}.png`, where `kind` is `items`, `augments`, `feats`, `enhancements`, `spells`, `classes`, `filigrees`, `sets`, `sentient-gems` or `ui` and `icon` is the row's `icon` field.\n\nRequests are rate limited per IP (5 per second, bursts of 100); a limited request gets 429 with `Retry-After` in seconds. CORS allows any origin for GET, on error responses too, and exposes `Retry-After`.",
     "license": { "name": "MIT" },
     "version": "v1 · dataset d1350a0c6ec396a65dc02680fa9801a14a79ebf3"
   },
@@ -169,7 +169,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, slug, id, family, variant, qualifier, label, not_crafting_reason, item_count. `name` sorts by the display `label`.",
+            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, slug, id, family, kind, variant, qualifier, label, not_crafting_reason, item_count. `name` sorts by the display `label`.",
             "required": false,
             "schema": { "type": "array", "items": { "type": "string" } },
             "style": "form",
@@ -200,9 +200,15 @@
                 "example": {
                   "augment_slot_types": [
                     {
+                      "crafting_system": {
+                        "id": 8648699210403513,
+                        "name": "Green Steel items",
+                        "slug": "green-steel-items"
+                      },
                       "family": "crafting",
                       "id": 4558741735317796,
                       "item_count": 0,
+                      "kind": "crafting_slot",
                       "label": "crafting: accessory aspect i",
                       "not_crafting_reason": null,
                       "qualifier": null,
@@ -210,9 +216,15 @@
                       "variant": "accessory aspect i"
                     },
                     {
+                      "crafting_system": {
+                        "id": 8648699210403513,
+                        "name": "Green Steel items",
+                        "slug": "green-steel-items"
+                      },
                       "family": "crafting",
                       "id": 4420206011592316,
                       "item_count": 0,
+                      "kind": "crafting_slot",
                       "label": "crafting: accessory aspect ii",
                       "not_crafting_reason": null,
                       "qualifier": null,
@@ -220,9 +232,15 @@
                       "variant": "accessory aspect ii"
                     },
                     {
+                      "crafting_system": {
+                        "id": 8648699210403513,
+                        "name": "Green Steel items",
+                        "slug": "green-steel-items"
+                      },
                       "family": "crafting",
                       "id": 173083694621333,
                       "item_count": 0,
+                      "kind": "crafting_slot",
                       "label": "crafting: accessory devastation",
                       "not_crafting_reason": null,
                       "qualifier": null,
@@ -250,7 +268,7 @@
       "get": {
         "tags": ["items"],
         "summary": "Get a socket's candidates",
-        "description": "Returns the socket, crafting steps, fitting augments, fixed option sets and recipes that yield no augment.",
+        "description": "Returns the socket, crafting recipe groups, fitting augments, fixed option sets and recipes that yield no augment.",
         "operationId": "augment_slot_type_detail",
         "parameters": [
           {
@@ -450,12 +468,14 @@
                       "weapon_class": null
                     }
                   ],
-                  "crafting_steps": [],
+                  "crafting_system": null,
                   "family": "standard",
+                  "kind": "augment_socket",
                   "label": "sun",
                   "not_crafting_reason": null,
                   "option_sets": [],
                   "qualifier": null,
+                  "recipe_groups": [],
                   "recipes": [],
                   "slot_type_id": 5760627246934300,
                   "slot_type_slug": "sun",
@@ -505,11 +525,52 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, slug, id, min_level, family, adds_augment, choose_level, description, dual_values, effect_description, enter_value, grants_augment, icon, level_values, level_values2, levels, set_bonus, suppress_set_bonus, weapon_class, slot, max_level, crafting_system.",
+            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, slug, id, min_level, family, adds_augment, choose_level, description, dual_values, effect_description, enter_value, grants_augment, icon, level_values, level_values2, levels, set_bonus, suppress_set_bonus, weapon_class, slot, max_level, set, bonus, crafting_system.",
             "required": false,
             "schema": { "type": "array", "items": { "type": "string" } },
             "style": "form",
             "explode": true
+          },
+          {
+            "name": "bonus",
+            "in": "query",
+            "description": "Repeat effect, ladder, stat or alias names, or effect and alias slugs; `Constitution:Insight` narrows by type.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "x-effect-name": true
+          },
+          {
+            "name": "bonus_match",
+            "in": "query",
+            "description": "Use `all` to require every bonus, or `any` by default.",
+            "required": false,
+            "schema": { "type": "string" },
+            "x-match-key": "bonus"
+          },
+          {
+            "name": "set_match",
+            "in": "query",
+            "description": "Use `all` to require every set, or `any` by default.",
+            "required": false,
+            "schema": { "type": "string" },
+            "x-match-key": "set"
+          },
+          {
+            "name": "set",
+            "in": "query",
+            "description": "Repeat set names from /v1/sets to match sets granted by a choice; omitted applies no filter.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "x-vocabulary": {
+              "name": "Sets",
+              "route": "/v1/sets",
+              "rows_key": "sets",
+              "value_key": "name"
+            }
           },
           {
             "name": "crafting_system",
@@ -529,9 +590,11 @@
           {
             "name": "slot",
             "in": "query",
-            "description": "Case-insensitive socket label from /v1/augment-slot-types; omitted includes augments fitting any socket.",
+            "description": "Repeat case-insensitive slot labels from /v1/augment-slot-types; matches augments fitting any named slot. Omitted includes all augments.",
             "required": false,
-            "schema": { "type": "string" },
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
             "x-vocabulary": {
               "name": "AugmentSlotTypes",
               "route": "/v1/augment-slot-types",
@@ -546,6 +609,13 @@
             "required": false,
             "schema": { "type": "string" },
             "x-vocabulary": { "name": "AugmentFamilies" }
+          },
+          {
+            "name": "include_set_bonuses",
+            "in": "query",
+            "description": "Use true to match bonuses through tiers of sets granted by a choice; omitted is false.",
+            "required": false,
+            "schema": { "type": "boolean" }
           },
           {
             "name": "max_level",
@@ -565,108 +635,59 @@
                   "augments": [
                     {
                       "adds_augment": null,
-                      "choose_level": false,
+                      "choose_level": true,
                       "crafting": [],
-                      "description": "Artifact Abjuration Focus +2\nDrops in: Locked Away (Part Two), end chest (rare)\nThe Chill of Ravenloft (Heroic), any difficulty\nTerror of Demogorgon (Heroic), any difficulty",
+                      "description": "False Life bonus to Hit Points",
                       "dual_values": false,
                       "effect_description": null,
                       "effects": [
                         {
-                          "bonus_type": "Artifact",
+                          "bonus_type": "Enhancement",
                           "bonuses": [
                             {
                               "amount_source": "owner",
-                              "bonus_type": "Artifact",
+                              "bonus_type": "Enhancement",
                               "group": null,
                               "scale": 1.0,
-                              "stat": "Abjuration Focus",
-                              "stat_category": "magical",
-                              "value": 2
+                              "stat": "Hit Points",
+                              "stat_category": "martial",
+                              "value": 30
                             }
                           ],
                           "damage": [],
-                          "description": "+2 Artifact bonus to the DC of Abjuration spells.",
-                          "effect_id": 8173522954163380,
-                          "effect_slug": "abjuration-focus",
-                          "name": "Abjuration Focus",
+                          "description": "+30 Enhancement bonus to hit points.",
+                          "effect_id": 5624875001893290,
+                          "effect_slug": "false-life",
+                          "name": "False Life",
                           "notes": [],
                           "tier": null,
-                          "value": 2,
+                          "value": 30,
                           "value2": null,
-                          "verbose_name": "Artifact Abjuration Focus +2"
+                          "verbose_name": "False Life +30"
                         }
                       ],
                       "enter_value": false,
-                      "family": "SunAndMoon",
+                      "family": "Sapphire",
                       "grants_augment": null,
                       "grants_sockets": [],
-                      "icon": "HistoryBookWhite",
-                      "id": 6098630551731069,
-                      "level_values": null,
+                      "icon": "Sapphire",
+                      "id": 6514869362674972,
+                      "level_values": [4, 12, 18],
                       "level_values2": null,
-                      "levels": null,
-                      "min_level": 1,
-                      "name": "Solar Gem of Abjuration (Heroic)",
+                      "levels": [1, 4, 8],
+                      "matched": { "effects": [0], "set_tiers": [], "sets": [] },
+                      "min_level": null,
+                      "name": "Sapphire of False Life",
                       "set_bonus": null,
-                      "slots": ["sun"],
-                      "slug": "solar-gem-of-abjuration-heroic",
-                      "suppress_set_bonus": false,
-                      "weapon_class": null
-                    },
-                    {
-                      "adds_augment": null,
-                      "choose_level": false,
-                      "crafting": [],
-                      "description": "Artifact Abjuration Focus +4\nDrops in: Locked Away (Part Two), end chest (rare)\nThe Chill of Ravenloft (Legendary), any difficulty\nTerror of Demogorgon (Legendary), any difficulty",
-                      "dual_values": false,
-                      "effect_description": null,
-                      "effects": [
-                        {
-                          "bonus_type": "Artifact",
-                          "bonuses": [
-                            {
-                              "amount_source": "owner",
-                              "bonus_type": "Artifact",
-                              "group": null,
-                              "scale": 1.0,
-                              "stat": "Abjuration Focus",
-                              "stat_category": "magical",
-                              "value": 4
-                            }
-                          ],
-                          "damage": [],
-                          "description": "+4 Artifact bonus to the DC of Abjuration spells.",
-                          "effect_id": 8173522954163380,
-                          "effect_slug": "abjuration-focus",
-                          "name": "Abjuration Focus",
-                          "notes": [],
-                          "tier": null,
-                          "value": 4,
-                          "value2": null,
-                          "verbose_name": "Artifact Abjuration Focus +4"
-                        }
-                      ],
-                      "enter_value": false,
-                      "family": "SunAndMoon",
-                      "grants_augment": null,
-                      "grants_sockets": [],
-                      "icon": "HistoryBookWhite",
-                      "id": 4636400578114319,
-                      "level_values": null,
-                      "level_values2": null,
-                      "levels": null,
-                      "min_level": 30,
-                      "name": "Solar Gem of Abjuration (Legendary)",
-                      "set_bonus": null,
-                      "slots": ["sun"],
-                      "slug": "solar-gem-of-abjuration-legendary",
+                      "slots": ["blue", "green", "purple"],
+                      "slug": "sapphire-of-false-life",
                       "suppress_set_bonus": false,
                       "weapon_class": null
                     }
                   ],
                   "limit": 2,
                   "offset": 0,
-                  "total": 171
+                  "total": 1
                 }
               }
             }
@@ -1400,7 +1421,7 @@
           {
             "name": "sort",
             "in": "query",
-            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, slug, id, pack, ingredient_count, recipe_count, item_count, has_items, has_item_input, has_item_output, can_apply_to_any_item, npc, page.",
+            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, slug, id, pack, slot_order, ingredient_count, recipe_count, item_count, has_items, has_item_input, has_item_output, can_apply_to_any_item, npc, page.",
             "required": false,
             "schema": { "type": "array", "items": { "type": "string" } },
             "style": "form",
@@ -1436,6 +1457,7 @@
                       "pack": "Secrets of the Artificers",
                       "page": "https://ddowiki.com/page/Alchemical_Crafting",
                       "recipe_count": 111,
+                      "slot_order": "sequential",
                       "slug": "alchemical-crafting"
                     },
                     {
@@ -1452,6 +1474,7 @@
                       "pack": null,
                       "page": "https://ddowiki.com/page/Augmentation_Altar",
                       "recipe_count": 7,
+                      "slot_order": "any",
                       "slug": "augmentation-altar"
                     },
                     {
@@ -1468,6 +1491,7 @@
                       "pack": "Terror of Demogorgon",
                       "page": "https://ddowiki.com/page/Catalyst_Crafting",
                       "recipe_count": 84,
+                      "slot_order": "any",
                       "slug": "catalyst-crafting"
                     }
                   ],
@@ -1491,7 +1515,7 @@
       "get": {
         "tags": ["crafting"],
         "summary": "Get a crafting system",
-        "description": "Returns crafting stations, unlocks, steps and recipe costs, with definitions of the item lists and rules they accept.",
+        "description": "Returns crafting stations, unlocks, recipe groups and recipe costs, with definitions of the item lists and rules they accept.",
         "operationId": "crafting_system_detail",
         "parameters": [
           {
@@ -1550,6 +1574,71 @@
                   "pack": "Against the Slave Lords",
                   "page": "https://ddowiki.com/page/Slave_Lords_Crafting",
                   "recipe_count": 74,
+                  "recipe_groups": [
+                    {
+                      "consumed_outputs": null,
+                      "effects": [],
+                      "is_random": false,
+                      "modifiers": [],
+                      "name": "Prefix",
+                      "socket": {
+                        "crafting_system": {
+                          "id": 2218020696701597,
+                          "name": "Slave Lords Crafting",
+                          "slug": "slave-lords-crafting"
+                        },
+                        "family": "crafting",
+                        "kind": "crafting_slot",
+                        "label": "crafting: slavelords prefix",
+                        "qualifier": null,
+                        "slot_type_id": 7007181783026516,
+                        "slot_type_slug": "crafting-slavelords-prefix",
+                        "variant": "slavelords prefix"
+                      }
+                    },
+                    {
+                      "consumed_outputs": null,
+                      "effects": [],
+                      "is_random": false,
+                      "modifiers": [],
+                      "name": "Suffix",
+                      "socket": {
+                        "crafting_system": {
+                          "id": 2218020696701597,
+                          "name": "Slave Lords Crafting",
+                          "slug": "slave-lords-crafting"
+                        },
+                        "family": "crafting",
+                        "kind": "crafting_slot",
+                        "label": "crafting: slavelords suffix",
+                        "qualifier": null,
+                        "slot_type_id": 1299806156584721,
+                        "slot_type_slug": "crafting-slavelords-suffix",
+                        "variant": "slavelords suffix"
+                      }
+                    },
+                    {
+                      "consumed_outputs": null,
+                      "effects": [],
+                      "is_random": false,
+                      "modifiers": [],
+                      "name": "Extra",
+                      "socket": {
+                        "crafting_system": {
+                          "id": 2218020696701597,
+                          "name": "Slave Lords Crafting",
+                          "slug": "slave-lords-crafting"
+                        },
+                        "family": "crafting",
+                        "kind": "crafting_slot",
+                        "label": "crafting: slavelords extra",
+                        "qualifier": null,
+                        "slot_type_id": 7061206037721211,
+                        "slot_type_slug": "crafting-slavelords-extra",
+                        "variant": "slavelords extra"
+                      }
+                    }
+                  ],
                   "recipes": [
                     {
                       "augments": [
@@ -1575,7 +1664,6 @@
                       "consumed_outputs": null,
                       "cost": [
                         {
-                          "from_step": true,
                           "id": 6633144142108437,
                           "kind": "ingredient",
                           "name": "Broken Shackle",
@@ -1584,15 +1672,14 @@
                           "tier": "heroic"
                         }
                       ],
-                      "cost_from_step": true,
                       "grants_slot": null,
                       "grants_sockets": [],
                       "items": [],
                       "note": null,
                       "option": "Attributes +5",
+                      "recipe_group": "Prefix",
                       "set_options": [],
                       "slot": "crafting: slavelords prefix",
-                      "step": "Prefix",
                       "tier": "heroic",
                       "unlocks": [],
                       "yields_ingredient": null,
@@ -1623,7 +1710,6 @@
                       "consumed_outputs": null,
                       "cost": [
                         {
-                          "from_step": true,
                           "id": 8411953115316319,
                           "kind": "ingredient",
                           "name": "Legendary Broken Shackle",
@@ -1632,15 +1718,14 @@
                           "tier": "legendary"
                         }
                       ],
-                      "cost_from_step": true,
                       "grants_slot": null,
                       "grants_sockets": [],
                       "items": [],
                       "note": null,
                       "option": "Attributes +13",
+                      "recipe_group": "Legendary prefix",
                       "set_options": [],
                       "slot": "crafting: legendary slavelords prefix",
-                      "step": "Legendary prefix",
                       "tier": "legendary",
                       "unlocks": [],
                       "yields_ingredient": null,
@@ -1659,7 +1744,6 @@
                       "consumed_outputs": null,
                       "cost": [
                         {
-                          "from_step": true,
                           "id": 6633144142108437,
                           "kind": "ingredient",
                           "name": "Broken Shackle",
@@ -1668,15 +1752,14 @@
                           "tier": "heroic"
                         }
                       ],
-                      "cost_from_step": true,
                       "grants_slot": null,
                       "grants_sockets": [],
                       "items": [],
                       "note": null,
                       "option": "False Life +18",
+                      "recipe_group": "Prefix",
                       "set_options": [],
                       "slot": "crafting: slavelords prefix",
-                      "step": "Prefix",
                       "tier": "heroic",
                       "unlocks": [],
                       "yields_ingredient": null,
@@ -1684,6 +1767,7 @@
                       "yields_ingredient_slug": null
                     }
                   ],
+                  "slot_order": "any",
                   "slug": "slave-lords-crafting",
                   "stations": [
                     {
@@ -1698,101 +1782,6 @@
                       "slug": "garvon",
                       "unlocks": [],
                       "variant": null
-                    }
-                  ],
-                  "steps": [
-                    {
-                      "consumed_outputs": null,
-                      "costs": [
-                        {
-                          "cost": [
-                            {
-                              "from_step": true,
-                              "id": 6633144142108437,
-                              "kind": "ingredient",
-                              "name": "Broken Shackle",
-                              "quantity": 50,
-                              "slug": "broken-shackle",
-                              "tier": "heroic"
-                            }
-                          ],
-                          "tier": "heroic"
-                        }
-                      ],
-                      "effects": [],
-                      "is_random": false,
-                      "modifiers": [],
-                      "name": "Prefix",
-                      "socket": {
-                        "family": "crafting",
-                        "label": "crafting: slavelords prefix",
-                        "qualifier": null,
-                        "slot_type_id": 7007181783026516,
-                        "slot_type_slug": "crafting-slavelords-prefix",
-                        "variant": "slavelords prefix"
-                      }
-                    },
-                    {
-                      "consumed_outputs": null,
-                      "costs": [
-                        {
-                          "cost": [
-                            {
-                              "from_step": true,
-                              "id": 5660664548441160,
-                              "kind": "ingredient",
-                              "name": "Chain Links",
-                              "quantity": 50,
-                              "slug": "chain-links",
-                              "tier": "heroic"
-                            }
-                          ],
-                          "tier": "heroic"
-                        }
-                      ],
-                      "effects": [],
-                      "is_random": false,
-                      "modifiers": [],
-                      "name": "Suffix",
-                      "socket": {
-                        "family": "crafting",
-                        "label": "crafting: slavelords suffix",
-                        "qualifier": null,
-                        "slot_type_id": 1299806156584721,
-                        "slot_type_slug": "crafting-slavelords-suffix",
-                        "variant": "slavelords suffix"
-                      }
-                    },
-                    {
-                      "consumed_outputs": null,
-                      "costs": [
-                        {
-                          "cost": [
-                            {
-                              "from_step": true,
-                              "id": 4270561921186966,
-                              "kind": "ingredient",
-                              "name": "Broken Collar",
-                              "quantity": 50,
-                              "slug": "broken-collar",
-                              "tier": "heroic"
-                            }
-                          ],
-                          "tier": "heroic"
-                        }
-                      ],
-                      "effects": [],
-                      "is_random": false,
-                      "modifiers": [],
-                      "name": "Extra",
-                      "socket": {
-                        "family": "crafting",
-                        "label": "crafting: slavelords extra",
-                        "qualifier": null,
-                        "slot_type_id": 7061206037721211,
-                        "slot_type_slug": "crafting-slavelords-extra",
-                        "variant": "slavelords extra"
-                      }
                     }
                   ],
                   "unlocks": [
@@ -1827,6 +1816,541 @@
           "308": { "description": "Renamed slug; follow Location to its current slug." },
           "404": {
             "description": "No crafting system has this slug or numeric id",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        }
+      }
+    },
+    "/v1/crafting-systems/{slug}/augments": {
+      "get": {
+        "tags": ["crafting"],
+        "summary": "List a crafting system's augments",
+        "description": "Lists augments that fit this system's crafting slots, including mirror slots, or are made by their recipe groups, with match evidence.",
+        "operationId": "crafting_augments",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Current crafting system slug; redirected slugs and numeric ids redirect to its current address.",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size, 1 to 10000; defaults to 100; out-of-range values are clamped",
+            "required": false,
+            "schema": { "type": "integer", "format": "int64" }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to skip; defaults to 0; negative values are clamped to 0",
+            "required": false,
+            "schema": { "type": "integer", "format": "int64" }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, slug, id, min_level, family, adds_augment, choose_level, description, dual_values, effect_description, enter_value, grants_augment, icon, level_values, level_values2, levels, set_bonus, suppress_set_bonus, weapon_class, slot, max_level, set, bonus, crafting_system.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true
+          },
+          {
+            "name": "bonus",
+            "in": "query",
+            "description": "Repeat effect, ladder, stat or alias names, or effect and alias slugs; `Constitution:Insight` narrows by type.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "x-effect-name": true
+          },
+          {
+            "name": "bonus_match",
+            "in": "query",
+            "description": "Use `all` to require every bonus, or `any` by default.",
+            "required": false,
+            "schema": { "type": "string" },
+            "x-match-key": "bonus"
+          },
+          {
+            "name": "set_match",
+            "in": "query",
+            "description": "Use `all` to require every set, or `any` by default.",
+            "required": false,
+            "schema": { "type": "string" },
+            "x-match-key": "set"
+          },
+          {
+            "name": "set",
+            "in": "query",
+            "description": "Repeat set names from /v1/sets to match sets granted by a choice; omitted applies no filter.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "x-vocabulary": {
+              "name": "Sets",
+              "route": "/v1/sets",
+              "rows_key": "sets",
+              "value_key": "name"
+            }
+          },
+          {
+            "name": "slot",
+            "in": "query",
+            "description": "Repeat case-insensitive slot labels from /v1/augment-slot-types; omitted includes all this system’s slot types.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "x-vocabulary": {
+              "name": "AugmentSlotTypes",
+              "route": "/v1/augment-slot-types",
+              "rows_key": "augment_slot_types",
+              "value_key": "label"
+            }
+          },
+          {
+            "name": "include_set_bonuses",
+            "in": "query",
+            "description": "Use true to match bonuses through tiers of sets granted by a choice; omitted is false.",
+            "required": false,
+            "schema": { "type": "boolean" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The paged augments with match evidence",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/AugmentsPageResponse" },
+                "example": {
+                  "augments": [
+                    {
+                      "adds_augment": null,
+                      "choose_level": false,
+                      "crafting": [
+                        {
+                          "consumed_outputs": null,
+                          "cost": [
+                            {
+                              "id": 4497288728793590,
+                              "kind": "ingredient",
+                              "name": "Fossilized Tyrannosaurus Tooth",
+                              "quantity": 100,
+                              "slug": "fossilized-tyrannosaurus-tooth",
+                              "tier": "legendary"
+                            },
+                            {
+                              "id": 3974558123783782,
+                              "kind": "ingredient",
+                              "name": "Fossilized Triceratops Horn",
+                              "quantity": 25,
+                              "slug": "fossilized-triceratops-horn",
+                              "tier": "legendary"
+                            },
+                            {
+                              "id": 5554682892275675,
+                              "kind": "ingredient",
+                              "name": "Fossilized Ankylosaur Rib",
+                              "quantity": 25,
+                              "slug": "fossilized-ankylosaur-rib",
+                              "tier": "legendary"
+                            }
+                          ],
+                          "option": "Claw: Spell Penetration",
+                          "recipe_group": "Claw (accessory)",
+                          "system": "Dinosaur Bone crafting",
+                          "tier": "legendary"
+                        }
+                      ],
+                      "description": "+10 Spell Penetration",
+                      "dual_values": false,
+                      "effect_description": null,
+                      "effects": [
+                        {
+                          "bonus_type": "Equipment",
+                          "bonuses": [
+                            {
+                              "amount_source": "owner",
+                              "bonus_type": "Equipment",
+                              "group": null,
+                              "scale": 1.0,
+                              "stat": "Spell Penetration",
+                              "stat_category": "magical",
+                              "value": 10
+                            }
+                          ],
+                          "damage": [],
+                          "description": "Passive: +10 Equipment bonus to Spell Penetration checks.",
+                          "effect_id": 7772390809789321,
+                          "effect_slug": "spell-penetration",
+                          "name": "Spell Penetration",
+                          "notes": [],
+                          "tier": null,
+                          "value": 10,
+                          "value2": null,
+                          "verbose_name": "Spell Penetration +10"
+                        }
+                      ],
+                      "enter_value": false,
+                      "family": "DinosaurBone",
+                      "grants_augment": null,
+                      "grants_sockets": [],
+                      "icon": "Claw",
+                      "id": 2230067385148304,
+                      "level_values": null,
+                      "level_values2": null,
+                      "levels": null,
+                      "matched": null,
+                      "min_level": 31,
+                      "name": "Claw: +10 Spell Penetration",
+                      "set_bonus": null,
+                      "slots": ["isle of dread: artifact claw (accessory)"],
+                      "slug": "claw--10-spell-penetration",
+                      "suppress_set_bonus": false,
+                      "weapon_class": null
+                    },
+                    {
+                      "adds_augment": null,
+                      "choose_level": false,
+                      "crafting": [
+                        {
+                          "consumed_outputs": null,
+                          "cost": [
+                            {
+                              "id": 4497288728793590,
+                              "kind": "ingredient",
+                              "name": "Fossilized Tyrannosaurus Tooth",
+                              "quantity": 100,
+                              "slug": "fossilized-tyrannosaurus-tooth",
+                              "tier": "legendary"
+                            },
+                            {
+                              "id": 3974558123783782,
+                              "kind": "ingredient",
+                              "name": "Fossilized Triceratops Horn",
+                              "quantity": 25,
+                              "slug": "fossilized-triceratops-horn",
+                              "tier": "legendary"
+                            },
+                            {
+                              "id": 5554682892275675,
+                              "kind": "ingredient",
+                              "name": "Fossilized Ankylosaur Rib",
+                              "quantity": 25,
+                              "slug": "fossilized-ankylosaur-rib",
+                              "tier": "legendary"
+                            }
+                          ],
+                          "option": "Claw: Assassinate",
+                          "recipe_group": "Claw (accessory)",
+                          "system": "Dinosaur Bone crafting",
+                          "tier": "legendary"
+                        }
+                      ],
+                      "description": "+17 Assassinate",
+                      "dual_values": false,
+                      "effect_description": null,
+                      "effects": [
+                        {
+                          "bonus_type": "Enhancement",
+                          "bonuses": [
+                            {
+                              "amount_source": "owner",
+                              "bonus_type": "Enhancement",
+                              "group": null,
+                              "scale": 1.0,
+                              "stat": "Assassinate DC",
+                              "stat_category": "martial",
+                              "value": 17
+                            }
+                          ],
+                          "damage": [],
+                          "description": "+17 Enhancement bonus to the DC of character's Assassinate attempts.",
+                          "effect_id": 1504465320732726,
+                          "effect_slug": "assassinate",
+                          "name": "Assassinate",
+                          "notes": [],
+                          "tier": null,
+                          "value": 17,
+                          "value2": null,
+                          "verbose_name": "Assassinate +17"
+                        }
+                      ],
+                      "enter_value": false,
+                      "family": "DinosaurBone",
+                      "grants_augment": null,
+                      "grants_sockets": [],
+                      "icon": "Claw",
+                      "id": 759914316547314,
+                      "level_values": null,
+                      "level_values2": null,
+                      "levels": null,
+                      "matched": null,
+                      "min_level": 31,
+                      "name": "Claw: +17 Assassinate",
+                      "set_bonus": null,
+                      "slots": ["isle of dread: artifact claw (accessory)"],
+                      "slug": "claw--17-assassinate",
+                      "suppress_set_bonus": false,
+                      "weapon_class": null
+                    }
+                  ],
+                  "limit": 2,
+                  "offset": 0,
+                  "total": 17
+                }
+              }
+            }
+          },
+          "308": { "description": "Current system slug with the nested path and query preserved" },
+          "400": {
+            "description": "Unknown query key or filter value with accepted values",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          },
+          "404": {
+            "description": "No crafting system has this slug or id",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        }
+      }
+    },
+    "/v1/crafting-systems/{slug}/options": {
+      "get": {
+        "tags": ["crafting"],
+        "summary": "List a crafting system's options",
+        "description": "Lists options from this system's crafting slot option sets, with match evidence.",
+        "operationId": "crafting_options",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "description": "Current crafting system slug; redirected slugs and numeric ids redirect to its current address.",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size, 1 to 10000; defaults to 100; out-of-range values are clamped",
+            "required": false,
+            "schema": { "type": "integer", "format": "int64" }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to skip; defaults to 0; negative values are clamped to 0",
+            "required": false,
+            "schema": { "type": "integer", "format": "int64" }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, description, min_level, icon, position, option_set, slot, bonus, set, grants_slot.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true
+          },
+          {
+            "name": "bonus",
+            "in": "query",
+            "description": "Repeat effect, ladder, stat or alias names, or effect and alias slugs; `Constitution:Insight` narrows by type.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "x-effect-name": true
+          },
+          {
+            "name": "bonus_match",
+            "in": "query",
+            "description": "Use `all` to require every bonus, or `any` by default.",
+            "required": false,
+            "schema": { "type": "string" },
+            "x-match-key": "bonus"
+          },
+          {
+            "name": "set_match",
+            "in": "query",
+            "description": "Use `all` to require every set, or `any` by default.",
+            "required": false,
+            "schema": { "type": "string" },
+            "x-match-key": "set"
+          },
+          {
+            "name": "set",
+            "in": "query",
+            "description": "Repeat set names from /v1/sets to match sets granted by a choice; omitted applies no filter.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "x-vocabulary": {
+              "name": "Sets",
+              "route": "/v1/sets",
+              "rows_key": "sets",
+              "value_key": "name"
+            }
+          },
+          {
+            "name": "slot",
+            "in": "query",
+            "description": "Repeat case-insensitive slot labels from /v1/augment-slot-types; omitted includes all eligible slot types.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "x-vocabulary": {
+              "name": "AugmentSlotTypes",
+              "route": "/v1/augment-slot-types",
+              "rows_key": "augment_slot_types",
+              "value_key": "label"
+            }
+          },
+          {
+            "name": "option_set",
+            "in": "query",
+            "description": "Repeat current or redirected slugs or ids from /v1/socket-option-sets; omitted includes every eligible set.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "x-vocabulary": {
+              "name": "SocketOptionSets",
+              "route": "/v1/socket-option-sets",
+              "rows_key": "socket_option_sets",
+              "value_key": "slug"
+            }
+          },
+          {
+            "name": "include_set_bonuses",
+            "in": "query",
+            "description": "Use true to match bonuses through tiers of sets granted by a choice; omitted is false.",
+            "required": false,
+            "schema": { "type": "boolean" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The paged options with match evidence",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/OptionsPageResponse" },
+                "example": {
+                  "limit": 100,
+                  "offset": 0,
+                  "options": [
+                    {
+                      "crafting": [],
+                      "description": "+8 Enhancement bonus to Constitution",
+                      "effects": [
+                        {
+                          "bonus_type": "Enhancement",
+                          "bonuses": [
+                            {
+                              "amount_source": "owner",
+                              "bonus_type": "Enhancement",
+                              "group": null,
+                              "scale": 1.0,
+                              "stat": "Constitution",
+                              "stat_category": "ability",
+                              "value": 8
+                            }
+                          ],
+                          "damage": [],
+                          "description": "Passive: +8 Enhancement bonus to Constitution.",
+                          "effect_id": 2244905796782339,
+                          "effect_slug": "constitution",
+                          "name": "Constitution",
+                          "notes": [],
+                          "tier": null,
+                          "value": 8,
+                          "value2": null,
+                          "verbose_name": "Constitution +8"
+                        }
+                      ],
+                      "grants_slot": null,
+                      "grants_sockets": [],
+                      "icon": null,
+                      "matched": { "effects": [0], "set_tiers": [], "sets": [] },
+                      "min_level": 15,
+                      "modifiers": [
+                        {
+                          "amount_type": "Simple",
+                          "amounts": [8],
+                          "apply_as_item_effect": false,
+                          "bonus": "Enhancement",
+                          "bonus_type": "Enhancement",
+                          "cap": null,
+                          "damage": null,
+                          "dice_bonus": null,
+                          "dice_damage": null,
+                          "dice_number": null,
+                          "dice_sides": null,
+                          "display_name": null,
+                          "effect_type": "AbilityBonus",
+                          "extra_types": null,
+                          "is_item_specific": false,
+                          "is_rare": false,
+                          "percent": false,
+                          "rank": null,
+                          "requirements": [],
+                          "sort_order": 0,
+                          "stack_source": null,
+                          "targets": ["Constitution"],
+                          "value": null
+                        }
+                      ],
+                      "name": "+8 Constitution",
+                      "option_set": {
+                        "name": "Celestial Emerald Ring",
+                        "slug": "crafting-nearly-finished-celestial-emerald-ring"
+                      },
+                      "position": 0,
+                      "sets": [],
+                      "slot": "crafting: nearly finished"
+                    }
+                  ],
+                  "total": 1
+                }
+              }
+            }
+          },
+          "308": { "description": "Current system slug with the nested path and query preserved" },
+          "400": {
+            "description": "Unknown query key or filter value with accepted values",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          },
+          "404": {
+            "description": "No crafting system has this slug or id",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
             }
@@ -4769,8 +5293,8 @@
             "description": "Unsupported because an item has one slot; this parameter returns 400.",
             "required": false,
             "schema": { "type": "string" },
-            "x-single-value": true,
-            "x-match-key": "slot"
+            "x-match-key": "slot",
+            "x-single-value": true
           },
           {
             "name": "category_match",
@@ -4787,8 +5311,8 @@
             "description": "Unsupported because an item has one material; this parameter returns 400.",
             "required": false,
             "schema": { "type": "string" },
-            "x-single-value": true,
-            "x-match-key": "material"
+            "x-match-key": "material",
+            "x-single-value": true
           },
           {
             "name": "set",
@@ -4996,14 +5520,21 @@
           {
             "name": "include_crafting",
             "in": "query",
-            "description": "Use true to match bonuses and sets through crafting and upgrade socket choices.",
+            "description": "Use true to match bonuses and sets through crafting slot choices; omitted is false.",
+            "required": false,
+            "schema": { "type": "boolean" }
+          },
+          {
+            "name": "include_random_effects",
+            "in": "query",
+            "description": "Use true to match bonuses and sets through effects rolled when an item drops; omitted is false.",
             "required": false,
             "schema": { "type": "boolean" }
           },
           {
             "name": "include_color_augments",
             "in": "query",
-            "description": "Use true to match bonuses and sets through colored, Sun and Moon socket choices.",
+            "description": "Use true to match bonuses and sets through colored, Sun and Moon augment sockets; omitted is false.",
             "required": false,
             "schema": { "type": "boolean" }
           },
@@ -5058,33 +5589,9 @@
                           "accepts_sentience": false,
                           "adventure_packs": [],
                           "armor": null,
-                          "augment_slots": [
-                            {
-                              "family": "standard",
-                              "label": "green",
-                              "option_set_id": null,
-                              "option_set_name": null,
-                              "option_set_slug": null,
-                              "options": [],
-                              "qualifier": null,
-                              "slot_type_id": 1769112694563431,
-                              "slot_type_slug": "green",
-                              "sort_order": 0,
-                              "variant": "green"
-                            },
-                            {
-                              "family": "standard",
-                              "label": "yellow",
-                              "option_set_id": null,
-                              "option_set_name": null,
-                              "option_set_slug": null,
-                              "options": [],
-                              "qualifier": null,
-                              "slot_type_id": 1357484692219291,
-                              "slot_type_slug": "yellow",
-                              "sort_order": 1,
-                              "variant": "yellow"
-                            }
+                          "augment_sockets": [
+                            { "label": "green", "slot_type_slug": "green", "sort_order": 0 },
+                            { "label": "yellow", "slot_type_slug": "yellow", "sort_order": 1 }
                           ],
                           "category": "Jewelry",
                           "challenge_packs": [],
@@ -5099,6 +5606,7 @@
                               "spell_slug": null
                             }
                           ],
+                          "crafting_slots": [],
                           "crafting_systems": [],
                           "description": "A large brass ring bearing demonic script. The metal is warm to the touch and\nappears to shrink to fit your finger.",
                           "drop_location": "Chains of Flame, Valgrim Forge-Bound 's Chest",
@@ -5184,10 +5692,12 @@
                           "is_minor_artifact": false,
                           "item_type": null,
                           "matched": {
+                            "augment_sockets": [],
+                            "crafting_slots": [],
                             "effects": [0, 5],
+                            "random_effects": [],
                             "set_tiers": [],
-                            "sets": [],
-                            "sockets": []
+                            "sets": []
                           },
                           "material": "Gold",
                           "minimum_level": 11,
@@ -5254,6 +5764,7 @@
                             }
                           ],
                           "race_required": null,
+                          "random_effects": [],
                           "sagas": [],
                           "set": {
                             "icon": "Menechtarun",
@@ -5313,24 +5824,13 @@
                           "accepts_sentience": false,
                           "adventure_packs": [],
                           "armor": null,
-                          "augment_slots": [
-                            {
-                              "family": "standard",
-                              "label": "blue",
-                              "option_set_id": null,
-                              "option_set_name": null,
-                              "option_set_slug": null,
-                              "options": [],
-                              "qualifier": null,
-                              "slot_type_id": 1347619477428085,
-                              "slot_type_slug": "blue",
-                              "sort_order": 0,
-                              "variant": "blue"
-                            }
+                          "augment_sockets": [
+                            { "label": "blue", "slot_type_slug": "blue", "sort_order": 0 }
                           ],
                           "category": "Jewelry",
                           "challenge_packs": [],
                           "clickies": [],
+                          "crafting_slots": [],
                           "crafting_systems": [],
                           "description": "Delight in your brutality.",
                           "drop_location": "The Hobgoblin Horde, End chest",
@@ -5415,7 +5915,14 @@
                           "is_legacy": false,
                           "is_minor_artifact": false,
                           "item_type": null,
-                          "matched": { "effects": [0], "set_tiers": [], "sets": [], "sockets": [] },
+                          "matched": {
+                            "augment_sockets": [],
+                            "crafting_slots": [],
+                            "effects": [0],
+                            "random_effects": [],
+                            "set_tiers": [],
+                            "sets": []
+                          },
                           "material": "Gem",
                           "minimum_level": 21,
                           "modifiers": [],
@@ -5440,6 +5947,7 @@
                             }
                           ],
                           "race_required": null,
+                          "random_effects": [],
                           "sagas": [],
                           "set": null,
                           "set_name": null,
@@ -5488,10 +5996,12 @@
                           "is_rare": false,
                           "item_type": null,
                           "matched": {
+                            "augment_sockets": [],
+                            "crafting_slots": [],
                             "effects": [0, 5],
+                            "random_effects": [],
                             "set_tiers": [],
-                            "sets": [],
-                            "sockets": []
+                            "sets": []
                           },
                           "minimum_level": 11,
                           "name": "Ring of Baphomet",
@@ -5510,7 +6020,14 @@
                           "is_raid": false,
                           "is_rare": false,
                           "item_type": null,
-                          "matched": { "effects": [0], "set_tiers": [], "sets": [], "sockets": [] },
+                          "matched": {
+                            "augment_sockets": [],
+                            "crafting_slots": [],
+                            "effects": [0],
+                            "random_effects": [],
+                            "set_tiers": [],
+                            "sets": []
+                          },
                           "minimum_level": 21,
                           "name": "Ring of Brutal Force",
                           "pack": "Keep on the Borderlands",
@@ -5528,7 +6045,14 @@
                           "is_raid": false,
                           "is_rare": false,
                           "item_type": null,
-                          "matched": { "effects": [0], "set_tiers": [], "sets": [], "sockets": [] },
+                          "matched": {
+                            "augment_sockets": [],
+                            "crafting_slots": [],
+                            "effects": [0],
+                            "random_effects": [],
+                            "set_tiers": [],
+                            "sets": []
+                          },
                           "minimum_level": 21,
                           "name": "Ring of Crystalline Vanity",
                           "pack": "Keep on the Borderlands",
@@ -5584,12 +6108,85 @@
                       "accepts_sentience": false,
                       "adventure_packs": [],
                       "armor": null,
-                      "augment_slots": [
+                      "augment_sockets": [
+                        { "label": "yellow", "slot_type_slug": "yellow", "sort_order": 1 }
+                      ],
+                      "category": "Jewelry",
+                      "challenge_packs": [],
+                      "clickies": [],
+                      "crafting_slots": [],
+                      "crafting_systems": [],
+                      "description": "Lost to a pocket, away from it's locket, the gem was precious indeed.\nOnce fit for a king, of whom bards did sing, the necklace is now in need.",
+                      "drop_location": "Friends in Low Places, end chest (Epic Normal); Shadow Over Wheloon, quest chain end reward (Epic)",
+                      "effects": [
                         {
-                          "family": "crafting",
+                          "bonus_type": "Enhancement",
+                          "bonuses": [
+                            {
+                              "amount_source": "owner",
+                              "bonus_type": "Enhancement",
+                              "group": null,
+                              "scale": 1.0,
+                              "stat": "Charisma",
+                              "stat_category": "ability",
+                              "value": 8
+                            }
+                          ],
+                          "damage": [],
+                          "description": "Passive: +8 Enhancement bonus to Charisma.",
+                          "effect_id": 8802881441344402,
+                          "effect_slug": "charisma",
+                          "name": "Charisma",
+                          "notes": [],
+                          "tier": null,
+                          "value": 8,
+                          "value2": null,
+                          "verbose_name": "Charisma +8"
+                        }
+                      ],
+                      "enhancement_bonus": null,
+                      "events": [],
+                      "icon": "Necklace_17b",
+                      "id": 1507143752666985,
+                      "is_legacy": false,
+                      "is_minor_artifact": false,
+                      "item_type": null,
+                      "material": "Gold",
+                      "minimum_level": 25,
+                      "modifiers": [],
+                      "name": "Stolen Necklace (Level 25)",
+                      "notes": [],
+                      "quest_chains": [
+                        {
+                          "id": 3230735725381711,
+                          "is_rare": false,
+                          "name": "Shadow Over Wheloon",
+                          "slug": "shadow-over-wheloon",
+                          "wiki_url": "https://ddowiki.com/page/Shadow_Over_Wheloon"
+                        }
+                      ],
+                      "quests": [
+                        {
+                          "chest": "end chest",
+                          "difficulties": ["normal", "hard", "elite"],
+                          "epic_level": 26,
+                          "id": 1037314677748664,
+                          "is_free_to_play": false,
+                          "is_raid": false,
+                          "is_rare": false,
+                          "level": 16,
+                          "loot_type": "chest",
+                          "name": "Friends in Low Places",
+                          "pack": "Shadowfell Conspiracy",
+                          "patron": "Purple Dragon Knights",
+                          "slug": "friends-in-low-places"
+                        }
+                      ],
+                      "race_required": null,
+                      "random_effects": [
+                        {
                           "label": "crafting: variant",
-                          "option_set_id": 6454407721599473,
-                          "option_set_name": "Stolen Necklace (Level 25)",
+                          "not_crafting_reason": "A random roll of one effect per drop, not a crafting choice; modelled by ddo-data#76.",
                           "option_set_slug": "crafting-variant-stolen-necklace-level-25",
                           "options": [
                             {
@@ -5782,97 +6379,10 @@
                               "sets": []
                             }
                           ],
-                          "qualifier": null,
-                          "slot_type_id": 3873108879693307,
                           "slot_type_slug": "crafting-variant",
-                          "sort_order": 0,
-                          "variant": "variant"
-                        },
-                        {
-                          "family": "standard",
-                          "label": "yellow",
-                          "option_set_id": null,
-                          "option_set_name": null,
-                          "option_set_slug": null,
-                          "options": [],
-                          "qualifier": null,
-                          "slot_type_id": 1357484692219291,
-                          "slot_type_slug": "yellow",
-                          "sort_order": 1,
-                          "variant": "yellow"
+                          "sort_order": 0
                         }
                       ],
-                      "category": "Jewelry",
-                      "challenge_packs": [],
-                      "clickies": [],
-                      "crafting_systems": [],
-                      "description": "Lost to a pocket, away from it's locket, the gem was precious indeed.\nOnce fit for a king, of whom bards did sing, the necklace is now in need.",
-                      "drop_location": "Friends in Low Places, end chest (Epic Normal); Shadow Over Wheloon, quest chain end reward (Epic)",
-                      "effects": [
-                        {
-                          "bonus_type": "Enhancement",
-                          "bonuses": [
-                            {
-                              "amount_source": "owner",
-                              "bonus_type": "Enhancement",
-                              "group": null,
-                              "scale": 1.0,
-                              "stat": "Charisma",
-                              "stat_category": "ability",
-                              "value": 8
-                            }
-                          ],
-                          "damage": [],
-                          "description": "Passive: +8 Enhancement bonus to Charisma.",
-                          "effect_id": 8802881441344402,
-                          "effect_slug": "charisma",
-                          "name": "Charisma",
-                          "notes": [],
-                          "tier": null,
-                          "value": 8,
-                          "value2": null,
-                          "verbose_name": "Charisma +8"
-                        }
-                      ],
-                      "enhancement_bonus": null,
-                      "events": [],
-                      "icon": "Necklace_17b",
-                      "id": 1507143752666985,
-                      "is_legacy": false,
-                      "is_minor_artifact": false,
-                      "item_type": null,
-                      "material": "Gold",
-                      "minimum_level": 25,
-                      "modifiers": [],
-                      "name": "Stolen Necklace (Level 25)",
-                      "notes": [],
-                      "quest_chains": [
-                        {
-                          "id": 3230735725381711,
-                          "is_rare": false,
-                          "name": "Shadow Over Wheloon",
-                          "slug": "shadow-over-wheloon",
-                          "wiki_url": "https://ddowiki.com/page/Shadow_Over_Wheloon"
-                        }
-                      ],
-                      "quests": [
-                        {
-                          "chest": "end chest",
-                          "difficulties": ["normal", "hard", "elite"],
-                          "epic_level": 26,
-                          "id": 1037314677748664,
-                          "is_free_to_play": false,
-                          "is_raid": false,
-                          "is_rare": false,
-                          "level": 16,
-                          "loot_type": "chest",
-                          "name": "Friends in Low Places",
-                          "pack": "Shadowfell Conspiracy",
-                          "patron": "Purple Dragon Knights",
-                          "slug": "friends-in-low-places"
-                        }
-                      ],
-                      "race_required": null,
                       "sagas": [],
                       "set": null,
                       "set_name": null,
@@ -5923,37 +6433,14 @@
                       "accepts_sentience": true,
                       "adventure_packs": [],
                       "armor": null,
-                      "augment_slots": [
-                        {
-                          "family": "standard",
-                          "label": "orange",
-                          "option_set_id": null,
-                          "option_set_name": null,
-                          "option_set_slug": null,
-                          "options": [],
-                          "qualifier": null,
-                          "slot_type_id": 534860821669573,
-                          "slot_type_slug": "orange",
-                          "sort_order": 0,
-                          "variant": "orange"
-                        },
-                        {
-                          "family": "standard",
-                          "label": "purple",
-                          "option_set_id": null,
-                          "option_set_name": null,
-                          "option_set_slug": null,
-                          "options": [],
-                          "qualifier": null,
-                          "slot_type_id": 6108986109151029,
-                          "slot_type_slug": "purple",
-                          "sort_order": 1,
-                          "variant": "purple"
-                        }
+                      "augment_sockets": [
+                        { "label": "orange", "slot_type_slug": "orange", "sort_order": 0 },
+                        { "label": "purple", "slot_type_slug": "purple", "sort_order": 1 }
                       ],
                       "category": "Weapon",
                       "challenge_packs": [],
                       "clickies": [],
+                      "crafting_slots": [],
                       "crafting_systems": [
                         {
                           "id": 1381755449138499,
@@ -6024,6 +6511,7 @@
                       "quest_chains": [],
                       "quests": [],
                       "race_required": null,
+                      "random_effects": [],
                       "sagas": [],
                       "set": null,
                       "set_name": null,
@@ -6046,7 +6534,6 @@
                               "consumed_outputs": null,
                               "cost": [
                                 {
-                                  "from_step": true,
                                   "id": 3515932373879948,
                                   "kind": "ingredient",
                                   "name": "Legendary Abyssal Gem",
@@ -6055,9 +6542,8 @@
                                   "tier": "legendary"
                                 }
                               ],
-                              "cost_from_step": true,
                               "option": "Legendary <Type> of the Oozing Hunger (Other weapons)",
-                              "step": "Item upgrade",
+                              "recipe_group": "Item upgrade",
                               "system": "Sealed Altar",
                               "tier": "legendary"
                             }
@@ -6100,684 +6586,6 @@
             }
           }
         }
-      }
-    },
-    "/v1/items/{slug}/sockets/{sort_order}/choices": {
-      "get": {
-        "tags": ["items"],
-        "summary": "List a socket's choices",
-        "description": "Lists fitting augments, recipe yields and the socket's own options in minimum-level then name order. Match settings affect flags, not available choices.",
-        "operationId": "item_socket_choices",
-        "parameters": [
-          {
-            "name": "slug",
-            "in": "path",
-            "description": "Current item slug or numeric id.",
-            "required": true,
-            "schema": { "type": "string" }
-          },
-          {
-            "name": "sort_order",
-            "in": "path",
-            "description": "The item's socket sort_order.",
-            "required": true,
-            "schema": { "type": "integer", "format": "int64" }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
-            "required": false,
-            "schema": { "type": "string" }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "Page size, 1 to 10000; defaults to 100; out-of-range values are clamped",
-            "required": false,
-            "schema": { "type": "integer", "format": "int64" }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "description": "Rows to skip; defaults to 0; negative values are clamped to 0",
-            "required": false,
-            "schema": { "type": "integer", "format": "int64" }
-          },
-          {
-            "name": "bonus",
-            "in": "query",
-            "description": "Repeat effect, ladder, stat or alias names, or effect and alias slugs; `Constitution:Insight` narrows by type.",
-            "required": false,
-            "schema": { "type": "array", "items": { "type": "string" } },
-            "style": "form",
-            "explode": true,
-            "x-effect-name": true
-          },
-          {
-            "name": "bonus_match",
-            "in": "query",
-            "description": "Use `all` to require every bonus, or `any` by default.",
-            "required": false,
-            "schema": { "type": "string" },
-            "x-match-key": "bonus"
-          },
-          {
-            "name": "set_match",
-            "in": "query",
-            "description": "Use `all` to require every set, or `any` by default.",
-            "required": false,
-            "schema": { "type": "string" },
-            "x-match-key": "set"
-          },
-          {
-            "name": "set",
-            "in": "query",
-            "description": "Repeat set names from /v1/sets to match member items and enabled socket choices; omitted applies no filter.",
-            "required": false,
-            "schema": { "type": "array", "items": { "type": "string" } },
-            "style": "form",
-            "explode": true,
-            "x-vocabulary": {
-              "name": "Sets",
-              "route": "/v1/sets",
-              "rows_key": "sets",
-              "value_key": "name"
-            }
-          },
-          {
-            "name": "include_set_bonuses",
-            "in": "query",
-            "description": "Use true to match bonuses through the tiers of item sets and sets granted by enabled socket choices.",
-            "required": false,
-            "schema": { "type": "boolean" }
-          },
-          {
-            "name": "include_crafting",
-            "in": "query",
-            "description": "Use true to match bonuses and sets through crafting and upgrade socket choices.",
-            "required": false,
-            "schema": { "type": "boolean" }
-          },
-          {
-            "name": "include_color_augments",
-            "in": "query",
-            "description": "Use true to match bonuses and sets through colored, Sun and Moon socket choices.",
-            "required": false,
-            "schema": { "type": "boolean" }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Paged choices with matching effect positions and a matching set slug",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/SocketChoicesPage" },
-                "example": {
-                  "choices": [
-                    {
-                      "crafting": [
-                        {
-                          "consumed_outputs": null,
-                          "cost": [
-                            {
-                              "from_step": false,
-                              "id": 5479763684304692,
-                              "kind": "ingredient",
-                              "name": "Energizing Alloy",
-                              "quantity": 1,
-                              "slug": "energizing-alloy",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 2333143923252002,
-                              "kind": "ingredient",
-                              "name": "Reforged Pliable Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-pliable-ingot",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 874655354077529,
-                              "kind": "ingredient",
-                              "name": "Reforged Metallic Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-metallic-ingot",
-                              "tier": "any"
-                            }
-                          ],
-                          "cost_from_step": false,
-                          "option": "Resplendant Fury: Insightful Charisma +3",
-                          "step": "Nearly Finished",
-                          "system": "Nearly Finished",
-                          "tier": "heroic"
-                        },
-                        {
-                          "consumed_outputs": null,
-                          "cost": [
-                            {
-                              "from_step": false,
-                              "id": 5479763684304692,
-                              "kind": "ingredient",
-                              "name": "Energizing Alloy",
-                              "quantity": 1,
-                              "slug": "energizing-alloy",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 2333143923252002,
-                              "kind": "ingredient",
-                              "name": "Reforged Pliable Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-pliable-ingot",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 874655354077529,
-                              "kind": "ingredient",
-                              "name": "Reforged Metallic Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-metallic-ingot",
-                              "tier": "any"
-                            }
-                          ],
-                          "cost_from_step": false,
-                          "option": "Legendary Resplendant Fury: Insightful Charisma +6",
-                          "step": "Nearly Finished",
-                          "system": "Nearly Finished",
-                          "tier": "legendary"
-                        },
-                        {
-                          "consumed_outputs": null,
-                          "cost": [
-                            {
-                              "from_step": false,
-                              "id": 5479763684304692,
-                              "kind": "ingredient",
-                              "name": "Energizing Alloy",
-                              "quantity": 1,
-                              "slug": "energizing-alloy",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 2333143923252002,
-                              "kind": "ingredient",
-                              "name": "Reforged Pliable Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-pliable-ingot",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 874655354077529,
-                              "kind": "ingredient",
-                              "name": "Reforged Metallic Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-metallic-ingot",
-                              "tier": "any"
-                            }
-                          ],
-                          "cost_from_step": false,
-                          "option": "Resplendant Fury: Insightful Wisdom +3",
-                          "step": "Nearly Finished",
-                          "system": "Nearly Finished",
-                          "tier": "heroic"
-                        }
-                      ],
-                      "description": "+13 Enhancement bonus to Charisma",
-                      "effects": [
-                        {
-                          "bonus_type": "Enhancement",
-                          "bonuses": [
-                            {
-                              "amount_source": "owner",
-                              "bonus_type": "Enhancement",
-                              "group": null,
-                              "scale": 1.0,
-                              "stat": "Charisma",
-                              "stat_category": "ability",
-                              "value": 13
-                            }
-                          ],
-                          "damage": [],
-                          "description": "Passive: +13 Enhancement bonus to Charisma.",
-                          "effect_id": 8802881441344402,
-                          "effect_slug": "charisma",
-                          "name": "Charisma",
-                          "notes": [],
-                          "tier": null,
-                          "value": 13,
-                          "value2": null,
-                          "verbose_name": "Charisma +13"
-                        }
-                      ],
-                      "grants_slot": null,
-                      "grants_sockets": [],
-                      "icon": "Charisma",
-                      "kind": "option",
-                      "matched_effects": [],
-                      "matched_set": null,
-                      "min_level": 29,
-                      "modifiers": [
-                        {
-                          "amount_type": "Simple",
-                          "amounts": [13],
-                          "apply_as_item_effect": false,
-                          "bonus": "Enhancement",
-                          "bonus_type": "Enhancement",
-                          "cap": null,
-                          "damage": null,
-                          "dice_bonus": null,
-                          "dice_damage": null,
-                          "dice_number": null,
-                          "dice_sides": null,
-                          "display_name": null,
-                          "effect_type": "AbilityBonus",
-                          "extra_types": null,
-                          "is_item_specific": false,
-                          "is_rare": false,
-                          "percent": false,
-                          "rank": null,
-                          "requirements": [],
-                          "sort_order": 0,
-                          "stack_source": null,
-                          "targets": ["Charisma"],
-                          "value": null
-                        }
-                      ],
-                      "name": "+13 Charisma",
-                      "option_set_slug": "crafting-nearly-finished-legendary-collective-sight",
-                      "position": 5,
-                      "sets": []
-                    },
-                    {
-                      "crafting": [
-                        {
-                          "consumed_outputs": null,
-                          "cost": [
-                            {
-                              "from_step": false,
-                              "id": 5479763684304692,
-                              "kind": "ingredient",
-                              "name": "Energizing Alloy",
-                              "quantity": 1,
-                              "slug": "energizing-alloy",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 2333143923252002,
-                              "kind": "ingredient",
-                              "name": "Reforged Pliable Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-pliable-ingot",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 874655354077529,
-                              "kind": "ingredient",
-                              "name": "Reforged Metallic Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-metallic-ingot",
-                              "tier": "any"
-                            }
-                          ],
-                          "cost_from_step": false,
-                          "option": "Resplendant Fury: Insightful Charisma +3",
-                          "step": "Nearly Finished",
-                          "system": "Nearly Finished",
-                          "tier": "heroic"
-                        },
-                        {
-                          "consumed_outputs": null,
-                          "cost": [
-                            {
-                              "from_step": false,
-                              "id": 5479763684304692,
-                              "kind": "ingredient",
-                              "name": "Energizing Alloy",
-                              "quantity": 1,
-                              "slug": "energizing-alloy",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 2333143923252002,
-                              "kind": "ingredient",
-                              "name": "Reforged Pliable Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-pliable-ingot",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 874655354077529,
-                              "kind": "ingredient",
-                              "name": "Reforged Metallic Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-metallic-ingot",
-                              "tier": "any"
-                            }
-                          ],
-                          "cost_from_step": false,
-                          "option": "Legendary Resplendant Fury: Insightful Charisma +6",
-                          "step": "Nearly Finished",
-                          "system": "Nearly Finished",
-                          "tier": "legendary"
-                        },
-                        {
-                          "consumed_outputs": null,
-                          "cost": [
-                            {
-                              "from_step": false,
-                              "id": 5479763684304692,
-                              "kind": "ingredient",
-                              "name": "Energizing Alloy",
-                              "quantity": 1,
-                              "slug": "energizing-alloy",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 2333143923252002,
-                              "kind": "ingredient",
-                              "name": "Reforged Pliable Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-pliable-ingot",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 874655354077529,
-                              "kind": "ingredient",
-                              "name": "Reforged Metallic Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-metallic-ingot",
-                              "tier": "any"
-                            }
-                          ],
-                          "cost_from_step": false,
-                          "option": "Resplendant Fury: Insightful Wisdom +3",
-                          "step": "Nearly Finished",
-                          "system": "Nearly Finished",
-                          "tier": "heroic"
-                        }
-                      ],
-                      "description": "+13 Enhancement bonus to Constitution",
-                      "effects": [
-                        {
-                          "bonus_type": "Enhancement",
-                          "bonuses": [
-                            {
-                              "amount_source": "owner",
-                              "bonus_type": "Enhancement",
-                              "group": null,
-                              "scale": 1.0,
-                              "stat": "Constitution",
-                              "stat_category": "ability",
-                              "value": 13
-                            }
-                          ],
-                          "damage": [],
-                          "description": "Passive: +13 Enhancement bonus to Constitution.",
-                          "effect_id": 2244905796782339,
-                          "effect_slug": "constitution",
-                          "name": "Constitution",
-                          "notes": [],
-                          "tier": null,
-                          "value": 13,
-                          "value2": null,
-                          "verbose_name": "Constitution +13"
-                        }
-                      ],
-                      "grants_slot": null,
-                      "grants_sockets": [],
-                      "icon": "Constitution",
-                      "kind": "option",
-                      "matched_effects": [0],
-                      "matched_set": null,
-                      "min_level": 29,
-                      "modifiers": [
-                        {
-                          "amount_type": "Simple",
-                          "amounts": [13],
-                          "apply_as_item_effect": false,
-                          "bonus": "Enhancement",
-                          "bonus_type": "Enhancement",
-                          "cap": null,
-                          "damage": null,
-                          "dice_bonus": null,
-                          "dice_damage": null,
-                          "dice_number": null,
-                          "dice_sides": null,
-                          "display_name": null,
-                          "effect_type": "AbilityBonus",
-                          "extra_types": null,
-                          "is_item_specific": false,
-                          "is_rare": false,
-                          "percent": false,
-                          "rank": null,
-                          "requirements": [],
-                          "sort_order": 0,
-                          "stack_source": null,
-                          "targets": ["Constitution"],
-                          "value": null
-                        }
-                      ],
-                      "name": "+13 Constitution",
-                      "option_set_slug": "crafting-nearly-finished-legendary-collective-sight",
-                      "position": 2,
-                      "sets": []
-                    },
-                    {
-                      "crafting": [
-                        {
-                          "consumed_outputs": null,
-                          "cost": [
-                            {
-                              "from_step": false,
-                              "id": 5479763684304692,
-                              "kind": "ingredient",
-                              "name": "Energizing Alloy",
-                              "quantity": 1,
-                              "slug": "energizing-alloy",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 2333143923252002,
-                              "kind": "ingredient",
-                              "name": "Reforged Pliable Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-pliable-ingot",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 874655354077529,
-                              "kind": "ingredient",
-                              "name": "Reforged Metallic Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-metallic-ingot",
-                              "tier": "any"
-                            }
-                          ],
-                          "cost_from_step": false,
-                          "option": "Resplendant Fury: Insightful Charisma +3",
-                          "step": "Nearly Finished",
-                          "system": "Nearly Finished",
-                          "tier": "heroic"
-                        },
-                        {
-                          "consumed_outputs": null,
-                          "cost": [
-                            {
-                              "from_step": false,
-                              "id": 5479763684304692,
-                              "kind": "ingredient",
-                              "name": "Energizing Alloy",
-                              "quantity": 1,
-                              "slug": "energizing-alloy",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 2333143923252002,
-                              "kind": "ingredient",
-                              "name": "Reforged Pliable Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-pliable-ingot",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 874655354077529,
-                              "kind": "ingredient",
-                              "name": "Reforged Metallic Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-metallic-ingot",
-                              "tier": "any"
-                            }
-                          ],
-                          "cost_from_step": false,
-                          "option": "Legendary Resplendant Fury: Insightful Charisma +6",
-                          "step": "Nearly Finished",
-                          "system": "Nearly Finished",
-                          "tier": "legendary"
-                        },
-                        {
-                          "consumed_outputs": null,
-                          "cost": [
-                            {
-                              "from_step": false,
-                              "id": 5479763684304692,
-                              "kind": "ingredient",
-                              "name": "Energizing Alloy",
-                              "quantity": 1,
-                              "slug": "energizing-alloy",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 2333143923252002,
-                              "kind": "ingredient",
-                              "name": "Reforged Pliable Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-pliable-ingot",
-                              "tier": "any"
-                            },
-                            {
-                              "from_step": false,
-                              "id": 874655354077529,
-                              "kind": "ingredient",
-                              "name": "Reforged Metallic Ingot",
-                              "quantity": 1,
-                              "slug": "reforged-metallic-ingot",
-                              "tier": "any"
-                            }
-                          ],
-                          "cost_from_step": false,
-                          "option": "Resplendant Fury: Insightful Wisdom +3",
-                          "step": "Nearly Finished",
-                          "system": "Nearly Finished",
-                          "tier": "heroic"
-                        }
-                      ],
-                      "description": "+13 Enhancement bonus to Dexterity",
-                      "effects": [
-                        {
-                          "bonus_type": "Enhancement",
-                          "bonuses": [
-                            {
-                              "amount_source": "owner",
-                              "bonus_type": "Enhancement",
-                              "group": null,
-                              "scale": 1.0,
-                              "stat": "Dexterity",
-                              "stat_category": "ability",
-                              "value": 13
-                            }
-                          ],
-                          "damage": [],
-                          "description": "Passive: +13 Enhancement bonus to Dexterity.",
-                          "effect_id": 677531331256551,
-                          "effect_slug": "dexterity",
-                          "name": "Dexterity",
-                          "notes": [],
-                          "tier": null,
-                          "value": 13,
-                          "value2": null,
-                          "verbose_name": "Dexterity +13"
-                        }
-                      ],
-                      "grants_slot": null,
-                      "grants_sockets": [],
-                      "icon": "Dexterity",
-                      "kind": "option",
-                      "matched_effects": [],
-                      "matched_set": null,
-                      "min_level": 29,
-                      "modifiers": [
-                        {
-                          "amount_type": "Simple",
-                          "amounts": [13],
-                          "apply_as_item_effect": false,
-                          "bonus": "Enhancement",
-                          "bonus_type": "Enhancement",
-                          "cap": null,
-                          "damage": null,
-                          "dice_bonus": null,
-                          "dice_damage": null,
-                          "dice_number": null,
-                          "dice_sides": null,
-                          "display_name": null,
-                          "effect_type": "AbilityBonus",
-                          "extra_types": null,
-                          "is_item_specific": false,
-                          "is_rare": false,
-                          "percent": false,
-                          "rank": null,
-                          "requirements": [],
-                          "sort_order": 0,
-                          "stack_source": null,
-                          "targets": ["Dexterity"],
-                          "value": null
-                        }
-                      ],
-                      "name": "+13 Dexterity",
-                      "option_set_slug": "crafting-nearly-finished-legendary-collective-sight",
-                      "position": 1,
-                      "sets": []
-                    }
-                  ],
-                  "limit": 3,
-                  "offset": 0,
-                  "total": 6
-                }
-              }
-            }
-          },
-          "308": { "description": "Renamed item; follow Location" },
-          "400": {
-            "description": "Invalid path or query parameter",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
-            }
-          },
-          "404": {
-            "description": "Unknown item or socket",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
-            }
-          }
-        },
-        "x-fixed-order": ["min_level", "name", "kind", "slug", "option_set_slug", "position"]
       }
     },
     "/v1/optional-buffs": {
@@ -7665,6 +7473,287 @@
           "308": { "description": "Renamed slug; follow Location to its current slug." },
           "404": {
             "description": "No race has this slug or numeric id",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            }
+          }
+        }
+      }
+    },
+    "/v1/random-effects": {
+      "get": {
+        "tags": ["items"],
+        "summary": "List random effect choices",
+        "description": "Lists options rolled when an item drops, with per-choice match evidence.",
+        "operationId": "random_effects",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "required": false,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size, 1 to 10000; defaults to 100; out-of-range values are clamped",
+            "required": false,
+            "schema": { "type": "integer", "format": "int64" }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "Rows to skip; defaults to 0; negative values are clamped to 0",
+            "required": false,
+            "schema": { "type": "integer", "format": "int64" }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, description, min_level, icon, position, option_set, slot, bonus, set, grants_slot.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true
+          },
+          {
+            "name": "bonus",
+            "in": "query",
+            "description": "Repeat effect, ladder, stat or alias names, or effect and alias slugs; `Constitution:Insight` narrows by type.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "x-effect-name": true
+          },
+          {
+            "name": "bonus_match",
+            "in": "query",
+            "description": "Use `all` to require every bonus, or `any` by default.",
+            "required": false,
+            "schema": { "type": "string" },
+            "x-match-key": "bonus"
+          },
+          {
+            "name": "set_match",
+            "in": "query",
+            "description": "Use `all` to require every set, or `any` by default.",
+            "required": false,
+            "schema": { "type": "string" },
+            "x-match-key": "set"
+          },
+          {
+            "name": "set",
+            "in": "query",
+            "description": "Repeat set names from /v1/sets to match sets granted by a choice; omitted applies no filter.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "x-vocabulary": {
+              "name": "Sets",
+              "route": "/v1/sets",
+              "rows_key": "sets",
+              "value_key": "name"
+            }
+          },
+          {
+            "name": "slot",
+            "in": "query",
+            "description": "Repeat case-insensitive slot labels from /v1/augment-slot-types; omitted includes all eligible slot types.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "x-vocabulary": {
+              "name": "AugmentSlotTypes",
+              "route": "/v1/augment-slot-types",
+              "rows_key": "augment_slot_types",
+              "value_key": "label"
+            }
+          },
+          {
+            "name": "option_set",
+            "in": "query",
+            "description": "Repeat current or redirected slugs or ids from /v1/socket-option-sets; omitted includes every eligible set.",
+            "required": false,
+            "schema": { "type": "array", "items": { "type": "string" } },
+            "style": "form",
+            "explode": true,
+            "x-vocabulary": {
+              "name": "SocketOptionSets",
+              "route": "/v1/socket-option-sets",
+              "rows_key": "socket_option_sets",
+              "value_key": "slug"
+            }
+          },
+          {
+            "name": "include_set_bonuses",
+            "in": "query",
+            "description": "Use true to match bonuses through tiers of sets granted by a choice; omitted is false.",
+            "required": false,
+            "schema": { "type": "boolean" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The paged random effects with match evidence",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RandomEffectsPageResponse" },
+                "example": {
+                  "limit": 2,
+                  "offset": 0,
+                  "random_effects": [
+                    {
+                      "crafting": [],
+                      "description": "Wizardry V: This item grants the wearer +125 maximum spell points. Sorcerers and Favored Souls gain up to double spell points from items",
+                      "effects": [
+                        {
+                          "bonus_type": "Enhancement",
+                          "bonuses": [
+                            {
+                              "amount_source": "owner",
+                              "bonus_type": "Enhancement",
+                              "group": null,
+                              "scale": 1.0,
+                              "stat": "Spell Points",
+                              "stat_category": "magical",
+                              "value": 125
+                            }
+                          ],
+                          "damage": [],
+                          "description": null,
+                          "effect_id": 3449126700026046,
+                          "effect_slug": "spell-points",
+                          "name": "Spell Points",
+                          "notes": [],
+                          "tier": null,
+                          "value": 125,
+                          "value2": null,
+                          "verbose_name": "Spell Points +125"
+                        }
+                      ],
+                      "grants_slot": null,
+                      "grants_sockets": [],
+                      "icon": null,
+                      "matched": { "effects": [0], "set_tiers": [], "sets": [] },
+                      "min_level": 14,
+                      "modifiers": [
+                        {
+                          "amount_type": "Simple",
+                          "amounts": [125],
+                          "apply_as_item_effect": false,
+                          "bonus": "Enhancement",
+                          "bonus_type": "Enhancement",
+                          "cap": null,
+                          "damage": null,
+                          "dice_bonus": null,
+                          "dice_damage": null,
+                          "dice_number": null,
+                          "dice_sides": null,
+                          "display_name": null,
+                          "effect_type": "SpellPoints",
+                          "extra_types": null,
+                          "is_item_specific": false,
+                          "is_rare": false,
+                          "percent": false,
+                          "rank": null,
+                          "requirements": [],
+                          "sort_order": 0,
+                          "stack_source": null,
+                          "targets": null,
+                          "value": null
+                        }
+                      ],
+                      "name": "Wizardry V",
+                      "option_set": {
+                        "name": "Stolen Necklace (Level 14)",
+                        "slug": "crafting-variant-stolen-necklace-level-14"
+                      },
+                      "position": 3,
+                      "sets": [],
+                      "slot": "crafting: variant"
+                    },
+                    {
+                      "crafting": [],
+                      "description": "Wizardry V: This item grants the wearer +125 maximum spell points. Sorcerers and Favored Souls gain up to double spell points from items",
+                      "effects": [
+                        {
+                          "bonus_type": "Enhancement",
+                          "bonuses": [
+                            {
+                              "amount_source": "owner",
+                              "bonus_type": "Enhancement",
+                              "group": null,
+                              "scale": 1.0,
+                              "stat": "Spell Points",
+                              "stat_category": "magical",
+                              "value": 125
+                            }
+                          ],
+                          "damage": [],
+                          "description": null,
+                          "effect_id": 3449126700026046,
+                          "effect_slug": "spell-points",
+                          "name": "Spell Points",
+                          "notes": [],
+                          "tier": null,
+                          "value": 125,
+                          "value2": null,
+                          "verbose_name": "Spell Points +125"
+                        }
+                      ],
+                      "grants_slot": null,
+                      "grants_sockets": [],
+                      "icon": null,
+                      "matched": { "effects": [0], "set_tiers": [], "sets": [] },
+                      "min_level": 15,
+                      "modifiers": [
+                        {
+                          "amount_type": "Simple",
+                          "amounts": [125],
+                          "apply_as_item_effect": false,
+                          "bonus": "Enhancement",
+                          "bonus_type": "Enhancement",
+                          "cap": null,
+                          "damage": null,
+                          "dice_bonus": null,
+                          "dice_damage": null,
+                          "dice_number": null,
+                          "dice_sides": null,
+                          "display_name": null,
+                          "effect_type": "SpellPoints",
+                          "extra_types": null,
+                          "is_item_specific": false,
+                          "is_rare": false,
+                          "percent": false,
+                          "rank": null,
+                          "requirements": [],
+                          "sort_order": 0,
+                          "stack_source": null,
+                          "targets": null,
+                          "value": null
+                        }
+                      ],
+                      "name": "Wizardry V",
+                      "option_set": {
+                        "name": "Stolen Necklace (Level 15)",
+                        "slug": "crafting-variant-stolen-necklace-level-15"
+                      },
+                      "position": 3,
+                      "sets": [],
+                      "slot": "crafting: variant"
+                    }
+                  ],
+                  "total": 7
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unknown query key or filter value with accepted values",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
             }
@@ -8829,7 +8918,9 @@
                       "grants_slot": "colorless",
                       "grants_sockets": [
                         {
+                          "crafting_system": null,
                           "family": "standard",
+                          "kind": "augment_socket",
                           "label": "colorless",
                           "qualifier": null,
                           "slot_type_id": 2766181780834634,
@@ -8850,7 +8941,9 @@
                       "grants_slot": "red",
                       "grants_sockets": [
                         {
+                          "crafting_system": null,
                           "family": "standard",
+                          "kind": "augment_socket",
                           "label": "red",
                           "qualifier": null,
                           "slot_type_id": 2298265021857881,
@@ -8871,7 +8964,9 @@
                       "grants_slot": "blue",
                       "grants_sockets": [
                         {
+                          "crafting_system": null,
                           "family": "standard",
+                          "kind": "augment_socket",
                           "label": "blue",
                           "qualifier": null,
                           "slot_type_id": 1347619477428085,
@@ -9450,9 +9545,9 @@
                     "classes": 28,
                     "clickies": 219,
                     "crafting_ingredients": 417,
+                    "crafting_recipe_groups": 240,
                     "crafting_recipes": 3758,
                     "crafting_stations": 97,
-                    "crafting_steps": 240,
                     "crafting_system_sources": 1855,
                     "crafting_systems": 53,
                     "effect_bonuses": 715,
@@ -9496,7 +9591,7 @@
                     "wiki_quests": 4
                   },
                   "dataset": {
-                    "built_at": "2026-12-01T08:09:12Z",
+                    "built_at": "2026-12-06T03:03:20Z",
                     "upstream_sha": "d1350a0c6ec396a65dc02680fa9801a14a79ebf3"
                   },
                   "schema_version": 52
@@ -9827,11 +9922,19 @@
       },
       "AugmentSlotTypesPageResponseAugmentSlotTypesEntry": {
         "type": "object",
-        "required": ["id", "slug", "family", "item_count", "label", "variant"],
+        "required": ["kind", "id", "slug", "family", "item_count", "label", "variant"],
         "properties": {
+          "crafting_system": {
+            "oneOf": [{ "$ref": "#/components/schemas/EntityReference" }, { "type": "null" }]
+          },
           "family": { "type": "string" },
           "id": { "type": "integer", "format": "int64" },
           "item_count": { "type": "integer", "format": "int64" },
+          "kind": {
+            "type": "string",
+            "description": "The slot type classification: augment socket, crafting slot or effect rolled on drop.",
+            "enum": ["augment_socket", "crafting_slot", "random_effect"]
+          },
           "label": { "type": "string" },
           "not_crafting_reason": { "type": ["string", "null"] },
           "qualifier": { "type": ["string", "null"] },
@@ -10076,7 +10179,7 @@
         "properties": {
           "augments": {
             "type": "array",
-            "items": { "$ref": "#/components/schemas/AugmentsPageResponseAugmentsEntry" }
+            "items": { "$ref": "#/components/schemas/MatchedAugment" }
           },
           "limit": { "type": "integer", "format": "int64" },
           "offset": { "type": "integer", "format": "int64" },
@@ -10351,48 +10454,53 @@
       "CraftingCost": {
         "allOf": [
           { "$ref": "#/components/schemas/CostLine" },
-          {
-            "type": "object",
-            "required": ["from_step", "tier"],
-            "properties": {
-              "from_step": {
-                "type": "boolean",
-                "description": "Whether this cost line is charged by the crafting step."
-              },
-              "tier": { "type": "string" }
-            }
-          }
+          { "type": "object", "required": ["tier"], "properties": { "tier": { "type": "string" } } }
         ]
       },
       "CraftingRecipe": {
         "type": "object",
-        "required": ["cost_from_step", "cost", "option", "system", "tier"],
+        "required": ["cost", "option", "system", "tier"],
         "properties": {
           "consumed_outputs": { "type": ["integer", "null"], "format": "int64" },
           "cost": { "type": "array", "items": { "$ref": "#/components/schemas/CraftingCost" } },
-          "cost_from_step": {
-            "type": "boolean",
-            "description": "True when the cost is nonempty and every line is charged by the crafting step."
-          },
           "option": { "type": "string" },
-          "step": { "type": ["string", "null"] },
+          "recipe_group": { "type": ["string", "null"] },
           "system": { "type": "string" },
           "tier": { "type": "string" }
         }
       },
-      "CraftingRecipeItem": {
+      "CraftingRecipeGroupEffect": {
+        "allOf": [
+          { "$ref": "#/components/schemas/EffectLine" },
+          { "type": "object", "properties": { "equipment_slot": { "type": ["string", "null"] } } }
+        ]
+      },
+      "CraftingRecipeGroupResponse": {
         "type": "object",
-        "required": ["slug", "name"],
-        "properties": { "name": { "type": "string" }, "slug": { "type": "string" } }
+        "required": ["name", "is_random", "effects", "modifiers"],
+        "properties": {
+          "consumed_outputs": { "type": ["integer", "null"], "format": "int64" },
+          "effects": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CraftingRecipeGroupEffect" }
+          },
+          "is_random": { "type": "boolean" },
+          "modifiers": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SocketOptionModifier" }
+          },
+          "name": { "type": "string" },
+          "socket": {
+            "oneOf": [{ "$ref": "#/components/schemas/SocketResponse" }, { "type": "null" }]
+          }
+        }
       },
       "CraftingSetOptionResponse": {
         "type": "object",
-        "required": ["set", "set_id", "set_slug", "name"],
+        "required": ["set", "name"],
         "properties": {
           "name": { "type": "string" },
-          "set": { "type": "string" },
-          "set_id": { "type": "integer", "format": "int64" },
-          "set_slug": { "type": "string" }
+          "set": { "$ref": "#/components/schemas/EntityReference" }
         }
       },
       "CraftingStationResponse": {
@@ -10415,46 +10523,6 @@
           "variant": { "type": ["string", "null"] }
         }
       },
-      "CraftingStepCost": {
-        "type": "object",
-        "required": ["tier", "cost"],
-        "properties": {
-          "cost": { "type": "array", "items": { "$ref": "#/components/schemas/CraftingCost" } },
-          "tier": { "type": "string" }
-        }
-      },
-      "CraftingStepEffect": {
-        "allOf": [
-          { "$ref": "#/components/schemas/EffectLine" },
-          { "type": "object", "properties": { "equipment_slot": { "type": ["string", "null"] } } }
-        ]
-      },
-      "CraftingStepResponse": {
-        "type": "object",
-        "required": ["name", "is_random", "effects", "modifiers", "costs"],
-        "properties": {
-          "consumed_outputs": { "type": ["integer", "null"], "format": "int64" },
-          "costs": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/CraftingStepCost" }
-          },
-          "effects": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/CraftingStepEffect" }
-          },
-          "is_random": { "type": "boolean" },
-          "modifiers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ItemsDetailResponseAugmentSlotsEntryOptionsEntryModifiersEntry"
-            }
-          },
-          "name": { "type": "string" },
-          "socket": {
-            "oneOf": [{ "$ref": "#/components/schemas/SocketResponse" }, { "type": "null" }]
-          }
-        }
-      },
       "CraftingSystemsDetailResponse": {
         "type": "object",
         "required": [
@@ -10470,18 +10538,19 @@
           "has_item_input",
           "has_item_output",
           "can_apply_to_any_item",
+          "slot_order",
           "name",
           "page",
           "recipe_count",
           "recipes",
           "stations",
-          "steps",
+          "recipe_groups",
           "unlocks"
         ],
         "properties": {
           "can_apply_to_any_item": {
             "type": "boolean",
-            "description": "For a system with items, whether a recipe or step cost accepts items by rule; otherwise the system's stated fact."
+            "description": "For a system with items, whether a recipe or recipe group cost accepts items by rule; otherwise the system's stated fact."
           },
           "families": { "type": "array", "items": { "type": "string" } },
           "has_item_input": {
@@ -10518,7 +10587,7 @@
                 "id": { "type": "integer", "format": "int64" },
                 "items": {
                   "type": "array",
-                  "items": { "$ref": "#/components/schemas/ItemListMember" }
+                  "items": { "$ref": "#/components/schemas/EntityReference" }
                 },
                 "name": { "type": "string" },
                 "slug": { "type": "string" }
@@ -10587,18 +10656,23 @@
           "pack": { "type": ["string", "null"] },
           "page": { "type": "string" },
           "recipe_count": { "type": "integer", "format": "int64" },
+          "recipe_groups": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CraftingRecipeGroupResponse" }
+          },
           "recipes": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/CraftingSystemsDetailResponseRecipesEntry" }
+          },
+          "slot_order": {
+            "type": ["string", "null"],
+            "description": "Whether an item's crafting slots must be filled in recipe group display order (sequential) or in any order (any); only that item's own slots apply. Groups without a slot are outside this rule; null means the system has not been reviewed yet.",
+            "enum": ["sequential", "any", null]
           },
           "slug": { "type": "string" },
           "stations": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/CraftingStationResponse" }
-          },
-          "steps": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/CraftingStepResponse" }
           },
           "unlocks": {
             "type": "array",
@@ -10622,7 +10696,6 @@
         "type": "object",
         "required": [
           "items",
-          "cost_from_step",
           "grants_sockets",
           "unlocks",
           "set_options",
@@ -10640,27 +10713,20 @@
           },
           "consumed_outputs": { "type": ["integer", "null"], "format": "int64" },
           "cost": { "type": "array", "items": { "$ref": "#/components/schemas/CraftingCost" } },
-          "cost_from_step": {
-            "type": "boolean",
-            "description": "True when the cost is nonempty and every line is charged by the crafting step."
-          },
           "grants_slot": { "type": ["string", "null"] },
           "grants_sockets": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/SocketResponse" }
           },
-          "items": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/CraftingRecipeItem" }
-          },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/EntityReference" } },
           "note": { "type": ["string", "null"] },
           "option": { "type": "string" },
+          "recipe_group": { "type": ["string", "null"] },
           "set_options": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/CraftingSetOptionResponse" }
           },
           "slot": { "type": ["string", "null"] },
-          "step": { "type": ["string", "null"] },
           "tier": { "type": "string" },
           "unlocks": {
             "type": "array",
@@ -10672,14 +10738,14 @@
         }
       },
       "CraftingSystemsDetailResponseRecipesEntryAugmentsEntry": {
-        "type": "object",
-        "required": ["id", "slug", "min_level", "name"],
-        "properties": {
-          "id": { "type": "integer", "format": "int64" },
-          "min_level": { "type": "integer", "format": "int64" },
-          "name": { "type": "string" },
-          "slug": { "type": "string" }
-        }
+        "allOf": [
+          { "$ref": "#/components/schemas/EntityReference" },
+          {
+            "type": "object",
+            "required": ["min_level"],
+            "properties": { "min_level": { "type": "integer", "format": "int64" } }
+          }
+        ]
       },
       "CraftingSystemsPageResponse": {
         "type": "object",
@@ -10708,6 +10774,7 @@
           "has_item_input",
           "has_item_output",
           "can_apply_to_any_item",
+          "slot_order",
           "name",
           "page",
           "recipe_count"
@@ -10715,7 +10782,7 @@
         "properties": {
           "can_apply_to_any_item": {
             "type": "boolean",
-            "description": "For a system with items, whether a recipe or step cost accepts items by rule; otherwise the system's stated fact."
+            "description": "For a system with items, whether a recipe or recipe group cost accepts items by rule; otherwise the system's stated fact."
           },
           "families": { "type": "array", "items": { "type": "string" } },
           "has_item_input": {
@@ -10746,6 +10813,11 @@
           "pack": { "type": ["string", "null"] },
           "page": { "type": "string" },
           "recipe_count": { "type": "integer", "format": "int64" },
+          "slot_order": {
+            "type": ["string", "null"],
+            "description": "Whether an item's crafting slots must be filled in recipe group display order (sequential) or in any order (any); only that item's own slots apply. Groups without a slot are outside this rule; null means the system has not been reviewed yet.",
+            "enum": ["sequential", "any", null]
+          },
           "slug": { "type": "string" }
         }
       },
@@ -13444,6 +13516,16 @@
           "value": { "type": ["string", "null"] }
         }
       },
+      "EntityReference": {
+        "type": "object",
+        "description": "An entity’s identity and display name.",
+        "required": ["id", "slug", "name"],
+        "properties": {
+          "id": { "type": "integer", "format": "int64" },
+          "name": { "type": "string" },
+          "slug": { "type": "string" }
+        }
+      },
       "EquipmentSlotsPageResponse": {
         "type": "object",
         "required": ["equipment_slots", "limit", "offset", "total"],
@@ -14219,38 +14301,70 @@
           "value": { "type": ["string", "null"] }
         }
       },
+      "ItemAugmentSocket": {
+        "type": "object",
+        "required": ["sort_order", "label", "slot_type_slug"],
+        "properties": {
+          "label": { "type": "string" },
+          "slot_type_slug": { "type": "string" },
+          "sort_order": { "type": "integer", "format": "int64" }
+        }
+      },
+      "ItemCraftingSlot": {
+        "type": "object",
+        "required": ["sort_order", "label", "slot_type_slug", "options"],
+        "properties": {
+          "crafting_system": {
+            "oneOf": [{ "$ref": "#/components/schemas/EntityReference" }, { "type": "null" }]
+          },
+          "label": { "type": "string" },
+          "name": {
+            "oneOf": [{ "type": "null" }, { "type": "string" }],
+            "description": "The directly associated recipe group's name; null for mirror slots and legacy slots without a system."
+          },
+          "not_crafting_reason": {
+            "oneOf": [{ "type": "null" }, { "type": "string" }],
+            "description": "The recorded reason for a legacy slot without a crafting system; null otherwise."
+          },
+          "option_set_slug": { "type": ["string", "null"] },
+          "options": { "type": "array", "items": { "$ref": "#/components/schemas/SocketOption" } },
+          "slot_type_slug": { "type": "string" },
+          "sort_order": { "type": "integer", "format": "int64" }
+        }
+      },
       "ItemListDefinition": {
         "type": "object",
         "required": ["id", "slug", "name", "items"],
         "properties": {
           "id": { "type": "integer", "format": "int64" },
-          "items": { "type": "array", "items": { "$ref": "#/components/schemas/ItemListMember" } },
-          "name": { "type": "string" },
-          "slug": { "type": "string" }
-        }
-      },
-      "ItemListMember": {
-        "type": "object",
-        "required": ["id", "slug", "name"],
-        "properties": {
-          "id": { "type": "integer", "format": "int64" },
+          "items": { "type": "array", "items": { "$ref": "#/components/schemas/EntityReference" } },
           "name": { "type": "string" },
           "slug": { "type": "string" }
         }
       },
       "ItemMatch": {
-        "type": "object",
-        "description": "Evidence for the active bonus and set filters, independent of other filters and paging. Effects are zero-based positions in the owner's effects array; socket choices are distinct and ordered as in the picker.",
-        "required": ["effects", "sets", "set_tiers", "sockets"],
-        "properties": {
-          "effects": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
-          "set_tiers": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/MatchedSetTier" }
-          },
-          "sets": { "type": "array", "items": { "type": "string" } },
-          "sockets": { "type": "array", "items": { "$ref": "#/components/schemas/MatchedSocket" } }
-        }
+        "allOf": [
+          { "$ref": "#/components/schemas/MatchEvidence" },
+          {
+            "type": "object",
+            "required": ["augment_sockets", "crafting_slots", "random_effects"],
+            "properties": {
+              "augment_sockets": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/MatchedSlot" }
+              },
+              "crafting_slots": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/MatchedSlot" }
+              },
+              "random_effects": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/MatchedSlot" }
+              }
+            }
+          }
+        ],
+        "description": "Evidence for the active bonus and set filters, independent of other filters and paging. Effects are zero-based positions in the owner's effects array; slot choices are distinct and ordered by minimum level, then name."
       },
       "ItemMaterialsPageResponse": {
         "type": "object",
@@ -14271,6 +14385,21 @@
         "properties": {
           "item_count": { "type": "integer", "format": "int64" },
           "name": { "type": "string" },
+          "sort_order": { "type": "integer", "format": "int64" }
+        }
+      },
+      "ItemRandomEffect": {
+        "type": "object",
+        "required": ["sort_order", "label", "slot_type_slug", "options"],
+        "properties": {
+          "label": { "type": "string" },
+          "not_crafting_reason": {
+            "oneOf": [{ "type": "null" }, { "type": "string" }],
+            "description": "The slot type's recorded explanation of the effect rolled on drop."
+          },
+          "option_set_slug": { "type": ["string", "null"] },
+          "options": { "type": "array", "items": { "$ref": "#/components/schemas/SocketOption" } },
+          "slot_type_slug": { "type": "string" },
           "sort_order": { "type": "integer", "format": "int64" }
         }
       },
@@ -14358,7 +14487,9 @@
           "notes",
           "accepts_sentience",
           "adventure_packs",
-          "augment_slots",
+          "augment_sockets",
+          "crafting_slots",
+          "random_effects",
           "category",
           "challenge_packs",
           "clickies",
@@ -14394,9 +14525,9 @@
               { "type": "null" }
             ]
           },
-          "augment_slots": {
+          "augment_sockets": {
             "type": "array",
-            "items": { "$ref": "#/components/schemas/ItemsDetailResponseAugmentSlotsEntry" }
+            "items": { "$ref": "#/components/schemas/ItemAugmentSocket" }
           },
           "category": { "type": "string" },
           "challenge_packs": {
@@ -14406,6 +14537,10 @@
           "clickies": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/ItemsDetailResponseClickiesEntry" }
+          },
+          "crafting_slots": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ItemCraftingSlot" }
           },
           "crafting_systems": {
             "type": "array",
@@ -14486,6 +14621,10 @@
             "items": { "$ref": "#/components/schemas/ItemsDetailResponseQuestsEntry" }
           },
           "race_required": { "type": ["string", "null"] },
+          "random_effects": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/ItemRandomEffect" }
+          },
           "sagas": {
             "type": "array",
             "items": { "$ref": "#/components/schemas/ItemsDetailResponseSagasEntry" }
@@ -14558,131 +14697,6 @@
           "max_dex_bonus": { "type": ["integer", "null"], "format": "int64" },
           "mithral_body": { "type": ["integer", "null"], "format": "int64" },
           "shield_bonus": { "type": ["integer", "null"], "format": "int64" }
-        }
-      },
-      "ItemsDetailResponseAugmentSlotsEntry": {
-        "type": "object",
-        "required": [
-          "family",
-          "label",
-          "options",
-          "slot_type_id",
-          "slot_type_slug",
-          "sort_order",
-          "variant"
-        ],
-        "properties": {
-          "family": { "type": "string" },
-          "label": { "type": "string" },
-          "option_set_id": { "type": ["integer", "null"], "format": "int64" },
-          "option_set_name": { "type": ["string", "null"] },
-          "option_set_slug": { "type": ["string", "null"] },
-          "options": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ItemsDetailResponseAugmentSlotsEntryOptionsEntry"
-            }
-          },
-          "qualifier": { "type": ["string", "null"] },
-          "slot_type_id": { "type": "integer", "format": "int64" },
-          "slot_type_slug": { "type": "string" },
-          "sort_order": { "type": "integer", "format": "int64" },
-          "variant": { "type": "string" }
-        }
-      },
-      "ItemsDetailResponseAugmentSlotsEntryOptionsEntry": {
-        "type": "object",
-        "required": ["grants_sockets", "crafting", "effects", "modifiers", "name", "sets"],
-        "properties": {
-          "crafting": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/CraftingRecipe" }
-          },
-          "description": { "type": ["string", "null"] },
-          "effects": { "type": "array", "items": { "$ref": "#/components/schemas/EffectLine" } },
-          "grants_slot": { "type": ["string", "null"] },
-          "grants_sockets": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/SocketResponse" }
-          },
-          "icon": { "type": ["string", "null"] },
-          "min_level": { "type": ["integer", "null"], "format": "int64" },
-          "modifiers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ItemsDetailResponseAugmentSlotsEntryOptionsEntryModifiersEntry"
-            }
-          },
-          "name": { "type": "string" },
-          "sets": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ItemsDetailResponseAugmentSlotsEntryOptionsEntrySetsEntry"
-            }
-          }
-        }
-      },
-      "ItemsDetailResponseAugmentSlotsEntryOptionsEntryModifiersEntry": {
-        "type": "object",
-        "required": [
-          "apply_as_item_effect",
-          "effect_type",
-          "is_item_specific",
-          "is_rare",
-          "percent",
-          "requirements",
-          "sort_order"
-        ],
-        "properties": {
-          "amount_type": { "type": ["string", "null"] },
-          "amounts": {
-            "type": ["array", "null"],
-            "items": { "type": "number", "format": "double" }
-          },
-          "apply_as_item_effect": { "type": "boolean" },
-          "bonus": { "type": ["string", "null"] },
-          "bonus_type": { "type": ["string", "null"] },
-          "cap": { "type": ["string", "null"] },
-          "damage": { "type": ["string", "null"] },
-          "dice_bonus": {
-            "type": ["array", "null"],
-            "items": { "type": "number", "format": "double" }
-          },
-          "dice_damage": { "type": ["string", "null"] },
-          "dice_number": {
-            "type": ["array", "null"],
-            "items": { "type": "number", "format": "double" }
-          },
-          "dice_sides": {
-            "type": ["array", "null"],
-            "items": { "type": "number", "format": "double" }
-          },
-          "display_name": { "type": ["string", "null"] },
-          "effect_type": { "type": "string" },
-          "extra_types": { "type": ["array", "null"], "items": { "type": "string" } },
-          "is_item_specific": { "type": "boolean" },
-          "is_rare": { "type": "boolean" },
-          "percent": { "type": "boolean" },
-          "rank": { "type": ["integer", "null"], "format": "int64" },
-          "requirements": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AugmentsDetailResponseModifiersEntryRequirementsEntry"
-            }
-          },
-          "sort_order": { "type": "integer", "format": "int64" },
-          "stack_source": { "type": ["string", "null"] },
-          "targets": { "type": ["array", "null"], "items": { "type": "string" } },
-          "value": { "type": ["string", "null"] }
-        }
-      },
-      "ItemsDetailResponseAugmentSlotsEntryOptionsEntrySetsEntry": {
-        "type": "object",
-        "required": ["id", "slug", "name"],
-        "properties": {
-          "id": { "type": "integer", "format": "int64" },
-          "name": { "type": "string" },
-          "slug": { "type": "string" }
         }
       },
       "ItemsDetailResponseChallengePacksEntry": {
@@ -14902,24 +14916,31 @@
                 "oneOf": [
                   { "type": "null" },
                   {
-                    "type": "object",
-                    "description": "Evidence for the active bonus and set filters, independent of other filters and paging. Effects are zero-based positions in the owner's effects array; socket choices are distinct and ordered as in the picker.",
-                    "required": ["effects", "sets", "set_tiers", "sockets"],
-                    "properties": {
-                      "effects": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
-                      "set_tiers": {
-                        "type": "array",
-                        "items": { "$ref": "#/components/schemas/MatchedSetTier" }
-                      },
-                      "sets": { "type": "array", "items": { "type": "string" } },
-                      "sockets": {
-                        "type": "array",
-                        "items": { "$ref": "#/components/schemas/MatchedSocket" }
+                    "allOf": [
+                      { "$ref": "#/components/schemas/MatchEvidence" },
+                      {
+                        "type": "object",
+                        "required": ["augment_sockets", "crafting_slots", "random_effects"],
+                        "properties": {
+                          "augment_sockets": {
+                            "type": "array",
+                            "items": { "$ref": "#/components/schemas/MatchedSlot" }
+                          },
+                          "crafting_slots": {
+                            "type": "array",
+                            "items": { "$ref": "#/components/schemas/MatchedSlot" }
+                          },
+                          "random_effects": {
+                            "type": "array",
+                            "items": { "$ref": "#/components/schemas/MatchedSlot" }
+                          }
+                        }
                       }
-                    }
+                    ],
+                    "description": "Evidence for the active bonus and set filters, independent of other filters and paging. Effects are zero-based positions in the owner's effects array; slot choices are distinct and ordered by minimum level, then name."
                   }
                 ],
-                "description": "Filter evidence when bonus or set is present; null otherwise."
+                "description": "Filter evidence when bonus or set is present; null otherwise. Slot evidence unions contributors across requested bonuses and sets: query choices once per bonus or set and union by identity, or use bonus_match=any for bonuses alone."
               }
             }
           }
@@ -14960,27 +14981,31 @@
                       "oneOf": [
                         { "type": "null" },
                         {
-                          "type": "object",
-                          "description": "Evidence for the active bonus and set filters, independent of other filters and paging. Effects are zero-based positions in the owner's effects array; socket choices are distinct and ordered as in the picker.",
-                          "required": ["effects", "sets", "set_tiers", "sockets"],
-                          "properties": {
-                            "effects": {
-                              "type": "array",
-                              "items": { "type": "integer", "minimum": 0 }
-                            },
-                            "set_tiers": {
-                              "type": "array",
-                              "items": { "$ref": "#/components/schemas/MatchedSetTier" }
-                            },
-                            "sets": { "type": "array", "items": { "type": "string" } },
-                            "sockets": {
-                              "type": "array",
-                              "items": { "$ref": "#/components/schemas/MatchedSocket" }
+                          "allOf": [
+                            { "$ref": "#/components/schemas/MatchEvidence" },
+                            {
+                              "type": "object",
+                              "required": ["augment_sockets", "crafting_slots", "random_effects"],
+                              "properties": {
+                                "augment_sockets": {
+                                  "type": "array",
+                                  "items": { "$ref": "#/components/schemas/MatchedSlot" }
+                                },
+                                "crafting_slots": {
+                                  "type": "array",
+                                  "items": { "$ref": "#/components/schemas/MatchedSlot" }
+                                },
+                                "random_effects": {
+                                  "type": "array",
+                                  "items": { "$ref": "#/components/schemas/MatchedSlot" }
+                                }
+                              }
                             }
-                          }
+                          ],
+                          "description": "Evidence for the active bonus and set filters, independent of other filters and paging. Effects are zero-based positions in the owner's effects array; slot choices are distinct and ordered by minimum level, then name."
                         }
                       ],
-                      "description": "Filter evidence when bonus or set is present; null otherwise."
+                      "description": "Filter evidence when bonus or set is present; null otherwise. Slot evidence unions contributors across requested bonuses and sets: query choices once per bonus or set and union by identity, or use bonus_match=any for bonuses alone."
                     },
                     "minimum_level": { "type": "integer", "format": "int64" },
                     "name": { "type": "string" },
@@ -15007,27 +15032,35 @@
                           "oneOf": [
                             { "type": "null" },
                             {
-                              "type": "object",
-                              "description": "Evidence for the active bonus and set filters, independent of other filters and paging. Effects are zero-based positions in the owner's effects array; socket choices are distinct and ordered as in the picker.",
-                              "required": ["effects", "sets", "set_tiers", "sockets"],
-                              "properties": {
-                                "effects": {
-                                  "type": "array",
-                                  "items": { "type": "integer", "minimum": 0 }
-                                },
-                                "set_tiers": {
-                                  "type": "array",
-                                  "items": { "$ref": "#/components/schemas/MatchedSetTier" }
-                                },
-                                "sets": { "type": "array", "items": { "type": "string" } },
-                                "sockets": {
-                                  "type": "array",
-                                  "items": { "$ref": "#/components/schemas/MatchedSocket" }
+                              "allOf": [
+                                { "$ref": "#/components/schemas/MatchEvidence" },
+                                {
+                                  "type": "object",
+                                  "required": [
+                                    "augment_sockets",
+                                    "crafting_slots",
+                                    "random_effects"
+                                  ],
+                                  "properties": {
+                                    "augment_sockets": {
+                                      "type": "array",
+                                      "items": { "$ref": "#/components/schemas/MatchedSlot" }
+                                    },
+                                    "crafting_slots": {
+                                      "type": "array",
+                                      "items": { "$ref": "#/components/schemas/MatchedSlot" }
+                                    },
+                                    "random_effects": {
+                                      "type": "array",
+                                      "items": { "$ref": "#/components/schemas/MatchedSlot" }
+                                    }
+                                  }
                                 }
-                              }
+                              ],
+                              "description": "Evidence for the active bonus and set filters, independent of other filters and paging. Effects are zero-based positions in the owner's effects array; slot choices are distinct and ordered by minimum level, then name."
                             }
                           ],
-                          "description": "Filter evidence when bonus or set is present; null otherwise."
+                          "description": "Filter evidence when bonus or set is present; null otherwise. Slot evidence unions contributors across requested bonuses and sets: query choices once per bonus or set and union by identity, or use bonus_match=any for bonuses alone."
                         }
                       }
                     }
@@ -15068,24 +15101,31 @@
             "oneOf": [
               { "type": "null" },
               {
-                "type": "object",
-                "description": "Evidence for the active bonus and set filters, independent of other filters and paging. Effects are zero-based positions in the owner's effects array; socket choices are distinct and ordered as in the picker.",
-                "required": ["effects", "sets", "set_tiers", "sockets"],
-                "properties": {
-                  "effects": { "type": "array", "items": { "type": "integer", "minimum": 0 } },
-                  "set_tiers": {
-                    "type": "array",
-                    "items": { "$ref": "#/components/schemas/MatchedSetTier" }
-                  },
-                  "sets": { "type": "array", "items": { "type": "string" } },
-                  "sockets": {
-                    "type": "array",
-                    "items": { "$ref": "#/components/schemas/MatchedSocket" }
+                "allOf": [
+                  { "$ref": "#/components/schemas/MatchEvidence" },
+                  {
+                    "type": "object",
+                    "required": ["augment_sockets", "crafting_slots", "random_effects"],
+                    "properties": {
+                      "augment_sockets": {
+                        "type": "array",
+                        "items": { "$ref": "#/components/schemas/MatchedSlot" }
+                      },
+                      "crafting_slots": {
+                        "type": "array",
+                        "items": { "$ref": "#/components/schemas/MatchedSlot" }
+                      },
+                      "random_effects": {
+                        "type": "array",
+                        "items": { "$ref": "#/components/schemas/MatchedSlot" }
+                      }
+                    }
                   }
-                }
+                ],
+                "description": "Evidence for the active bonus and set filters, independent of other filters and paging. Effects are zero-based positions in the owner's effects array; slot choices are distinct and ordered by minimum level, then name."
               }
             ],
-            "description": "Filter evidence when bonus or set is present; null otherwise."
+            "description": "Filter evidence when bonus or set is present; null otherwise. Slot evidence unions contributors across requested bonuses and sets: query choices once per bonus or set and union by identity, or use bonus_match=any for bonuses alone."
           },
           "minimum_level": { "type": "integer", "format": "int64" },
           "name": { "type": "string" },
@@ -15113,26 +15153,22 @@
           "name": { "type": "string" },
           "no_recipe_reason": {
             "oneOf": [{ "type": "null" }, { "type": "string" }],
-            "description": "Why an item has no making recipe: its own crafting source reason takes precedence over the system's upgrade reason; null for other sources and augments."
+            "description": "The item's own reason for having no making recipe at this crafting system; null when recipes are present, for other sources and for augments."
           },
           "price": { "type": "array", "items": { "$ref": "#/components/schemas/CostLine" } },
           "recipes": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["cost_from_step", "cost", "option", "system", "tier"],
+              "required": ["cost", "option", "system", "tier"],
               "properties": {
                 "consumed_outputs": { "type": ["integer", "null"], "format": "int64" },
                 "cost": {
                   "type": "array",
                   "items": { "$ref": "#/components/schemas/CraftingCost" }
                 },
-                "cost_from_step": {
-                  "type": "boolean",
-                  "description": "True when the cost is nonempty and every line is charged by the crafting step."
-                },
                 "option": { "type": "string" },
-                "step": { "type": ["string", "null"] },
+                "recipe_group": { "type": ["string", "null"] },
                 "system": { "type": "string" },
                 "tier": { "type": "string" }
               }
@@ -15143,6 +15179,54 @@
           "tier": { "type": ["string", "null"] },
           "wiki_url": { "type": ["string", "null"] }
         }
+      },
+      "MatchEvidence": {
+        "type": "object",
+        "description": "Evidence for bonus and set filters. Own matching effect positions, selected sets as identity references, and bonus-matching set tiers are separate lists. Sets and tiers are ordered by set name, slug and tier; duplicate identities are merged. The parent matched field is null without bonus or set filters.",
+        "required": ["effects", "sets", "set_tiers"],
+        "properties": {
+          "effects": {
+            "type": "array",
+            "items": { "type": "integer", "format": "int64" },
+            "description": "Zero-based positions of this row's matching effects; empty when only a selected set or a set tier matches."
+          },
+          "set_tiers": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MatchedSetTier" }
+          },
+          "sets": { "type": "array", "items": { "$ref": "#/components/schemas/EntityReference" } }
+        }
+      },
+      "MatchedAugment": {
+        "allOf": [
+          { "$ref": "#/components/schemas/AugmentsPageResponseAugmentsEntry" },
+          {
+            "type": "object",
+            "required": ["matched"],
+            "properties": {
+              "matched": {
+                "oneOf": [{ "$ref": "#/components/schemas/MatchEvidence" }, { "type": "null" }]
+              }
+            }
+          }
+        ]
+      },
+      "MatchedOption": {
+        "allOf": [
+          { "$ref": "#/components/schemas/SocketOption" },
+          {
+            "type": "object",
+            "required": ["option_set", "slot", "position", "matched"],
+            "properties": {
+              "matched": {
+                "oneOf": [{ "$ref": "#/components/schemas/MatchEvidence" }, { "type": "null" }]
+              },
+              "option_set": { "$ref": "#/components/schemas/OptionSetReference" },
+              "position": { "type": "integer", "format": "int64" },
+              "slot": { "type": "string" }
+            }
+          }
+        ]
       },
       "MatchedSetTier": {
         "type": "object",
@@ -15157,44 +15241,36 @@
           }
         }
       },
-      "MatchedSocket": {
+      "MatchedSlot": {
         "type": "object",
         "required": ["sort_order", "count", "first"],
         "properties": {
           "count": { "type": "integer", "minimum": 0 },
-          "first": { "$ref": "#/components/schemas/MatchedSocketChoice" },
+          "first": { "$ref": "#/components/schemas/MatchedSlotChoice" },
           "sort_order": { "type": "integer", "format": "int64" }
         }
       },
-      "MatchedSocketChoice": {
+      "MatchedSlotChoice": {
         "oneOf": [
           {
             "type": "object",
-            "required": ["slug", "name", "kind"],
+            "required": ["slug", "name", "matched", "kind"],
             "properties": {
               "kind": { "type": "string", "enum": ["augment"] },
+              "matched": { "$ref": "#/components/schemas/MatchEvidence" },
               "name": { "type": "string" },
-              "set_name": {
-                "oneOf": [{ "type": "null" }, { "type": "string" }],
-                "description": "The matched set's served name; null exactly when set_slug is null."
-              },
-              "set_slug": { "type": ["string", "null"] },
               "slug": { "type": "string" }
             }
           },
           {
             "type": "object",
-            "required": ["option_set_slug", "position", "name", "kind"],
+            "required": ["option_set_slug", "position", "name", "matched", "kind"],
             "properties": {
               "kind": { "type": "string", "enum": ["option"] },
+              "matched": { "$ref": "#/components/schemas/MatchEvidence" },
               "name": { "type": "string" },
               "option_set_slug": { "type": "string" },
-              "position": { "type": "integer", "format": "int64" },
-              "set_name": {
-                "oneOf": [{ "type": "null" }, { "type": "string" }],
-                "description": "The matched set's served name; null exactly when set_slug is null."
-              },
-              "set_slug": { "type": ["string", "null"] }
+              "position": { "type": "integer", "format": "int64" }
             }
           }
         ]
@@ -15242,6 +15318,11 @@
         }
       },
       "NoteKind": { "type": "string", "enum": ["game_bug", "unverified"] },
+      "OptionSetReference": {
+        "type": "object",
+        "required": ["slug", "name"],
+        "properties": { "name": { "type": "string" }, "slug": { "type": "string" } }
+      },
       "OptionalBuffsPageResponse": {
         "type": "object",
         "required": ["limit", "offset", "optional_buffs", "total"],
@@ -15338,6 +15419,16 @@
           "items": { "type": ["array", "null"], "items": { "type": "string" } },
           "req_type": { "type": "string" },
           "value": { "type": ["string", "null"] }
+        }
+      },
+      "OptionsPageResponse": {
+        "type": "object",
+        "required": ["options", "total", "limit", "offset"],
+        "properties": {
+          "limit": { "type": "integer", "format": "int64" },
+          "offset": { "type": "integer", "format": "int64" },
+          "options": { "type": "array", "items": { "$ref": "#/components/schemas/MatchedOption" } },
+          "total": { "type": "integer", "format": "int64" }
         }
       },
       "PatronsPageResponse": {
@@ -15691,6 +15782,19 @@
           "skill_points": { "type": ["integer", "null"], "format": "int64" },
           "slug": { "type": "string" },
           "starting_world": { "type": "string" }
+        }
+      },
+      "RandomEffectsPageResponse": {
+        "type": "object",
+        "required": ["random_effects", "total", "limit", "offset"],
+        "properties": {
+          "limit": { "type": "integer", "format": "int64" },
+          "offset": { "type": "integer", "format": "int64" },
+          "random_effects": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/MatchedOption" }
+          },
+          "total": { "type": "integer", "format": "int64" }
         }
       },
       "SagasDetailResponse": {
@@ -16203,20 +16307,20 @@
           { "$ref": "#/components/schemas/SocketResponse" },
           {
             "type": "object",
-            "required": ["crafting_steps", "augments", "recipes", "option_sets"],
+            "required": ["recipe_groups", "augments", "recipes", "option_sets"],
             "properties": {
               "augments": {
                 "type": "array",
                 "items": { "$ref": "#/components/schemas/AugmentsPageResponseAugmentsEntry" }
               },
-              "crafting_steps": {
-                "type": "array",
-                "items": { "$ref": "#/components/schemas/SocketCraftingStep" }
-              },
               "not_crafting_reason": { "type": ["string", "null"] },
               "option_sets": {
                 "type": "array",
                 "items": { "$ref": "#/components/schemas/SocketOptionSetRow" }
+              },
+              "recipe_groups": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/SocketCraftingRecipeGroup" }
               },
               "recipes": {
                 "type": "array",
@@ -16228,111 +16332,106 @@
           }
         ]
       },
-      "SocketChoice": {
-        "oneOf": [
-          {
-            "allOf": [
-              { "$ref": "#/components/schemas/AugmentFields" },
-              {
-                "type": "object",
-                "required": ["matched_effects"],
-                "properties": {
-                  "matched_effects": {
-                    "type": "array",
-                    "items": { "type": "integer", "minimum": 0 },
-                    "description": "Zero-based positions in this choice's effects matching the active bonus filter; empty without a direct effect match."
-                  },
-                  "matched_set": {
-                    "oneOf": [
-                      { "type": "null" },
-                      {
-                        "type": "object",
-                        "required": ["slug", "name"],
-                        "properties": {
-                          "name": {
-                            "type": "string",
-                            "description": "The set's served name, as returned by /v1/sets/{slug}."
-                          },
-                          "slug": { "type": "string" }
-                        }
-                      }
-                    ],
-                    "description": "The slug and served name of a granted set matching the Set filter or its enabled tier bonuses; null without a match. If several match, the first set slug alphabetically is served."
-                  }
-                }
-              },
-              {
-                "type": "object",
-                "required": ["kind"],
-                "properties": { "kind": { "type": "string", "enum": ["augment"] } }
-              }
-            ]
-          },
-          {
-            "allOf": [
-              { "$ref": "#/components/schemas/ItemsDetailResponseAugmentSlotsEntryOptionsEntry" },
-              {
-                "type": "object",
-                "required": ["option_set_slug", "position", "matched_effects"],
-                "properties": {
-                  "matched_effects": {
-                    "type": "array",
-                    "items": { "type": "integer", "minimum": 0 },
-                    "description": "Zero-based positions in this choice's effects matching the active bonus filter; empty without a direct effect match."
-                  },
-                  "matched_set": {
-                    "oneOf": [
-                      { "type": "null" },
-                      {
-                        "type": "object",
-                        "required": ["slug", "name"],
-                        "properties": {
-                          "name": {
-                            "type": "string",
-                            "description": "The set's served name, as returned by /v1/sets/{slug}."
-                          },
-                          "slug": { "type": "string" }
-                        }
-                      }
-                    ],
-                    "description": "The slug and served name of a granted set matching the Set filter or its enabled tier bonuses; null without a match. If several match, the first set slug alphabetically is served."
-                  },
-                  "option_set_slug": { "type": "string" },
-                  "position": { "type": "integer", "format": "int64" }
-                }
-              },
-              {
-                "type": "object",
-                "required": ["kind"],
-                "properties": { "kind": { "type": "string", "enum": ["option"] } }
-              }
-            ]
-          }
-        ]
-      },
-      "SocketChoicesPage": {
-        "type": "object",
-        "required": ["choices", "total", "limit", "offset"],
-        "properties": {
-          "choices": { "type": "array", "items": { "$ref": "#/components/schemas/SocketChoice" } },
-          "limit": { "type": "integer", "format": "int64" },
-          "offset": { "type": "integer", "format": "int64" },
-          "total": { "type": "integer", "minimum": 0 }
-        }
-      },
-      "SocketCraftingStep": {
+      "SocketCraftingRecipeGroup": {
         "allOf": [
-          { "$ref": "#/components/schemas/CraftingStepResponse" },
+          { "$ref": "#/components/schemas/CraftingRecipeGroupResponse" },
           {
             "type": "object",
-            "required": ["system", "system_id", "system_slug"],
-            "properties": {
-              "system": { "type": "string" },
-              "system_id": { "type": "integer", "format": "int64" },
-              "system_slug": { "type": "string" }
-            }
+            "required": ["crafting_system"],
+            "properties": { "crafting_system": { "$ref": "#/components/schemas/EntityReference" } }
           }
         ]
+      },
+      "SocketOption": {
+        "type": "object",
+        "required": ["grants_sockets", "crafting", "effects", "modifiers", "name", "sets"],
+        "properties": {
+          "crafting": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CraftingRecipe" }
+          },
+          "description": { "type": ["string", "null"] },
+          "effects": { "type": "array", "items": { "$ref": "#/components/schemas/EffectLine" } },
+          "grants_slot": { "type": ["string", "null"] },
+          "grants_sockets": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SocketResponse" }
+          },
+          "icon": { "type": ["string", "null"] },
+          "min_level": { "type": ["integer", "null"], "format": "int64" },
+          "modifiers": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SocketOptionModifier" }
+          },
+          "name": { "type": "string" },
+          "sets": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/SocketOptionSetBonus" }
+          }
+        }
+      },
+      "SocketOptionModifier": {
+        "type": "object",
+        "required": [
+          "apply_as_item_effect",
+          "effect_type",
+          "is_item_specific",
+          "is_rare",
+          "percent",
+          "requirements",
+          "sort_order"
+        ],
+        "properties": {
+          "amount_type": { "type": ["string", "null"] },
+          "amounts": {
+            "type": ["array", "null"],
+            "items": { "type": "number", "format": "double" }
+          },
+          "apply_as_item_effect": { "type": "boolean" },
+          "bonus": { "type": ["string", "null"] },
+          "bonus_type": { "type": ["string", "null"] },
+          "cap": { "type": ["string", "null"] },
+          "damage": { "type": ["string", "null"] },
+          "dice_bonus": {
+            "type": ["array", "null"],
+            "items": { "type": "number", "format": "double" }
+          },
+          "dice_damage": { "type": ["string", "null"] },
+          "dice_number": {
+            "type": ["array", "null"],
+            "items": { "type": "number", "format": "double" }
+          },
+          "dice_sides": {
+            "type": ["array", "null"],
+            "items": { "type": "number", "format": "double" }
+          },
+          "display_name": { "type": ["string", "null"] },
+          "effect_type": { "type": "string" },
+          "extra_types": { "type": ["array", "null"], "items": { "type": "string" } },
+          "is_item_specific": { "type": "boolean" },
+          "is_rare": { "type": "boolean" },
+          "percent": { "type": "boolean" },
+          "rank": { "type": ["integer", "null"], "format": "int64" },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AugmentsDetailResponseModifiersEntryRequirementsEntry"
+            }
+          },
+          "sort_order": { "type": "integer", "format": "int64" },
+          "stack_source": { "type": ["string", "null"] },
+          "targets": { "type": ["array", "null"], "items": { "type": "string" } },
+          "value": { "type": ["string", "null"] }
+        }
+      },
+      "SocketOptionSetBonus": {
+        "type": "object",
+        "required": ["id", "slug", "name"],
+        "properties": {
+          "id": { "type": "integer", "format": "int64" },
+          "name": { "type": "string" },
+          "slug": { "type": "string" }
+        }
       },
       "SocketOptionSetItem": {
         "type": "object",
@@ -16357,9 +16456,7 @@
               },
               "options": {
                 "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/ItemsDetailResponseAugmentSlotsEntryOptionsEntry"
-                }
+                "items": { "$ref": "#/components/schemas/SocketOption" }
               }
             }
           }
@@ -16391,9 +16488,17 @@
       },
       "SocketResponse": {
         "type": "object",
-        "required": ["slot_type_id", "slot_type_slug", "label", "family", "variant"],
+        "required": ["kind", "slot_type_id", "slot_type_slug", "label", "family", "variant"],
         "properties": {
+          "crafting_system": {
+            "oneOf": [{ "$ref": "#/components/schemas/EntityReference" }, { "type": "null" }]
+          },
           "family": { "type": "string" },
+          "kind": {
+            "type": "string",
+            "description": "The slot type classification: augment socket, crafting slot or effect rolled on drop.",
+            "enum": ["augment_socket", "crafting_slot", "random_effect"]
+          },
           "label": { "type": "string" },
           "qualifier": { "type": ["string", "null"] },
           "slot_type_id": { "type": "integer", "format": "int64" },
@@ -16599,7 +16704,7 @@
                 "id": { "type": "integer", "format": "int64" },
                 "items": {
                   "type": "array",
-                  "items": { "$ref": "#/components/schemas/ItemListMember" }
+                  "items": { "$ref": "#/components/schemas/EntityReference" }
                 },
                 "name": { "type": "string" },
                 "slug": { "type": "string" }

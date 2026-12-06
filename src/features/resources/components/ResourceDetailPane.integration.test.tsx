@@ -96,7 +96,7 @@ function renderItemDetail(): void {
 describe('ResourceDetailPane errors from the API path', () => {
   it('shows a report link for a 200 response the item mapper cannot read', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ ...capturedItem, augment_slots: null })),
+      new Response(JSON.stringify({ ...capturedItem, augment_sockets: null })),
     )
     renderItemDetail()
     expect(await screen.findByText('Something went wrong on our side.')).toBeInTheDocument()
@@ -105,7 +105,7 @@ describe('ResourceDetailPane errors from the API path', () => {
     expect(report).toHaveAttribute('target', '_blank')
     expect(issueUrl.searchParams.get('labels')).toBe('bug')
     expect(issueUrl.searchParams.get('title')).toContain('/v1/items/test-7716')
-    expect(issueUrl.searchParams.get('body')).toContain('/v1/items/test-7716: augment_slots')
+    expect(issueUrl.searchParams.get('body')).toContain('/v1/items/test-7716: augment_sockets')
     expect(issueUrl.searchParams.get('body')).toContain('**Site version:**')
     expect(issueUrl.searchParams.get('body')).toContain('**API base URL:**')
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()

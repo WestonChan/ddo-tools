@@ -183,7 +183,14 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     branch: 'Rows matching the Bonuses filter are highlighted and the legend appears',
     itemSlug: gallerySlug('enchanted-ring'),
     matchParameters: { bonus: ['Constitution', 'Spell Power'] },
-    itemMatch: { effects: [0, 5], sets: [], setTiers: [], sockets: [] },
+    itemMatch: {
+      effects: [0, 5],
+      sets: [],
+      setTiers: [],
+      augmentSockets: [],
+      craftingSlots: [],
+      randomEffects: [],
+    },
   },
   {
     section: 'sets',

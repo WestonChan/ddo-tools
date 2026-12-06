@@ -1,10 +1,11 @@
+import { itemSlots, toItem, toAugmentSummary } from '../../queries/items'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { render } from '../../../../test/renderWithQueryClient'
 import { apiFixture } from '../../../../test/apiFixture'
 import { API_RESPONSE_ERROR, type ApiItemDetail, type ApiAugment } from '../../../../lib/api'
-import { toItem, toAugmentSummary } from '../../queries/items'
+
 import collectiveResponse from '../../queries/fixtures/item-legendary-collective-sight.json'
 import untoldResponse from '../../queries/fixtures/item-untold-crack-in-the-sky.json'
 import purple from '../../queries/fixtures/augments-picker-purple.json'
@@ -13,12 +14,10 @@ import defense from '../../queries/fixtures/augments-picker-blue-defense.json'
 import { ItemDetailCard } from './ItemDetailCard'
 import { EMPTY_SOCKET_PICKS, type SocketPicksInput } from './socketPicks'
 import { useSocketPreview } from '../../hooks/useSocketPreview'
-
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
 })
-
 it('opens an augment picker on its ledger row, searches remotely, and keeps the card controlled', async () => {
   const fetch = vi
     .spyOn(globalThis, 'fetch')
@@ -29,9 +28,14 @@ it('opens an augment picker on its ledger row, searches remotely, and keeps the 
         ),
     )
   const item = toItem(apiFixture(collectiveResponse) as ApiItemDetail)
-  const socket = item.augmentSlots.find((socket) => socket.label === 'blue')!
+  const socket = itemSlots(item).find((socket) => socket.label === 'blue')!
   const key = `socket-${socket.sortOrder}`
-  const input: Extract<SocketPicksInput, { kind: 'preview' }> = {
+  const input: Extract<
+    SocketPicksInput,
+    {
+      kind: 'preview'
+    }
+  > = {
     kind: 'preview',
     picks: EMPTY_SOCKET_PICKS,
     choose: vi.fn(),
@@ -75,13 +79,12 @@ it('opens an augment picker on its ledger row, searches remotely, and keeps the 
   expect(screen.queryByRole('searchbox')).toBeNull()
   expect(row).toHaveFocus()
 })
-
 it('chooses in a granted socket through its label and removes its pick when the parent is cleared', async () => {
   const fetch = vi
     .spyOn(globalThis, 'fetch')
     .mockResolvedValue(new Response(JSON.stringify(purple)))
   const item = toItem(apiFixture(untoldResponse) as ApiItemDetail)
-  const socket = item.augmentSlots.find((socket) =>
+  const socket = itemSlots(item).find((socket) =>
     socket.options.some((option) => option.grantedSockets.length),
   )!
   const position = socket.options.findIndex((option) => option.grantedSockets.length)
@@ -109,7 +112,6 @@ it('chooses in a granted socket through its label and removes its pick when the 
   expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull()
   expect(fetch).toHaveBeenCalledOnce()
 })
-
 it('shows and logs an incomplete response rather than displaying a partial choice list', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(
     new Response(JSON.stringify({ ...blue, total: 3, augments: blue.augments.slice(0, 2) })),
@@ -121,7 +123,7 @@ it('shows and logs an incomplete response rather than displaying a partial choic
     return <ItemDetailCard item={item} socketPicks={input} />
   }
   const { container } = render(<Preview />)
-  const socket = item.augmentSlots.find((socket) => socket.label === 'blue')!
+  const socket = itemSlots(item).find((socket) => socket.label === 'blue')!
   await userEvent.click(
     container.querySelector<HTMLElement>(`[data-row-key="socket-${socket.sortOrder}"]`)!,
   )

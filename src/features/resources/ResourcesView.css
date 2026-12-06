@@ -800,7 +800,7 @@
   min-width: 0;
 }
 
-.resources-recipe-row__tier-step {
+.resources-recipe-row__tier-group {
   max-width: 50%;
   color: var(--text-muted);
   text-align: right;

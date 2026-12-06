@@ -20,7 +20,7 @@ test('crafting matches highlight the open item sockets and change the list resul
   await expect(
     page.getByRole('checkbox', { name: 'Include crafting options', exact: true }),
   ).toBeChecked()
-  for (const socket of captured.matched.sockets) {
+  for (const socket of captured.matched.crafting_slots) {
     const row = pane.locator(`[data-row-key="socket-${socket.sort_order}"]`)
     await expect(row).toHaveClass(/ledger-row--highlighted/)
     await expect(row).toContainText(`can take ${socket.first.name}`)

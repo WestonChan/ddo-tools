@@ -1,3 +1,4 @@
+import { itemSlots, type Item, type ItemSourceKind } from '../queries/items'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
@@ -15,7 +16,7 @@ import { itemCountLabel } from '../components/detail/itemCountLabel'
 import { ITEM_DETAIL_SECTION_KEYS } from '../components/detail/itemDetailSections'
 import { ItemDetailCard, ItemHoverCard } from '../components/detail/ItemDetailCard'
 import { SourceDetailCard, SourceHoverCard } from '../components/detail/ResourceHoverCards'
-import type { Item, ItemSourceKind } from '../queries/items'
+
 import type { SourceDetail } from '../queries/sources'
 import type { NoteKind } from '../queries/notes'
 import {
@@ -46,19 +47,15 @@ import { seedGalleryFilterVocabularies } from './galleryFilters'
 import { itemSocketRows } from '../components/detail/effectRows'
 import { socketChoicesQueryOptions } from '../queries/useSocketChoices'
 import type { SocketChoice } from '../queries/socketChoices'
-
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
-
 vi.mock('../../../hooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../hooks')>()),
   useSectionScrollSpy: vi.fn(),
 }))
-
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
 })
-
 const EVERY_ITEM_SOURCE_KIND: Record<ItemSourceKind, true> = {
   adventurePack: true,
   craftingSystem: true,
@@ -67,7 +64,6 @@ const EVERY_ITEM_SOURCE_KIND: Record<ItemSourceKind, true> = {
   event: true,
   starter: true,
 }
-
 it('seeds every own and granted colour socket picker without an API request', () => {
   const client = new QueryClient()
   seedGalleryQueries(client)
@@ -76,7 +72,7 @@ it('seeds every own and granted colour socket picker without an API request', ()
     if (!('itemSlug' in specimen) || !specimen.itemSlug) continue
     const rows = itemSocketRows(galleryItemBySlug(specimen.itemSlug), specimen.socketPicks)
     for (const row of rows) {
-      if (row.socket?.definition.family !== 'standard') continue
+      if (row.socket?.definition.kind !== 'augment_socket') continue
       count++
       for (const query of ['', 'Gem']) {
         const choices = client.getQueryData<SocketChoice[]>(
@@ -93,13 +89,12 @@ it('seeds every own and granted colour socket picker without an API request', ()
   }
   expect(count).toBeGreaterThan(0)
 })
-
 it('seeds colour and crafting augments, fixed choices, multi-line choices and granted sockets', () => {
   const picks = GALLERY_SPECIMENS.flatMap((specimen) =>
     'itemSlug' in specimen && specimen.itemSlug
       ? [...(specimen.socketPicks ?? EMPTY_SOCKET_PICKS)].map(([key, pick]) => ({
           pick,
-          socket: galleryItemBySlug(specimen.itemSlug!).augmentSlots.find(
+          socket: itemSlots(galleryItemBySlug(specimen.itemSlug!)).find(
             (socket) => key === `socket-${socket.sortOrder}`,
           )!,
         }))
@@ -107,11 +102,11 @@ it('seeds colour and crafting augments, fixed choices, multi-line choices and gr
   )
   const branches = {
     colour: picks.some(
-      ({ pick, socket }) => socket.family === 'standard' && pick.kind === 'augment',
+      ({ pick, socket }) => socket.kind === 'augment_socket' && pick.kind === 'augment',
     ),
     craftingSetBonus: picks.some(
       ({ pick, socket }) =>
-        socket.family === 'crafting' &&
+        socket.kind === 'crafting_slot' &&
         pick.kind === 'augment' &&
         pick.augment.setBonusName &&
         !pick.augment.effects.length,
@@ -129,7 +124,6 @@ it('seeds colour and crafting augments, fixed choices, multi-line choices and gr
   }
   for (const [branch, isSeeded] of Object.entries(branches)) expect(isSeeded, branch).toBe(true)
 })
-
 it.each(
   GALLERY_SPECIMENS.filter(
     (specimen): specimen is GalleryItemSpecimen =>
@@ -162,9 +156,15 @@ it.each(
       }))
     expect(cells(hoverRows), specimen.title).toEqual(cells(paneRows))
     expect(paneRows.length).toBeGreaterThanOrEqual(
-      galleryItemBySlug(specimen.itemSlug!).augmentSlots.length,
+      itemSlots(galleryItemBySlug(specimen.itemSlug!)).length,
     )
-    const targets = new Map<string, { kind: string; name: string }>()
+    const targets = new Map<
+      string,
+      {
+        kind: string
+        name: string
+      }
+    >()
     for (const [key, pick] of specimen.socketPicks ?? EMPTY_SOCKET_PICKS) {
       const choice = pick.kind === 'augment' ? pick.augment : pick.option
       if (pick.kind === 'augment') targets.set(key, { kind: 'augment', name: choice.name })
@@ -192,7 +192,6 @@ it.each(
     client.clear()
   },
 )
-
 describe('gallery specimens', () => {
   it('resets a seeded preview in both figures without fetching', () => {
     const specimen = GALLERY_SPECIMENS.find(
@@ -254,7 +253,7 @@ describe('gallery specimens', () => {
     )!
     for (const lists of [
       GALLERY_ITEMS.flatMap((item) => item.sourcesBeyondQuests.map((source) => source.price)),
-      source.recipes.map((recipe) => [...recipe.ownCostLines, ...recipe.stepCostLines]),
+      source.recipes.map((recipe) => recipe.costLines),
     ]) {
       expect(
         lists.some((lines) =>
@@ -269,7 +268,6 @@ describe('gallery specimens', () => {
     }
     client.clear()
   })
-
   it('shows plain and mixed prices and a recipe with one- through four-digit quantities', () => {
     const client = new QueryClient()
     seedGalleryQueries(client)
@@ -295,15 +293,12 @@ describe('gallery specimens', () => {
     expect(
       source.recipes.some((recipe) =>
         [1, 10, 400, 2500].every((quantity) =>
-          [...recipe.ownCostLines, ...recipe.stepCostLines].some(
-            (line) => line.quantity === quantity,
-          ),
+          recipe.costLines.some((line) => line.quantity === quantity),
         ),
       ),
     ).toBe(true)
     client.clear()
   })
-
   it('seeds every recipe heading, output and cost variant and every cost line kind', () => {
     const client = new QueryClient()
     seedGalleryQueries(client)
@@ -322,18 +317,12 @@ describe('gallery specimens', () => {
     const costs = new Set(
       source.recipes.flatMap((recipe) => [
         ...(recipe.consumedOutputs ? ['consumedOutputs'] : []),
-        recipe.ownCostLines.length && recipe.stepCostLines.length
-          ? 'both'
-          : recipe.ownCostLines.length
-            ? 'own'
-            : recipe.stepCostLines.length
-              ? 'step'
-              : 'none',
+        recipe.costLines.length ? 'lines' : 'none',
       ]),
     )
     const kinds = new Set(
       [
-        ...source.recipes.flatMap((recipe) => [...recipe.ownCostLines, ...recipe.stepCostLines]),
+        ...source.recipes.flatMap((recipe) => recipe.costLines),
         ...GALLERY_ITEMS.flatMap((item) =>
           item.sourcesBeyondQuests.flatMap((source) => source.price),
         ),
@@ -383,7 +372,6 @@ describe('gallery specimens', () => {
       .toBe(true)
     client.clear()
   })
-
   it('resolves every seeded price and recipe line through its owner without fetching', () => {
     const client = new QueryClient()
     seedGalleryQueries(client)
@@ -398,10 +386,7 @@ describe('gallery specimens', () => {
                   slug: reference.slug!,
                   price: [
                     ...reference.price,
-                    ...reference.recipes.flatMap((recipe) => [
-                      ...recipe.ownCostLines,
-                      ...recipe.stepCostLines,
-                    ]),
+                    ...reference.recipes.flatMap((recipe) => [...recipe.costLines]),
                   ],
                 },
               ]
@@ -427,7 +412,7 @@ describe('gallery specimens', () => {
       const lines = [
         ...reference.price,
         ...owner.items.flatMap((item) => item.price),
-        ...owner.recipes.flatMap((recipe) => [...recipe.ownCostLines, ...recipe.stepCostLines]),
+        ...owner.recipes.flatMap((recipe) => recipe.costLines),
       ]
       for (const line of lines) {
         if (line.kind === 'item') {
@@ -453,7 +438,6 @@ describe('gallery specimens', () => {
     expect(definitionLines).toBeGreaterThan(0)
     client.clear()
   })
-
   it('exhibits source cards and every seeded recipe in both card variants', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const client = new QueryClient()
@@ -507,9 +491,7 @@ describe('gallery specimens', () => {
           ),
         ).toEqual(
           source.recipes.flatMap((recipe) => [
-            ...[...recipe.ownCostLines, ...recipe.stepCostLines].map(
-              (line) => `${line.quantity} × ${line.name}`,
-            ),
+            ...recipe.costLines.map((line) => `${line.quantity} × ${line.name}`),
             ...(recipe.consumedOutputs
               ? [`${recipe.consumedOutputs} × items this system makes`]
               : []),
@@ -537,7 +519,6 @@ describe('gallery specimens', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
     client.clear()
   })
-
   it.each([
     ['crafted-one-line', 1, false],
     ['crafted-folded', 1, false],
@@ -555,9 +536,7 @@ describe('gallery specimens', () => {
     const source = item.sourcesBeyondQuests[0]
     const recipes = areCostsMerged ? source.recipes.slice(0, 1) : source.recipes
     const expected = recipes.flatMap((recipe) => [
-      ...[...recipe.ownCostLines, ...recipe.stepCostLines].map(
-        (line) => `${line.quantity} × ${line.name}`,
-      ),
+      ...recipe.costLines.map((line) => `${line.quantity} × ${line.name}`),
       ...(recipe.consumedOutputs ? [`${recipe.consumedOutputs} × items this system makes`] : []),
     ])
     for (const Card of [ItemDetailCard, ItemHoverCard]) {
@@ -583,7 +562,6 @@ describe('gallery specimens', () => {
       unmount()
     }
   })
-
   it('exhibits a folded three-line price in both item card variants', () => {
     const item = galleryItemBySlug(gallerySlug('three-line-price'))
     expect(
@@ -601,7 +579,6 @@ describe('gallery specimens', () => {
       unmount()
     }
   })
-
   it('shows every seeded vendor price on item and vendor cards in pane and hover', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const item = galleryItemBySlug(gallerySlug('vendor-and-crafted'))
@@ -646,7 +623,6 @@ describe('gallery specimens', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
     queryClient.clear()
   })
-
   it('makes augment entity and line notes and set tier notes reachable from named specimens', () => {
     const augment = GALLERY_AUGMENTS.find(
       (augment) =>
@@ -676,7 +652,6 @@ describe('gallery specimens', () => {
       ),
     ).toBe(true)
   })
-
   it('shows every note kind on a line and an entity in named specimens', () => {
     const kinds = { game_bug: true, unverified: true } satisfies Record<NoteKind, true>
     const items = GALLERY_SPECIMENS.flatMap((specimen) =>
@@ -695,7 +670,6 @@ describe('gallery specimens', () => {
       ].sort(),
     ).toEqual(Object.keys(kinds).sort())
   })
-
   it('give every section at least one specimen, each naming an existing item', () => {
     for (const section of COMPONENT_GALLERY_SECTIONS)
       expect(
@@ -710,7 +684,6 @@ describe('gallery specimens', () => {
         expect(() => galleryItemBySlug(specimen.itemSlug!)).not.toThrow()
     }
   })
-
   it('show every kind of item source', () => {
     const shownKinds = new Set(
       GALLERY_ITEMS.flatMap((item) =>
@@ -719,7 +692,6 @@ describe('gallery specimens', () => {
     )
     expect([...shownKinds].sort()).toEqual(Object.keys(EVERY_ITEM_SOURCE_KIND).sort())
   })
-
   it.each(['quest-drops', 'chains-and-sagas', 'vendor-and-crafted'])(
     'renders the same source rows in the pane and hover card for %s',
     (slug) => {
@@ -750,7 +722,6 @@ describe('gallery specimens', () => {
       expect(renderedRows[1]).toEqual(renderedRows[0])
     },
   )
-
   it('show every kind of item stat block', () => {
     const kinds = new Set(
       GALLERY_ITEMS.map((item) =>
@@ -766,7 +737,6 @@ describe('gallery specimens', () => {
     expect([...kinds].sort()).toEqual(['armor', 'other', 'shield', 'weapon'])
   })
 })
-
 describe('gallery queries', () => {
   it('hold everything a card or hover card can request, so nothing reaches the API', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
@@ -786,7 +756,7 @@ describe('gallery queries', () => {
       for (const set of item.sets) require('set', setDetailQueryOptions(set.slug).queryKey)
       for (const effect of item.effects)
         require('effect', effectDetailQueryOptions(effect.slug).queryKey)
-      for (const socket of item.augmentSlots)
+      for (const socket of itemSlots(item))
         for (const option of socket.options)
           for (const effect of option.effects)
             require('socket effect', effectDetailQueryOptions(effect.slug).queryKey)
@@ -821,17 +791,19 @@ describe('gallery queries', () => {
       GALLERY_ITEMS.some((item) =>
         item.effects.some(
           (effect) =>
-            (queryClient.getQueryData<{ notes?: unknown[] }>(
-              effectDetailQueryOptions(effect.slug).queryKey,
-            )?.notes?.length ?? 0) > 0,
+            (queryClient.getQueryData<{
+              notes?: unknown[]
+            }>(effectDetailQueryOptions(effect.slug).queryKey)?.notes?.length ?? 0) > 0,
         ),
       ),
     ).toBe(true)
     for (const item of GALLERY_ITEMS) {
       for (const quest of item.quests) {
-        const detail = queryClient.getQueryData<{ items: { slug: Slug }[] }>(
-          questDetailQueryOptions(quest.slug).queryKey,
-        )
+        const detail = queryClient.getQueryData<{
+          items: {
+            slug: Slug
+          }[]
+        }>(questDetailQueryOptions(quest.slug).queryKey)
         for (const piece of detail?.items ?? []) requireItem(piece)
       }
     }
@@ -839,7 +811,6 @@ describe('gallery queries', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 })
-
 describe('ComponentGalleryView', () => {
   it('prefetches neighbouring gallery cards entirely from the seeded detail queries', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
@@ -859,7 +830,6 @@ describe('ComponentGalleryView', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
     client.clear()
   })
-
   it('exhibits every item definition status with the production text in both variants', () => {
     const { container } = renderWithQueryClient(
       <HoverCardProvider>
@@ -903,7 +873,6 @@ describe('ComponentGalleryView', () => {
       }
     }
   })
-
   it('shows one titled section per rail entry and a pane and tooltip per specimen', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const { container } = renderWithQueryClient(
@@ -930,7 +899,6 @@ describe('ComponentGalleryView', () => {
     expect([...ITEM_DETAIL_SECTION_KEYS].filter((key) => !shownSectionKeys.has(key))).toEqual([])
     expect(fetchSpy).not.toHaveBeenCalled()
   })
-
   it.each(COMPONENT_GALLERY_SECTIONS)(
     'keeps $label seeds through root StrictMode replay without fetching',
     (section) => {
@@ -964,7 +932,6 @@ describe('ComponentGalleryView', () => {
     },
   )
 })
-
 describe('gallery filters', () => {
   it('shows a seeded rejected saved value without fetching', () => {
     const specimen = GALLERY_SPECIMENS.find(
@@ -997,7 +964,6 @@ describe('gallery filters', () => {
     ).toBeInTheDocument()
     expect(fetchSpy).not.toHaveBeenCalled()
   })
-
   it('seeds every option source and exhibits every restored-label source', () => {
     const client = new QueryClient()
     seedGalleryFilterVocabularies(client)

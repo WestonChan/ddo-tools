@@ -1,4 +1,8 @@
 export const manifest = {
+  'src/features/resources/queries/fixtures/item-armor-of-sunlight.json':
+    '/v1/items/armor-of-sunlight',
+  'src/features/resources/queries/fixtures/item-dinosaur-bone-belt.json':
+    '/v1/items/dinosaur-bone-belt',
   'src/lib/api/fixtures/rejected-pack-value.json': {
     path: `/v1/items?${new URLSearchParams({ pack: '  a"b\\c; accepted values: x  ' })}`,
     status: 400,

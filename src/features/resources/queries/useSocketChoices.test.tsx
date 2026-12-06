@@ -20,11 +20,11 @@ afterEach(() => {
 it('gives only standard-family sockets an augment source', () => {
   const item = toItem(apiFixture(slavelords) as ApiItemDetail)
   const rows = itemSocketRows(item).filter((row) => row.socket)
-  expect(rows.some((row) => row.socket!.definition.family !== 'standard')).toBe(true)
-  expect(rows.some((row) => row.socket!.definition.family === 'standard')).toBe(true)
+  expect(rows.some((row) => row.socket!.definition.kind !== 'augment_socket')).toBe(true)
+  expect(rows.some((row) => row.socket!.definition.kind === 'augment_socket')).toBe(true)
   for (const row of rows) {
     const options = socketChoicesQueryOptions(row.socket!.choiceAddress)
-    expect(options.queryFn === skipToken).toBe(row.socket!.definition.family !== 'standard')
+    expect(options.queryFn === skipToken).toBe(row.socket!.definition.kind !== 'augment_socket')
   }
 })
 

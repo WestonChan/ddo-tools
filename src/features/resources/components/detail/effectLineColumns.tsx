@@ -39,9 +39,12 @@ function effectName({ row }: { row: EffectRow }): JSX.Element {
     <span
       className={`resources-effect-name resources-socket-name${socket.isEmpty ? ' resources-socket-name--empty' : ''}`}
     >
-      {augmentSlotSymbol(socket.definition.family, socket.definition.label) && (
+      {augmentSlotSymbol(
+        socket.definition.kind === 'augment_socket' ? 'standard' : 'crafting',
+        socket.definition.label,
+      ) && (
         <AugmentSlotDisplay
-          family={socket.definition.family}
+          family={socket.definition.kind === 'augment_socket' ? 'standard' : 'crafting'}
           label={socket.definition.label}
           name={socket.displayName}
         />

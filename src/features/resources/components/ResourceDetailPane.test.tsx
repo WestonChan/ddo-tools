@@ -1,3 +1,5 @@
+import { itemSlots, itemSlotCollections, type Item, toItem } from '../queries/items'
+
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { screen, cleanup, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -11,12 +13,11 @@ import {
 } from '../../../lib/api'
 import { render } from '../../../test/renderWithQueryClient'
 import { ResourceDetailPane } from './ResourceDetailPane'
-import type { Item } from '../queries/items'
+
 import type { ItemDetailCardProps } from './detail/ItemDetailCard'
 import { apiFixture } from '../../../test/apiFixture'
-import { toItem } from '../queries/items'
-import collectiveResponse from '../queries/fixtures/item-legendary-collective-sight.json'
 
+import collectiveResponse from '../queries/fixtures/item-legendary-collective-sight.json'
 const cardProps = vi.fn<(props: ItemDetailCardProps) => void>()
 vi.mock('./detail/ItemDetailCard', async (original) => {
   const cards = await original<typeof import('./detail/ItemDetailCard')>()
@@ -28,22 +29,21 @@ vi.mock('./detail/ItemDetailCard', async (original) => {
     },
   }
 })
-
 const navigateMock = vi.fn()
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigateMock,
 }))
-
 const MELANCHOLIC_SLOT = {
   sortOrder: 0,
   slotTypeSlug: slugFromPathSegment('lamordia-melancholic-accessory')!,
   optionSetSlug: null,
   label: 'lamordia: melancholic (accessory)',
-  family: 'lamordia',
-  qualifier: 'accessory',
+  kind: 'crafting_slot' as const,
+  name: null,
+  notCraftingReason: null,
+  craftingSystem: { slug: slugFromPathSegment('lamordia')!, name: 'Lamordia' },
   options: [],
 }
-
 function itemDetailFor(slug: Slug): Item {
   return {
     notes: [],
@@ -65,7 +65,7 @@ function itemDetailFor(slug: Slug): Item {
     isLegacy: false,
     weaponStats: null,
     armorStats: null,
-    augmentSlots: [MELANCHOLIC_SLOT],
+    ...itemSlotCollections([MELANCHOLIC_SLOT]),
     modifiers: [],
     effects: [],
     clickies: [],
@@ -76,7 +76,6 @@ function itemDetailFor(slug: Slug): Item {
     sourcesBeyondQuests: [],
   }
 }
-
 vi.mock('../queries/useItems', () => ({
   useItemMatch: () => ({ data: null }),
   useItem: (slug: Slug | null) => {
@@ -110,16 +109,14 @@ vi.mock('../queries/useItems', () => ({
   useSets: () => [],
   useSet: () => ({ data: undefined, isPending: false, error: null }),
 }))
-
 afterEach(() => {
   cleanup()
   cardProps.mockClear()
 })
-
 describe('ResourceDetailPane', () => {
   it('owns the preview outside the card, resets it, and drops it when the item changes', async () => {
     const item = toItem(apiFixture(collectiveResponse) as ApiItemDetail)
-    const socket = item.augmentSlots.find((socket) => socket.options.length > 0)!
+    const socket = itemSlots(item).find((socket) => socket.options.length > 0)!
     const key = `socket-${socket.sortOrder}`
     const { rerender, container } = render(
       <ResourceDetailPane
@@ -175,7 +172,6 @@ describe('ResourceDetailPane', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Test Item' })).toBeInTheDocument()
     expect(screen.getByText('A test item.')).toBeInTheDocument()
   })
-
   it('focuses the heading when a hover card opens the item', () => {
     const onFocusItem = vi.fn()
     render(
@@ -189,7 +185,6 @@ describe('ResourceDetailPane', () => {
     expect(screen.getByRole('heading', { name: 'Test Item' })).toHaveFocus()
     expect(onFocusItem).toHaveBeenCalledOnce()
   })
-
   it('resolves a nameless URL entry from its item detail', () => {
     render(
       <ResourceDetailPane
@@ -200,12 +195,10 @@ describe('ResourceDetailPane', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Test Item' })).toBeInTheDocument()
     expect(screen.getAllByText('Test Item').length).toBeGreaterThan(1)
   })
-
   it('renders the no-selection empty state when resourceInUrl is null', () => {
     render(<ResourceDetailPane resourceInUrl={null} pickerCategory="items" />)
     expect(screen.getByRole('status')).toHaveTextContent(/select an item/i)
   })
-
   it('renders not-found for a slug the API does not know', () => {
     render(
       <ResourceDetailPane
@@ -215,7 +208,6 @@ describe('ResourceDetailPane', () => {
     )
     expect(screen.getByRole('status')).toHaveTextContent('Item link "test-404" was not found.')
   })
-
   it('keeps the pane loading placeholder and status role until the item exists', () => {
     render(
       <ResourceDetailPane
@@ -226,7 +218,6 @@ describe('ResourceDetailPane', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading…')
     expect(screen.queryByRole('heading', { name: 'Loading item…' })).toBeNull()
   })
-
   it('keeps the pane not-found placeholder and recovery hint', () => {
     render(
       <ResourceDetailPane
@@ -237,7 +228,6 @@ describe('ResourceDetailPane', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Item link "test-405" was not found.')
     expect(screen.getByRole('status')).toHaveTextContent('Pick another row from the list.')
   })
-
   it('renders an error state for a transport failure', () => {
     render(
       <ResourceDetailPane
@@ -249,7 +239,6 @@ describe('ResourceDetailPane', () => {
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Report a bug' })).toBeNull()
   })
-
   it('renders the DetailBreadcrumbBar with breadcrumb at depth 1 (no back arrow)', () => {
     render(
       <ResourceDetailPane

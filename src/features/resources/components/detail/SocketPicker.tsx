@@ -2,7 +2,7 @@ import { useId, type JSX, type RefObject } from 'react'
 import { AnchoredMenu, ApiErrorNotice } from '../../../../components'
 import type { Socket } from '../../queries/sockets'
 import type { SocketPicksInput } from './socketPicks'
-import type { AugmentSummary, ItemAugmentSlotOption } from '../../queries/items'
+import type { AugmentSummary, SlotOption } from '../../queries/items'
 import type { SocketChoice } from '../../queries/socketChoices'
 import { titleCasedSlotLabel } from './titleCasedSlotLabel'
 import { toEffectRow } from './effectRows'
@@ -129,11 +129,7 @@ export function SocketPicker({
   )
 }
 
-function SocketChoiceContents({
-  choice,
-}: {
-  choice: AugmentSummary | ItemAugmentSlotOption
-}): JSX.Element {
+function SocketChoiceContents({ choice }: { choice: AugmentSummary | SlotOption }): JSX.Element {
   const effect = choice.effects.length === 1 ? toEffectRow(choice.effects[0], false) : null
   const level = choice.minimumLevel === null ? null : `ML ${choice.minimumLevel}`
   return (

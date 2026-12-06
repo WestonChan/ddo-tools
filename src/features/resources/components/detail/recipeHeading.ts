@@ -7,9 +7,9 @@ export function recipeHeading(recipe: Recipe): {
   text: string
 } {
   const tier = recipe.tier === 'any' ? '' : sentenceCased(recipe.tier)
-  if (!recipe.step) return { shape: tier ? 'tier' : 'none', text: tier }
-  if (!tier) return { shape: 'step', text: recipe.step }
-  if (recipe.step.toLowerCase().split(/\W+/).includes(recipe.tier))
-    return { shape: 'stepNamesTier', text: recipe.step }
-  return { shape: 'tierAndStep', text: `${tier} · ${recipe.step}` }
+  if (!recipe.recipeGroup) return { shape: tier ? 'tier' : 'none', text: tier }
+  if (!tier) return { shape: 'group', text: recipe.recipeGroup }
+  if (recipe.recipeGroup.toLowerCase().split(/\W+/).includes(recipe.tier))
+    return { shape: 'groupNamesTier', text: recipe.recipeGroup }
+  return { shape: 'tierAndGroup', text: `${tier} · ${recipe.recipeGroup}` }
 }

@@ -47,15 +47,15 @@ const socketArticles = new Map([
   ['green', 'a'],
 ])
 const recipeCases = [
-  { variant: 'augments and step cost', system: slaveLords, index: 0 },
+  { variant: 'augments and cost', system: slaveLords, index: 0 },
   {
-    variant: 'rule and own cost',
+    variant: 'rule cost',
     system: stone,
     index: stone.recipes.findIndex((recipe) =>
       recipe.cost.some((line) => line.kind === 'item_rule'),
     ),
   },
-  { variant: 'an item and both costs', system: dampened, index: 0 },
+  { variant: 'item cost', system: dampened, index: 0 },
   {
     variant: 'socket',
     system: zhentarim,
@@ -67,22 +67,22 @@ const recipeCases = [
     index: tome.recipes.findIndex((recipe) => recipe.yields_ingredient !== null),
   },
   {
-    variant: 'consumed outputs and a step starting with its tier',
+    variant: 'consumed outputs and a recipe group starting with its tier',
     system: weaponry,
     index: weaponry.recipes.findIndex((recipe) =>
-      recipe.step?.toLowerCase().startsWith(recipe.tier),
+      recipe.recipe_group?.toLowerCase().startsWith(recipe.tier),
     ),
-    doesStepNameTier: true,
+    doesGroupNameTier: true,
   },
   {
-    variant: 'a step naming its tier in the middle',
+    variant: 'a recipe group naming its tier in the middle',
     system: nearlyComplete,
     index: nearlyComplete.recipes.findIndex(
       (recipe) =>
-        recipe.step?.toLowerCase().includes(recipe.tier) &&
-        !recipe.step.toLowerCase().startsWith(recipe.tier),
+        recipe.recipe_group?.toLowerCase().includes(recipe.tier) &&
+        !recipe.recipe_group.toLowerCase().startsWith(recipe.tier),
     ),
-    doesStepNameTier: true,
+    doesGroupNameTier: true,
   },
   {
     variant: 'set option',
@@ -124,10 +124,13 @@ it.each([
   ['Upgrade (HEROIC)', 'Upgrade (HEROIC)'],
   ['Legendary upgrade', 'Heroic · Legendary upgrade'],
   ['Preheroic upgrade', 'Heroic · Preheroic upgrade'],
-])('preserves the step %s and suppresses only its own whole tier word', (step, text) => {
-  const recipe = toCraftingSystem(slaveLords as ApiCraftingSystemDetail).recipes[0]
-  expect(recipeHeading({ ...recipe, tier: 'heroic', step }).text).toBe(text)
-})
+])(
+  'preserves the recipe group %s and suppresses only its own whole tier word',
+  (recipeGroup, text) => {
+    const recipe = toCraftingSystem(slaveLords as ApiCraftingSystemDetail).recipes[0]
+    expect(recipeHeading({ ...recipe, tier: 'heroic', recipeGroup }).text).toBe(text)
+  },
+)
 
 for (const [variant, Card] of [
   ['pane', SourceDetailCard],
@@ -135,7 +138,7 @@ for (const [variant, Card] of [
 ] as const) {
   it.each(recipeCases)(
     `shows every part of $variant in the ${variant} card`,
-    ({ system, index, doesStepNameTier }) => {
+    ({ system, index, doesGroupNameTier }) => {
       expect(index).toBeGreaterThanOrEqual(0)
       const { container } = render(
         <Card source={toCraftingSystem(system as ApiCraftingSystemDetail)} />,
@@ -148,24 +151,26 @@ for (const [variant, Card] of [
       expect(row).toBeDefined()
       const recipe = system.recipes[index]
       expect(row.querySelector('.resources-recipe-row__name')).toHaveTextContent(recipe.option)
-      if (doesStepNameTier)
-        expect(row.querySelector('.resources-recipe-row__tier-step')?.textContent).toBe(recipe.step)
+      if (doesGroupNameTier)
+        expect(row.querySelector('.resources-recipe-row__tier-group')?.textContent).toBe(
+          recipe.recipe_group,
+        )
       system.recipes.forEach((captured, index) => {
         const heading =
-          rows[index].querySelector('.resources-recipe-row__tier-step')?.textContent ?? ''
+          rows[index].querySelector('.resources-recipe-row__tier-group')?.textContent ?? ''
         const tierLabel = tierLabels.get(captured.tier)
         expect(tierLabel).toBeDefined()
-        if (captured.step) expect(heading).toContain(captured.step)
+        if (captured.recipe_group) expect(heading).toContain(captured.recipe_group)
         else expect(heading).toBe(tierLabel)
         if (tierLabel) {
           const tierWords = heading.match(new RegExp(`\\b${tierLabel}\\b`, 'gi')) ?? []
           expect(tierWords, `${captured.option}: ${heading}`).toHaveLength(1)
-        } else expect(heading).toBe(captured.step ?? '')
+        } else expect(heading).toBe(captured.recipe_group ?? '')
       })
       const outputs = [
         ...recipe.items.map((item) => item.name),
         ...recipe.augments.map((augment) => augment.name),
-        ...recipe.set_options.map((option) => `${option.set}: ${option.name}`),
+        ...recipe.set_options.map((option) => `${option.set.name}: ${option.name}`),
         ...(recipe.yields_ingredient ? [recipe.yields_ingredient] : []),
       ]
       const makes = row.querySelector('.resources-recipe-row__makes')

@@ -24,8 +24,8 @@ test.beforeEach(async ({ page }) => {
     const item = {
       ...capturedArmor,
       slug: 'test-633',
-      augment_slots: ['blue', 'sun'].map((label, sort_order) => ({
-        ...capturedArmor.augment_slots[0],
+      augment_sockets: ['blue', 'sun'].map((label, sort_order) => ({
+        slot_type_slug: label,
         family: 'standard',
         label,
         variant: label,

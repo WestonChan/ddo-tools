@@ -18,7 +18,7 @@ export function RecipeHeading({ recipe }: RecipeRowProps): JSX.Element {
   return (
     <div className="resources-recipe-row__heading">
       <span className="resources-recipe-row__name">{recipe.name}</span>
-      {text && <span className="resources-recipe-row__tier-step">{text}</span>}
+      {text && <span className="resources-recipe-row__tier-group">{text}</span>}
     </div>
   )
 }

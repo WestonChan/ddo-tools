@@ -10,7 +10,7 @@ export function recipeCostLines(
   onOpenItem?: OpenItem,
 ): CostLineListEntry[] {
   return [
-    ...resourceCostLines([...recipe.ownCostLines, ...recipe.stepCostLines], owner, onOpenItem),
+    ...resourceCostLines(recipe.costLines, owner, onOpenItem),
     ...(recipe.consumedOutputs
       ? [
           {

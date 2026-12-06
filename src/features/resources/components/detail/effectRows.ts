@@ -1,13 +1,15 @@
+import {
+  itemSlots,
+  type Effect,
+  type Item,
+  type ItemSlot,
+  type ItemMatch,
+  type ResourceModifier,
+} from '../../queries/items'
 import type { Slug } from '../../../../lib/api'
 import { AUGMENT_SYMBOL_BY_SLOT, augmentSlotSymbol } from '../../../../lib/augmentSlotSymbol'
 import type { SetDetail } from '../../queries/sets'
-import type {
-  Effect,
-  Item,
-  ItemAugmentSlot,
-  ItemMatch,
-  ResourceModifier,
-} from '../../queries/items'
+
 import type { Socket } from '../../queries/sockets'
 import type { SocketChoiceAddress } from '../../queries/socketChoices'
 import type { Note } from '../../queries/notes'
@@ -15,7 +17,6 @@ import { effectValue, itemEnhancementRow, type ItemEnhancementRow } from './stru
 import { EMPTY_SOCKET_PICKS, type SocketPicks } from './socketPicks'
 import { titleCasedSlotLabel } from './titleCasedSlotLabel'
 import type { MatchKind } from './MatchLegend'
-
 export interface EffectRow {
   notes: readonly Note[]
   itemName: string
@@ -42,30 +43,30 @@ export interface EffectRow {
   bonusCount?: number
   isMatch: boolean
 }
-
 export function effectRowMatchKind(row: EffectRow): MatchKind | null {
   if (!row.isMatch) return null
   if (row.socket?.isEmpty) return 'available'
   return row.hasBonusFilter ? 'bonus' : 'set'
 }
-
-function orderedItemSockets(sockets: readonly ItemAugmentSlot[]): ItemAugmentSlot[] {
+function orderedItemSockets(sockets: readonly ItemSlot[]): ItemSlot[] {
   const symbolOrder = Object.values(AUGMENT_SYMBOL_BY_SLOT)
   const order = (socket: Socket): number => {
-    const symbol = augmentSlotSymbol(socket.family, socket.label)
+    const symbol = augmentSlotSymbol(
+      socket.kind === 'augment_socket' ? 'standard' : 'crafting',
+      socket.label,
+    )
     const index = symbol ? symbolOrder.indexOf(symbol) : -1
     return index < 0 ? symbolOrder.length : index
   }
   return [...sockets].sort((left, right) => order(left) - order(right))
 }
-
 export function itemSocketRows(
   item: Item,
   picks: SocketPicks = EMPTY_SOCKET_PICKS,
   itemMatch: ItemMatch | null = null,
   hasBonusFilter = false,
 ): EffectRow[] {
-  if (!item.augmentSlots.length) return []
+  if (!itemSlots(item).length) return []
   const baseRow: EffectRow = {
     notes: [],
     itemName: item.name,
@@ -81,18 +82,22 @@ export function itemSocketRows(
     headingKind: 'sockets',
     isMatch: false,
   }
-  function socketRows(socket: Socket, key: string, options?: ItemAugmentSlot): EffectRow[] {
+  function socketRows(socket: Socket, key: string, options?: ItemSlot): EffectRow[] {
     const pick = picks.get(key)
     const matchedSocket =
       !pick && options
-        ? itemMatch?.sockets.find((match) => match.sortOrder === options.sortOrder)
+        ? (itemMatch
+            ? [...itemMatch.augmentSockets, ...itemMatch.craftingSlots, ...itemMatch.randomEffects]
+            : []
+          ).find((match) => match.sortOrder === options.sortOrder)
         : undefined
     const choice = pick?.kind === 'option' ? pick.option : pick?.augment
     const matchedChoice = matchedSocket?.first
-    const matchingSetLabel =
-      matchedChoice?.setName && matchedChoice.setName !== matchedChoice.name
-        ? ` (${matchedChoice.setName})`
-        : ''
+    const matchedSetNames =
+      matchedChoice?.matched.sets
+        .filter((set) => set.name !== matchedChoice.name)
+        .map((set) => set.name) ?? []
+    const matchingSetLabel = matchedSetNames.length ? ` (${matchedSetNames.join(' · ')})` : ''
     const effects = choice?.effects ?? []
     const displayName = titleCasedSlotLabel(socket.label)
     const setNames =
@@ -113,14 +118,18 @@ export function itemSocketRows(
       isMatch: Boolean(matchedSocket),
       name:
         choice?.name ??
-        `Empty ${displayName}${augmentSlotSymbol(socket.family, socket.label) ? ' Augment Slot' : ''}`,
+        `Empty ${displayName}${augmentSlotSymbol(socket.kind === 'augment_socket' ? 'standard' : 'crafting', socket.label) ? ' Augment Slot' : ''}`,
       type: effectRow?.type ?? (isSetBonus ? 'Set bonus' : null),
       value: effectRow?.value ?? (isSetBonus ? '—' : ''),
       socket: {
         definition: socket,
         choiceAddress: options?.optionSetSlug
           ? { kind: 'option', itemSlug: item.slug, sortOrder: options.sortOrder }
-          : { kind: 'augment', slotLabel: socket.label, family: socket.family },
+          : {
+              kind: 'augment',
+              slotLabel: socket.label,
+              family: socket.kind === 'augment_socket' ? 'standard' : 'crafting',
+            },
         displayName,
         isEmpty: !choice,
         augmentSlug: pick?.kind === 'augment' ? pick.augment.slug : null,
@@ -152,12 +161,11 @@ export function itemSocketRows(
   }
   return [
     baseRow,
-    ...orderedItemSockets(item.augmentSlots).flatMap((socket) =>
+    ...orderedItemSockets(itemSlots(item)).flatMap((socket) =>
       socketRows(socket, `socket-${socket.sortOrder}`, socket),
     ),
   ]
 }
-
 export function toEffectRow(effect: Effect, isMatch: boolean, prefix = ''): EffectRow {
   return {
     notes: effect.notes,
@@ -177,7 +185,6 @@ export function toEffectRow(effect: Effect, isMatch: boolean, prefix = ''): Effe
     isMatch,
   }
 }
-
 function setRows(setDetail: SetDetail, itemMatch: ItemMatch | null): EffectRow[] {
   const rows: EffectRow[] = [
     {
@@ -232,7 +239,6 @@ function setRows(setDetail: SetDetail, itemMatch: ItemMatch | null): EffectRow[]
   }
   return rows
 }
-
 export function itemEffectRows({
   item,
   effects,
@@ -284,7 +290,6 @@ export function itemEffectRows({
     })),
   ]
 }
-
 export function setEffectRows(
   setDetail: SetDetail,
   itemMatch: ItemMatch | null = null,

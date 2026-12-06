@@ -15,6 +15,7 @@ import {
   type ApiItemRuleDefinition,
 } from '../../../lib/api'
 import type { CostLine } from '../../../lib/costLine'
+import { toEntityReference, type EntityReference } from './entityReferences'
 import { toCostLine } from './costLines'
 import { toCraftingSystemRecipe, type Recipe } from './recipes'
 
@@ -39,7 +40,7 @@ export interface SourceQuest {
 export interface ItemListDefinition {
   slug: Slug
   name: string
-  items: Array<Pick<SourceItem, 'slug' | 'name'>>
+  items: EntityReference[]
 }
 
 export interface ItemRuleDefinition {
@@ -124,15 +125,9 @@ function sourceItemDefinitions(
       return {
         slug: list.slug,
         name: list.name,
-        items: list.items.map((item, itemIndex) => {
-          assertApiResponseFields(
-            item,
-            path,
-            { slug: 'string', name: 'string' },
-            `${prefix}items[${itemIndex}].`,
-          )
-          return { slug: item.slug, name: item.name }
-        }),
+        items: list.items.map((item, itemIndex) =>
+          toEntityReference(item, path, `${prefix}items[${itemIndex}].`),
+        ),
       }
     }),
     itemRules: response.item_rules.map((rule, ruleIndex) => {

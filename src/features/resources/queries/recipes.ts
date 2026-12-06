@@ -5,6 +5,7 @@ import {
   type ApiCraftingTier,
 } from '../../../lib/api'
 import type { CostLine } from '../../../lib/costLine'
+import { toEntityReference } from './entityReferences'
 import { toCostLine } from './costLines'
 import { toSocket, type Socket } from './sockets'
 
@@ -18,11 +19,10 @@ export type RecipeOutput =
 export interface Recipe {
   name: string
   tier: ApiCraftingTier
-  step: string | null
+  recipeGroup: string | null
   systemName: string | null
   outputs: RecipeOutput[]
-  ownCostLines: CostLine[]
-  stepCostLines: CostLine[]
+  costLines: CostLine[]
   consumedOutputs: number | null
 }
 
@@ -37,31 +37,24 @@ function toRecipe(
     { option: 'string', tier: 'string', cost: 'array' },
     prefix,
   )
-  const step = response.step ?? null
+  const recipeGroup = response.recipe_group ?? null
   const consumedOutputs = response.consumed_outputs ?? null
   assertApiResponseFields(
-    { step, consumed_outputs: consumedOutputs },
+    { recipe_group: recipeGroup, consumed_outputs: consumedOutputs },
     path,
-    { step: 'nullable-string', consumed_outputs: 'nullable-number' },
+    { recipe_group: 'nullable-string', consumed_outputs: 'nullable-number' },
     prefix,
   )
-  const ownCostLines: CostLine[] = []
-  const stepCostLines: CostLine[] = []
-  response.cost.forEach((line, index) => {
-    const linePrefix = `${prefix}cost[${index}].`
-    const cost = toCostLine(line, path, linePrefix)
-    assertApiResponseFields(line, path, { from_step: 'boolean' }, linePrefix)
-    const costLines = line.from_step ? stepCostLines : ownCostLines
-    costLines.push(cost)
-  })
+  const costLines = response.cost.map((line, index) =>
+    toCostLine(line, path, `${prefix}cost[${index}].`),
+  )
   return {
     name: response.option,
     tier: response.tier,
-    step,
+    recipeGroup,
     systemName: null,
     outputs: [],
-    ownCostLines,
-    stepCostLines,
+    costLines,
     consumedOutputs,
   }
 }
@@ -89,21 +82,20 @@ export function toCraftingSystemRecipe(
     ...recipe,
     outputs: [
       ...response.items.map((item, index): RecipeOutput => {
-        assertApiResponseFields(item, path, { name: 'string' }, `${prefix}items[${index}].`)
-        return { kind: 'item', name: item.name }
+        const reference = toEntityReference(item, path, `${prefix}items[${index}].`)
+        return { kind: 'item', name: reference.name }
       }),
       ...response.augments.map((augment, index): RecipeOutput => {
-        assertApiResponseFields(augment, path, { name: 'string' }, `${prefix}augments[${index}].`)
-        return { kind: 'augment', name: augment.name }
+        const reference = toEntityReference(augment, path, `${prefix}augments[${index}].`)
+        return { kind: 'augment', name: reference.name }
       }),
       ...response.set_options.map((option, index): RecipeOutput => {
-        assertApiResponseFields(
-          option,
-          path,
-          { set: 'string', name: 'string' },
-          `${prefix}set_options[${index}].`,
-        )
-        return { kind: 'setOption', setName: option.set, name: option.name }
+        assertApiResponseFields(option, path, { name: 'string' }, `${prefix}set_options[${index}].`)
+        return {
+          kind: 'setOption',
+          setName: toEntityReference(option.set, path, `${prefix}set_options[${index}].set.`).name,
+          name: option.name,
+        }
       }),
       ...response.grants_sockets.map((socket, index): RecipeOutput => ({
         kind: 'socket',

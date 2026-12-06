@@ -1,3 +1,12 @@
+import {
+  itemSlots,
+  itemSlotCollections,
+  toItem,
+  toAugmentSummary,
+  toItemSummary,
+  toItemMatch,
+} from '../../queries/items'
+
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -13,7 +22,7 @@ import type {
   ApiSetDetail,
   ApiItemMatch,
 } from '../../../../lib/api'
-import { toItem, toAugmentSummary, toItemSummary, toItemMatch } from '../../queries/items'
+
 import collectiveMatch from '../../queries/fixtures/items-match-collective-sight-crafting.json'
 import strengthMatch from '../../queries/fixtures/items-match-strength-page.json'
 import strengthFullMatch from '../../queries/fixtures/items-match-strength-full-page.json'
@@ -33,9 +42,7 @@ import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
 import { titleCasedSlotLabel } from './titleCasedSlotLabel'
 import { itemSocketRows, itemEffectRows, setEffectRows } from './effectRows'
 import { effectRowHoverCard } from './effectRowHoverCard'
-
 afterEach(cleanup)
-
 it('takes own and set-tier highlights from served positions, independent of effect names', () => {
   const item = toItem(apiFixture(quarterstaff) as ApiItemDetail)
   const captured = apiFixture(
@@ -68,7 +75,6 @@ it('takes own and set-tier highlights from served positions, independent of effe
     )
   }
 })
-
 const capturedItems = [
   collectiveSightResponse,
   slaveLordsResponse,
@@ -76,7 +82,6 @@ const capturedItems = [
   untoldResponse,
   gemResponse,
 ].map((response) => toItem(apiFixture(response) as ApiItemDetail))
-
 describe.each([
   ['pane', ItemDetailCard],
   ['hover', ItemHoverCard],
@@ -90,8 +95,9 @@ describe.each([
       const item = toItem(apiFixture(detail) as ApiItemDetail)
       const itemMatch = toItemMatch(apiFixture(captured.matched) as ApiItemMatch)
       const { container } = render(<Card item={item} itemMatch={itemMatch} />)
-      for (const socket of captured.matched.sockets) {
-        const { name, set_name: setName } = socket.first
+      for (const socket of captured.matched.crafting_slots) {
+        const { name } = socket.first
+        const setName = socket.first.matched.sets[0].name
         expect(setName !== name).toBe(hasDistinctSetName)
         const description = container.querySelector(
           `[data-row-key="socket-${socket.sort_order}"] .resources-socket-description`,
@@ -109,13 +115,13 @@ describe.each([
     const { container, rerender } = render(
       <Card item={item} itemMatch={matched} matchParameters={{ bonus: ['Constitution'] }} />,
     )
-    for (const socket of collectiveMatch.items[0].matched.sockets) {
+    for (const socket of collectiveMatch.items[0].matched.crafting_slots) {
       const row = container.querySelector(`[data-row-key="socket-${socket.sort_order}"]`)!
       expect(row).toHaveClass('ledger-row--highlighted')
       expect(row).toHaveTextContent(`can take ${socket.first.name}`)
     }
     expect(container.querySelectorAll('.ledger-row--highlighted')).toHaveLength(
-      collectiveMatch.items[0].matched.sockets.length,
+      collectiveMatch.items[0].matched.crafting_slots.length,
     )
     expect(container).toHaveTextContent('Can take a match')
     rerender(<Card item={item} itemMatch={null} matchParameters={{ bonus: ['Constitution'] }} />)
@@ -123,27 +129,25 @@ describe.each([
     expect(container).not.toHaveTextContent('can take')
     expect(container.querySelector('.resources-effect-legend')).toBeNull()
   })
-
   it('names the first color augment and the remaining count from the full-view match', () => {
     const captured = strengthFullMatch.items.find((row) =>
-      row.matched.sockets.some((socket) => socket.count > 1),
+      row.matched.augment_sockets.some((socket) => socket.count > 1),
     )!
     const item = toItem(apiFixture(captured) as ApiItemDetail)
     const itemMatch = toItemMatch(apiFixture(captured.matched) as ApiItemMatch)
     const { container } = render(<Card item={item} itemMatch={itemMatch} />)
-    for (const socket of captured.matched.sockets) {
+    for (const socket of captured.matched.augment_sockets) {
       const row = container.querySelector(`[data-row-key="socket-${socket.sort_order}"]`)!
       expect(row).toHaveClass('ledger-row--highlighted')
       expect(row).toHaveTextContent(`can take ${socket.first.name} and ${socket.count - 1} more`)
     }
   })
-
   it('leaves picked socket rows unmarked until their choices supply match evidence', () => {
     const item = capturedItems[0]
-    const socket = item.augmentSlots.find(
-      (slot) => slot.sortOrder === collectiveMatch.items[0].matched.sockets[0].sort_order,
+    const socket = itemSlots(item).find(
+      (slot) => slot.sortOrder === collectiveMatch.items[0].matched.crafting_slots[0].sort_order,
     )!
-    const position = collectiveMatch.items[0].matched.sockets[0].first.position
+    const position = collectiveMatch.items[0].matched.crafting_slots[0].first.position
     const pick = {
       kind: 'option' as const,
       option: socket.options[position],
@@ -173,16 +177,21 @@ describe.each([
       expect(container.querySelector('.detail-card__header')).not.toHaveTextContent('Augments')
       const section = container.querySelector<HTMLElement>('[data-section-key="enchantments"]')!
       const heading = within(section).getByText('Sockets')
-      for (const socket of item.augmentSlots) {
+      for (const socket of itemSlots(item)) {
         const displayName = titleCasedSlotLabel(socket.label)
-        const name = `Empty ${displayName}${augmentSlotSymbol(socket.family, socket.label) ? ' Augment Slot' : ''}`
+        const name = `Empty ${displayName}${augmentSlotSymbol(socket.kind === 'augment_socket' ? 'standard' : 'crafting', socket.label) ? ' Augment Slot' : ''}`
         const row = within(section).getByRole('row', {
           name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
         })
         expect(heading.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(row).toHaveAttribute('data-row-key', `socket-${socket.sortOrder}`)
         expect(row.querySelector('.augment-slot-symbol') !== null).toBe(
-          Boolean(augmentSlotSymbol(socket.family, socket.label)),
+          Boolean(
+            augmentSlotSymbol(
+              socket.kind === 'augment_socket' ? 'standard' : 'crafting',
+              socket.label,
+            ),
+          ),
         )
         expect(within(row).queryByRole('button')).toBeNull()
         if (socket.optionSetSlug)
@@ -194,10 +203,9 @@ describe.each([
       expect(container.querySelector('.resources-augment-candidates')).toBeNull()
     },
   )
-
   it('takes filled rows only from the picks input, with each multi-line choice kept together', () => {
     const item = capturedItems[2]
-    const socket = item.augmentSlots.find((socket) =>
+    const socket = itemSlots(item).find((socket) =>
       socket.options.some((option) => option.effects.length > 1),
     )!
     const position = socket.options.findIndex((option) => option.effects.length > 1)
@@ -228,11 +236,10 @@ describe.each([
       container.querySelector(`[data-row-key="socket-${socket.sortOrder}"]`),
     ).toHaveTextContent(`Empty ${titleCasedSlotLabel(socket.label)}`)
   })
-
   it('shows a set-bonus augment without adding a set band', () => {
     const item = capturedItems[1]
     const augment = toAugmentSummary(apiFixture(setAugmentsResponse).augments[0] as ApiAugment)
-    const socket = item.augmentSlots.find((socket) => augment.slots.includes(socket.label))!
+    const socket = itemSlots(item).find((socket) => augment.slots.includes(socket.label))!
     const socketPicks = new Map([
       [`socket-${socket.sortOrder}`, { kind: 'augment' as const, augment, recipePosition: 0 }],
     ])
@@ -249,10 +256,9 @@ describe.each([
     ).toEqual(['Set bonus', '—'])
     expect(container.querySelector('.resources-set-heading')).toBeNull()
   })
-
   it('places granted sockets directly after their granting choice and ignores orphaned picks', () => {
     const item = capturedItems[3]
-    const socket = item.augmentSlots.find((socket) =>
+    const socket = itemSlots(item).find((socket) =>
       socket.options.some((option) => option.grantedSockets.length > 0),
     )!
     const position = socket.options.findIndex((option) => option.grantedSockets.length > 0)
@@ -283,27 +289,24 @@ describe.each([
     )
     expect(container.querySelector(`[data-row-key="${key}/grant-0"]`)).toBeNull()
   })
-
   it('shows sockets without effects, and omits the heading when there are no sockets', () => {
     const item = { ...capturedItems[0], effects: [], enhancementBonus: null }
     const { container, rerender } = render(<Card item={item} />)
     expect(container.querySelectorAll('[data-row-key^="socket-"]')).toHaveLength(
-      item.augmentSlots.length,
+      itemSlots(item).length,
     )
-    rerender(<Card item={{ ...item, augmentSlots: [] }} />)
+    rerender(<Card item={{ ...item, ...itemSlotCollections([]) }} />)
     expect(container.querySelector('[data-section-key="enchantments"]')).toBeNull()
   })
-
   it('reports an empty option set only when the item serves one', () => {
-    const socket = capturedItems[0].augmentSlots.find((socket) => socket.optionSetSlug)!
-    const item = { ...capturedItems[0], augmentSlots: [{ ...socket, options: [] }] }
+    const socket = itemSlots(capturedItems[0]).find((socket) => socket.optionSetSlug)!
+    const item = { ...capturedItems[0], ...itemSlotCollections([{ ...socket, options: [] }]) }
     const { container } = render(<Card item={item} />)
     expect(
       container.querySelector(`[data-row-key="socket-${socket.sortOrder}"]`),
     ).toHaveTextContent('No choices served')
   })
 })
-
 it('keeps the shipped symbol order, repeated symbols and original word order', () => {
   const inputLabels = [
     ['crafting', 'crafting: variant'],
@@ -322,25 +325,26 @@ it('keeps the shipped symbol order, repeated symbols and original word order', (
   ]
   const item = {
     ...capturedItems[0],
-    augmentSlots: inputLabels.map(([family, label], sortOrder) => ({
-      ...capturedItems[0].augmentSlots[0],
-      family,
-      label,
-      sortOrder,
-    })),
+    ...itemSlotCollections(
+      inputLabels.map(([family, label], sortOrder) => ({
+        ...itemSlots(capturedItems[0])[0],
+        kind: family === 'standard' ? ('augment_socket' as const) : ('crafting_slot' as const),
+        label,
+        sortOrder,
+      })),
+    ),
   }
   expect(
     itemSocketRows(item)
       .slice(1)
       .map((row) => row.key),
-  ).toEqual([2, 5, 12, 11, 10, 9, 8, 1, 7, 3, 4, 0, 6].map((position) => `socket-${position}`))
+  ).toEqual([2, 5, 12, 11, 10, 9, 8, 1, 7, 0, 3, 4, 6].map((position) => `socket-${position}`))
 })
-
 it('opens the augment card for an augment pick and effect cards for option lines only', () => {
   const queryClient = new QueryClient()
   const item = capturedItems[1]
   const augment = toAugmentSummary(apiFixture(setAugmentsResponse).augments[0] as ApiAugment)
-  const socket = item.augmentSlots.find((socket) => augment.slots.includes(socket.label))!
+  const socket = itemSlots(item).find((socket) => augment.slots.includes(socket.label))!
   const key = `socket-${socket.sortOrder}`
   const rows = itemSocketRows(
     item,
@@ -354,7 +358,7 @@ it('opens the augment card for an augment pick and effect cards for option lines
   ).toBe('augment')
   for (const row of itemSocketRows(item)) expect(effectRowHoverCard(row, queryClient)).toBeNull()
   const optionItem = capturedItems[2]
-  for (const socket of optionItem.augmentSlots) {
+  for (const socket of itemSlots(optionItem)) {
     for (const [position, option] of socket.options.entries()) {
       const rows = itemSocketRows(
         optionItem,
@@ -369,10 +373,9 @@ it('opens the augment card for an augment pick and effect cards for option lines
     }
   }
 })
-
 it('preserves socket and multi-line choice order when a ledger column is sorted', async () => {
   const item = capturedItems[2]
-  const socket = item.augmentSlots.find((socket) =>
+  const socket = itemSlots(item).find((socket) =>
     socket.options.some((option) => option.effects.length > 1),
   )!
   const position = socket.options.findIndex((option) => option.effects.length > 1)
@@ -393,7 +396,7 @@ it('preserves socket and multi-line choice order when a ledger column is sorted'
       row.getAttribute('data-row-key'),
     )
   const originalKeys = keys()
-  expect(originalKeys).toHaveLength(item.augmentSlots.length + option.effects.length)
+  expect(originalKeys).toHaveLength(itemSlots(item).length + option.effects.length)
   for (const header of within(container).getAllByRole('columnheader')) {
     await userEvent.click(header)
     expect(keys()).toEqual(originalKeys)

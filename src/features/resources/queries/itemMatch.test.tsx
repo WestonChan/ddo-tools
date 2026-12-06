@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderHook, waitFor, cleanup, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { apiFixture } from '../../../test/apiFixture'
-import type { ApiItemRow, ApiItemMatch } from '../../../lib/api'
+import type { ApiItemRow, ApiItemMatch, ApiMatchEvidence } from '../../../lib/api'
 import { toItemSummary, fetchItemMatch, toItemMatch } from './items'
 import {
   fetchItemPage,
@@ -37,15 +37,22 @@ describe('item match evidence', () => {
   })
   it('rejects a partial match and an unknown choice kind as invalid responses', () => {
     const captured = (apiFixture(collective.items[0]) as ApiItemRow).matched!
-    for (const key of ['effects', 'sets', 'set_tiers', 'sockets'] as const) {
+    for (const key of [
+      'effects',
+      'sets',
+      'set_tiers',
+      'augment_sockets',
+      'crafting_slots',
+      'random_effects',
+    ] as const) {
       const broken = { ...captured }
       Reflect.deleteProperty(broken, key)
       expect(() => toItemMatch(broken)).toThrow(`Invalid response for /v1/items: matched.${key}`)
     }
     const broken = structuredClone(captured)
-    Reflect.set(broken.sockets[0].first, 'kind', 'unknown')
+    Reflect.set(broken.crafting_slots[0].first, 'kind', 'unknown')
     expect(() => toItemMatch(broken)).toThrow(
-      'Invalid response for /v1/items: matched.sockets[0].first.kind',
+      'Invalid response for /v1/items: matched.crafting_slots[0].first.kind',
     )
   })
   it.each([collective, setMatch, strength, setTier])(
@@ -54,7 +61,10 @@ describe('item match evidence', () => {
       for (const captured of page.items) {
         const row = toItemSummary(apiFixture(captured) as ApiItemRow)
         expect(row).toHaveProperty('matched.effects', captured.matched.effects)
-        expect(row).toHaveProperty('matched.sets', captured.matched.sets)
+        expect(row).toHaveProperty(
+          'matched.sets',
+          captured.matched.sets.map(({ slug, name }) => ({ slug, name })),
+        )
         expect(row).toHaveProperty(
           'matched.setTiers',
           captured.matched.set_tiers.map((tier) => ({
@@ -63,18 +73,31 @@ describe('item match evidence', () => {
             effects: tier.effects,
           })),
         )
-        expect(row).toHaveProperty(
-          'matched.sockets',
-          captured.matched.sockets.map((socket) => ({
-            sortOrder: socket.sort_order,
-            count: socket.count,
-            first: expect.objectContaining({
-              kind: socket.first.kind,
-              name: socket.first.name,
-              setSlug: socket.first.set_slug,
-            }),
-          })),
-        )
+        for (const [wireKey, siteKey] of [
+          ['augment_sockets', 'augmentSockets'],
+          ['crafting_slots', 'craftingSlots'],
+          ['random_effects', 'randomEffects'],
+        ] as const) {
+          expect(row.matched?.[siteKey]).toEqual(
+            captured.matched[wireKey].map((slot) => ({
+              sortOrder: slot.sort_order,
+              count: slot.count,
+              first: expect.objectContaining({
+                kind: slot.first.kind,
+                name: slot.first.name,
+                matched: {
+                  effects: slot.first.matched.effects,
+                  sets: slot.first.matched.sets.map(({ slug, name }) => ({ slug, name })),
+                  setTiers: (slot.first.matched as ApiMatchEvidence).set_tiers.map((tier) => ({
+                    setSlug: tier.set_slug,
+                    tier: tier.tier,
+                    effects: tier.effects,
+                  })),
+                },
+              }),
+            })),
+          )
+        }
       }
       expect(noCrafting.items).toEqual([])
     },
