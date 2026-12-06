@@ -125,6 +125,8 @@ async function expectCardBesideNameCell(
 test('startup waits for requested fonts while item data loads and the first hover card uses the final face', async ({
   page,
 }) => {
+  await page.clock.install()
+  await page.clock.pauseAt(Date.now() + 1_000)
   let releaseFontResponses!: () => void
   const heldFontResponses = new Promise<void>((resolve) => {
     releaseFontResponses = resolve
@@ -147,6 +149,7 @@ test('startup waits for requested fonts while item data loads and the first hove
     await expect(page.getByRole('row', { name: /Focus Armor 1/ })).toBeHidden()
   } finally {
     releaseFontResponses()
+    await page.clock.resume()
   }
   await navigation
   const row = page.getByRole('row', { name: /Focus Armor 1/ })
