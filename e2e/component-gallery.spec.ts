@@ -1,3 +1,4 @@
+import { GALLERY_FOCUS_SCOPES, startGalleryFocusWalk, galleryFocusStop } from './galleryFocusWalk'
 import { writeFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { auditFocusedRing, captureRestGeometry } from './focusRingAudit'
@@ -622,104 +623,119 @@ test('every gallery section uses seeded data without requesting the API', async 
 })
 
 for (const width of [375, 1440]) {
-  test(`capped gallery cards keep their anchors clear at ${width}px`, async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width, height: 600 })
-    await page.goto('/dev/components')
-    await expect(page.locator('.component-gallery__specimen').last()).toBeVisible()
-    await page.evaluate(() => document.fonts.ready)
-    const candidateCount = await page
-      .locator('a[href], button, input, select, textarea, [tabindex], .app-content')
-      .count()
-    const visited = new Set<string>()
-    const measurements = []
-    let pinnedCount = 0
-    let didWrap = false
-    for (let index = 0; index <= candidateCount; index++) {
-      await page.evaluate(captureRestGeometry)
-      await page.keyboard.press('Tab')
-      const stop = await page.evaluate(() => {
-        const element = document.activeElement!
-        const path: number[] = []
-        for (let node = element; node.parentElement; node = node.parentElement)
-          path.unshift([...node.parentElement.children].indexOf(node))
-        return {
-          stop: `${element.tagName}.${element.className} ${element.textContent?.trim().slice(0, 35)}`,
-          stopPath: element === document.body ? 'body' : path.join('.'),
+  for (const scope of GALLERY_FOCUS_SCOPES) {
+    test(`capped gallery cards keep their anchors clear at ${width}px in ${scope}`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 600 })
+      await page.goto('/dev/components')
+      await expect(page.locator('.component-gallery__specimen').last()).toBeVisible()
+      await page.evaluate(() => document.fonts.ready)
+      await startGalleryFocusWalk(page, scope)
+      const candidateCount = await page
+        .locator('a[href], button, input, select, textarea, [tabindex], .app-content')
+        .count()
+      const visited = new Set<string>()
+      const measurements = []
+      let pinnedCount = 0
+      let didWrap = false
+      for (let index = 0; index <= candidateCount; index++) {
+        await page.evaluate(captureRestGeometry)
+        await page.keyboard.press('Tab')
+        const position = await galleryFocusStop(page, scope)
+        if (position === 'outside') {
+          didWrap = true
+          break
         }
-      })
-      if ((stop.stopPath === 'body' && visited.size > 5) || visited.has(stop.stopPath)) {
-        didWrap = true
-        break
-      }
-      visited.add(stop.stopPath)
-      const doesOpenCard = await page
-        .locator(':focus')
-        .evaluate((element) =>
-          element.matches(
-            '.resources-hover-anchor, button.resources-source-item-row, .ledger-row[data-hover-card-kind]',
-          ),
-        )
-      if (!doesOpenCard) continue
-      const anchor = await page.locator(':focus').elementHandle()
-      const card = page.locator('.hover-card:not(.hover-card--preview)').last()
-      await page.waitForFunction(() => {
-        const card = document.querySelector('.hover-card:not(.hover-card--preview)')
-        return (
-          card &&
-          getComputedStyle(card).visibility === 'visible' &&
-          card.getBoundingClientRect().height > 0
-        )
-      })
-      const geometry = await card.evaluate((element) => {
-        const anchor = document.activeElement!.getBoundingClientRect()
-        const card = element.getBoundingClientRect()
-        const style = getComputedStyle(element)
-        const contentHeight =
-          element.querySelector('.hover-card__content')!.getBoundingClientRect().height +
-          parseFloat(style.paddingTop) +
-          parseFloat(style.paddingBottom) +
-          parseFloat(style.borderTopWidth) +
-          parseFloat(style.borderBottomWidth)
-        const isCapped =
-          contentHeight > Math.max(anchor.top - 8 - 6, innerHeight - 8 - anchor.bottom - 6)
-        return {
-          isCapped,
-          top: card.top,
-          left: card.left,
-          height: card.height,
-          contentHeight,
-          gap:
-            card.bottom <= anchor.top
-              ? anchor.top - card.bottom
-              : card.top >= anchor.bottom
-                ? card.top - anchor.bottom
-                : null,
+        if (position === 'skip') continue
+        const stop = await page.evaluate(() => {
+          const element = document.activeElement!
+          const path: number[] = []
+          for (let node = element; node.parentElement; node = node.parentElement)
+            path.unshift([...node.parentElement.children].indexOf(node))
+          return {
+            stop: `${element.tagName}.${element.className} ${element.textContent?.trim().slice(0, 35)}`,
+            stopPath: element === document.body ? 'body' : path.join('.'),
+          }
+        })
+        if ((stop.stopPath === 'body' && visited.size > 5) || visited.has(stop.stopPath)) {
+          didWrap = true
+          break
         }
-      })
-      const audit = await page.evaluate(auditFocusedRing, 0.1)
-      measurements.push({ stop: stop.stop, path: stop.stopPath, ...geometry, issues: audit.issues })
-      expect.soft(audit.issues, stop.stop).toEqual([])
-      if (geometry.isCapped && pinnedCount === 0) {
-        await page.keyboard.press('t')
-        await expect(page.locator('.hover-card--pinned')).toBeVisible()
-        await anchor!.focus()
-        expect
-          .soft((await page.evaluate(auditFocusedRing, 0.1)).issues, `pinned ${stop.stop}`)
-          .toEqual([])
-        pinnedCount++
-        await page.keyboard.press('Escape')
+        visited.add(stop.stopPath)
+        const doesOpenCard = await page
+          .locator(':focus')
+          .evaluate((element) =>
+            element.matches(
+              '.resources-hover-anchor, button.resources-source-item-row, .ledger-row[data-hover-card-kind]',
+            ),
+          )
+        if (!doesOpenCard) continue
+        const anchor = await page.locator(':focus').elementHandle()
+        const card = page.locator('.hover-card:not(.hover-card--preview)').last()
+        await page.waitForFunction(() => {
+          const card = document.querySelector('.hover-card:not(.hover-card--preview)')
+          return (
+            card &&
+            getComputedStyle(card).visibility === 'visible' &&
+            card.getBoundingClientRect().height > 0
+          )
+        })
+        const geometry = await card.evaluate((element) => {
+          const anchor = document.activeElement!.getBoundingClientRect()
+          const card = element.getBoundingClientRect()
+          const style = getComputedStyle(element)
+          const contentHeight =
+            element.querySelector('.hover-card__content')!.getBoundingClientRect().height +
+            parseFloat(style.paddingTop) +
+            parseFloat(style.paddingBottom) +
+            parseFloat(style.borderTopWidth) +
+            parseFloat(style.borderBottomWidth)
+          const isCapped =
+            contentHeight > Math.max(anchor.top - 8 - 6, innerHeight - 8 - anchor.bottom - 6)
+          return {
+            isCapped,
+            top: card.top,
+            left: card.left,
+            height: card.height,
+            contentHeight,
+            gap:
+              card.bottom <= anchor.top
+                ? anchor.top - card.bottom
+                : card.top >= anchor.bottom
+                  ? card.top - anchor.bottom
+                  : null,
+          }
+        })
+        const audit = await page.evaluate(auditFocusedRing, 0.1)
+        measurements.push({
+          stop: stop.stop,
+          path: stop.stopPath,
+          ...geometry,
+          issues: audit.issues,
+        })
+        expect.soft(audit.issues, stop.stop).toEqual([])
+        if (geometry.isCapped && pinnedCount === 0) {
+          await page.keyboard.press('t')
+          await expect(page.locator('.hover-card--pinned')).toBeVisible()
+          await anchor!.focus()
+          expect
+            .soft((await page.evaluate(auditFocusedRing, 0.1)).issues, `pinned ${stop.stop}`)
+            .toEqual([])
+          pinnedCount++
+          await page.keyboard.press('Escape')
+        }
       }
-    }
-    const path = testInfo.outputPath('capped-card-measurements.json')
-    await writeFile(path, JSON.stringify(measurements, null, 2))
-    await testInfo.attach('capped-card-measurements', { path, contentType: 'application/json' })
-    expect(didWrap).toBe(true)
-    expect(measurements.filter((measurement) => measurement.isCapped).length).toBeGreaterThan(0)
-    expect(pinnedCount).toBe(1)
-    console.info(
-      `${width}px capped card stops: ${measurements.filter((measurement) => measurement.isCapped).length}`,
-    )
-  })
+      const path = testInfo.outputPath('capped-card-measurements.json')
+      await writeFile(path, JSON.stringify(measurements, null, 2))
+      await testInfo.attach('capped-card-measurements', { path, contentType: 'application/json' })
+      expect(didWrap).toBe(true)
+      const cappedCount = measurements.filter((measurement) => measurement.isCapped).length
+      if (scope === 'source-cards') expect(cappedCount).toBeGreaterThan(0)
+      expect(pinnedCount).toBe(Math.min(1, cappedCount))
+      console.info(
+        `${width}px capped card stops: ${measurements.filter((measurement) => measurement.isCapped).length}`,
+      )
+    })
+  }
 }

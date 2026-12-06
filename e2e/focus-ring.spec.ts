@@ -1,3 +1,4 @@
+import { GALLERY_FOCUS_SCOPES, startGalleryFocusWalk, galleryFocusStop } from './galleryFocusWalk'
 import { auditFocusedRing, captureRestGeometry } from './focusRingAudit'
 import { expect, test } from '@playwright/test'
 import capturedArmor from '../src/features/resources/queries/fixtures/item-beholder-plate-armor.json' with { type: 'json' }
@@ -71,8 +72,13 @@ test.beforeEach(async ({ page }) => {
 })
 
 for (const viewportWidth of viewportWidths) {
-  for (const route of focusedRoutes) {
-    test(`every Tab stop keeps its box and has a clear, rounded, unclipped ring at ${viewportWidth}px on ${route}`, async ({
+  for (const { route, scope } of focusedRoutes.flatMap<{ route: string; scope: string | null }>(
+    (route) =>
+      route === '/dev/components'
+        ? GALLERY_FOCUS_SCOPES.map((scope) => ({ route, scope }))
+        : [{ route, scope: null }],
+  )) {
+    test(`every Tab stop keeps its box and has a clear, rounded, unclipped ring at ${viewportWidth}px on ${route}${scope ? ` in ${scope}` : ''}`, async ({
       page,
     }) => {
       if (route === '/dev/components') test.slow()
@@ -104,6 +110,7 @@ for (const viewportWidth of viewportWidths) {
         await expect(page.locator('.component-gallery__specimen').last()).toBeVisible()
       }
       await page.evaluate(() => document.fonts.ready)
+      if (scope) await startGalleryFocusWalk(page, scope)
       const focusableCandidateCount = await page
         .locator('a[href], button, input, select, textarea, [tabindex], .app-content')
         .count()
@@ -118,6 +125,14 @@ for (const viewportWidth of viewportWidths) {
       for (let tabIndex = 0; tabIndex <= focusableCandidateCount; tabIndex += 1) {
         await page.evaluate(captureRestGeometry)
         await page.keyboard.press('Tab')
+        if (scope) {
+          const position = await galleryFocusStop(page, scope)
+          if (position === 'outside') {
+            didWrap = true
+            break
+          }
+          if (position === 'skip') continue
+        }
         const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
         if (focusedRing.stopPath === 'body' && visitedStops.size > 5) {
           didWrap = true
@@ -137,8 +152,8 @@ for (const viewportWidth of viewportWidths) {
         }
       }
       expect(didWrap).toBe(true)
-      expect(visitedStops.size).toBeGreaterThan(5)
-      expect(opticallyAuditedStops).toBeGreaterThan(0)
+      expect(visitedStops.size).toBeGreaterThan(scope && scope !== 'shell' ? 0 : 5)
+      if (!scope || scope === 'shell') expect(opticallyAuditedStops).toBeGreaterThan(0)
       console.info(
         `${viewportWidth}px ${route} ink centring stops: ${JSON.stringify({ vertical: [...verticalCenteringStops].sort(), horizontal: [...horizontalCenteringStops].sort() })}`,
       )
