@@ -39,7 +39,7 @@ export const COMPONENT_GALLERY_SECTIONS: readonly ComponentGallerySection[] = [
   { id: 'armor', label: 'Armor and shields', Icon: ShieldHalf },
   { id: 'enchantments', label: 'Enchantments', Icon: Sparkles },
   { id: 'sets', label: 'Sets', Icon: Layers },
-  { id: 'augments', label: 'Augment slots', Icon: Gem },
+  { id: 'augments', label: 'Item slots', Icon: Gem },
   { id: 'sources', label: 'Obtained from', Icon: MapPin },
   { id: 'source-cards', label: 'Source cards', Icon: Hammer },
   { id: 'clickies', label: 'Clickies', Icon: MousePointerClick },

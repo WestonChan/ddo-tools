@@ -64,6 +64,39 @@ const EVERY_ITEM_SOURCE_KIND: Record<ItemSourceKind, true> = {
   event: true,
   starter: true,
 }
+it.each([
+  'Colour socket',
+  'Dinosaur Bone mirror slot',
+  'Vaults fixed option',
+  'Several-line choice',
+  'Choice granting a socket',
+  'Legacy crafting row',
+  'Prismatic Cloak random effect',
+  'Crafting pick with a cost',
+  'Crafting pick without a linked recipe',
+  'Picked matching choice',
+])('exhibits %s with an item and the same rows in both cards', (title) => {
+  const specimen = GALLERY_SPECIMENS.find((specimen) => specimen.title === title)
+  expect(specimen).toBeDefined()
+  expect(specimen).toHaveProperty('itemSlug')
+  const itemSpecimen = specimen as GalleryItemSpecimen
+  expect(galleryItemBySlug(itemSpecimen.itemSlug!)).toBeDefined()
+  const client = new QueryClient()
+  seedGalleryQueries(client)
+  const { container: article } = render(
+    <QueryClientProvider client={client}>
+      <HoverCardProvider>
+        <ItemSpecimen specimen={itemSpecimen} />
+      </HoverCardProvider>
+    </QueryClientProvider>,
+  )
+  const rows = (variant: string): (string | null)[] =>
+    [...article.querySelectorAll(`.detail-card--${variant} [data-row-key^="socket-"]`)].map(
+      (row) => row.textContent,
+    )
+  expect(rows('pane').length).toBeGreaterThan(0)
+  expect(rows('pane')).toEqual(rows('hover'))
+})
 it('seeds every own and granted slot picker without an API request', () => {
   const client = new QueryClient()
   seedGalleryQueries(client)
@@ -76,7 +109,8 @@ it('seeds every own and granted slot picker without an API request', () => {
       count++
       for (const query of ['', 'Gem']) {
         const choices = client.getQueryData<SocketChoice[]>(
-          socketChoicesQueryOptions(row.socket.choiceAddress, query).queryKey!,
+          socketChoicesQueryOptions(row.socket.choiceAddress, query, specimen.matchParameters)
+            .queryKey!,
         )
         expect(choices, `${specimen.title}: ${row.key}: ${query}`).toBeDefined()
         for (const choice of choices!) {
@@ -85,6 +119,45 @@ it('seeds every own and granted slot picker without an API request', () => {
             expect(choice.augment.slots).toContain(row.socket.definition.label)
         }
       }
+    }
+  }
+  expect(count).toBeGreaterThan(0)
+})
+it('seeds the same evidence for a matching slot and its first picker choice', () => {
+  const client = new QueryClient()
+  seedGalleryQueries(client)
+  let count = 0
+  for (const specimen of GALLERY_SPECIMENS) {
+    if (!('itemSlug' in specimen) || !specimen.itemSlug || !specimen.itemMatch) continue
+    const matches = [
+      ...specimen.itemMatch.augmentSockets,
+      ...specimen.itemMatch.craftingSlots,
+      ...specimen.itemMatch.randomEffects,
+    ]
+    const rows = itemSlotRows(galleryItemBySlug(specimen.itemSlug), specimen.socketPicks)
+    for (const match of matches) {
+      const row = rows.find((row) => row.key === `socket-${match.sortOrder}`)!
+      const choices = client.getQueryData<SocketChoice[]>(
+        socketChoicesQueryOptions(row.socket!.choiceAddress, '', specimen.matchParameters)
+          .queryKey!,
+      )!
+      const first = match.first
+      if (first.kind === 'option')
+        expect(row.socket!.choiceAddress).toMatchObject({
+          kind: 'option',
+          optionSetSlug: first.optionSetSlug,
+        })
+      const choice = choices.find((choice) =>
+        choice.kind === 'augment'
+          ? first.kind === 'augment' && first.slug === choice.augment.slug
+          : first.kind === 'option' && first.position === choice.position,
+      )!
+      expect(choice).toBeDefined()
+      expect(
+        choice.kind === 'augment' ? choice.augment.matched : choice.option.matched,
+        specimen.title,
+      ).toEqual(first.matched)
+      count++
     }
   }
   expect(count).toBeGreaterThan(0)

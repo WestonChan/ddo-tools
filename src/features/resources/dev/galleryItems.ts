@@ -1,6 +1,9 @@
 import {
   itemSlots,
   itemSlotCollections,
+  toItem,
+  toAugmentDetail,
+  toSlotOption,
   type AugmentDetail,
   type Effect,
   type EffectBonus,
@@ -17,7 +20,22 @@ import {
 
 import type { Recipe } from '../queries/recipes'
 import { createCostLine } from '../../../lib/costLine'
-import { slugFromPathSegment, type Slug } from '../../../lib/api'
+import {
+  slugFromPathSegment,
+  type Slug,
+  type ApiItemDetail,
+  type ApiAugmentDetail,
+  type ApiOptionRow,
+  type ApiQueryParameters,
+} from '../../../lib/api'
+import chimeCapture from '../queries/fixtures/item-epic-blasting-chime.json'
+import dinosaurCapture from '../queries/fixtures/item-dinosaur-bone-belt.json'
+import cloakCapture from '../queries/fixtures/item-prismatic-cloak-blue-level-26.json'
+import legacyCapture from '../queries/fixtures/item-3-combustion-scorched-bastard-sword.json'
+import sightCapture from '../queries/fixtures/item-legendary-collective-sight.json'
+import clawCapture from '../queries/fixtures/augment-claw-spell-penetration.json'
+import chimeMatchCapture from '../queries/fixtures/options-vaults-blasting-chime-sonic.json'
+import type { SocketChoice } from '../queries/socketChoices'
 
 import type { Note, NoteKind } from '../queries/notes'
 import type { SetDetail } from '../queries/sets'
@@ -179,7 +197,7 @@ function itemSource(
     ...overrides,
   }
 }
-function augmentSlot(
+function gallerySlot(
   sortOrder: number,
   label: string,
   family: string,
@@ -346,18 +364,18 @@ function gallerySocketOption(name: string, overrides: Partial<SlotOption> = {}):
   }
 }
 const AUGMENT_SLOTS_EVERY_FAMILY: ItemSlot[] = [
-  augmentSlot(0, 'blue', 'standard'),
-  augmentSlot(1, 'red', 'standard'),
-  augmentSlot(2, 'yellow', 'standard'),
-  augmentSlot(3, 'green', 'standard'),
-  augmentSlot(4, 'purple', 'standard'),
-  augmentSlot(5, 'orange', 'standard'),
-  augmentSlot(6, 'colorless', 'standard'),
-  augmentSlot(7, 'sun', 'standard'),
-  augmentSlot(8, 'moon', 'standard'),
-  augmentSlot(9, 'isle of dread: set bonus', 'dino'),
-  augmentSlot(10, 'lamordia: melancholic (accessory)', 'lamordia', {}),
-  augmentSlot(11, 'crafting: upgradeable - primary augment', 'crafting', {
+  gallerySlot(0, 'blue', 'standard'),
+  gallerySlot(1, 'red', 'standard'),
+  gallerySlot(2, 'yellow', 'standard'),
+  gallerySlot(3, 'green', 'standard'),
+  gallerySlot(4, 'purple', 'standard'),
+  gallerySlot(5, 'orange', 'standard'),
+  gallerySlot(6, 'colorless', 'standard'),
+  gallerySlot(7, 'sun', 'standard'),
+  gallerySlot(8, 'moon', 'standard'),
+  gallerySlot(9, 'isle of dread: set bonus', 'dino'),
+  gallerySlot(10, 'lamordia: melancholic (accessory)', 'lamordia', {}),
+  gallerySlot(11, 'crafting: upgradeable - primary augment', 'crafting', {
     optionSetSlug: gallerySlug('primary-augment-options'),
     options: [
       {
@@ -366,7 +384,7 @@ const AUGMENT_SLOTS_EVERY_FAMILY: ItemSlot[] = [
         description: 'Add a Blue augment slot to this item',
         minimumLevel: 27,
         effects: [],
-        grantedSockets: [augmentSlot(0, 'blue', 'standard')],
+        grantedSockets: [gallerySlot(0, 'blue', 'standard')],
         setNames: [],
         recipes: [],
       },
@@ -481,6 +499,7 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     modifiers: [],
   },
   SET_BONUS_AUGMENT,
+  toAugmentDetail(clawCapture as unknown as ApiAugmentDetail),
 ]
 const GALLERY_LONG_COST_ITEM = galleryItem(
   'long-cost-item',
@@ -520,9 +539,9 @@ const GALLERY_RECIPE_BASE: Recipe = {
 const FILLED_SOCKET_ITEM = galleryItem('filled-sockets', 'Gallery Filled Sockets', {
   effects: [galleryEffect('socket-carrier-constitution', 'Constitution', 'Enhancement', 6, 0)],
   ...itemSlotCollections([
-    augmentSlot(0, 'blue', 'standard'),
-    augmentSlot(1, 'crafting: set bonus', 'crafting'),
-    augmentSlot(2, 'crafting: ability', 'crafting', {
+    gallerySlot(0, 'blue', 'standard'),
+    gallerySlot(1, 'crafting: set bonus', 'crafting'),
+    gallerySlot(2, 'crafting: ability', 'crafting', {
       optionSetSlug: gallerySlug('ability-options'),
       options: [
         gallerySocketOption('Strength Choice', {
@@ -542,7 +561,7 @@ const FILLED_SOCKET_ITEM = galleryItem('filled-sockets', 'Gallery Filled Sockets
         }),
       ],
     }),
-    augmentSlot(3, 'crafting: defense', 'crafting', {
+    gallerySlot(3, 'crafting: defense', 'crafting', {
       optionSetSlug: gallerySlug('defense-options'),
       options: [
         gallerySocketOption('Defense Choice', {
@@ -553,18 +572,18 @@ const FILLED_SOCKET_ITEM = galleryItem('filled-sockets', 'Gallery Filled Sockets
         }),
       ],
     }),
-    augmentSlot(4, 'crafting: socket upgrade', 'crafting', {
+    gallerySlot(4, 'crafting: socket upgrade', 'crafting', {
       optionSetSlug: gallerySlug('socket-upgrade-options'),
       options: [
         gallerySocketOption('Add a Purple socket', {
-          grantedSockets: [augmentSlot(0, 'purple', 'standard')],
+          grantedSockets: [gallerySlot(0, 'purple', 'standard')],
         }),
       ],
     }),
-    augmentSlot(5, 'crafting: unavailable choices', 'crafting', {
+    gallerySlot(5, 'crafting: unavailable choices', 'crafting', {
       optionSetSlug: gallerySlug('empty-options'),
     }),
-    augmentSlot(6, 'colorless', 'standard'),
+    gallerySlot(6, 'colorless', 'standard'),
   ]),
 })
 export const GALLERY_FILLED_SOCKET_PICKS: SocketPicks = new Map<string, SocketPick>([
@@ -644,11 +663,138 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
     ],
   },
 }
+const CHIME_SLOT = toItem(chimeCapture as unknown as ApiItemDetail).craftingSlots[0]
+const DINOSAUR_SLOT = toItem(dinosaurCapture as unknown as ApiItemDetail).craftingSlots.find(
+  (slot) => slot.label === clawCapture.slots[0],
+)!
+const CLOAK_SLOT = toItem(cloakCapture as unknown as ApiItemDetail).randomEffects[0]
+const LEGACY_SLOT = toItem(legacyCapture as unknown as ApiItemDetail).craftingSlots[0]
+const SIGHT_SLOT = toItem(sightCapture as unknown as ApiItemDetail).craftingSlots[0]
+const CHIME_PICK: SocketPick = {
+  kind: 'option',
+  option: CHIME_SLOT.options[0],
+  position: 0,
+  recipePosition: 0,
+}
+const MATCHED_CHIME_CHOICES: SocketChoice[] = chimeMatchCapture.options.map((option) => ({
+  kind: 'option',
+  position: option.position,
+  option: toSlotOption(option as unknown as ApiOptionRow, '/gallery/options', ''),
+}))
+export const GALLERY_SLOT_EXAMPLES = (
+  [
+    {
+      title: 'Colour socket',
+      slug: 'colour-socket',
+      name: 'Gallery Colour Socket',
+      branch: 'A blue colour socket with a searchable augment picker',
+      slot: gallerySlot(0, 'blue', 'standard'),
+    },
+    {
+      title: 'Dinosaur Bone mirror slot',
+      slug: 'dinosaur-mirror',
+      name: dinosaurCapture.name,
+      branch:
+        'An accessory mirror reads the Dinosaur Bone augment list, including its spell penetration augment',
+      slot: DINOSAUR_SLOT,
+      pick: { kind: 'augment', augment: GALLERY_AUGMENTS.at(-1)!, recipePosition: 0 },
+    },
+    {
+      title: 'Vaults fixed option',
+      slug: 'vaults-option',
+      name: chimeCapture.name,
+      branch: 'The Vaults of the Artificers Tier 2 slot opens its fixed option list',
+      slot: CHIME_SLOT,
+    },
+    {
+      title: 'Several-line choice',
+      slug: 'several-line-choice',
+      name: chimeCapture.name,
+      branch: 'One chosen upgrade supplies separate Sonic Lore and Resonance effect rows',
+      slot: CHIME_SLOT,
+      pick: CHIME_PICK,
+    },
+    {
+      title: 'Choice granting a socket',
+      slug: 'granted-colour-socket',
+      name: chimeCapture.name,
+      branch: 'The selected upgrade adds a colourless socket with its own colour augment picker',
+      slot: CHIME_SLOT,
+      pick: CHIME_PICK,
+    },
+    {
+      title: 'Legacy crafting row',
+      slug: 'legacy-crafting-row',
+      name: legacyCapture.name,
+      branch:
+        'A legacy upgrade has no crafting system and displays its served reason without a picker',
+      slot: LEGACY_SLOT,
+    },
+    {
+      title: 'Prismatic Cloak random effect',
+      slug: 'prismatic-random-effect',
+      name: cloakCapture.name,
+      branch: 'Random effects use their option-set list and never add a crafting cost',
+      slot: CLOAK_SLOT,
+      pick: { kind: 'option', option: CLOAK_SLOT.options[0], position: 0, recipePosition: 0 },
+    },
+    {
+      title: 'Crafting pick with a cost',
+      slug: 'costed-crafting-pick',
+      name: chimeCapture.name,
+      branch: 'The chosen Vaults upgrade shows its three ingredients in folded Cost to craft',
+      slot: CHIME_SLOT,
+      pick: CHIME_PICK,
+    },
+    {
+      title: 'Crafting pick without a linked recipe',
+      slug: 'uncosted-crafting-pick',
+      name: sightCapture.name,
+      branch: 'A Nearly Finished choice with no linked recipe shows No cost listed',
+      slot: SIGHT_SLOT,
+      pick: { kind: 'option', option: SIGHT_SLOT.options[0], position: 0, recipePosition: 0 },
+    },
+    {
+      title: 'Picked matching choice',
+      slug: 'matched-crafting-pick',
+      name: chimeCapture.name,
+      branch:
+        'The served Sonic Spell Lore evidence tints the picked line and the picker choice, with the same legend',
+      slot: CHIME_SLOT,
+      pick: CHIME_PICK,
+      matchParameters: {
+        bonus: [
+          MATCHED_CHIME_CHOICES[0].kind === 'option'
+            ? MATCHED_CHIME_CHOICES[0].option.effects[0].bonuses[0].statName
+            : '',
+        ],
+        include_crafting: true,
+      },
+      matchingChoices: MATCHED_CHIME_CHOICES,
+    },
+  ] satisfies {
+    title: string
+    slug: string
+    name: string
+    branch: string
+    slot: ItemSlot
+    pick?: SocketPick
+    matchParameters?: ApiQueryParameters
+    matchingChoices?: SocketChoice[]
+  }[]
+).map((example) => ({
+  ...example,
+  item: galleryItem(example.slug, example.name, itemSlotCollections([example.slot])),
+  socketPicks: new Map<string, SocketPick>(
+    example.pick ? [[`socket-${example.slot.sortOrder}`, example.pick]] : [],
+  ),
+}))
 export const GALLERY_ITEMS: readonly Item[] = [
+  ...GALLERY_SLOT_EXAMPLES.map((example) => example.item),
   FILLED_SOCKET_ITEM,
   GALLERY_LONG_COST_ITEM,
   galleryItem('noted-augment', 'Noted Gem Carrier', {
-    ...itemSlotCollections([augmentSlot(0, 'blue', 'standard')]),
+    ...itemSlotCollections([gallerySlot(0, 'blue', 'standard')]),
   }),
   galleryItem('game-bug-note', 'Observed Penalty', {
     notes: [{ ...GALLERY_NOTES.game_bug, field: 'remove', qualifier: 'Intelligence / Penalty' }],
@@ -695,7 +841,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
     isLegacy: true,
     description:
       'A ring from an older age of the world, forged for adventurers who delved into the deepest vaults. Its band hums faintly whenever a spellcaster stands nearby, and the stone at its centre shifts colour with the mood of its wearer. Few of these remain, and fewer still keep their full power.',
-    ...itemSlotCollections([augmentSlot(0, 'blue', 'standard'), augmentSlot(1, 'red', 'standard')]),
+    ...itemSlotCollections([gallerySlot(0, 'blue', 'standard'), gallerySlot(1, 'red', 'standard')]),
     effects: [galleryEffect('plain', 'Constitution', 'Enhancement', 6, 0)],
     quests: [
       questDrop('vault-of-shadows', 'The Vault of Shadows', {
@@ -844,11 +990,11 @@ export const GALLERY_ITEMS: readonly Item[] = [
   }),
   galleryItem('unordered-sockets', 'Gallery Unordered Sockets', {
     ...itemSlotCollections([
-      augmentSlot(0, 'lamordia: melancholic (accessory)', 'lamordia'),
-      augmentSlot(1, 'sun', 'standard'),
-      augmentSlot(2, 'crafting: upgradeable - primary augment', 'crafting'),
-      augmentSlot(3, 'blue', 'standard'),
-      augmentSlot(4, 'red', 'standard'),
+      gallerySlot(0, 'lamordia: melancholic (accessory)', 'lamordia'),
+      gallerySlot(1, 'sun', 'standard'),
+      gallerySlot(2, 'crafting: upgradeable - primary augment', 'crafting'),
+      gallerySlot(3, 'blue', 'standard'),
+      gallerySlot(4, 'red', 'standard'),
     ]),
   }),
   galleryItem('quest-drops', 'Gallery Quest Drops', {

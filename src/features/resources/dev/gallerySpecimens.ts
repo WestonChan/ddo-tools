@@ -7,6 +7,7 @@ import {
   GALLERY_AUGMENTS,
   GALLERY_FILLED_SOCKET_PICKS,
   GALLERY_SOCKET_MATCHES,
+  GALLERY_SLOT_EXAMPLES,
 } from './galleryItems'
 import type { SocketPicks } from '../components/detail/socketPicks'
 import type { ComponentGallerySectionId } from './componentGallerySections'
@@ -59,7 +60,7 @@ export const GALLERY_SECTION_SUBTITLES: Record<ComponentGallerySectionId, string
   armor: 'armor, shield and other items',
   enchantments: 'every kind of enchantment row, and the filter highlight',
   sets: 'set bands, tiers, two sets on one item',
-  augments: 'empty and filled socket rows, choices, effects and granted sockets',
+  augments: 'augment sockets, crafting slots and random effects, their choices and costs',
   sources: 'every way an item is obtained',
   'source-cards': 'accepted items, recipe outputs and every kind of cost',
   clickies: 'display under review',
@@ -67,6 +68,14 @@ export const GALLERY_SECTION_SUBTITLES: Record<ComponentGallerySectionId, string
 }
 
 export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
+  ...GALLERY_SLOT_EXAMPLES.map((example) => ({
+    section: 'augments' as const,
+    title: example.title,
+    branch: example.branch,
+    itemSlug: example.item.slug,
+    socketPicks: example.socketPicks,
+    matchParameters: example.matchParameters,
+  })),
   {
     section: 'filters',
     kind: 'item-filters',
@@ -260,16 +269,16 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
   },
   {
     section: 'augments',
-    title: 'Every socket family',
+    title: 'Colour and crafting slots',
     branch:
-      'Standard colours, Sun and Moon, Isle of Dread, Lamordia, crafting upgrade; each is a read-only Enchantments row',
+      'Colour sockets and crafting slots, including Sun, Moon, Dinosaur Bone and Lamordia, in their own segments',
     itemSlug: gallerySlug('socketed-bracers'),
   },
   {
     section: 'augments',
     title: 'Socket order',
     branch:
-      'Source words precede out-of-order symbols; symbols use their fixed order and words retain their source order below them',
+      'Colour sockets use their fixed order; crafting slots retain the served order within each system',
     itemSlug: gallerySlug('unordered-sockets'),
   },
   {

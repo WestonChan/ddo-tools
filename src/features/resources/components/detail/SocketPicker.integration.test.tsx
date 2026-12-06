@@ -8,7 +8,7 @@ import { API_RESPONSE_ERROR, type ApiItemDetail, type ApiAugment } from '../../.
 
 import collectiveResponse from '../../queries/fixtures/item-legendary-collective-sight.json'
 import untoldResponse from '../../queries/fixtures/item-untold-crack-in-the-sky.json'
-import grantOptions from '../../queries/fixtures/options-untold-socket-grant.json'
+import grantOptions from '../../queries/fixtures/options-nearly-finished-socket-grant.json'
 import purple from '../../queries/fixtures/augments-picker-purple.json'
 import blue from '../../queries/fixtures/augments-picker-blue.json'
 import defense from '../../queries/fixtures/augments-picker-blue-defense.json'

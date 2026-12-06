@@ -1,6 +1,9 @@
 export const manifest = {
-  'src/features/resources/queries/fixtures/item-armor-of-sunlight.json': '/v1/items/armor-of-sunlight',
-  'src/features/resources/queries/fixtures/options-untold-socket-grant.json':
+  'src/features/resources/queries/fixtures/augment-claw-spell-penetration.json':
+    '/v1/augments/claw--10-spell-penetration',
+  'src/features/resources/queries/fixtures/item-armor-of-sunlight.json':
+    '/v1/items/armor-of-sunlight',
+  'src/features/resources/queries/fixtures/options-nearly-finished-socket-grant.json':
     '/v1/crafting-systems/nearly-finished/options?slot=crafting%3A+nearly+finished&option_set=crafting-nearly-finished-constellation-cursed-blade&limit=10000&sort=min_level&sort=name',
   'src/features/resources/queries/fixtures/augments-picker-blue-strength.json':
     '/v1/augments?slot=blue&bonus=Strength&limit=10000&sort=min_level&sort=name',

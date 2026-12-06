@@ -1,7 +1,8 @@
 import { itemSlots, type Effect, type Item, type ItemSource } from '../queries/items'
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { GALLERY_SPECIMENS } from './gallerySpecimens'
-import { itemSlotRows } from '../components/detail/effectRows'
+import { itemSlotRows, SLOT_ROW_DECLARATIONS } from '../components/detail/effectRows'
+import { socketChoiceKey, type SocketChoice } from '../queries/socketChoices'
 import { socketChoicesQueryOptions } from '../queries/useSocketChoices'
 import type { ApiEffectDetail, ApiNote, Slug } from '../../../lib/api'
 
@@ -17,6 +18,7 @@ import {
 } from '../queries/useItems'
 import {
   GALLERY_AUGMENTS,
+  GALLERY_SLOT_EXAMPLES,
   GALLERY_ITEMS,
   GALLERY_SETS,
   gallerySourceDetail,
@@ -140,36 +142,60 @@ function galleryQueryEntries(): GalleryQueryEntry[] {
     for (const effect of item.effects)
       effectCarrierCounts.set(effect.slug, (effectCarrierCounts.get(effect.slug) ?? 0) + 1)
   return [
-    ...GALLERY_SPECIMENS.flatMap((specimen) =>
-      'itemSlug' in specimen && specimen.itemSlug
-        ? itemSlotRows(
-            GALLERY_ITEMS.find((item) => item.slug === specimen.itemSlug)!,
-            specimen.socketPicks,
-          ).flatMap((row) =>
-            row.socket?.choiceAddress
-              ? ['', 'Gem'].map((query) => ({
-                  queryKey: socketChoicesQueryOptions(row.socket!.choiceAddress, query).queryKey!,
-                  data:
-                    row.socket!.choiceAddress!.kind === 'augment'
-                      ? GALLERY_AUGMENTS.filter(
-                          (augment) =>
-                            augment.slots.includes(row.socket!.definition.label) &&
-                            augment.name.includes(query),
-                        ).map((augment) => ({ kind: 'augment' as const, augment }))
-                      : (
-                          itemSlots(
-                            GALLERY_ITEMS.find((item) => item.slug === specimen.itemSlug)!,
-                          ).find((slot) => `socket-${slot.sortOrder}` === row.key)?.options ?? []
-                        ).map((option, position) => ({
-                          kind: 'option' as const,
-                          option,
-                          position,
-                        })),
-                }))
-              : [],
-          )
-        : [],
-    ),
+    ...GALLERY_SPECIMENS.flatMap((specimen) => {
+      if (!('itemSlug' in specimen) || !specimen.itemSlug) return []
+      const item = GALLERY_ITEMS.find((item) => item.slug === specimen.itemSlug)!
+      const example = GALLERY_SLOT_EXAMPLES.find((example) => example.item.slug === item.slug)
+      return itemSlotRows(item, specimen.socketPicks).flatMap((row) => {
+        const address = row.socket?.choiceAddress
+        if (!address) return []
+        const first = specimen.itemMatch?.[
+          SLOT_ROW_DECLARATIONS[row.socket!.definition.kind].collection
+        ].find((match) => row.key === `socket-${match.sortOrder}`)?.first
+        const choices: SocketChoice[] =
+          address.kind === 'augment'
+            ? GALLERY_AUGMENTS.filter((augment) => augment.slots.includes(address.slotLabel)).map(
+                (augment) => ({ kind: 'augment', augment }),
+              )
+            : (
+                itemSlots(item).find((slot) => slot.optionSetSlug === address.optionSetSlug)
+                  ?.options ?? []
+              ).map((option, position) => ({ kind: 'option', option, position }))
+        return [undefined, specimen.matchParameters].flatMap((parameters) =>
+          ['', 'Gem'].map((query) => ({
+            queryKey: socketChoicesQueryOptions(address, query, parameters).queryKey!,
+            data: choices
+              .filter((choice) =>
+                (choice.kind === 'augment' ? choice.augment.name : choice.option.name).includes(
+                  query,
+                ),
+              )
+              .map((choice) => {
+                const matchingChoice = parameters
+                  ? example?.matchingChoices?.find(
+                      (matched) => socketChoiceKey(matched) === socketChoiceKey(choice),
+                    )
+                  : undefined
+                const isFirst =
+                  first?.kind === 'augment'
+                    ? choice.kind === 'augment' && first.slug === choice.augment.slug
+                    : first?.kind === 'option' &&
+                      address.kind === 'option' &&
+                      first.optionSetSlug === address.optionSetSlug &&
+                      choice.kind === 'option' &&
+                      first.position === choice.position
+                const matched = parameters && isFirst ? first!.matched : null
+                return (
+                  matchingChoice ??
+                  (choice.kind === 'augment'
+                    ? { ...choice, augment: { ...choice.augment, matched } }
+                    : { ...choice, option: { ...choice.option, matched } })
+                )
+              }),
+          })),
+        )
+      })
+    }),
     ...GALLERY_ITEMS.map((item) => ({
       queryKey: itemDetailQueryOptions(item.slug).queryKey,
       data: item,
