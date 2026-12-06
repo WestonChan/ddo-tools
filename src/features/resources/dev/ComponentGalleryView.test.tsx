@@ -299,6 +299,23 @@ it.each(
   },
 )
 describe('gallery specimens', () => {
+  it('keeps both match legends on a picked set bonus in pane and hover', async () => {
+    const { container } = renderWithQueryClient(
+      <GallerySections
+        sections={COMPONENT_GALLERY_SECTIONS.filter((section) => section.id === 'augments')}
+      />,
+    )
+    const article = within(container)
+      .getByRole('heading', { name: 'Picked choice matching Bonuses and Set' })
+      .closest('article')!
+    for (const variant of ['pane', 'hover']) {
+      const card = article.querySelector<HTMLElement>(`.detail-card--${variant}`)!
+      await waitFor(() =>
+        expect(within(card).getByText('Matches your Bonuses filter')).toBeVisible(),
+      )
+      expect(within(card).getByText('Matches your Set filter')).toBeVisible()
+    }
+  })
   it('resets a seeded preview in both figures without fetching', () => {
     const specimen = GALLERY_SPECIMENS.find(
       (specimen) => 'socketPicks' in specimen && specimen.socketPicks?.size,

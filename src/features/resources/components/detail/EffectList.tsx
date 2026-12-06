@@ -1,7 +1,7 @@
 import type { JSX, RefObject } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { DetailMore, DetailValueRow, LedgerTable, useHoverCard } from '../../../../components'
-import { effectRowMatchKind, type EffectRow } from './effectRows'
+import { effectRowMatchKinds, type EffectRow } from './effectRows'
 import { MatchLegend } from './MatchLegend'
 import { EffectRowLabel } from './EffectRowLabel'
 import { effectDamageText, isCalculatedEffectBonus } from './structuredRows'
@@ -36,7 +36,7 @@ function EffectLedger({
         isDense
         hasColumnHeaders={hasColumnHeaders}
         label="Enchantments"
-        isHighlighted={(row) => effectRowMatchKind(row) !== null}
+        isHighlighted={(row) => effectRowMatchKinds(row).length > 0}
         hoverCard={(row) => effectRowHoverCard(row, queryClient)}
       />
     </div>
@@ -44,7 +44,7 @@ function EffectLedger({
 }
 
 function EffectMatchLegend({ entries }: { entries: readonly EffectRow[] }): JSX.Element {
-  return <MatchLegend matches={entries.map(effectRowMatchKind)} />
+  return <MatchLegend matches={entries.flatMap(effectRowMatchKinds)} />
 }
 
 export function EffectListFullView({ entries }: { entries: readonly EffectRow[] }): JSX.Element {
@@ -88,7 +88,7 @@ function EffectHoverRow({ row }: { row: EffectRow }): JSX.Element {
   const anchor = useHoverCard({ ...effectRowHoverCard(row, queryClient)!, isRow: true })
   return (
     <div
-      className={`resources-hover-effect-row focus-ring-row focus-ring-proxy${effectRowMatchKind(row) !== null ? ' resources-hover-effect-row--highlighted' : ''}`}
+      className={`resources-hover-effect-row focus-ring-row focus-ring-proxy${effectRowMatchKinds(row).length > 0 ? ' resources-hover-effect-row--highlighted' : ''}`}
       tabIndex={0}
       {...anchor}
     >

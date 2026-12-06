@@ -87,6 +87,10 @@ export const manifest = {
     '/v1/items/gem-of-many-facets',
   'src/features/resources/queries/fixtures/augments-page-slavelords-set-bonus.json':
     '/v1/augments?slot=crafting%3A%20legendary%20slavelords%20set%20bonus&limit=3',
+  'src/features/resources/queries/fixtures/augments-slavelords-constitution.json':
+    '/v1/crafting-systems/slave-lords-crafting/augments?slot=crafting%3A%20legendary%20slavelords%20set%20bonus&sort=min_level&sort=name&bonus=Constitution&include_set_bonuses=true&limit=10000',
+  'src/features/resources/queries/fixtures/augments-slavelords-endurance.json':
+    '/v1/crafting-systems/slave-lords-crafting/augments?slot=crafting%3A%20legendary%20slavelords%20set%20bonus&sort=min_level&sort=name&set=Legendary%20Slavelords%20Endurance&include_set_bonuses=true&limit=10000',
   'src/features/resources/queries/fixtures/augments-page-greensteel-charisma.json':
     '/v1/augments?slot=crafting%3A%20greensteel%20weapon%20tier%201&q=charisma&limit=2',
   'src/features/resources/queries/fixtures/augments-page-blue-defense.json':

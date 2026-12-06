@@ -17,6 +17,7 @@ import { effectValue, itemEnhancementRow, type ItemEnhancementRow } from './stru
 import { EMPTY_SOCKET_PICKS, type SocketPicks } from './socketPicks'
 import { titleCasedSlotLabel } from './titleCasedSlotLabel'
 import type { MatchKind } from './MatchLegend'
+import { matchEvidenceKinds } from './matchKinds'
 export interface EffectRow {
   notes: readonly Note[]
   itemName: string
@@ -41,15 +42,14 @@ export interface EffectRow {
     description: string | null
     augmentSlug: Slug | null
   }
-  matchKind?: MatchKind
+  matchKinds?: readonly MatchKind[]
   bonusCount?: number
   isMatch: boolean
 }
-export function effectRowMatchKind(row: EffectRow): MatchKind | null {
-  if (!row.isMatch) return null
-  if (row.socket?.isEmpty) return 'available'
-  if (row.matchKind) return row.matchKind
-  return row.hasBonusFilter ? 'bonus' : 'set'
+export function effectRowMatchKinds(row: EffectRow): readonly MatchKind[] {
+  if (!row.isMatch) return []
+  if (row.socket?.isEmpty) return ['available']
+  return row.matchKinds ?? [row.hasBonusFilter ? 'bonus' : 'set']
 }
 function orderedItemSockets(sockets: readonly ItemSlot[]): ItemSlot[] {
   const symbolOrder = Object.values(AUGMENT_SYMBOL_BY_SLOT)
@@ -136,7 +136,7 @@ export function itemSlotRows(
     const effectRow =
       effects.length === 1 ? toEffectRow(effects[0], Boolean(matched?.effects.includes(0))) : null
     const isSetBonus = effects.length === 0 && setNames.length > 0
-    const doesSetMatch = Boolean(matched?.sets.length || matched?.setTiers.length)
+    const matchKinds = matchEvidenceKinds(matched ?? null)
     const row: EffectRow = {
       ...baseRow,
       ...effectRow,
@@ -144,11 +144,8 @@ export function itemSlotRows(
       key,
       socketKey: key,
       headingKind: null,
-      isMatch: Boolean(matchedSlot) || Boolean(effectRow?.isMatch) || doesSetMatch,
-      matchKind:
-        matched?.sets.length && !matched.effects.length && !matched.setTiers.length
-          ? 'set'
-          : 'bonus',
+      isMatch: Boolean(matchedSlot) || matchKinds.length > 0,
+      matchKinds,
       name:
         choice?.name ??
         (socket.kind === 'augment_socket' ? `Empty ${displayName} Augment Slot` : displayName),
