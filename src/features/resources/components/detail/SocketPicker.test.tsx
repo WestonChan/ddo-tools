@@ -1,4 +1,4 @@
-import { itemSlots, toItem, toAugmentSummary } from '../../queries/items'
+import { itemSlots, toItem, toAugmentSummary, toSlotOption } from '../../queries/items'
 import { useRef, type JSX } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, screen, fireEvent, waitFor } from '@testing-library/react'
@@ -19,6 +19,8 @@ import collectiveResponse from '../../queries/fixtures/item-legendary-collective
 import augmentResponse from '../../queries/fixtures/augments-page-blue-defense.json'
 import { SocketPicker, type SocketPickerProps } from './SocketPicker'
 import type { SocketChoice } from '../../queries/socketChoices'
+import type { ApiOptionRow } from '../../../../lib/api'
+import sonic from '../../queries/fixtures/options-vaults-blasting-chime-sonic.json'
 import { EMPTY_SOCKET_PICKS } from './socketPicks'
 import { titleCasedSlotLabel } from './titleCasedSlotLabel'
 afterEach(() => {
@@ -87,6 +89,26 @@ it('chooses through the input, shows only returned picks as pressed, and clears 
   expect(choice).toHaveClass('anchored-menu-row--selected')
   await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
   expect(props.input.clear).toHaveBeenCalledWith(props.socketKey)
+})
+
+it('uses the served evidence for picker tints and the legend together', () => {
+  const choices = sonic.options.map((row) => ({
+    kind: 'option' as const,
+    position: row.position,
+    option: toSlotOption(apiFixture(row) as ApiOptionRow, '/options', ''),
+  }))
+  const props = pickerProps()
+  const { container, rerender } = render(
+    <Picker {...props} state={{ kind: 'ready', choices, total: choices.length }} />,
+  )
+  expect(screen.getByText('Matches your Bonuses filter')).toBeVisible()
+  expect(container.querySelectorAll('.resources-socket-choice--matched')).toHaveLength(
+    sonic.options.filter((row) => row.matched.effects.length || row.matched.set_tiers.length)
+      .length,
+  )
+  rerender(<Picker {...props} />)
+  expect(container.querySelector('.resources-socket-choice--matched')).toBeNull()
+  expect(screen.queryByText('Matches your Bonuses filter')).toBeNull()
 })
 it('searches augments, removes a pick, and returns focus on Escape', async () => {
   const props = pickerProps()

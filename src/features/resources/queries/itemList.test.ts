@@ -43,6 +43,7 @@ describe('item match sources', () => {
     includesSetBonuses: true,
     includesCraftingOptions: true,
     includesColorAugments: true,
+    includesRandomEffects: true,
   }
 
   it('counts crafting options by default and set bonuses and color augments only when chosen', () => {
@@ -50,6 +51,7 @@ describe('item match sources', () => {
       includesSetBonuses: false,
       includesCraftingOptions: true,
       includesColorAugments: false,
+      includesRandomEffects: true,
     })
   })
 
@@ -431,6 +433,7 @@ describe('item page requests', () => {
       set_match: 'all',
       include_set_bonuses: 'true',
       include_crafting: 'true',
+      include_random_effects: 'true',
       rare: 'true',
       limit: '200',
       offset: '200',

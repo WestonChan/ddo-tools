@@ -44,7 +44,7 @@ import { StrictMode } from 'react'
 import { ITEM_LIST_FILTERS } from '../queries/itemList'
 import { EMPTY_SOCKET_PICKS } from '../components/detail/socketPicks'
 import { seedGalleryFilterVocabularies } from './galleryFilters'
-import { itemSocketRows } from '../components/detail/effectRows'
+import { itemSlotRows } from '../components/detail/effectRows'
 import { socketChoicesQueryOptions } from '../queries/useSocketChoices'
 import type { SocketChoice } from '../queries/socketChoices'
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
@@ -64,15 +64,15 @@ const EVERY_ITEM_SOURCE_KIND: Record<ItemSourceKind, true> = {
   event: true,
   starter: true,
 }
-it('seeds every own and granted colour socket picker without an API request', () => {
+it('seeds every own and granted slot picker without an API request', () => {
   const client = new QueryClient()
   seedGalleryQueries(client)
   let count = 0
   for (const specimen of GALLERY_SPECIMENS) {
     if (!('itemSlug' in specimen) || !specimen.itemSlug) continue
-    const rows = itemSocketRows(galleryItemBySlug(specimen.itemSlug), specimen.socketPicks)
+    const rows = itemSlotRows(galleryItemBySlug(specimen.itemSlug), specimen.socketPicks)
     for (const row of rows) {
-      if (row.socket?.definition.kind !== 'augment_socket') continue
+      if (!row.socket?.choiceAddress) continue
       count++
       for (const query of ['', 'Gem']) {
         const choices = client.getQueryData<SocketChoice[]>(
@@ -80,7 +80,7 @@ it('seeds every own and granted colour socket picker without an API request', ()
         )
         expect(choices, `${specimen.title}: ${row.key}: ${query}`).toBeDefined()
         for (const choice of choices!) {
-          expect(choice.kind).toBe('augment')
+          expect(choice.kind).toBe(row.socket.choiceAddress.kind)
           if (choice.kind === 'augment')
             expect(choice.augment.slots).toContain(row.socket.definition.label)
         }

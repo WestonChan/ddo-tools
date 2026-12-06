@@ -1,8 +1,25 @@
 export const manifest = {
-  'src/features/resources/queries/fixtures/item-armor-of-sunlight.json':
-    '/v1/items/armor-of-sunlight',
+  'src/features/resources/queries/fixtures/item-armor-of-sunlight.json': '/v1/items/armor-of-sunlight',
+  'src/features/resources/queries/fixtures/options-untold-socket-grant.json':
+    '/v1/crafting-systems/nearly-finished/options?slot=crafting%3A+nearly+finished&option_set=crafting-nearly-finished-constellation-cursed-blade&limit=10000&sort=min_level&sort=name',
+  'src/features/resources/queries/fixtures/augments-picker-blue-strength.json':
+    '/v1/augments?slot=blue&bonus=Strength&limit=10000&sort=min_level&sort=name',
+  'src/features/resources/queries/fixtures/random-effects-prismatic-cloak.json':
+    '/v1/random-effects?option_set=crafting-variant-prismatic-cloak-blue-level-26&limit=10000&sort=min_level&sort=name',
+  'src/features/resources/queries/fixtures/augments-dinosaur-mirror-claw.json':
+    '/v1/crafting-systems/dinosaur-bone-crafting/augments?slot=isle%20of%20dread%3A%20artifact%20claw%20(accessory)&limit=10000&sort=min_level&sort=name',
+  'src/features/resources/queries/fixtures/options-vaults-blasting-chime-sonic.json':
+    '/v1/crafting-systems/vaults-of-the-artificers/options?slot=upgrade%3A%20tier%202%20(vaults%20of%20the%20artificers)&option_set=upgrade-tier-2-vaults-of-the-artificers-epic-blasting-chime&bonus=Sonic%20Spell%20Lore&limit=10000&sort=min_level&sort=name',
+  'src/features/resources/queries/fixtures/options-vaults-blasting-chime.json':
+    '/v1/crafting-systems/vaults-of-the-artificers/options?slot=upgrade%3A%20tier%202%20(vaults%20of%20the%20artificers)&option_set=upgrade-tier-2-vaults-of-the-artificers-epic-blasting-chime&limit=10000&sort=min_level&sort=name',
+  'src/features/resources/queries/fixtures/item-3-combustion-scorched-bastard-sword.json':
+    '/v1/items/3-combustion-scorched-bastard-sword',
+  'src/features/resources/queries/fixtures/item-prismatic-cloak-blue-level-26.json':
+    '/v1/items/prismatic-cloak-blue-level-26',
   'src/features/resources/queries/fixtures/item-dinosaur-bone-belt.json':
     '/v1/items/dinosaur-bone-belt',
+  'src/features/resources/queries/fixtures/item-epic-blasting-chime.json':
+    '/v1/items/epic-blasting-chime',
   'src/lib/api/fixtures/rejected-pack-value.json': {
     path: `/v1/items?${new URLSearchParams({ pack: '  a"b\\c; accepted values: x  ' })}`,
     status: 400,

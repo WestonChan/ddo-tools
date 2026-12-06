@@ -40,7 +40,7 @@ import gemResponse from '../../queries/fixtures/item-gem-of-many-facets.json'
 import setAugmentsResponse from '../../queries/fixtures/augments-page-slavelords-set-bonus.json'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
 import { titleCasedSlotLabel } from './titleCasedSlotLabel'
-import { itemSocketRows, itemEffectRows, setEffectRows } from './effectRows'
+import { itemSlotRows, itemEffectRows, setEffectRows } from './effectRows'
 import { effectRowHoverCard } from './effectRowHoverCard'
 afterEach(cleanup)
 it('takes own and set-tier highlights from served positions, independent of effect names', () => {
@@ -176,13 +176,17 @@ describe.each([
       )
       expect(container.querySelector('.detail-card__header')).not.toHaveTextContent('Augments')
       const section = container.querySelector<HTMLElement>('[data-section-key="enchantments"]')!
-      const heading = within(section).getByText('Sockets')
+      const heading = section.querySelector('.ledger-row--subheading')!
       for (const socket of itemSlots(item)) {
         const displayName = titleCasedSlotLabel(socket.label)
-        const name = `Empty ${displayName}${augmentSlotSymbol(socket.kind === 'augment_socket' ? 'standard' : 'crafting', socket.label) ? ' Augment Slot' : ''}`
-        const row = within(section).getByRole('row', {
-          name: new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
-        })
+        const name =
+          socket.kind === 'augment_socket'
+            ? `Empty ${displayName} Augment Slot`
+            : (socket.name ?? displayName)
+        const row = section.querySelector<HTMLElement>(
+          `[data-row-key="socket-${socket.sortOrder}"]`,
+        )!
+        expect(row).toHaveTextContent(name)
         expect(heading.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(row).toHaveAttribute('data-row-key', `socket-${socket.sortOrder}`)
         expect(row.querySelector('.augment-slot-symbol') !== null).toBe(
@@ -196,7 +200,8 @@ describe.each([
         expect(within(row).queryByRole('button')).toBeNull()
         if (socket.optionSetSlug)
           expect(row.querySelector('.resources-socket-description')?.textContent).toBe(
-            `${socket.options.length} ${socket.options.length === 1 ? 'choice' : 'choices'}`,
+            socket.notCraftingReason ??
+              `${socket.options.length} ${socket.options.length === 1 ? 'choice' : 'choices'}`,
           )
       }
       expect(container.querySelector('.resources-augment-slots')).toBeNull()
@@ -234,7 +239,7 @@ describe.each([
     rerender(<Card item={item} />)
     expect(
       container.querySelector(`[data-row-key="socket-${socket.sortOrder}"]`),
-    ).toHaveTextContent(`Empty ${titleCasedSlotLabel(socket.label)}`)
+    ).toHaveTextContent(socket.name ?? titleCasedSlotLabel(socket.label))
   })
   it('shows a set-bonus augment without adding a set band', () => {
     const item = capturedItems[1]
@@ -335,8 +340,8 @@ it('keeps the shipped symbol order, repeated symbols and original word order', (
     ),
   }
   expect(
-    itemSocketRows(item)
-      .slice(1)
+    itemSlotRows(item)
+      .filter((row) => row.headingKind === null)
       .map((row) => row.key),
   ).toEqual([2, 5, 12, 11, 10, 9, 8, 1, 7, 0, 3, 4, 6].map((position) => `socket-${position}`))
 })
@@ -346,21 +351,18 @@ it('opens the augment card for an augment pick and effect cards for option lines
   const augment = toAugmentSummary(apiFixture(setAugmentsResponse).augments[0] as ApiAugment)
   const socket = itemSlots(item).find((socket) => augment.slots.includes(socket.label))!
   const key = `socket-${socket.sortOrder}`
-  const rows = itemSocketRows(
-    item,
-    new Map([[key, { kind: 'augment', augment, recipePosition: 0 }]]),
-  )
+  const rows = itemSlotRows(item, new Map([[key, { kind: 'augment', augment, recipePosition: 0 }]]))
   expect(
     effectRowHoverCard(
       rows.find((row) => row.key === key)!,
       queryClient,
     )?.kind,
   ).toBe('augment')
-  for (const row of itemSocketRows(item)) expect(effectRowHoverCard(row, queryClient)).toBeNull()
+  for (const row of itemSlotRows(item)) expect(effectRowHoverCard(row, queryClient)).toBeNull()
   const optionItem = capturedItems[2]
   for (const socket of itemSlots(optionItem)) {
     for (const [position, option] of socket.options.entries()) {
-      const rows = itemSocketRows(
+      const rows = itemSlotRows(
         optionItem,
         new Map([
           [`socket-${socket.sortOrder}`, { kind: 'option', position, option, recipePosition: 0 }],

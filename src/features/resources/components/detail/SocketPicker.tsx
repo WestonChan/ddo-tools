@@ -3,7 +3,9 @@ import { AnchoredMenu, ApiErrorNotice } from '../../../../components'
 import type { Socket } from '../../queries/sockets'
 import type { SocketPicksInput } from './socketPicks'
 import type { AugmentSummary, SlotOption } from '../../queries/items'
-import type { SocketChoice } from '../../queries/socketChoices'
+import { socketChoiceKey, type SocketChoice } from '../../queries/socketChoices'
+import { MatchLegend } from './MatchLegend'
+import { matchEvidenceKinds } from './matchKinds'
 import { titleCasedSlotLabel } from './titleCasedSlotLabel'
 import { toEffectRow } from './effectRows'
 import { EffectLine } from './EffectLine'
@@ -26,10 +28,6 @@ export interface SocketPickerProps {
   onClose: () => void
 }
 
-function socketChoiceKey(pick: SocketChoice): string {
-  return pick.kind === 'augment' ? `augment-${pick.augment.slug}` : `option-${pick.position}`
-}
-
 export function SocketPicker({
   socket,
   socketKey,
@@ -44,6 +42,13 @@ export function SocketPicker({
   const id = useId()
   const name = titleCasedSlotLabel(socket.label)
   const selected = input.picks.get(socketKey)
+  const rows =
+    state.kind === 'ready'
+      ? state.choices.map((pick) => {
+          const choice = pick.kind === 'option' ? pick.option : pick.augment
+          return { pick, choice, matches: matchEvidenceKinds(choice.matched) }
+        })
+      : []
   function closeAndFocusSocket(): void {
     onClose()
     anchorRef.current?.focus()
@@ -99,20 +104,21 @@ export function SocketPicker({
         />
       ) : (
         <>
+          <MatchLegend matches={rows.flatMap((row) => row.matches)} />
           {state.choices.length === 0 && (
             <p role="status">
               {searchQuery ? 'Nothing matches that filter.' : 'No choices served'}
             </p>
           )}
-          {state.choices.map((pick) => {
-            const choice = pick.kind === 'option' ? pick.option : pick.augment
+          {rows.map(({ pick, choice, matches }) => {
             const isSelected =
               selected !== undefined && socketChoiceKey(selected) === socketChoiceKey(pick)
             return (
               <button
                 key={socketChoiceKey(pick)}
                 type="button"
-                className={`anchored-menu-row resources-socket-choice${isSelected ? ' anchored-menu-row--selected' : ''}`}
+                className={`anchored-menu-row resources-socket-choice${isSelected ? ' anchored-menu-row--selected' : ''}${matches.length ? ' resources-socket-choice--matched' : ''}`}
+                data-match-kinds={matches.join(' ')}
                 aria-pressed={isSelected}
                 onClick={() => {
                   input.choose(socketKey, { ...pick, recipePosition: 0 })

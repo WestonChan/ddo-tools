@@ -16,7 +16,7 @@ export function useSocketPicker(): {
   const clearHoverCards = useClearHoverCards()
   const closePicker = useCallback(() => setActiveRow(null), [])
   function activateRow(row: EffectRow): void {
-    if (!row.socket || input.kind !== 'preview') return
+    if (!row.socket?.choiceAddress || input.kind !== 'preview') return
     anchorRef.current =
       ledgerRef.current?.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(row.key)}"]`) ??
       null

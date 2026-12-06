@@ -513,7 +513,9 @@ describe('ItemDetailCard details', () => {
       `${capturedSet.tiers.reduce((count, tier) => count + tier.effects.length, 0)} bonuses`,
     )
     expect(enchantments.querySelector('.ledger-header-row')).toBeNull()
-    expect(enchantments.querySelector('.ledger-row--subheading')).toHaveTextContent('Sockets')
+    expect(enchantments.querySelector('.ledger-row--subheading')).toHaveTextContent(
+      'Augment sockets',
+    )
     expect(enchantments.querySelector('.detail-card__more')).toBeNull()
     await userEvent.click(setBand)
     expect(setBand).toHaveAttribute('aria-expanded', 'true')

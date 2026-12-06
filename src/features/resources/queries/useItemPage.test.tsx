@@ -251,6 +251,7 @@ describe('useItemPage', () => {
         includesSetBonuses: true,
         includesCraftingOptions: false,
         includesColorAugments: true,
+        includesRandomEffects: true,
       },
     })
     expect(fetchMock).toHaveBeenCalledOnce()

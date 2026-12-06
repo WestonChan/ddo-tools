@@ -1,6 +1,7 @@
 import { useState, type JSX, type RefObject } from 'react'
 import { useDebouncedValue } from '../../../../hooks'
 import { useSocketChoices } from '../../queries/useSocketChoices'
+import { socketChoiceRequest } from '../../queries/socketChoices'
 import type { SocketPicksInput } from './socketPicks'
 import type { EffectRow } from './effectRows'
 import { SocketPicker, type SocketPickerState } from './SocketPicker'
@@ -19,12 +20,16 @@ export function SocketChoicesPicker({
   const socket = row.socket!
   const [searchQuery, setSearchQuery] = useState('')
   const debouncedQuery = useDebouncedValue(searchQuery, 250)
-  const query = useSocketChoices(socket.choiceAddress, searchQuery ? debouncedQuery : '')
+  const query = useSocketChoices(
+    socket.choiceAddress,
+    searchQuery ? debouncedQuery : '',
+    socket.matchParameters,
+  )
   const state: SocketPickerState = query.error
     ? {
         kind: 'failed',
         error: query.error,
-        path: '/v1/augments',
+        path: socketChoiceRequest(socket.choiceAddress!).path,
         retry: () => void query.refetch(),
       }
     : query.data
@@ -34,7 +39,7 @@ export function SocketChoicesPicker({
     <SocketPicker
       socket={socket.definition}
       socketKey={row.socketKey!}
-      choiceKind={socket.choiceAddress.kind}
+      choiceKind={socket.choiceAddress!.kind}
       input={input}
       anchorRef={anchorRef}
       state={state}

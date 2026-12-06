@@ -7,6 +7,27 @@ export interface MatchEvidence {
   setTiers: { setSlug: Slug; tier: number; effects: number[] }[]
 }
 
+export function mergedMatchEvidence(evidence: readonly MatchEvidence[]): MatchEvidence {
+  const sets = new Map(
+    evidence.flatMap((match) => match.sets.map((set) => [set.slug, set] as const)),
+  )
+  const tiers = new Map<string, MatchEvidence['setTiers'][number]>()
+  for (const tier of evidence.flatMap((match) => match.setTiers)) {
+    const key = JSON.stringify([tier.setSlug, tier.tier])
+    tiers.set(key, {
+      ...tier,
+      effects: [...new Set([...(tiers.get(key)?.effects ?? []), ...tier.effects])].sort(
+        (a, b) => a - b,
+      ),
+    })
+  }
+  return {
+    effects: [...new Set(evidence.flatMap((match) => match.effects))].sort((a, b) => a - b),
+    sets: [...sets.values()],
+    setTiers: [...tiers.values()],
+  }
+}
+
 export function toMatchEvidence(
   response: ApiMatchEvidence,
   path: string,

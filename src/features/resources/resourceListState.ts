@@ -160,6 +160,7 @@ const resourceListStateFamily = createPersistedRecordFamily<
     includesSetBonuses: storedMatchSource('includesSetBonuses'),
     includesCraftingOptions: storedMatchSource('includesCraftingOptions'),
     includesColorAugments: storedMatchSource('includesColorAugments'),
+    includesRandomEffects: storedMatchSource('includesRandomEffects'),
     columnOrder: {
       storageArea: 'localStorage',
       defaultValue: () => [],

@@ -747,6 +747,7 @@ test('sends all active filters in one item request and removes cleared parameter
     bonus_match: 'all',
     include_set_bonuses: 'true',
     include_crafting: 'true',
+    include_random_effects: 'true',
     rare: 'true',
     limit: '200',
     offset: '0',

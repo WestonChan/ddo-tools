@@ -1,3 +1,6 @@
+import { useQueries } from '@tanstack/react-query'
+import { socketChoicesQueryOptions } from '../../queries/useSocketChoices'
+import { socketChoiceKey, socketMatchRequests } from '../../queries/socketChoices'
 import { Fragment, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react'
 import type { Slug, ApiQueryParameters } from '../../../../lib/api'
 import {
@@ -14,7 +17,7 @@ import { itemDetailSection } from './itemDetailSections'
 import { DETAIL_TITLE_ID } from '../../resourceCategories'
 import { EffectListBriefView, EffectListFullView } from './EffectList'
 import { NoteBadges } from './NoteMarker'
-import { itemEffectRows, itemSocketRows, setEffectRows } from './effectRows'
+import { itemEffectRows, itemSlotRows, setEffectRows } from './effectRows'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
 import { ResourceStatusView } from './ResourceStatusView'
 import type { SetDetail } from '../../queries/sets'
@@ -554,7 +557,7 @@ export interface ItemDetailCardProps {
   status?: ReactNode
 }
 
-function itemDetailDefinition({
+function useItemDetailDefinition({
   item,
   itemMatch = null,
   matchParameters = {},
@@ -563,6 +566,34 @@ function itemDetailDefinition({
   onOpenItem,
   status,
 }: ItemDetailCardProps): DetailCardDefinition {
+  const pickedRows = item
+    ? itemSlotRows(item, socketPicks.picks).filter((row) => {
+        const address = row.socket?.choiceAddress
+        return (
+          address &&
+          row.socketKey &&
+          socketPicks.picks.has(row.socketKey) &&
+          socketMatchRequests(address, matchParameters).length > 0
+        )
+      })
+    : []
+  const matchQueries = useQueries({
+    queries: pickedRows.map((row) =>
+      socketChoicesQueryOptions(row.socket!.choiceAddress, '', matchParameters),
+    ),
+  })
+  const pickedMatches = new Map(
+    pickedRows.map((row, index) => {
+      const picked = socketPicks.picks.get(row.socketKey!)!
+      const choice = matchQueries[index].data?.find(
+        (choice) => socketChoiceKey(choice) === socketChoiceKey(picked),
+      )
+      return [
+        row.socketKey!,
+        choice?.kind === 'augment' ? choice.augment.matched : (choice?.option.matched ?? null),
+      ] as const
+    }),
+  )
   const facts: DetailCardFact[] = [
     {
       label: 'ML',
@@ -601,7 +632,14 @@ function itemDetailDefinition({
       modifiers: item.modifiers,
       onOpenItem,
     }),
-    ...itemSocketRows(item, socketPicks.picks, itemMatch, Boolean(matchParameters.bonus)),
+    ...itemSlotRows(
+      item,
+      socketPicks.picks,
+      itemMatch,
+      Boolean(matchParameters.bonus),
+      pickedMatches,
+      matchParameters,
+    ),
     ...setDetails.flatMap((set) =>
       setEffectRows(set, itemMatch, onOpenItem, Boolean(matchParameters.bonus)),
     ),
@@ -725,7 +763,7 @@ function itemDetailDefinition({
 }
 
 export function ItemDetailCard(props: ItemDetailCardProps): JSX.Element {
-  const definition = itemDetailDefinition(props)
+  const definition = useItemDetailDefinition(props)
   return (
     <div
       className={`resources-detail-body${props.item && itemDetailKind(props.item) === 'weapon' ? ' resources-detail-body--weapon' : ''}`}
@@ -738,6 +776,6 @@ export function ItemDetailCard(props: ItemDetailCardProps): JSX.Element {
 }
 
 export function ItemHoverCard(props: ItemDetailCardProps): JSX.Element {
-  const definition = itemDetailDefinition(props)
+  const definition = useItemDetailDefinition(props)
   return <StructuredDetailCard variant="hover" {...definition} />
 }

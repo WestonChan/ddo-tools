@@ -5,8 +5,11 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { apiFixture } from '../../../test/apiFixture'
 import type { ApiItemDetail } from '../../../lib/api'
 import { toItem } from './items'
-import { itemSocketRows } from '../components/detail/effectRows'
+import { itemSlotRows } from '../components/detail/effectRows'
 import slavelords from './fixtures/item-legendary-symbol-of-the-slave-lords.json'
+import chime from './fixtures/item-epic-blasting-chime.json'
+import dinosaur from './fixtures/item-dinosaur-bone-belt.json'
+import prismatic from './fixtures/item-prismatic-cloak-blue-level-26.json'
 import blue from './fixtures/augments-picker-blue.json'
 import defense from './fixtures/augments-picker-blue-defense.json'
 import { socketChoicesQueryOptions, useSocketChoices } from './useSocketChoices'
@@ -17,16 +20,17 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('gives only standard-family sockets an augment source', () => {
-  const item = toItem(apiFixture(slavelords) as ApiItemDetail)
-  const rows = itemSocketRows(item).filter((row) => row.socket)
-  expect(rows.some((row) => row.socket!.definition.kind !== 'augment_socket')).toBe(true)
-  expect(rows.some((row) => row.socket!.definition.kind === 'augment_socket')).toBe(true)
-  for (const row of rows) {
-    const options = socketChoicesQueryOptions(row.socket!.choiceAddress)
-    expect(options.queryFn === skipToken).toBe(row.socket!.definition.kind !== 'augment_socket')
-  }
-})
+it.each([slavelords, chime, dinosaur, prismatic])(
+  'gives every current slot on $name its list source',
+  (capture) => {
+    const item = toItem(apiFixture(capture) as ApiItemDetail)
+    const rows = itemSlotRows(item).filter((row) => row.socket)
+    for (const row of rows) {
+      const options = socketChoicesQueryOptions(row.socket!.choiceAddress)
+      expect(options.queryFn).not.toBe(skipToken)
+    }
+  },
+)
 
 it('keeps one socket’s previous search results, caches searches, and never carries them to another socket', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -43,7 +47,7 @@ it('keeps one socket’s previous search results, caches searches, and never car
       })
     return new Response(JSON.stringify(blue))
   })
-  const address: SocketChoiceAddress = { kind: 'augment', slotLabel: 'blue', family: 'standard' }
+  const address: SocketChoiceAddress = { kind: 'augment', slotLabel: 'blue', systemSlug: null }
   const { result, rerender } = renderHook(
     ({ address, query }) => useSocketChoices(address, query),
     { wrapper, initialProps: { address, query: '' } },

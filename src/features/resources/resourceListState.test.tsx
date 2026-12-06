@@ -39,6 +39,7 @@ function writeSampleStates(): void {
       includesSetBonuses: true,
       includesCraftingOptions: false,
       includesColorAugments: true,
+      includesRandomEffects: true,
       scrollTop: 120,
     })
     setResourceListState('feats', {
@@ -62,6 +63,7 @@ interface StoredPreferences {
   includesSetBonuses: StoredEntry<unknown>
   includesCraftingOptions: StoredEntry<unknown>
   includesColorAugments: StoredEntry<unknown>
+  includesRandomEffects: StoredEntry<unknown>
 }
 
 function startNewTab(): void {
@@ -148,6 +150,7 @@ describe('resource list state', () => {
       includesSetBonuses: true,
       includesCraftingOptions: false,
       includesColorAugments: true,
+      includesRandomEffects: true,
       scrollTop: 120,
     })
     expect(
@@ -188,6 +191,7 @@ describe('resource list state', () => {
       includesSetBonuses: true,
       includesCraftingOptions: false,
       includesColorAugments: true,
+      includesRandomEffects: true,
       searchQuery: '',
       scrollTop: 0,
     })

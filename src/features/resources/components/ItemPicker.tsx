@@ -165,6 +165,7 @@ export function ItemPicker({
     includesSetBonuses,
     includesCraftingOptions,
     includesColorAugments,
+    includesRandomEffects,
     scrollTop,
   } = useResourceListState(category)
   const matchSources = useMemo(
@@ -172,8 +173,9 @@ export function ItemPicker({
       includesSetBonuses,
       includesCraftingOptions,
       includesColorAugments,
+      includesRandomEffects,
     }),
-    [includesSetBonuses, includesCraftingOptions, includesColorAugments],
+    [includesSetBonuses, includesCraftingOptions, includesColorAugments, includesRandomEffects],
   )
   const columnLayout = useResourceListColumnLayout(category)
   const setFilters = (filters: ItemListFilters): void => {

@@ -8,6 +8,7 @@ import { API_RESPONSE_ERROR, type ApiItemDetail, type ApiAugment } from '../../.
 
 import collectiveResponse from '../../queries/fixtures/item-legendary-collective-sight.json'
 import untoldResponse from '../../queries/fixtures/item-untold-crack-in-the-sky.json'
+import grantOptions from '../../queries/fixtures/options-untold-socket-grant.json'
 import purple from '../../queries/fixtures/augments-picker-purple.json'
 import blue from '../../queries/fixtures/augments-picker-blue.json'
 import defense from '../../queries/fixtures/augments-picker-blue-defense.json'
@@ -82,7 +83,14 @@ it('opens an augment picker on its ledger row, searches remotely, and keeps the 
 it('chooses in a granted socket through its label and removes its pick when the parent is cleared', async () => {
   const fetch = vi
     .spyOn(globalThis, 'fetch')
-    .mockResolvedValue(new Response(JSON.stringify(purple)))
+    .mockImplementation(
+      async (input) =>
+        new Response(
+          JSON.stringify(
+            new URL(String(input)).pathname.endsWith('/options') ? grantOptions : purple,
+          ),
+        ),
+    )
   const item = toItem(apiFixture(untoldResponse) as ApiItemDetail)
   const socket = itemSlots(item).find((socket) =>
     socket.options.some((option) => option.grantedSockets.length),
@@ -110,7 +118,7 @@ it('chooses in a granted socket through its label and removes its pick when the 
   await userEvent.click(await screen.findByRole('button', { name: 'Clear' }))
   expect(container.querySelector(`[data-row-key="${key}/grant-0"]`)).toBeNull()
   expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull()
-  expect(fetch).toHaveBeenCalledOnce()
+  expect(fetch).toHaveBeenCalledTimes(2)
 })
 it('shows and logs an incomplete response rather than displaying a partial choice list', async () => {
   vi.spyOn(globalThis, 'fetch').mockResolvedValue(

@@ -138,6 +138,7 @@ it('finds a later loaded page and rejects evidence from a different filter setti
   const sources = {
     includesCraftingOptions: false,
     includesColorAugments: true,
+    includesRandomEffects: true,
     includesSetBonuses: true,
   }
   const filters = { ...EMPTY_ITEM_FILTERS, bonuses: ['Strength'] }

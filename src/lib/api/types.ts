@@ -133,6 +133,13 @@ export interface ApiSlotOption {
   crafting: ApiCraftingRecipeEntry[]
 }
 
+export interface ApiOptionRow extends ApiSlotOption {
+  option_set: ApiEntityReference
+  slot: string
+  position: number
+  matched: ApiMatchEvidence | null
+}
+
 export interface ApiSocket {
   kind: 'augment_socket' | 'crafting_slot' | 'random_effect'
   crafting_system: ApiEntityReference | null

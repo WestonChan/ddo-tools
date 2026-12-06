@@ -374,7 +374,7 @@ export function toItemMatch(match: ApiItemMatch | null, prefix = 'matched.'): It
   }
 }
 
-function toSlotOption(option: ApiSlotOption, path: string, prefix: string): SlotOption {
+export function toSlotOption(option: ApiSlotOption, path: string, prefix: string): SlotOption {
   assertApiResponseFields(
     option,
     path,

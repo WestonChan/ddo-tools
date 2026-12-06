@@ -105,7 +105,8 @@ export const EMPTY_ITEM_FILTERS: ItemListFilters = {
 }
 
 interface ItemMatchSourceDeclaration {
-  parameter: 'include_set_bonuses' | 'include_crafting' | 'include_color_augments'
+  parameter:
+    'include_set_bonuses' | 'include_crafting' | 'include_color_augments' | 'include_random_effects'
   appliesTo: readonly ('bonuses' | 'set')[]
   isIncludedByDefault: boolean
   label: string
@@ -125,7 +126,7 @@ export const ITEM_MATCH_SOURCES = {
     appliesTo: ['bonuses', 'set'],
     isIncludedByDefault: true,
     label: 'Include crafting options',
-    hint: "Also match what the item's crafting and upgrade sockets can take",
+    hint: "Also match what the item's crafting slots can take",
   },
   includesColorAugments: {
     parameter: 'include_color_augments',
@@ -133,6 +134,13 @@ export const ITEM_MATCH_SOURCES = {
     isIncludedByDefault: false,
     label: 'Include color augments',
     hint: "Also match augments for the item's colored, Sun and Moon sockets",
+  },
+  includesRandomEffects: {
+    parameter: 'include_random_effects',
+    appliesTo: ['bonuses', 'set'],
+    isIncludedByDefault: true,
+    label: 'Include random effects',
+    hint: 'Also match effects rolled on drop',
   },
 } as const satisfies Record<string, ItemMatchSourceDeclaration>
 

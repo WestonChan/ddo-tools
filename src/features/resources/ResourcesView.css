@@ -587,6 +587,11 @@
   box-shadow: var(--inset-mark-accent);
 }
 
+.resources-socket-choice--matched {
+  background: var(--surface-selected);
+  box-shadow: var(--inset-mark-accent);
+}
+
 .detail-card__name .resources-effect-wiki-name {
   gap: var(--space-1);
   padding: 0;

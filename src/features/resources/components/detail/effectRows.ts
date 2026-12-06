@@ -1,17 +1,17 @@
 import {
-  itemSlots,
   type Effect,
   type Item,
   type ItemSlot,
   type ItemMatch,
   type ResourceModifier,
 } from '../../queries/items'
-import type { Slug } from '../../../../lib/api'
+import type { Slug, ApiQueryParameters } from '../../../../lib/api'
 import { AUGMENT_SYMBOL_BY_SLOT, augmentSlotSymbol } from '../../../../lib/augmentSlotSymbol'
 import type { SetDetail } from '../../queries/sets'
 
 import type { Socket } from '../../queries/sockets'
-import type { SocketChoiceAddress } from '../../queries/socketChoices'
+import { socketChoiceAddress, type SocketChoiceAddress } from '../../queries/socketChoices'
+import type { MatchEvidence } from '../../queries/matchEvidence'
 import type { Note } from '../../queries/notes'
 import { effectValue, itemEnhancementRow, type ItemEnhancementRow } from './structuredRows'
 import { EMPTY_SOCKET_PICKS, type SocketPicks } from './socketPicks'
@@ -33,19 +33,22 @@ export interface EffectRow {
   headingKind: 'set' | 'tier' | 'sockets' | null
   socketKey?: string
   socket?: {
+    matchParameters?: ApiQueryParameters
     definition: Socket
-    choiceAddress: SocketChoiceAddress
+    choiceAddress: SocketChoiceAddress | null
     displayName: string
     isEmpty: boolean
     description: string | null
     augmentSlug: Slug | null
   }
+  matchKind?: MatchKind
   bonusCount?: number
   isMatch: boolean
 }
 export function effectRowMatchKind(row: EffectRow): MatchKind | null {
   if (!row.isMatch) return null
   if (row.socket?.isEmpty) return 'available'
+  if (row.matchKind) return row.matchKind
   return row.hasBonusFilter ? 'bonus' : 'set'
 }
 function orderedItemSockets(sockets: readonly ItemSlot[]): ItemSlot[] {
@@ -60,21 +63,47 @@ function orderedItemSockets(sockets: readonly ItemSlot[]): ItemSlot[] {
   }
   return [...sockets].sort((left, right) => order(left) - order(right))
 }
-export function itemSocketRows(
+export const SLOT_ROW_DECLARATIONS = {
+  augment_socket: {
+    collection: 'augmentSockets',
+    heading: () => 'Augment sockets',
+    name: (slot: ItemSlot) => titleCasedSlotLabel(slot.label),
+  },
+  crafting_slot: {
+    collection: 'craftingSlots',
+    heading: (slot: ItemSlot) => slot.craftingSystem?.name ?? 'Crafting',
+    name: (slot: ItemSlot) => slot.name ?? titleCasedSlotLabel(slot.label),
+  },
+  random_effect: {
+    collection: 'randomEffects',
+    heading: () => 'Random effects',
+    name: (slot: ItemSlot) => titleCasedSlotLabel(slot.label),
+  },
+} satisfies Record<
+  Socket['kind'],
+  {
+    collection: 'augmentSockets' | 'craftingSlots' | 'randomEffects'
+    heading: (slot: ItemSlot) => string
+    name: (slot: ItemSlot) => string
+  }
+>
+
+export function itemSlotRows(
   item: Item,
   picks: SocketPicks = EMPTY_SOCKET_PICKS,
   itemMatch: ItemMatch | null = null,
   hasBonusFilter = false,
+  pickedMatches: ReadonlyMap<string, MatchEvidence | null> = new Map(),
+  matchParameters: ApiQueryParameters = {},
 ): EffectRow[] {
-  if (!itemSlots(item).length) return []
   const baseRow: EffectRow = {
     notes: [],
     itemName: item.name,
     modifiers: [],
     setSlug: null,
     hasBonusFilter,
-    key: 'sockets',
-    name: 'Sockets',
+    key: 'slots',
+    name: '',
     type: null,
     value: '',
     effect: null,
@@ -82,32 +111,32 @@ export function itemSocketRows(
     headingKind: 'sockets',
     isMatch: false,
   }
-  function socketRows(socket: Socket, key: string, options?: ItemSlot): EffectRow[] {
+  function slotRows(socket: Socket, key: string, options?: ItemSlot): EffectRow[] {
+    const declaration = SLOT_ROW_DECLARATIONS[socket.kind]
     const pick = picks.get(key)
-    const matchedSocket =
+    const matchedSlot =
       !pick && options
-        ? (itemMatch
-            ? [...itemMatch.augmentSockets, ...itemMatch.craftingSlots, ...itemMatch.randomEffects]
-            : []
-          ).find((match) => match.sortOrder === options.sortOrder)
+        ? itemMatch?.[declaration.collection].find((match) => match.sortOrder === options.sortOrder)
         : undefined
     const choice = pick?.kind === 'option' ? pick.option : pick?.augment
-    const matchedChoice = matchedSocket?.first
+    const matched = pickedMatches.get(key)
     const matchedSetNames =
-      matchedChoice?.matched.sets
-        .filter((set) => set.name !== matchedChoice.name)
+      matchedSlot?.first.matched.sets
+        .filter((set) => set.name !== matchedSlot.first.name)
         .map((set) => set.name) ?? []
     const matchingSetLabel = matchedSetNames.length ? ` (${matchedSetNames.join(' · ')})` : ''
     const effects = choice?.effects ?? []
-    const displayName = titleCasedSlotLabel(socket.label)
+    const displayName = options ? declaration.name(options) : titleCasedSlotLabel(socket.label)
     const setNames =
       pick?.kind === 'option'
         ? pick.option.setNames
         : pick?.augment.setBonusName
           ? [pick.augment.setBonusName]
           : []
-    const effectRow = effects.length === 1 ? toEffectRow(effects[0], false) : null
+    const effectRow =
+      effects.length === 1 ? toEffectRow(effects[0], Boolean(matched?.effects.includes(0))) : null
     const isSetBonus = effects.length === 0 && setNames.length > 0
+    const doesSetMatch = Boolean(matched?.sets.length || matched?.setTiers.length)
     const row: EffectRow = {
       ...baseRow,
       ...effectRow,
@@ -115,57 +144,67 @@ export function itemSocketRows(
       key,
       socketKey: key,
       headingKind: null,
-      isMatch: Boolean(matchedSocket),
+      isMatch: Boolean(matchedSlot) || Boolean(effectRow?.isMatch) || doesSetMatch,
+      matchKind:
+        matched?.sets.length && !matched.effects.length && !matched.setTiers.length
+          ? 'set'
+          : 'bonus',
       name:
         choice?.name ??
-        `Empty ${displayName}${augmentSlotSymbol(socket.kind === 'augment_socket' ? 'standard' : 'crafting', socket.label) ? ' Augment Slot' : ''}`,
+        (socket.kind === 'augment_socket' ? `Empty ${displayName} Augment Slot` : displayName),
       type: effectRow?.type ?? (isSetBonus ? 'Set bonus' : null),
       value: effectRow?.value ?? (isSetBonus ? '—' : ''),
       socket: {
+        matchParameters,
         definition: socket,
-        choiceAddress: options?.optionSetSlug
-          ? { kind: 'option', itemSlug: item.slug, sortOrder: options.sortOrder }
-          : {
-              kind: 'augment',
-              slotLabel: socket.label,
-              family: socket.kind === 'augment_socket' ? 'standard' : 'crafting',
-            },
+        choiceAddress: socketChoiceAddress(socket, options?.optionSetSlug),
         displayName,
         isEmpty: !choice,
         augmentSlug: pick?.kind === 'augment' ? pick.augment.slug : null,
-        description: matchedSocket
-          ? `can take ${matchedSocket.first.name}${matchingSetLabel}${matchedSocket.count > 1 ? ` and ${matchedSocket.count - 1} more` : ''}`
+        description: matchedSlot
+          ? `can take ${matchedSlot.first.name}${matchingSetLabel}${matchedSlot.count > 1 ? ` and ${matchedSlot.count - 1} more` : ''}`
           : choice
             ? displayName
-            : options?.optionSetSlug
-              ? options.options.length
-                ? `${options.options.length} ${options.options.length === 1 ? 'choice' : 'choices'}`
-                : 'No choices served'
-              : null,
+            : (options?.notCraftingReason ??
+              (options?.optionSetSlug
+                ? options.options.length
+                  ? `${options.options.length} ${options.options.length === 1 ? 'choice' : 'choices'}`
+                  : 'No choices served'
+                : null)),
       },
     }
     return [
       row,
       ...(effects.length > 1
         ? effects.map((effect, position) => ({
-            ...toEffectRow(effect, false),
+            ...toEffectRow(effect, Boolean(matched?.effects.includes(position))),
+            hasBonusFilter: true,
             key: `${key}/effect-${position}`,
             socketKey: key,
             itemName: item.name,
           }))
         : []),
       ...(choice?.grantedSockets.flatMap((grant, position) =>
-        socketRows(grant, `${key}/grant-${position}`),
+        slotRows(grant, `${key}/grant-${position}`),
       ) ?? []),
     ]
   }
-  return [
-    baseRow,
-    ...orderedItemSockets(itemSlots(item)).flatMap((socket) =>
-      socketRows(socket, `socket-${socket.sortOrder}`, socket),
-    ),
-  ]
+  return Object.values(SLOT_ROW_DECLARATIONS).flatMap((declaration) => {
+    const groups = new Map<string, { name: string; slots: ItemSlot[] }>()
+    for (const slot of orderedItemSockets(item[declaration.collection])) {
+      const key =
+        slot.kind === 'crafting_slot' ? (slot.craftingSystem?.slug ?? 'legacy') : slot.kind
+      const group = groups.get(key) ?? { name: declaration.heading(slot), slots: [] }
+      group.slots.push(slot)
+      groups.set(key, group)
+    }
+    return [...groups].flatMap(([key, group]) => [
+      { ...baseRow, key: `slots-${key}`, name: group.name },
+      ...group.slots.flatMap((slot) => slotRows(slot, `socket-${slot.sortOrder}`, slot)),
+    ])
+  })
 }
+
 export function toEffectRow(effect: Effect, isMatch: boolean, prefix = ''): EffectRow {
   return {
     notes: effect.notes,

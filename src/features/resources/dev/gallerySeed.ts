@@ -1,7 +1,7 @@
 import { itemSlots, type Effect, type Item, type ItemSource } from '../queries/items'
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { GALLERY_SPECIMENS } from './gallerySpecimens'
-import { itemSocketRows } from '../components/detail/effectRows'
+import { itemSlotRows } from '../components/detail/effectRows'
 import { socketChoicesQueryOptions } from '../queries/useSocketChoices'
 import type { ApiEffectDetail, ApiNote, Slug } from '../../../lib/api'
 
@@ -142,18 +142,29 @@ function galleryQueryEntries(): GalleryQueryEntry[] {
   return [
     ...GALLERY_SPECIMENS.flatMap((specimen) =>
       'itemSlug' in specimen && specimen.itemSlug
-        ? itemSocketRows(
+        ? itemSlotRows(
             GALLERY_ITEMS.find((item) => item.slug === specimen.itemSlug)!,
             specimen.socketPicks,
           ).flatMap((row) =>
-            row.socket?.definition.kind === 'augment_socket'
+            row.socket?.choiceAddress
               ? ['', 'Gem'].map((query) => ({
                   queryKey: socketChoicesQueryOptions(row.socket!.choiceAddress, query).queryKey!,
-                  data: GALLERY_AUGMENTS.filter(
-                    (augment) =>
-                      augment.slots.includes(row.socket!.definition.label) &&
-                      augment.name.includes(query),
-                  ).map((augment) => ({ kind: 'augment' as const, augment })),
+                  data:
+                    row.socket!.choiceAddress!.kind === 'augment'
+                      ? GALLERY_AUGMENTS.filter(
+                          (augment) =>
+                            augment.slots.includes(row.socket!.definition.label) &&
+                            augment.name.includes(query),
+                        ).map((augment) => ({ kind: 'augment' as const, augment }))
+                      : (
+                          itemSlots(
+                            GALLERY_ITEMS.find((item) => item.slug === specimen.itemSlug)!,
+                          ).find((slot) => `socket-${slot.sortOrder}` === row.key)?.options ?? []
+                        ).map((option, position) => ({
+                          kind: 'option' as const,
+                          option,
+                          position,
+                        })),
                 }))
               : [],
           )
