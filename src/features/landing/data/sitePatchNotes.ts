@@ -5,6 +5,20 @@ export interface PatchNote {
 
 export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
+    date: '2026-12-06',
+    changes: [
+      'Group item slots into augment sockets, crafting systems and random effects; preview each choice in its picker and clear it with Reset',
+      'Show Cost to craft for your picks, with recipe alternatives, an ingredient total and notes where no cost is listed',
+      'Open the named item, item list or item rule from a cost line, including Steps Obliss’ Shining Reliquary trade prices',
+      'Include random effects in item filters by default; show which choices match Bonuses and Set filters',
+      'Align quantities and names in every cost list and place vendor prices below item names',
+      'Show crafted-item recipes under Obtained from and fold long ingredient lists',
+      'Show recipe groups, outputs, granted sockets and costs on crafting-system cards, and accepted items on vendor cards',
+      'Underline names that open cards and keep their focus rings clear when cards fill the screen',
+      'List Cacophonic Verge and Dampened Cacophonic Verge as wands',
+    ],
+  },
+  {
     date: '2026-12-01',
     changes: ['Avoid duplicate requests when moving between hover cards while details load'],
   },
