@@ -1,3 +1,5 @@
+import { pinnedItemFixtures } from './itemFixtures'
+import { recordConsoleErrors } from './consoleErrors'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import capturedRing from '../src/features/resources/queries/fixtures/item-adversion.json' with { type: 'json' }
 import capturedRunearm from '../src/features/resources/queries/fixtures/item-blight-inferno.json' with { type: 'json' }
@@ -2050,24 +2052,9 @@ test('the detail pane displays the item name once beside the list and takes over
 test('pinned item cards keep one fact row, three weapon stat columns, and expandable rows', async ({
   page,
 }) => {
+  const consoleErrors = recordConsoleErrors(page)
   await page.setViewportSize({ width: 1440, height: 900 })
-  const slot = { slot_type_slug: 'blue' }
-  const items = [
-    {
-      ...capturedArmor,
-      slug: 'test-9001',
-      name: 'Three Socket Armor',
-      sets: [],
-      augment_sockets: ['blue', 'green', 'colorless'].map((label, sort_order) => ({
-        ...slot,
-        family: 'standard',
-        label,
-        variant: label,
-        sort_order,
-      })),
-    },
-    { ...capturedWeapon, slug: 'test-9002', name: 'Five Stat Weapon', sets: [] },
-  ]
+  const items = pinnedItemFixtures
   await page.route('**/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     const item = items.find((candidate) => path === `/v1/items/${candidate.slug}`)
@@ -2167,6 +2154,7 @@ test('pinned item cards keep one fact row, three weapon stat columns, and expand
   await showLess.focus()
   await page.keyboard.press('Enter')
   await expect(weaponCard.getByRole('button', { name: /\+\d+ more/ })).toBeVisible()
+  expect(consoleErrors).toEqual([])
 })
 
 test('a loading bonus keeps its kicker line height until the kind arrives', async ({ page }) => {

@@ -1,7 +1,8 @@
+import { focusRingItemFixture } from './itemFixtures'
+import { recordConsoleErrors } from './consoleErrors'
 import { GALLERY_FOCUS_SCOPES, startGalleryFocusWalk, galleryFocusStop } from './galleryFocusWalk'
 import { auditFocusedRing, captureRestGeometry } from './focusRingAudit'
 import { expect, test } from '@playwright/test'
-import capturedArmor from '../src/features/resources/queries/fixtures/item-beholder-plate-armor.json' with { type: 'json' }
 import capturedRing from '../src/features/resources/queries/fixtures/item-adversion.json' with { type: 'json' }
 import capturedSet from '../src/features/resources/queries/fixtures/set-adherent-of-the-mists-set-heroic.json' with { type: 'json' }
 import capturedPricedItem from '../src/features/resources/queries/fixtures/item-shining-reliquary-longsword.json' with { type: 'json' }
@@ -18,26 +19,17 @@ const focusedRoutes = [
 ]
 const viewportWidths = [1440, 375]
 const clearanceMeasurementTolerance = 0.1
+let consoleErrors: string[] = []
+
+test.afterEach(() => {
+  expect(consoleErrors).toEqual([])
+})
 
 test.beforeEach(async ({ page }) => {
+  consoleErrors = recordConsoleErrors(page)
   await page.route('**/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname
-    const item = {
-      ...capturedArmor,
-      slug: 'test-633',
-      augment_sockets: ['blue', 'sun'].map((label, sort_order) => ({
-        slot_type_slug: label,
-        family: 'standard',
-        label,
-        variant: label,
-        sort_order,
-      })),
-      quests: capturedArmor.quests.map((quest) => ({
-        ...quest,
-        chest: capturedRing.quests[0].chest,
-        name: 'The Key to the Mythal',
-      })),
-    }
+    const item = focusRingItemFixture
     const listedItem = {
       slug: item.slug,
       name: item.name,

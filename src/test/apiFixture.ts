@@ -15,6 +15,21 @@ type ApiFixture<Response> = Response extends readonly unknown[]
 export function apiFixture<Response>(response: Response): ApiFixture<Response> {
   if (Array.isArray(response)) response.forEach(apiFixture)
   else if (response !== null && typeof response === 'object') {
+    const positions = new Set<number>()
+    for (const [collection, slots] of Object.entries(response)) {
+      if (
+        !['augment_sockets', 'crafting_slots', 'random_effects'].includes(collection) ||
+        !Array.isArray(slots)
+      )
+        continue
+      for (const slot of slots) {
+        if (slot === null || typeof slot !== 'object' || typeof slot.sort_order !== 'number')
+          continue
+        if (positions.has(slot.sort_order))
+          throw new Error(`Repeated item slot position: ${slot.sort_order}`)
+        positions.add(slot.sort_order)
+      }
+    }
     for (const [key, value] of Object.entries(response)) {
       if ((key === 'slug' || key.endsWith('_slug')) && value !== null) {
         if (typeof value !== 'string' || slugFromPathSegment(value) === null)
