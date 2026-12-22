@@ -115,7 +115,7 @@ Language-specific prefixes carry the kind of work:
 
 - **One word per concept.** The SQLite column, the API field and the frontend type share one word. If the schema says `slot`, the frontend doesn't say `position`.
 - **One verb per operation.** Don't mix `fetch`, `load`, `get` and `retrieve` for the same kind of work.
-- **A breaking rename in the API needs a new API version.** Follow the versioning rules in `ddo-data/AGENTS.md` rather than letting the two repos drift apart.
+- **A breaking rename in the API needs a new API version.** Follow the versioning rules in `ddo-data/crates/ddo-api/AGENTS.md` (under Versions) rather than letting the two repos drift apart.
 
 ## What lint enforces
 
