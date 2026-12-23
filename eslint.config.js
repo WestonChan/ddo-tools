@@ -75,6 +75,35 @@ const lazyViewImportRestriction = {
   },
 }
 
+const hoverCardControlImportRestrictions = [
+  {
+    files: ['**/*.{js,jsx,mjs,cjs,ts,tsx}'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [] }] },
+  },
+  sharedCodeImportRestriction,
+  ...featureImportRestrictions,
+  lazyViewImportRestriction,
+].map(({ files, ignores = [], rules }) => ({
+  files,
+  ignores: [...ignores, 'src/components/Combobox.tsx', 'src/components/HoverCard/**'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          ...rules['no-restricted-imports'][1].patterns,
+          {
+            regex: '(^|/)HoverCard(/|\\.|$)',
+            importNames: ['useHoverCardControl'],
+            message:
+              'useHoverCard opens cards for both pointer and keyboard; useHoverCardControl is only for a list whose highlight is not DOM focus, in Combobox.',
+          },
+        ],
+      },
+    ],
+  },
+}))
+
 const SENTRY_REPLAY_RESTRICTED_PROPERTIES = ['getReplay', 'replayIntegration'].map((property) => ({
   object: 'Sentry',
   property,
@@ -357,6 +386,7 @@ export default defineConfig([
   sharedCodeImportRestriction,
   ...featureImportRestrictions,
   lazyViewImportRestriction,
+  ...hoverCardControlImportRestrictions,
   startupAndStorageRestriction,
   storageOnlyRestriction,
   sentryOnlyRestriction,
