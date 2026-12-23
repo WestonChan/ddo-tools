@@ -20,7 +20,6 @@ export function recipeAlternatives(recipes: readonly Recipe[]): RecipeAlternativ
     } else alternatives.set(key, { label: '', recipes: [recipe], positions: [position] })
   }
   const groups = [...alternatives.values()]
-  const systems = new Set(groups.map((group) => group.recipes[0].systemName))
   const labelled = groups.map((group, position) => {
     const recipe = group.recipes[0]
     const others = groups.filter((other) => other !== group)
@@ -32,14 +31,9 @@ export function recipeAlternatives(recipes: readonly Recipe[]): RecipeAlternativ
       ),
     )
     const label = unique.map((line) => line.name).join(' · ') || `Recipe ${position + 1}`
-    const system = systems.size > 1 ? recipe.systemName : null
     return {
       ...group,
-      label: system
-        ? others.some((other) => other.recipes[0].systemName === system)
-          ? `${system} · ${label}`
-          : system
-        : label,
+      label,
     }
   })
   return labelled.map((group, position) => ({

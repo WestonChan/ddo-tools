@@ -1,5 +1,5 @@
 import { useState, type JSX, type ReactNode } from 'react'
-import { CostLineList, type CostLineListEntry, WikiLinkIcon, Select } from '../../../../components'
+import { CostLineList, type CostLineListEntry, WikiLinkIcon } from '../../../../components'
 import { FoldLine } from './FoldLine'
 
 export function SourceRow({
@@ -9,11 +9,8 @@ export function SourceRow({
   fact,
   details,
   breadcrumb,
-  costAlternatives,
+  costLines,
   noRecipeReason,
-  costSelection,
-  canFoldCosts = true,
-  reservedCostLines,
 }: {
   title: ReactNode
   wikiPageName?: string
@@ -21,15 +18,12 @@ export function SourceRow({
   fact?: ReactNode
   details?: ReactNode
   breadcrumb?: ReactNode
-  costAlternatives: readonly (readonly CostLineListEntry[])[]
+  costLines: readonly CostLineListEntry[]
   noRecipeReason?: string | null
-  costSelection?: { labels: readonly string[]; index: number; onSelect?: (index: number) => void }
-  canFoldCosts?: boolean
-  reservedCostLines?: readonly CostLineListEntry[]
 }): JSX.Element {
   const [areCostsExpanded, setAreCostsExpanded] = useState(false)
-  const costLineCount = costAlternatives.reduce((count, lines) => count + lines.length, 0)
-  const hasCostFold = canFoldCosts && costLineCount > 2
+  const costLineCount = costLines.length
+  const hasCostFold = costLineCount > 2
   return (
     <li className="resources-item-source-row">
       <div className="resources-item-source-head">
@@ -48,33 +42,14 @@ export function SourceRow({
         </div>
         {fact && <div className="resources-item-source-right">{fact}</div>}
       </div>
-      {(details || breadcrumb || (costSelection && costSelection.labels.length > 1)) && (
+      {(details || breadcrumb) && (
         <div className="resources-item-source-subline">
           {details && <div className="resources-item-source-details">{details}</div>}
           {breadcrumb && <span className="resources-item-source-location">{breadcrumb}</span>}
-          {costSelection && costSelection.labels.length > 1 && (
-            <Select
-              label="Recipe"
-              value={String(costSelection.index)}
-              options={costSelection.labels.map((label, index) => ({
-                label,
-                value: String(index),
-              }))}
-              onChange={(value) => costSelection.onSelect?.(Number(value))}
-              isDisabled={!costSelection.onSelect}
-            />
-          )}
         </div>
       )}
-      {(costLineCount > 0 || noRecipeReason || reservedCostLines) && (
-        <div
-          className={`resources-item-source-details resources-item-source-price${reservedCostLines ? ' resources-item-source-price--reserved' : ''}`}
-        >
-          {reservedCostLines && (
-            <div className="resources-item-source-cost-reserve" aria-hidden inert>
-              <CostLineList lines={reservedCostLines} hasDetailLines />
-            </div>
-          )}
+      {(costLineCount > 0 || noRecipeReason) && (
+        <div className="resources-item-source-details resources-item-source-price">
           {costLineCount === 0 && noRecipeReason}
           {hasCostFold && (
             <FoldLine
@@ -86,30 +61,7 @@ export function SourceRow({
               {costLineCount} ingredients
             </FoldLine>
           )}
-          {costSelection ? (
-            <div className="resources-item-source-cost-options">
-              {costAlternatives.map((lines, index) => (
-                <div
-                  key={index}
-                  className="resources-item-source-cost-option"
-                  inert={index !== costSelection.index}
-                  aria-hidden={index !== costSelection.index}
-                  data-active={index === costSelection.index}
-                >
-                  {lines.length ? (
-                    <CostLineList lines={lines} hasDetailLines />
-                  ) : (
-                    <span>No cost listed</span>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            costLineCount > 0 &&
-            (!hasCostFold || areCostsExpanded) && (
-              <CostLineList lines={costAlternatives[0]} hasDetailLines />
-            )
-          )}
+          {(!hasCostFold || areCostsExpanded) && <CostLineList lines={costLines} hasDetailLines />}
         </div>
       )}
     </li>

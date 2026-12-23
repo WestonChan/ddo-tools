@@ -71,7 +71,7 @@ for (const width of [1440, 375]) {
   })
 }
 
-test('wrapped recipe alternatives keep the Total and following content still at 375px', async ({
+test('wrapped recipe alternatives keep a single pick and its footer still at 375px', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 375, height: 900 })
@@ -101,14 +101,15 @@ test('wrapped recipe alternatives keep the Total and following content still at 
     .filter({ has: page.getByText(choice.name, { exact: true }) })
     .click()
   await expect(picker).toHaveCount(0)
-  await detail.getByRole('button', { name: /Cost to craft/ }).click()
   await page.evaluate(() => document.fonts.ready)
-  const select = detail.getByRole('combobox', { name: 'Recipe', exact: true })
-  await select.scrollIntoViewIfNeeded()
+  const radios = detail.getByRole('radio')
+  await expect(radios).toHaveCount(choice.crafting.length)
+  await expect(detail.locator('.resources-craft-total, .resources-craft-cost-more')).toHaveCount(0)
+  await radios.first().scrollIntoViewIfNeeded()
   const geometry = (): Promise<{ top: number; height: number }[]> =>
     detail
       .locator(
-        '.resources-craft-cost, .resources-craft-cost .resources-item-source-row, .resources-detail-actions',
+        '.resources-craft-cost, .resources-craft-pick, .resources-craft-recipe, .resources-detail-actions',
       )
       .evaluateAll((elements) =>
         elements.map((element) => {
@@ -118,14 +119,11 @@ test('wrapped recipe alternatives keep the Total and following content still at 
         }),
       )
   const before = await geometry()
-  const values = await select
-    .locator('option')
-    .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value))
-  expect(values).toHaveLength(choice.crafting.length)
-  expect(values.length).toBeGreaterThan(1)
-  for (const value of [...values.slice(1), ...values]) {
-    await select.selectOption(value)
-    await expect(select).toHaveValue(value)
+  const choices = await radios.all()
+  expect(choices.length).toBeGreaterThan(1)
+  for (const radio of [...choices, ...[...choices].reverse()]) {
+    await radio.locator('..').click()
+    await expect(radio).toBeChecked()
     expect(await geometry()).toEqual(before)
   }
 })

@@ -1,6 +1,6 @@
 import { GALLERY_FOCUS_SCOPES, startGalleryFocusWalk, galleryFocusStop } from './galleryFocusWalk'
 import { writeFile } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
   auditFocusedRing,
   captureRestGeometry,
@@ -238,6 +238,109 @@ test('card link underlines take no layout space', async ({ page }) => {
   expect(await anchor.boundingBox()).toEqual(before)
 })
 
+interface ElementGeometry {
+  top: number
+  left: number
+  width: number
+  height: number
+}
+
+function craftingGeometry(specimen: Locator): Promise<ElementGeometry[]> {
+  return specimen
+    .locator(
+      '.resources-craft-total, .resources-craft-cost-more, .resources-craft-pick-title, .resources-craft-recipe, .resources-craft-cost-note, .resources-detail-actions',
+    )
+    .evaluateAll((elements) =>
+      elements.map((element) => {
+        const rect = element.getBoundingClientRect()
+        const origin = element.closest('.detail-card')!.getBoundingClientRect()
+        return {
+          top: rect.top - origin.top,
+          left: rect.left - origin.left,
+          width: rect.width,
+          height: rect.height,
+        }
+      }),
+    )
+}
+
+function costTextSpacing(total: Element): {
+  betweenIngredients: number
+  beforeMore: number
+  afterMore: number | null
+} {
+  function textTops(element: Element): number[] {
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    return [...range.getClientRects()].map((rect) => rect.top)
+  }
+  const names = [...total.querySelectorAll('.cost-line__name')].map(textTops)
+  const moreTop = textTops(total.querySelector('.resources-craft-cost-more > span')!)[0]
+  const unwrappedPair = names.findIndex(
+    (tops, index) => new Set(tops).size === 1 && index + 1 < names.length,
+  )
+  const lastTopBeforeMore = Math.max(...names.flat().filter((top) => top < moreTop))
+  const firstTopAfterMore = Math.min(...names.flat().filter((top) => top > moreTop))
+  return {
+    betweenIngredients: names[unwrappedPair + 1][0] - names[unwrappedPair][0],
+    beforeMore: moreTop - lastTopBeforeMore,
+    afterMore: Number.isFinite(firstTopAfterMore) ? firstTopAfterMore - moreTop : null,
+  }
+}
+
+async function openSeveralRecipes(page: Page, width: number): Promise<Locator> {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/dev/components')
+  const specimen = page.locator('.component-gallery__specimen').filter({
+    has: page.getByRole('heading', { name: 'Several recipes on every pick', exact: true }),
+  })
+  await expect(specimen.locator('.resources-craft-cost-more')).toHaveCount(2)
+  await page.evaluate(() => document.fonts.ready)
+  return specimen
+}
+
+function toggleBothTotals(specimen: Locator): Promise<void> {
+  return specimen.locator('.resources-craft-cost-more').evaluateAll((toggles) => {
+    for (const toggle of toggles) (toggle as HTMLElement).click()
+  })
+}
+
+async function visitEveryRecipeChoice(
+  specimen: Locator,
+  checkChoice: () => Promise<void>,
+): Promise<void> {
+  const groups = specimen.locator('.detail-card--pane').getByRole('radiogroup')
+  const changedPicks = [2, 1, 2, 0, 2, 1, 2]
+  const choice = [0, 0, 0]
+  await expect(groups).toHaveCount(choice.length)
+  await checkChoice()
+  for (const pick of changedPicks) {
+    choice[pick] = 1 - choice[pick]
+    const recipe = groups.nth(pick).locator('.resources-craft-recipe').nth(choice[pick])
+    await recipe.click()
+    await expect(recipe.getByRole('radio')).toBeChecked()
+    await checkChoice()
+  }
+}
+
+test('fold arrows take the colour of the word beside them', async ({ page }) => {
+  await page.goto('/dev/components')
+  for (const place of ['.resources-set-toggle', '.resources-fold-line__action']) {
+    const words = page.locator(place)
+    await expect(words.first()).toBeAttached()
+    const mismatches = await words.evaluateAll((elements) =>
+      elements
+        .map((word) => ({
+          text: word.textContent,
+          word: getComputedStyle(word).color,
+          arrow: getComputedStyle(word.querySelector('.fold-arrow')!).color,
+        }))
+        .filter(({ word, arrow }) => word !== arrow),
+    )
+    expect(mismatches, place).toEqual([])
+  }
+})
+
 for (const width of [1440, 375]) {
   test(`recipe selections keep both card layouts still at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
@@ -246,47 +349,238 @@ for (const width of [1440, 375]) {
     const specimen = page
       .locator('.component-gallery__specimen')
       .filter({ has: page.getByRole('heading', { name: 'Filled socket choices', exact: true }) })
-    for (const variant of ['pane', 'hover']) {
-      const card = specimen.locator(`.detail-card--${variant}`)
-      await card.getByRole('button', { name: /Cost to craft/ }).click()
+    const pane = specimen.locator('.detail-card--pane')
+    const hover = specimen.locator('.detail-card--hover')
+    const more = specimen.locator('.resources-craft-cost-more')
+    const geometry = (): Promise<ElementGeometry[]> => craftingGeometry(specimen)
+    await expect(more).toHaveCount(2)
+    await expect(pane.locator('.resources-craft-total .cost-line')).toHaveCount(5)
+    const totals = await specimen.locator('.resources-craft-total').all()
+    for (const total of totals) {
+      const spacing = await total.evaluate(costTextSpacing)
+      expect(spacing.beforeMore).toBeCloseTo(spacing.betweenIngredients, 0)
+      expect(spacing.afterMore).toBeNull()
     }
-    for (const variant of ['pane']) {
-      const card = specimen.locator(`.detail-card--${variant}`)
-      const select = card.getByRole('combobox', { name: 'Recipe', exact: true })
-      await select.scrollIntoViewIfNeeded()
-      const geometry = (): Promise<
-        { top: number; left: number; width: number; height: number }[]
-      > =>
-        card
-          .locator(
-            '.resources-craft-cost, .resources-craft-cost .resources-item-source-row, .resources-craft-cost-note',
+    const closed = await geometry()
+    for (const toggle of await more.all()) await toggle.click()
+    await expect(pane.locator('.resources-craft-pick')).toHaveCount(2)
+    if (width === 375) {
+      const longName = pane
+        .locator('.resources-craft-recipe-cost[data-active="true"] .cost-line__name')
+        .filter({ hasText: 'Concentrated Gallery Dust' })
+      expect(
+        await longName.evaluate((element) => {
+          const range = document.createRange()
+          range.selectNodeContents(element)
+          return range.getClientRects().length
+        }),
+      ).toBeGreaterThan(1)
+    }
+    const opened = await geometry()
+    const radios = await pane.getByRole('radio').all()
+    expect(radios.length).toBeGreaterThan(1)
+    for (const total of totals) {
+      const spacing = await total.evaluate(costTextSpacing)
+      expect(spacing.beforeMore).toBeCloseTo(spacing.betweenIngredients, 0)
+      expect(spacing.afterMore).toBeCloseTo(spacing.betweenIngredients, 0)
+    }
+    for (const radio of await hover.getByRole('radio').all()) await expect(radio).toBeDisabled()
+    for (const radio of [...radios, ...[...radios].reverse()]) {
+      await radio.locator('..').click()
+      await expect(radio).toBeChecked()
+      const position = await radio.getAttribute('value')
+      await expect(hover.getByRole('radio').nth(Number(position))).toBeChecked()
+      expect(await geometry()).toEqual(opened)
+      for (const toggle of await more.all()) await toggle.click()
+      expect(await geometry()).toEqual(closed)
+      for (const toggle of await more.all()) await toggle.click()
+    }
+  })
+
+  test(`the Total keeps exactly the room its tallest recipe choice needs at ${width}px`, async ({
+    page,
+  }) => {
+    const specimen = await openSeveralRecipes(page, width)
+    await toggleBothTotals(specimen)
+    const blockSamples: { kept: number; needed: number }[][] = []
+    await visitEveryRecipeChoice(specimen, async () => {
+      const blocks = await specimen
+        .locator('.resources-craft-total .cost-line-list')
+        .evaluateAll((lists) =>
+          lists.map((list) => ({
+            kept: list.parentElement!.getBoundingClientRect().height,
+            needed: list.getBoundingClientRect().height,
+          })),
+        )
+      expect(blocks).toHaveLength(4)
+      blockSamples.push(blocks)
+    })
+    expect(blockSamples).toHaveLength(8)
+    for (const block of blockSamples[0].keys()) {
+      const tallest = Math.max(...blockSamples.map((blocks) => blocks[block].needed))
+      for (const blocks of blockSamples)
+        expect(Math.abs(blocks[block].kept - tallest)).toBeLessThanOrEqual(0.5)
+    }
+  })
+
+  test(`measuring recipe choices adds nothing to what the pane and hover card scroll at ${width}px`, async ({
+    page,
+  }) => {
+    const specimen = await openSeveralRecipes(page, width)
+    for (const state of ['folded', 'open']) {
+      if (state === 'open') await toggleBothTotals(specimen)
+      const scrollHeights = await specimen
+        .locator('.resources-detail-pane, .hover-card')
+        .evaluateAll((cards) =>
+          cards.map((card) => {
+            const scroller = card.querySelector('.resources-detail-pane-body') ?? card
+            const measuredLines = card.querySelector<HTMLElement>('.resources-craft-total-reserve')!
+            const withMeasuredLines = scroller.scrollHeight
+            measuredLines.style.display = 'none'
+            const withoutMeasuredLines = scroller.scrollHeight
+            measuredLines.style.removeProperty('display')
+            return { withMeasuredLines, withoutMeasuredLines }
+          }),
+        )
+      expect(scrollHeights).toHaveLength(2)
+      for (const { withMeasuredLines, withoutMeasuredLines } of scrollHeights)
+        expect(withMeasuredLines, state).toBe(withoutMeasuredLines)
+    }
+  })
+
+  test(`no recipe choice on any pick moves the cost, the picks or the footer at ${width}px`, async ({
+    page,
+  }) => {
+    const specimen = await openSeveralRecipes(page, width)
+    const closed = await craftingGeometry(specimen)
+    await toggleBothTotals(specimen)
+    const opened = await craftingGeometry(specimen)
+    await visitEveryRecipeChoice(specimen, async () => {
+      expect(await craftingGeometry(specimen)).toEqual(opened)
+      await toggleBothTotals(specimen)
+      expect(await craftingGeometry(specimen)).toEqual(closed)
+      await toggleBothTotals(specimen)
+      expect(await craftingGeometry(specimen)).toEqual(opened)
+    })
+  })
+
+  test(`Cost to craft rules off each pick and recipe as drawn at ${width}px`, async ({ page }) => {
+    const specimen = await openSeveralRecipes(page, width)
+    await toggleBothTotals(specimen)
+    for (const section of await specimen
+      .locator('[data-section-key="cost-to-craft"] .resources-craft-cost')
+      .all()) {
+      const drawn = await section.evaluate((cost) => {
+        const hairline = document.createElement('div')
+        hairline.style.border = '1px solid var(--border-hairline)'
+        hairline.style.color = 'var(--text-body)'
+        cost.append(hairline)
+        const { borderTopColor: hairlineColor, color: bodyColor } = getComputedStyle(hairline)
+        hairline.remove()
+        function hasRule(element: Element, side: 'Top' | 'Bottom'): boolean {
+          const style = getComputedStyle(element)
+          return (
+            style[`border${side}Width`] === '1px' &&
+            style[`border${side}Style`] === 'solid' &&
+            style[`border${side}Color`] === hairlineColor
           )
-          .evaluateAll((elements) =>
-            elements.map((element) => {
-              const rect = element.getBoundingClientRect()
-              const origin = element.closest('.detail-card')!.getBoundingClientRect()
-              return {
-                top: rect.top - origin.top,
-                left: rect.left - origin.left,
-                width: rect.width,
-                height: rect.height,
-              }
+        }
+        const total = cost.querySelector('.resources-craft-total')!
+        const picks = [...cost.querySelectorAll('.resources-craft-pick')]
+        const more = cost.querySelector('.resources-craft-cost-more')!
+        const recipeSets = [...cost.querySelectorAll('[role="radiogroup"]')].map((group) => {
+          const rows = [...group.children]
+          const groupBox = group.getBoundingClientRect()
+          return {
+            rowRules: rows.map((row) => hasRule(row, 'Top')),
+            isRuledOff: hasRule(group, 'Top') && hasRule(group, 'Bottom'),
+            isAsWideAsRows: rows.every((row) => {
+              const rowBox = row.getBoundingClientRect()
+              return rowBox.left === groupBox.left && rowBox.right === groupBox.right
             }),
-          )
-      const before = await geometry()
-      for (const option of await select.locator('option').all()) {
-        await select.selectOption((await option.getAttribute('value'))!)
-        await expect(select).toHaveValue((await option.getAttribute('value'))!)
-        await expect(
-          card
-            .locator('.resources-item-source-cost-options')
-            .first()
-            .locator('.resources-item-source-cost-option')
-            .nth(Number(await option.getAttribute('value'))),
-        ).toHaveAttribute('data-active', 'true')
-        expect(await geometry()).toEqual(before)
-      }
+          }
+        })
+        const unchosen = cost.querySelector('.resources-craft-recipe:not(:has(:checked))')!
+        const [name, place] = unchosen.querySelectorAll(':scope > span')
+        return {
+          pickRules: picks.map((pick) => hasRule(pick, 'Top')),
+          unruled: [total, more, more.previousElementSibling!, more.nextElementSibling!].some(
+            (element) => hasRule(element, 'Top') || hasRule(element, 'Bottom'),
+          ),
+          recipeSets,
+          titleSizes: [...cost.querySelectorAll('.resources-craft-pick-title')].map((title) =>
+            parseFloat(getComputedStyle(title).fontSize),
+          ),
+          ingredientSize: parseFloat(
+            getComputedStyle(cost.querySelector('.cost-line__name')!).fontSize,
+          ),
+          isNameAsBrightAsBody: getComputedStyle(name).color === bodyColor,
+          isPlaceDimmer: getComputedStyle(place).color !== bodyColor,
+        }
+      })
+      expect(drawn).toMatchObject({
+        pickRules: [true, true, true],
+        unruled: false,
+        recipeSets: Array.from({ length: 3 }, () => ({
+          rowRules: [false, true],
+          isRuledOff: true,
+          isAsWideAsRows: true,
+        })),
+        isNameAsBrightAsBody: true,
+        isPlaceDimmer: true,
+      })
+      expect(new Set(drawn.titleSizes).size).toBe(1)
+      expect(drawn.titleSizes[0]).toBeGreaterThanOrEqual(drawn.ingredientSize + 1)
     }
+  })
+
+  test(`crafting controls keep clear focus rings and native radio navigation at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/dev/components')
+    const card = page
+      .locator('.component-gallery__specimen')
+      .filter({ has: page.getByRole('heading', { name: 'Filled socket choices', exact: true }) })
+      .locator('.detail-card--pane')
+    const heading = card.getByRole('button', { name: /Cost to craft/ })
+    const more = card.locator('.resources-craft-cost-more')
+    for (const control of [heading, more]) {
+      await control.scrollIntoViewIfNeeded()
+      await page.evaluate(captureRestGeometry)
+      await control.focus()
+      await page.keyboard.press('Shift')
+      expect(
+        (await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)).issues,
+      ).toEqual([])
+    }
+    await more.press('Enter')
+    const radios = card.getByRole('radio')
+    for (const radio of await radios.all()) {
+      await radio.locator('..').scrollIntoViewIfNeeded()
+      await page.evaluate(captureRestGeometry)
+      await radio.focus()
+      await page.keyboard.press('Shift')
+      expect(
+        (await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)).issues,
+      ).toEqual([])
+    }
+    await radios.first().focus()
+    await page.keyboard.press('ArrowDown')
+    await expect(radios.nth(1)).toBeChecked()
+    await page.keyboard.press('Tab')
+    expect(
+      await card
+        .getByRole('radiogroup')
+        .evaluate((element) => element.contains(document.activeElement)),
+    ).toBe(false)
+    await heading.click()
+    await page.evaluate(captureRestGeometry)
+    await heading.focus()
+    await page.keyboard.press('Shift')
+    expect(
+      (await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)).issues,
+    ).toEqual([])
   })
 
   test(`opening source costs keeps everything above the fold in place at ${width}px`, async ({
@@ -301,6 +595,15 @@ for (const width of [1440, 375]) {
       const card = specimen.locator(`.detail-card--${variant}`)
       const toggle = card.locator('.resources-item-source-cost-toggle')
       await expect(toggle).toHaveText('3 ingredients Show')
+      const arrowMatchesWord = (): Promise<boolean> =>
+        toggle.evaluate((line) => {
+          const word = line.querySelector('.resources-fold-line__action')!
+          const arrow = word.querySelector('.fold-arrow')!
+          return getComputedStyle(arrow).color === getComputedStyle(word).color
+        })
+      expect(await arrowMatchesWord()).toBe(true)
+      await toggle.hover()
+      expect(await arrowMatchesWord()).toBe(true)
       await toggle.scrollIntoViewIfNeeded()
       await page.evaluate(captureRestGeometry)
       await toggle.focus()

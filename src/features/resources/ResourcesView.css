@@ -506,7 +506,7 @@
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
-  gap: calc(var(--space-0-5) + var(--space-px));
+  gap: var(--space-1-5);
   color: var(--text-link);
   font-size: var(--fs-detail-tag-label);
   font-weight: var(--fw-regular);
@@ -1260,8 +1260,12 @@ button.resources-hover-row {
 .resources-fold-line > span:last-child {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-1-5);
   color: var(--text-link);
+}
+
+.resources-fold-line .fold-arrow {
+  color: inherit;
 }
 
 .resources-fold-line__action {
@@ -1272,64 +1276,107 @@ button.resources-hover-row {
   margin-top: var(--linked-name-row-gap);
 }
 
-.resources-item-source-cost-options {
+.resources-craft-recipe-costs {
   display: grid;
 }
 
-.resources-item-source-cost-option {
+.resources-craft-recipe-cost {
   grid-area: 1 / 1;
   min-width: 0;
 }
 
-.resources-item-source-cost-option[data-active='false'] {
+.resources-craft-recipe-cost[data-active='false'] {
   visibility: hidden;
 }
 
-.resources-item-source-price--reserved {
-  display: grid;
-
-  & > * {
-    grid-area: 1 / 1;
-    align-self: start;
-    min-width: 0;
-  }
-}
-
-.resources-item-source-cost-reserve {
+.resources-craft-total-reserve {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+  overflow: hidden;
   visibility: hidden;
 }
 
-.resources-craft-cost-toggle {
+.resources-craft-cost {
+  position: relative;
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: 40px;
-  padding: var(--space-2);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: var(--surface-card);
-  color: var(--text-heading);
-  font: inherit;
-  cursor: pointer;
-}
-
-.resources-craft-cost-toggle > span {
+  flex-direction: column;
+  padding-top: var(--space-1-5);
+  font-size: var(--fs-label);
   color: var(--text-muted);
 }
 
-.resources-craft-cost-toggle > .resources-craft-cost-action {
-  margin-left: auto;
+.resources-craft-cost
+  > :is(.resources-craft-total, .resources-craft-pick, .resources-craft-cost-note)
+  + :is(.resources-craft-pick, .resources-craft-cost-note) {
+  margin-top: var(--space-2-5);
+  padding-top: var(--space-2-5);
+  border-top: 1px solid var(--border-hairline);
+}
+
+.resources-craft-total,
+.resources-craft-pick {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--linked-name-row-gap);
+}
+
+.resources-craft-pick-title {
+  font-size: var(--fs-set-name);
+  font-weight: var(--fw-semibold);
+  color: var(--text-heading);
+}
+
+.resources-craft-cost-more {
+  margin-block: calc(-1 * var(--space-1));
   color: var(--text-link);
 }
 
-.resources-craft-cost-body {
-  padding: var(--space-1) var(--space-2);
+.resources-craft-recipes {
+  margin: var(--space-0-5) calc(var(--detail-surface-bleed) * -1) var(--space-1);
+  border-block: 1px solid var(--border-hairline);
+}
+
+.resources-craft-recipe {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1-5) var(--detail-surface-bleed);
+  color: var(--text-body);
+  cursor: pointer;
+}
+
+.resources-craft-recipe + .resources-craft-recipe {
+  border-top: 1px solid var(--border-hairline);
+}
+
+.resources-craft-recipe:has(input:disabled) {
+  cursor: default;
+}
+
+.resources-craft-recipe input:focus-visible {
+  outline-color: transparent;
+}
+
+.resources-craft-recipe--selected {
+  background: var(--surface-selected);
+  box-shadow: var(--inset-mark-accent);
+  color: var(--text-accent);
+}
+
+.resources-craft-recipe-place {
+  color: var(--text-muted);
+}
+
+.resources-craft-recipe > .resources-craft-recipe-place {
+  margin-left: auto;
+  text-align: right;
 }
 
 .resources-craft-cost-note {
-  margin: var(--space-2) 0 0;
+  margin: 0;
   color: var(--text-muted);
 }
 

@@ -73,6 +73,15 @@ it.each(['kind', 'slug', 'quantity', 'consumedOutputs', 'systemName'] as const)(
 it('has no alternatives when no recipe is served', () => {
   expect(recipeAlternatives([])).toEqual([])
 })
+
+it('leaves the crafting place out of the recipe label', () => {
+  const recipe = source.recipes[0]
+  expect(
+    recipeAlternatives([recipe, { ...recipe, systemName: 'Another forge' }]).map(
+      (alternative) => alternative.label,
+    ),
+  ).toEqual(['Recipe 1', 'Recipe 2'])
+})
 it('treats zero and absent consumed outputs as the same lack of a line', () => {
   const recipe = source.recipes[0]
   const zero = { ...recipe, consumedOutputs: 0 }
