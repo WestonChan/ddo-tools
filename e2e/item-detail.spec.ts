@@ -1,5 +1,11 @@
 import { pinnedItemFixtures } from './itemFixtures'
 import { recordConsoleErrors } from './consoleErrors'
+import {
+  auditDetailLines,
+  auditDetailOverflow,
+  everyLinedSection,
+  linedSectionSelector,
+} from './detailLineAudit'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import capturedRing from '../src/features/resources/queries/fixtures/item-adversion.json' with { type: 'json' }
 import capturedRunearm from '../src/features/resources/queries/fixtures/item-blight-inferno.json' with { type: 'json' }
@@ -20,56 +26,112 @@ import capturedDinosaur from '../src/features/resources/queries/fixtures/item-di
 import capturedRedArmor from '../src/features/resources/queries/fixtures/item-epic-red-dragonscale-armor.json' with { type: 'json' }
 import capturedGreensteel from '../src/features/resources/queries/fixtures/item-legendary-green-steel-bastard-sword.json' with { type: 'json' }
 import capturedTierOne from '../src/features/resources/queries/fixtures/augments-legendary-greensteel-tier-one.json' with { type: 'json' }
+import capturedLongQuestGem from '../src/features/resources/queries/fixtures/item-gem-of-many-facets.json' with { type: 'json' }
 import capturedShadowArmor from '../src/features/resources/queries/fixtures/item-flawless-shadow-dragonplate-armor.json' with { type: 'json' }
 import capturedEtherealBracers from '../src/features/resources/queries/fixtures/item-epic-ethereal-bracers.json' with { type: 'json' }
 import capturedRingMatches from '../src/features/resources/queries/fixtures/items-match-adversion-set-tier.json' with { type: 'json' }
 import capturedDocent from '../src/features/resources/queries/fixtures/item-docent-of-shadow-level-8.json' with { type: 'json' }
 import capturedFalseLife from '../src/features/resources/queries/fixtures/effect-false-life.json' with { type: 'json' }
 
+async function openGalleryCards(page: Page, width: number): Promise<Locator> {
+  await page.setViewportSize({ width, height: 900 })
+  await page.goto('/dev/components')
+  const sections = page.locator(linedSectionSelector)
+  await expect(sections.first()).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  return sections
+}
+
+async function toggleEvery(controls: Locator): Promise<void> {
+  await expect
+    .poll(() =>
+      controls.evaluateAll((elements) => {
+        for (const element of elements) (element as HTMLElement).click()
+        return elements.length
+      }),
+    )
+    .toBe(0)
+}
+
+const foldedControlSelector =
+  'button[aria-expanded="false"], .ledger-row--collapsible[aria-expanded="false"]'
+
 for (const width of [1440, 375]) {
-  test(`detail ingredient text follows the shared name line at ${width}px`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto('/dev/components')
-    const sources = page.locator('.detail-card__section[data-section-key="sources"]')
-    await expect(sources.first()).toBeAttached()
-    await page.evaluate(() => document.fonts.ready)
-    for (const shouldExpand of [false, true]) {
-      if (shouldExpand) {
-        await sources.locator('button[aria-expanded="false"]').evaluateAll((buttons) => {
-          for (const button of buttons) (button as HTMLButtonElement).click()
-        })
-        await expect(sources.locator('button[aria-expanded="false"]')).toHaveCount(0)
-      }
-      const lines = await sources.evaluateAll((sections) =>
-        sections.flatMap((section) => {
-          const card = section.closest('.detail-card')!
-          const body = card.querySelector('.detail-card__body')!
-          const start =
-            body.getBoundingClientRect().left + parseFloat(getComputedStyle(body).paddingLeft)
-          const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT)
-          const textLines: { text: string; offset: number }[] = []
-          while (walker.nextNode()) {
-            const node = walker.currentNode
-            const parent = node.parentElement!
-            if (!node.textContent?.trim() || !parent.closest('.cost-line__name')) continue
-            if (parent.closest('[aria-hidden="true"], [inert]')) continue
-            if (getComputedStyle(parent).visibility === 'hidden') continue
-            const range = document.createRange()
-            range.selectNodeContents(node)
-            for (const rect of range.getClientRects()) {
-              if (rect.width > 0 && rect.height > 0)
-                textLines.push({ text: node.textContent, offset: rect.left - start })
-            }
-          }
-          return textLines
+  test(`every line of enchantment, source and cost text sits on the shared lines, folded and open, at ${width}px`, async ({
+    page,
+  }) => {
+    const sections = await openGalleryCards(page, width)
+    const everyLineIsPlaced = { linedSurfaces: everyLinedSection, issues: [] }
+    expect(await sections.evaluateAll(auditDetailLines)).toEqual(everyLineIsPlaced)
+    await toggleEvery(sections.locator('.detail-card__section-toggle[aria-expanded="true"]'))
+    expect(await sections.evaluateAll(auditDetailLines)).toEqual(everyLineIsPlaced)
+    await toggleEvery(sections.locator(foldedControlSelector))
+    expect(await sections.evaluateAll(auditDetailLines)).toEqual(everyLineIsPlaced)
+  })
+
+  test(`every line of an open choice list and its row sits on the shared lines at ${width}px`, async ({
+    page,
+  }) => {
+    await openGalleryCards(page, width)
+    const pane = page
+      .locator('.component-gallery__specimen')
+      .filter({
+        has: page.getByRole('heading', {
+          name: 'Picked choice matching Bonuses and Set',
+          exact: true,
         }),
-      )
-      expect(lines.length).toBeGreaterThan(0)
-      for (const line of lines)
-        expect(Math.abs(line.offset - 48), line.text).toBeLessThanOrEqual(0.5)
+      })
+      .locator('.detail-card--pane')
+    const picker = page.locator('.resources-socket-picker')
+    const enchantments = pane.locator('.detail-card__section[data-section-key="enchantments"]')
+    for (const { key, listPart } of [
+      { key: 'socket-0', listPart: '[type="search"]' },
+      { key: 'socket-1', listPart: '.resources-effect-legend' },
+      { key: 'socket-3', listPart: '.resources-effect-line' },
+    ]) {
+      const row = pane.locator(`[data-row-key="${key}"]`)
+      await row.press('Enter')
+      await expect(row).toHaveAttribute('aria-expanded', 'true')
+      await expect(picker.locator('.resources-socket-choice').first()).toBeVisible()
+      await expect(picker.locator(listPart).first()).toBeVisible()
+      expect(await picker.evaluateAll(auditDetailLines)).toEqual({
+        linedSurfaces: ['pane open list'],
+        issues: [],
+      })
+      expect(await enchantments.evaluateAll(auditDetailLines)).toEqual({
+        linedSurfaces: ['pane enchantments'],
+        issues: [],
+      })
+      await page.keyboard.press('Escape')
+      await expect(picker).toHaveCount(0)
     }
   })
 }
+
+for (const { stray, css, surface } of [
+  {
+    stray: 'one row with its own indent',
+    css: '.detail-card--pane [data-row-key="socket-0"] .ledger-cell--primary { padding-left: 46px }',
+    surface: 'pane enchantments',
+  },
+  {
+    stray: 'a hover card with its own name line',
+    css: '.detail-card--hover .detail-card__body { --detail-name-start: 44px }',
+    surface: 'hover sources',
+  },
+  {
+    stray: 'ingredients on a second declaration',
+    css: `:root { --ingredient-name-start: 52px }
+      .cost-line-list--detail-lines { --detail-name-start: var(--ingredient-name-start) }`,
+    surface: 'pane sources',
+  },
+])
+  test(`the shared line check reports ${stray}`, async ({ page }) => {
+    const sections = await openGalleryCards(page, 375)
+    await page.addStyleTag({ content: css })
+    const { issues } = await sections.evaluateAll(auditDetailLines)
+    expect(issues.filter((issue) => issue.includes(surface))).not.toEqual([])
+  })
 
 test('wrapped recipe alternatives keep a single pick and its footer still at 375px', async ({
   page,
@@ -1111,6 +1173,31 @@ test('Escape from a tabbed detail pane returns to its focused list row at wide a
     await expect(row).toBeInViewport()
     await expect(ringHeading).toHaveCount(0)
   }
+})
+
+test('every sortable heading shows the hand cursor in the list and on the card', async ({
+  page,
+}) => {
+  await routeFocusRestoreItems(page)
+  await page.getByRole('row', { name: /Focus Armor 1/ }).click()
+  await expect(page.locator('.resources-detail-pane .ledger-header-cell').first()).toBeVisible()
+  const headings = await page.locator('.ledger-header-cell').evaluateAll((cells) =>
+    cells.map((cell) => ({
+      heading: cell.textContent,
+      isSortable: cell.hasAttribute('aria-sort'),
+      isOnCard: cell.closest('.resources-detail-pane') !== null,
+      cellCursor: getComputedStyle(cell).cursor,
+      labelCursor: getComputedStyle(cell.querySelector('.ledger-header-label')!).cursor,
+    })),
+  )
+  for (const isOnCard of [false, true])
+    expect(headings.filter((heading) => heading.isOnCard === isOnCard)).not.toHaveLength(0)
+  for (const { heading, isSortable, cellCursor, labelCursor } of headings)
+    expect({ heading, cellCursor, labelCursor }).toEqual({
+      heading,
+      cellCursor: 'grab',
+      labelCursor: isSortable ? 'pointer' : 'grab',
+    })
 })
 
 test('Escape cancels a keyboard column move in the detail enchantment ledger without closing the detail', async ({
@@ -2183,6 +2270,91 @@ test.describe('compact enchantment tables', () => {
       await table.evaluate((element) => element.scrollWidth - element.clientWidth),
     ).toBeLessThanOrEqual(0)
     await expectEffectValueInsideCell(valueCell)
+  })
+
+  const sweptWidths = Array.from({ length: 55 }, (_, index) => 360 + index * 20)
+  const widthsWithRailBesideContent = sweptWidths.filter((width) => width >= 600)
+
+  async function cardLayoutIssues(card: Locator): Promise<string[]> {
+    const [overflowIssues, lines] = await Promise.all([
+      card.evaluate(auditDetailOverflow),
+      card.locator(linedSectionSelector).evaluateAll(auditDetailLines),
+    ])
+    return [...overflowIssues, ...lines.issues]
+  }
+
+  for (const item of [capturedEtherealBracers, capturedGreensteel, capturedLongQuestGem])
+    for (const rail of [
+      { state: 'open', widths: widthsWithRailBesideContent, className: /expanded/ },
+      { state: 'closed', widths: [...sweptWidths].reverse(), className: /^((?!expanded).)*$/ },
+    ])
+      test(`${item.name} keeps every value whole and on its line from ${Math.min(...rail.widths)}px to 1440px with the rail ${rail.state}`, async ({
+        page,
+      }) => {
+        const choice = capturedTierOne.augments.find((augment) => augment.crafting.length > 1)!
+        const slot = capturedGreensteel.crafting_slots.find((slot) =>
+          choice.slots.includes(slot.label),
+        )!
+        for (const [path, response] of [
+          [`/v1/items/${capturedGreensteel.slug}`, capturedGreensteel],
+          [`/v1/items/${capturedLongQuestGem.slug}`, capturedLongQuestGem],
+          [`/v1/crafting-systems/${slot.crafting_system!.slug}/augments`, capturedTierOne],
+        ] as const)
+          await page.route(`**${path}*`, (route) => route.fulfill({ json: response }))
+        await page.setViewportSize({ width: rail.widths[0], height: 800 })
+        await page.goto(`/resources/items/${item.slug}`)
+        const card = page.locator('.resources-detail-pane .detail-card')
+        const sections = card.locator(linedSectionSelector)
+        await expect(sections.first()).toBeVisible()
+        if (item === capturedGreensteel) {
+          await card.locator(`[data-row-key="socket-${slot.sort_order}"]`).click()
+          await page
+            .locator('.resources-socket-choice')
+            .filter({ has: page.getByText(choice.name, { exact: true }) })
+            .click()
+          await expect(card.getByRole('radio')).toHaveCount(choice.crafting.length)
+          await page.mouse.move(0, 0)
+        }
+        await toggleEvery(sections.locator(foldedControlSelector))
+        await page.locator('.nav-bar-collapse-btn').press('Enter')
+        await page.evaluate(() => document.fonts.ready)
+        const typeColumnMinWidths = new Set<string>()
+        for (const width of rail.widths) {
+          await page.setViewportSize({ width, height: 800 })
+          await expect(page.locator('.app-nav-bar')).toHaveClass(rail.className)
+          await expect
+            .poll(() => cardLayoutIssues(card), { message: `${width}px`, intervals: [20] })
+            .toEqual([])
+          const typeColumnBesideList = await card.evaluate((element) => {
+            const isBesideList = document.querySelector('.resources-picker') !== null
+            const typeHeading = element.querySelectorAll('.ledger-header-cell')[1]
+            return isBesideList ? getComputedStyle(typeHeading).minWidth : null
+          })
+          if (typeColumnBesideList) typeColumnMinWidths.add(typeColumnBesideList)
+        }
+        expect([...typeColumnMinWidths]).toEqual(['120px'])
+      })
+
+  test('a pinned item card keeps every value whole and on its line from 360px to 1440px', async ({
+    page,
+  }) => {
+    await page.goto('/resources/items')
+    await page.getByRole('row', { name: new RegExp(capturedRing.name) }).hover()
+    const card = page.locator('.hover-card[data-kind="item"]')
+    await expect(card).toBeVisible()
+    await page.keyboard.press('t')
+    await expect(card).toHaveClass(/hover-card--pinned/)
+    await toggleEvery(card.locator(linedSectionSelector).locator(foldedControlSelector))
+    await page.evaluate(() => document.fonts.ready)
+    for (const width of sweptWidths) {
+      await page.setViewportSize({ width, height: 800 })
+      await expect
+        .poll(() => cardLayoutIssues(card.locator('.detail-card')), {
+          message: `${width}px`,
+          intervals: [20],
+        })
+        .toEqual([])
+    }
   })
 
   test('keeps an expanded hover-card set band inside its table at 375px', async ({ page }) => {
