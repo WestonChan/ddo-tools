@@ -6,6 +6,8 @@ import {
   gallerySlug,
   GALLERY_AUGMENTS,
   GALLERY_FILLED_SOCKET_PICKS,
+  GALLERY_SEVERAL_RECIPES_ITEM,
+  GALLERY_SEVERAL_RECIPES_PICKS,
   GALLERY_SOCKET_MATCHES,
   GALLERY_SLOT_EXAMPLES,
   GALLERY_SETS,
@@ -232,9 +234,17 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     section: 'augments',
     title: 'Filled socket choices',
     branch:
-      'A colour augment, a crafting set bonus, one-line and two-line choices, a granted socket, an empty option set and folded Cost to craft with a no-cost note; Reset clears the preview in both cards',
+      'Choices, a granted socket, an empty option set and Cost to craft with a no-cost note; recipe alternatives have different lengths and a wrapped ingredient; Reset clears the preview in both cards',
     itemSlug: gallerySlug('filled-sockets'),
     socketPicks: GALLERY_FILLED_SOCKET_PICKS,
+  },
+  {
+    section: 'augments',
+    title: 'Several recipes on every pick',
+    branch:
+      'Three picks with two recipes each: the lists tell recipes apart by an ingredient, by place and by quantity, only the first name opens a card, only the second says where it is made, and no recipe moves the rest of the card',
+    itemSlug: GALLERY_SEVERAL_RECIPES_ITEM.slug,
+    socketPicks: GALLERY_SEVERAL_RECIPES_PICKS,
   },
   {
     section: 'augments',

@@ -1,7 +1,8 @@
+import { costLineKey, costLineLabel } from '../../../../lib/costLine'
 import type { Recipe } from '../../queries/recipes'
+import { CONSUMED_OUTPUTS_NAME } from './recipeCostLines'
 
 export interface RecipeAlternative {
-  label: string
   recipes: Recipe[]
   positions: number[]
 }
@@ -17,36 +18,35 @@ export function recipeAlternatives(recipes: readonly Recipe[]): RecipeAlternativ
     if (group) {
       group.recipes.push(recipe)
       group.positions.push(position)
-    } else alternatives.set(key, { label: '', recipes: [recipe], positions: [position] })
+    } else alternatives.set(key, { recipes: [recipe], positions: [position] })
   }
-  const groups = [...alternatives.values()]
-  const systems = new Set(groups.map((group) => group.recipes[0].systemName))
-  const labelled = groups.map((group, position) => {
-    const recipe = group.recipes[0]
-    const others = groups.filter((other) => other !== group)
-    const unique = recipe.costLines.filter((line) =>
-      others.every((other) =>
-        other.recipes[0].costLines.every(
-          (candidate) => candidate.kind !== line.kind || candidate.slug !== line.slug,
-        ),
-      ),
-    )
-    const label = unique.map((line) => line.name).join(' · ') || `Recipe ${position + 1}`
-    const system = systems.size > 1 ? recipe.systemName : null
-    return {
-      ...group,
-      label: system
-        ? others.some((other) => other.recipes[0].systemName === system)
-          ? `${system} · ${label}`
-          : system
-        : label,
-    }
+  return [...alternatives.values()]
+}
+
+const WORDED_LIST = new Intl.ListFormat('en-GB')
+
+function ingredientsOnlyIn(recipe: Recipe, others: readonly Recipe[]): string[] {
+  const keysElsewhere = new Set(others.flatMap((other) => other.costLines.map(costLineKey)))
+  return recipe.costLines
+    .filter((line) => !keysElsewhere.has(costLineKey(line)))
+    .map((line) => line.name)
+}
+
+function wholeCost(recipe: Recipe): string[] {
+  return [
+    ...recipe.costLines.map(costLineLabel),
+    ...(recipe.consumedOutputs ? [`${recipe.consumedOutputs} × ${CONSUMED_OUTPUTS_NAME}`] : []),
+  ]
+}
+
+export function recipeDifferences(alternatives: readonly RecipeAlternative[]): string[] {
+  const recipes = alternatives.map((alternative) => alternative.recipes[0])
+  const hasSeveralPlaces = new Set(recipes.map((recipe) => recipe.systemName)).size > 1
+  return recipes.map((recipe) => {
+    const others = recipes.filter((other) => other !== recipe)
+    const ownIngredients = ingredientsOnlyIn(recipe, others)
+    const cost = ownIngredients.length ? ownIngredients : wholeCost(recipe)
+    const uses = cost.length ? `uses ${WORDED_LIST.format(cost)}` : 'no cost listed'
+    return hasSeveralPlaces && recipe.systemName ? `${recipe.systemName} · ${uses}` : uses
   })
-  return labelled.map((group, position) => ({
-    ...group,
-    label:
-      labelled.filter((other) => other.label === group.label).length > 1
-        ? `${group.label} · Recipe ${position + 1}`
-        : group.label,
-  }))
 }

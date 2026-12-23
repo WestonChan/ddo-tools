@@ -97,6 +97,8 @@ export const manifest = {
     '/v1/augments?slot=blue&q=sapphire%20of%20defense&limit=1',
   'src/features/resources/queries/fixtures/augments-page-purple-socket.json':
     '/v1/augments?slot=crafting%3A%20thunderforged%20tier%202&q=purple&limit=1',
+  'src/features/resources/queries/fixtures/augments-page-ritual-table.json':
+    '/v1/crafting-systems/ritual-table/augments?sort=name&limit=1',
   'src/features/resources/queries/fixtures/item-legendary-rapier-of-the-oozing-hunger.json':
     '/v1/items/legendary-rapier-of-the-oozing-hunger',
   'src/features/resources/queries/fixtures/weapon-abilities.json': '/v1/weapon-abilities?limit=6',

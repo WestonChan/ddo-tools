@@ -39,7 +39,6 @@ export { StatusNotice } from './StatusNotice'
 export { ApiErrorNotice } from './ApiErrorNotice'
 export { AugmentSlotDisplay } from './AugmentSlotDisplay'
 export { AnchoredMenu, type AnchoredMenuCloseReason } from './AnchoredMenu'
-export { Select } from './Select'
 export { Combobox, type FilterOption } from './Combobox'
 export {
   LedgerTable,

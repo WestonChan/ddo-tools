@@ -36,7 +36,7 @@ import type {
 import { resourceCostLines } from './resourceCostLines'
 import { recipeCostLines } from './recipeCostLines'
 import { CostToCraft } from './CostToCraft'
-import { craftingPickCosts } from './craftingPickCosts'
+import { craftingPickCosts, craftingCostTotals } from './craftingPickCosts'
 import { recipeAlternatives } from './recipeAlternatives'
 import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
 import { SocketPicksContext } from '../../contexts/SocketPicksContext'
@@ -257,7 +257,7 @@ interface ItemSourceEntry {
   key: string
   name: string
   descriptorParts: string[]
-  costAlternatives: CostLineListEntry[][]
+  costLines: CostLineListEntry[]
   noRecipeReason?: string | null
   chests: string[]
   hasWikiPage: boolean
@@ -283,17 +283,18 @@ function itemSourceEntries(
       source.slug !== null && (source.kind === 'vendor' || source.kind === 'craftingSystem')
         ? { kind: source.kind, slug: source.slug }
         : null
+    const costAlternatives =
+      source.kind === 'craftingSystem'
+        ? recipeAlternatives(source.recipes).map(({ recipes }) =>
+            recipeCostLines(recipes[0], owner, onOpenItem),
+          )
+        : [resourceCostLines(source.price, owner, onOpenItem)]
     const entry: ItemSourceEntry = {
       key: source.key,
       name: source.name,
       descriptorParts: itemSourceDescriptorParts(source),
       noRecipeReason: source.noRecipeReason,
-      costAlternatives:
-        source.kind === 'craftingSystem'
-          ? recipeAlternatives(source.recipes).map(({ recipes }) =>
-              recipeCostLines(recipes[0], owner, onOpenItem),
-            )
-          : [resourceCostLines(source.price, owner, onOpenItem)],
+      costLines: [],
       chests: [],
       hasWikiPage:
         source.wikiUrl !== null || SOURCE_KINDS_WITH_WIKI_PAGE_NAMED_AFTER_SOURCE.has(source.kind),
@@ -309,11 +310,11 @@ function itemSourceEntries(
       wikiUrl: source.wikiUrl,
       onOpenItem,
     }
-    return entry.costAlternatives.length > 0
-      ? entry.costAlternatives.map((lines, index) => ({
+    return costAlternatives.length > 0
+      ? costAlternatives.map((lines, index) => ({
           ...entry,
           key: `${entry.key}/price-${index}`,
-          costAlternatives: [lines],
+          costLines: lines,
           noRecipeReason:
             source.kind === 'craftingSystem' && source.recipes.length > 0 && lines.length === 0
               ? 'No cost listed'
@@ -330,7 +331,7 @@ function itemSourceEntries(
         ...(quest.isEndReward ? ['End reward'] : []),
       ],
       chests: quest.chests.map(sentenceCased),
-      costAlternatives: [],
+      costLines: [],
       hasWikiPage: true,
       isRaid: quest.isRaid,
       isRareLoot: quest.isRareLoot,
@@ -349,7 +350,7 @@ function itemSourceEntries(
       key: `chain-${chain.slug}`,
       name: chain.name,
       descriptorParts: ['Chain end reward'],
-      costAlternatives: [],
+      costLines: [],
       chests: [],
       hasWikiPage: true,
       isRaid: false,
@@ -368,7 +369,7 @@ function itemSourceEntries(
       key: `saga-${saga.slug}-${saga.tier}`,
       name: saga.name,
       descriptorParts: ['Saga reward', ...(saga.tier ? [sentenceCased(saga.tier)] : [])],
-      costAlternatives: [],
+      costLines: [],
       chests: [],
       hasWikiPage: true,
       isRaid: false,
@@ -458,7 +459,7 @@ function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): 
                   ))
                 : null
             }
-            costAlternatives={entry.costAlternatives}
+            costLines={entry.costLines}
             noRecipeReason={entry.noRecipeReason}
           />
         )
@@ -707,11 +708,21 @@ function useItemDetailDefinition({
       FullView: ResourceStatusView,
     }),
   ]
-  const craftEntry = { rows: slotRows, input: socketPicks, onOpenItem }
+  const picks = craftingPickCosts(slotRows, socketPicks.picks)
+  const lines = craftingCostTotals(
+    picks.map((pick) => pick.alternatives[pick.index]?.recipes[0].costLines ?? []),
+  )
+  const craftEntry = { picks, lines, input: socketPicks, onOpenItem }
+  const pickSummary = `${picks.length} ${picks.length === 1 ? 'pick' : 'picks'}`
   sections.push(
     itemDetailSection({
       key: 'cost-to-craft',
-      entries: craftingPickCosts(slotRows, socketPicks.picks).length ? [craftEntry] : [],
+      heading: 'Cost to craft',
+      foldSummary: {
+        open: pickSummary,
+        closed: `${pickSummary} · ${lines.length} ${lines.length === 1 ? 'ingredient' : 'ingredients'}`,
+      },
+      entries: picks.length ? [craftEntry] : [],
       FullView: CostToCraft,
     }),
   )

@@ -506,7 +506,7 @@
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
-  gap: calc(var(--space-0-5) + var(--space-px));
+  gap: var(--space-1-5);
   color: var(--text-link);
   font-size: var(--fs-detail-tag-label);
   font-weight: var(--fw-regular);
@@ -1051,7 +1051,8 @@ button.resources-hover-row {
   gap: var(--space-3-5);
 }
 
-.resources-socket-options {
+.resources-socket-options,
+.resources-recipe-options {
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
@@ -1260,8 +1261,12 @@ button.resources-hover-row {
 .resources-fold-line > span:last-child {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-1-5);
   color: var(--text-link);
+}
+
+.resources-fold-line .fold-arrow {
+  color: inherit;
 }
 
 .resources-fold-line__action {
@@ -1272,64 +1277,136 @@ button.resources-hover-row {
   margin-top: var(--linked-name-row-gap);
 }
 
-.resources-item-source-cost-options {
+.resources-craft-recipe-costs {
   display: grid;
 }
 
-.resources-item-source-cost-option {
+.resources-craft-recipe-cost {
   grid-area: 1 / 1;
   min-width: 0;
 }
 
-.resources-item-source-cost-option[data-active='false'] {
+.resources-craft-recipe-cost[data-active='false'] {
   visibility: hidden;
 }
 
-.resources-item-source-price--reserved {
-  display: grid;
-
-  & > * {
-    grid-area: 1 / 1;
-    align-self: start;
-    min-width: 0;
-  }
-}
-
-.resources-item-source-cost-reserve {
+.resources-craft-total-reserve {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 0;
+  overflow: hidden;
   visibility: hidden;
 }
 
-.resources-craft-cost-toggle {
+.resources-craft-cost {
+  position: relative;
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: 40px;
-  padding: var(--space-2);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  background: var(--surface-card);
-  color: var(--text-heading);
-  font: inherit;
-  cursor: pointer;
-}
-
-.resources-craft-cost-toggle > span {
+  flex-direction: column;
+  padding-top: var(--space-1-5);
+  font-size: var(--fs-label);
   color: var(--text-muted);
 }
 
-.resources-craft-cost-toggle > .resources-craft-cost-action {
-  margin-left: auto;
+.resources-craft-cost
+  > :is(.resources-craft-total, .resources-craft-pick, .resources-craft-cost-note)
+  + :is(.resources-craft-pick, .resources-craft-cost-note) {
+  margin-top: var(--space-2-5);
+  padding-top: var(--space-2-5);
+  border-top: 1px solid var(--border-hairline);
+}
+
+.resources-craft-total,
+.resources-craft-pick {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--linked-name-row-gap);
+}
+
+.resources-craft-pick-title {
+  font-size: var(--fs-set-name);
+  font-weight: var(--fw-semibold);
+  color: var(--text-heading);
+}
+
+.resources-craft-cost-more {
+  margin-block: calc(-1 * var(--space-1));
   color: var(--text-link);
 }
 
-.resources-craft-cost-body {
-  padding: var(--space-1) var(--space-2);
+.resources-craft-pick-line {
+  display: flex;
+  align-items: last baseline;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.resources-craft-pick-line > .resources-craft-pick-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.resources-craft-pick-title .resources-hover-anchor--inline {
+  --focus-ring-proxy-top: calc(-1 * var(--space-1));
+}
+
+.resources-recipe-count {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.resources-craft-pick-line > .resources-recipe-count,
+.resources-recipe-count__total {
+  color: var(--text-faint);
+}
+
+.resources-recipe-button {
+  flex-shrink: 0;
+}
+
+.resources-recipe-button--open {
+  border-color: var(--border-strong);
+}
+
+.resources-recipe-button__text {
+  display: inline-grid;
+
+  & > span {
+    grid-area: 1 / 1;
+  }
+}
+
+.resources-recipe-button__widest-text {
+  visibility: hidden;
+}
+
+.resources-recipe-option {
+  align-items: baseline;
+  padding-inline: var(--space-3);
+  border-radius: 0;
+}
+
+.resources-recipe-option__number {
+  flex-shrink: 0;
+  color: var(--text-faint);
+  font-weight: var(--fw-regular);
+  font-variant-numeric: tabular-nums;
+}
+
+.resources-recipe-option__difference {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.resources-craft-recipe-place {
+  margin-bottom: var(--linked-name-row-gap);
+  color: var(--text-faint);
 }
 
 .resources-craft-cost-note {
-  margin: var(--space-2) 0 0;
+  margin: 0;
   color: var(--text-muted);
 }
 

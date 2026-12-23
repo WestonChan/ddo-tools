@@ -1,5 +1,6 @@
 import { pinnedItemFixtures } from './itemFixtures'
 import { recordConsoleErrors } from './consoleErrors'
+import { expectWholeRowRing } from './scrolledRowRing'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import capturedRing from '../src/features/resources/queries/fixtures/item-adversion.json' with { type: 'json' }
 import capturedRunearm from '../src/features/resources/queries/fixtures/item-blight-inferno.json' with { type: 'json' }
@@ -71,13 +72,10 @@ for (const width of [1440, 375]) {
   })
 }
 
-test('wrapped recipe alternatives keep the Total and following content still at 375px', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 375, height: 900 })
-  const choice = capturedTierOne.augments.find(
-    (augment) => augment.slug === '15-charisma-enhancement',
-  )!
+async function openGreensteelWithTierOne(
+  page: Page,
+  choice: (typeof capturedTierOne.augments)[number],
+): Promise<{ detail: Locator; slot: (typeof capturedGreensteel.crafting_slots)[number] }> {
   const slot = capturedGreensteel.crafting_slots.find((slot) => choice.slots.includes(slot.label))!
   await page.route('**/v1/**', async (route) => {
     const url = new URL(route.request().url())
@@ -101,14 +99,85 @@ test('wrapped recipe alternatives keep the Total and following content still at 
     .filter({ has: page.getByText(choice.name, { exact: true }) })
     .click()
   await expect(picker).toHaveCount(0)
-  await detail.getByRole('button', { name: /Cost to craft/ }).click()
+  await page.mouse.move(0, 0)
   await page.evaluate(() => document.fonts.ready)
-  const select = detail.getByRole('combobox', { name: 'Recipe', exact: true })
-  await select.scrollIntoViewIfNeeded()
+  return { detail, slot }
+}
+
+for (const width of [1440, 375]) {
+  test(`a list of six recipes shows them all, each inside its whole ring, at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 })
+    const choice = capturedTierOne.augments.find((augment) => augment.crafting.length === 6)!
+    const { detail } = await openGreensteelWithTierOne(page, choice)
+    const button = detail.locator('.resources-recipe-button')
+    await button.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    await button.press('Enter')
+    const list = detail.getByRole('group', { name: / recipes$/ })
+    const recipes = list.getByRole('button')
+    const options = list.locator('.resources-recipe-options')
+    await expect(recipes).toHaveCount(6)
+    const hiddenHeight = (): Promise<number> =>
+      options.evaluate((element) => element.scrollHeight - element.clientHeight)
+    expect(await hiddenHeight()).toBe(0)
+    for (const recipe of await recipes.all()) {
+      await expect(recipe).toBeFocused()
+      await expectWholeRowRing(recipe, '.resources-recipe-options')
+      await page.keyboard.press('Tab')
+    }
+    await button.press('Enter')
+    await options.evaluate((element) => {
+      const scroller = element as HTMLElement
+      scroller.style.overflowY = 'scroll'
+      scroller.style.scrollbarGutter = 'stable'
+      scroller.style.maxHeight = '100px'
+    })
+    expect(await hiddenHeight()).toBeGreaterThan(0)
+    await recipes.last().focus()
+    await page.keyboard.press('Shift')
+    await expectWholeRowRing(recipes.last(), '.resources-recipe-options')
+  })
+
+  for (const { placement, block } of [
+    { placement: 'below', block: 'start' },
+    { placement: 'above', block: 'end' },
+  ] as const)
+    test(`a recipe list opened ${placement} covers neither its button nor the augment's name at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 700 })
+      const choice = capturedTierOne.augments.find((augment) => augment.crafting.length === 6)!
+      const { detail } = await openGreensteelWithTierOne(page, choice)
+      const line = detail.locator('.resources-craft-pick-line')
+      await line.evaluate((element, block) => element.scrollIntoView({ block }), block)
+      await detail.locator('.resources-recipe-button').press('Enter')
+      const list = (await detail.getByRole('group', { name: / recipes$/ }).boundingBox())!
+      for (const part of ['.resources-recipe-button', '.resources-hover-anchor']) {
+        const box = (await line.locator(part).first().boundingBox())!
+        const clearance =
+          placement === 'below' ? list.y - box.y - box.height : box.y - list.y - list.height
+        expect(clearance, part).toBeGreaterThanOrEqual(4 - 0.05)
+      }
+    })
+}
+
+test('wrapped recipe alternatives keep a single pick and its footer still at 375px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 900 })
+  const choice = capturedTierOne.augments.find(
+    (augment) => augment.slug === '15-charisma-enhancement',
+  )!
+  const { detail, slot } = await openGreensteelWithTierOne(page, choice)
+  const button = detail.getByRole('button', { name: /^Recipe 1 of / })
+  await expect(button).toHaveAccessibleName(`Recipe 1 of ${choice.crafting.length}, ${slot.name}`)
+  await expect(detail.locator('.resources-craft-total, .resources-craft-cost-more')).toHaveCount(0)
+  await button.scrollIntoViewIfNeeded()
   const geometry = (): Promise<{ top: number; height: number }[]> =>
     detail
       .locator(
-        '.resources-craft-cost, .resources-craft-cost .resources-item-source-row, .resources-detail-actions',
+        '.resources-craft-cost, .resources-craft-pick > *, .resources-recipe-button, .resources-detail-actions',
       )
       .evaluateAll((elements) =>
         elements.map((element) => {
@@ -118,14 +187,16 @@ test('wrapped recipe alternatives keep the Total and following content still at 
         }),
       )
   const before = await geometry()
-  const values = await select
-    .locator('option')
-    .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value))
-  expect(values).toHaveLength(choice.crafting.length)
-  expect(values.length).toBeGreaterThan(1)
-  for (const value of [...values.slice(1), ...values]) {
-    await select.selectOption(value)
-    await expect(select).toHaveValue(value)
+  const positions = [...choice.crafting.keys()]
+  expect(positions.length).toBeGreaterThan(1)
+  for (const position of [...positions, ...[...positions].reverse()]) {
+    await detail.locator('.resources-recipe-button').click()
+    const list = detail.getByRole('group', { name: `${slot.name} recipes`, exact: true })
+    await list.getByRole('button').nth(position).click()
+    await expect(list).toHaveCount(0)
+    await expect(detail.locator('.resources-recipe-button')).toHaveAccessibleName(
+      new RegExp(`^Recipe ${position + 1} of `),
+    )
     expect(await geometry()).toEqual(before)
   }
 })

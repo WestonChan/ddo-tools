@@ -19,7 +19,7 @@ import {
 } from '../queries/items'
 
 import type { Recipe } from '../queries/recipes'
-import { createCostLine } from '../../../lib/costLine'
+import { createCostLine, type CostLine } from '../../../lib/costLine'
 import {
   slugFromPathSegment,
   type Slug,
@@ -536,6 +536,14 @@ const GALLERY_RECIPE_BASE: Recipe = {
   costLines: [],
   consumedOutputs: null,
 }
+function galleryForgeRecipe(
+  name: string,
+  costLines: CostLine[],
+  systemName = 'Gallery Forge',
+): Recipe {
+  return { ...GALLERY_RECIPE_BASE, name, systemName, costLines }
+}
+const CHIME_ITEM = toItem(chimeCapture as unknown as ApiItemDetail)
 const FILLED_SOCKET_ITEM = galleryItem('filled-sockets', 'Gallery Filled Sockets', {
   effects: [galleryEffect('socket-carrier-constitution', 'Constitution', 'Enhancement', 6, 0)],
   ...itemSlotCollections([
@@ -549,13 +557,20 @@ const FILLED_SOCKET_ITEM = galleryItem('filled-sockets', 'Gallery Filled Sockets
             ['dust', 'thread', 'powder'],
             ['token', 'thread'],
           ].map((ingredients) => ({
-            ...GALLERY_RECIPE_BASE,
-            name: 'Strength Choice',
-            systemName: 'Gallery Forge',
-            recipeGroup: 'Ability',
-            costLines: ingredients.map((ingredient) =>
-              createCostLine('ingredient', gallerySlug(ingredient), `Gallery ${ingredient}`, 10),
+            ...galleryForgeRecipe(
+              'Strength Choice',
+              ingredients.map((ingredient) =>
+                ingredient === 'powder'
+                  ? GALLERY_MIXED_COSTS[1]
+                  : createCostLine(
+                      'ingredient',
+                      gallerySlug(ingredient),
+                      `Gallery ${ingredient}`,
+                      10,
+                    ),
+              ),
             ),
+            recipeGroup: 'Ability',
           })),
           effects: [galleryEffect('socket-strength', 'Strength', 'Enhancement', 8, 0)],
         }),
@@ -584,6 +599,7 @@ const FILLED_SOCKET_ITEM = galleryItem('filled-sockets', 'Gallery Filled Sockets
       optionSetSlug: gallerySlug('empty-options'),
     }),
     gallerySlot(6, 'colorless', 'standard'),
+    { ...CHIME_ITEM.craftingSlots[1], sortOrder: 7 },
   ]),
 })
 export const GALLERY_FILLED_SOCKET_PICKS: SocketPicks = new Map<string, SocketPick>([
@@ -599,6 +615,65 @@ export const GALLERY_FILLED_SOCKET_PICKS: SocketPicks = new Map<string, SocketPi
         ] as const,
     ),
 ])
+const TWO_RECIPE_CHOICES = [
+  {
+    name: 'Forged Blade',
+    effects: [galleryEffect('socket-forged-strength', 'Strength', 'Enhancement', 9, 0)],
+    places: ['Gallery Forge', 'Gallery Forge'],
+    sharedCost: { Iron: 90, Oak: 80 },
+    costByRecipe: [{ Leather: 70 }, { [GALLERY_MIXED_COSTS[1].name]: 42 }],
+  },
+  {
+    name: 'Silvered Edge',
+    effects: [],
+    places: ['Gallery Forge', 'Gallery Altar'],
+    sharedCost: { Silver: 50, Silk: 44 },
+    costByRecipe: [{ Amber: 30 }, { Pearl: 95 }],
+  },
+  {
+    name: 'Tempered Core',
+    effects: [],
+    places: ['Gallery Forge', 'Gallery Forge'],
+    sharedCost: { Salt: 20, Ash: 10 },
+    costByRecipe: [{ Coal: 5 }, { Coal: 4 }],
+  },
+].map(({ name, effects, places, sharedCost, costByRecipe }) =>
+  gallerySocketOption(name, {
+    effects,
+    recipes: costByRecipe.map((ownCost, position) =>
+      galleryForgeRecipe(
+        name,
+        Object.entries({ ...sharedCost, ...ownCost }).map(([ingredient, quantity]) =>
+          createCostLine(
+            'ingredient',
+            gallerySlug(ingredient.toLowerCase().replaceAll(' ', '-')),
+            ingredient,
+            quantity,
+          ),
+        ),
+        places[position],
+      ),
+    ),
+  }),
+)
+export const GALLERY_SEVERAL_RECIPES_ITEM = galleryItem(
+  'several-recipes',
+  'Gallery Blade With Several Recipes',
+  itemSlotCollections(
+    TWO_RECIPE_CHOICES.map((option, index) =>
+      gallerySlot(index, `crafting: tier ${index + 1}`, 'crafting', {
+        optionSetSlug: gallerySlug(`several-recipes-tier-${index + 1}`),
+        options: [option],
+      }),
+    ),
+  ),
+)
+export const GALLERY_SEVERAL_RECIPES_PICKS: SocketPicks = new Map(
+  TWO_RECIPE_CHOICES.map((option, index) => [
+    `socket-${index}`,
+    { kind: 'option', position: 0, option, recipePosition: 0 },
+  ]),
+)
 export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch> = {
   bonus: {
     effects: [0],
@@ -663,7 +738,7 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
     ],
   },
 }
-const CHIME_SLOT = toItem(chimeCapture as unknown as ApiItemDetail).craftingSlots[0]
+const CHIME_SLOT = CHIME_ITEM.craftingSlots[0]
 const DINOSAUR_SLOT = toItem(dinosaurCapture as unknown as ApiItemDetail).craftingSlots.find(
   (slot) => slot.label === clawCapture.slots[0],
 )!
@@ -799,6 +874,7 @@ export const GALLERY_SLOT_EXAMPLES = (
 export const GALLERY_ITEMS: readonly Item[] = [
   ...GALLERY_SLOT_EXAMPLES.map((example) => example.item),
   FILLED_SOCKET_ITEM,
+  GALLERY_SEVERAL_RECIPES_ITEM,
   GALLERY_LONG_COST_ITEM,
   galleryItem('noted-augment', 'Noted Gem Carrier', {
     ...itemSlotCollections([gallerySlot(0, 'blue', 'standard')]),
