@@ -1327,46 +1327,44 @@ test('Escape cancels a keyboard column move in the detail enchantment ledger wit
   await expect(page).toHaveURL(/\/resources\/items$/)
 })
 
-test('detail sections share the title facts left edge at desktop and mobile widths', async ({
-  page,
-}) => {
-  const items = [capturedWeapon, capturedArmor, capturedShield, capturedRing]
-  await page.route('**/v1/**', async (route) => {
-    const path = new URL(route.request().url()).pathname
-    const item = items.find((candidate) => path === `/v1/items/${candidate.slug}`)
-    const response =
-      path === '/v1/items'
-        ? {
-            total: items.length,
-            limit: 200,
-            offset: 0,
-            items: items.map((candidate) => ({
-              slug: candidate.slug,
-              name: candidate.name,
-              slot: candidate.slot,
-              category: candidate.category,
-              item_type: candidate.item_type,
-              minimum_level: candidate.minimum_level,
-              enhancement_bonus: candidate.enhancement_bonus,
-              icon: candidate.icon,
-              pack: null,
-              is_raid: false,
-              is_rare: false,
-              is_legacy: candidate.is_legacy,
-              matched: null,
-            })),
-          }
-        : path === `/v1/sets/${capturedSet.slug}`
-          ? capturedSet
-          : (item ?? [])
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify(response),
+for (const width of [1440, 375]) {
+  test(`detail sections share the title facts left edge at ${width}px`, async ({ page }) => {
+    const items = [capturedWeapon, capturedArmor, capturedShield, capturedRing]
+    await page.route('**/v1/**', async (route) => {
+      const path = new URL(route.request().url()).pathname
+      const item = items.find((candidate) => path === `/v1/items/${candidate.slug}`)
+      const response =
+        path === '/v1/items'
+          ? {
+              total: items.length,
+              limit: 200,
+              offset: 0,
+              items: items.map((candidate) => ({
+                slug: candidate.slug,
+                name: candidate.name,
+                slot: candidate.slot,
+                category: candidate.category,
+                item_type: candidate.item_type,
+                minimum_level: candidate.minimum_level,
+                enhancement_bonus: candidate.enhancement_bonus,
+                icon: candidate.icon,
+                pack: null,
+                is_raid: false,
+                is_rare: false,
+                is_legacy: candidate.is_legacy,
+                matched: null,
+              })),
+            }
+          : path === `/v1/sets/${capturedSet.slug}`
+            ? capturedSet
+            : (item ?? [])
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(response),
+      })
     })
-  })
 
-  for (const width of [1440, 375]) {
     await page.setViewportSize({ width, height: 800 })
     for (const item of items) {
       await page.goto(`/resources/items/${item.slug}`)
@@ -1408,8 +1406,8 @@ test('detail sections share the title facts left edge at desktop and mobile widt
       ).toBe(true)
       console.info(`${item.name} at ${width}px: ${JSON.stringify(leftEdges)}`)
     }
-  }
-})
+  })
+}
 
 test('list selections share one history entry across a reload-free resize', async ({ page }) => {
   const items = [capturedRing, capturedArmor, capturedNecklace]
