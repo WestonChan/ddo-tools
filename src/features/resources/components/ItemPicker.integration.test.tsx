@@ -5,6 +5,7 @@ import { StrictMode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { slugFromPathSegment, type Slug, type ApiQuestDetail } from '../../../lib/api'
 import { apiFixture } from '../../../test/apiFixture'
+import { capturedParameter, capturedRejection } from '../../../test/capturedAnswer'
 import { resetPersistedStateForTests } from '../../../lib/persistedState'
 import capturedNullIconSetPageResponse from '../queries/fixtures/sets-null-icon-page.json'
 import { ItemPicker } from './ItemPicker'
@@ -24,6 +25,30 @@ import raidsResponse from '../queries/fixtures/quests-page-raid-and-quest.json'
 const capturedNullIconSetPage = apiFixture(capturedNullIconSetPageResponse)
 const effectPage = apiFixture(effectPageResponse)
 const capturedSetPage = apiFixture(capturedSetPageResponse)
+
+const REJECTED_SORT = 'src/lib/api/fixtures/rejected-sort.json'
+const REJECTED_VOCABULARY = 'src/lib/api/fixtures/rejected-vocabulary-parameter.json'
+const REJECTED_BONUS = 'src/lib/api/fixtures/rejected-bonus-value.json'
+const REJECTED_SET = 'src/lib/api/fixtures/rejected-retired-set.json'
+const REJECTED_PACK = 'src/lib/api/fixtures/rejected-retired-pack.json'
+const SECOND_REJECTED_PACK = 'src/lib/api/fixtures/rejected-second-retired-pack.json'
+const retiredBonus = capturedParameter(REJECTED_BONUS, 'bonus')
+const retiredSet = capturedParameter(REJECTED_SET, 'set')
+const setPageBeforeRetirement = {
+  ...capturedSetPage,
+  sets: [{ ...capturedSetPage.sets[0], name: retiredSet }, ...capturedSetPage.sets.slice(1)],
+  total: capturedSetPage.sets.length,
+}
+const [keptPack, firstRetiredPack, secondRetiredPack, ...otherPacks] = packsResponse.adventure_packs
+const packsBeforeRetirement = {
+  ...packsResponse,
+  adventure_packs: [
+    keptPack,
+    { ...firstRetiredPack, name: capturedParameter(REJECTED_PACK, 'pack') },
+    { ...secondRetiredPack, name: capturedParameter(SECOND_REJECTED_PACK, 'pack') },
+    ...otherPacks,
+  ],
+}
 
 function vocabularyRow(name: string, kind: 'effect' | 'stat', slug: Slug): ApiEffectVocabularyRow {
   return {
@@ -146,7 +171,7 @@ describe('ItemPicker page errors', () => {
       const path = new URL(String(request)).pathname
       return Promise.resolve(
         path === '/v1/equipment-slots'
-          ? new Response('Unknown endpoint', { status: 400 })
+          ? capturedRejection(REJECTED_VOCABULARY)
           : new Response(JSON.stringify({ total: 0, limit: 200, offset: 0, items: [] })),
       )
     })
@@ -176,7 +201,7 @@ describe('ItemPicker page errors', () => {
       const path = new URL(String(request)).pathname
       return Promise.resolve(
         path === '/v1/adventure-packs' || path === '/v1/equipment-slots'
-          ? new Response('Unknown endpoint', { status: 400 })
+          ? capturedRejection(REJECTED_VOCABULARY)
           : new Response(JSON.stringify({ total: 0, limit: 200, offset: 0, items: [] })),
       )
     })
@@ -294,14 +319,8 @@ describe('ItemPicker page errors', () => {
       const url = new URL(String(request))
       if (url.pathname === '/v1/items') {
         if (url.searchParams.has('bonus')) {
-          return Promise.resolve(
-            new Response(
-              JSON.stringify({
-                error: `unknown bonus ${JSON.stringify(url.searchParams.get('bonus'))}`,
-              }),
-              { status: 400 },
-            ),
-          )
+          expect(url.searchParams.getAll('bonus')).toEqual([retiredBonus])
+          return Promise.resolve(capturedRejection(REJECTED_BONUS))
         }
         return Promise.resolve(
           new Response(
@@ -336,7 +355,7 @@ describe('ItemPicker page errors', () => {
           total: 1,
           limit: 10000,
           offset: 0,
-          effects: [vocabularyRow('Bad Filter', 'stat', slugFromPathSegment('test-2')!)],
+          effects: [vocabularyRow(retiredBonus, 'stat', slugFromPathSegment('test-2')!)],
         },
         '/v1/equipment-slots': {
           total: 1,
@@ -378,9 +397,9 @@ describe('ItemPicker page errors', () => {
     )
     await waitFor(() => expect(resourceResultCount()).toHaveTextContent(/^1 result$/))
     await user.click(screen.getByRole('button', { name: 'Bonuses' }))
-    await user.click(screen.getByRole('option', { name: /Bad Filter/ }))
+    await user.click(screen.getByRole('option', { name: new RegExp(retiredBonus) }))
     expect(
-      await screen.findByText('Bonuses: "Bad Filter" is no longer in the game data.'),
+      await screen.findByText(`Bonuses: "${retiredBonus}" is no longer in the game data.`),
     ).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Report a bug' })).toBeNull()
     expect(screen.getByRole('searchbox', { name: 'Search items' })).toBeInTheDocument()
@@ -409,11 +428,7 @@ describe('ItemPicker page errors', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((request) => {
       const url = new URL(String(request))
       if (url.pathname === '/v1/sets') {
-        return Promise.resolve(
-          new Response(JSON.stringify({ ...capturedSetPage, total: capturedSetPage.sets.length }), {
-            status: 200,
-          }),
-        )
+        return Promise.resolve(new Response(JSON.stringify(setPageBeforeRetirement)))
       }
       if (url.pathname === '/v1/adventure-packs') {
         return Promise.resolve(
@@ -436,14 +451,8 @@ describe('ItemPicker page errors', () => {
       }
       itemRequests.push(url)
       if (url.searchParams.has('set')) {
-        return Promise.resolve(
-          new Response(
-            JSON.stringify({
-              error: `unknown set ${JSON.stringify(url.searchParams.get('set'))}; accepted values: kept`,
-            }),
-            { status: 400 },
-          ),
-        )
+        expect(url.searchParams.getAll('set')).toEqual([retiredSet])
+        return Promise.resolve(capturedRejection(REJECTED_SET))
       }
       return Promise.resolve(
         new Response(JSON.stringify({ total: 1, limit: 200, offset: 0, items: [] }), {
@@ -460,11 +469,9 @@ describe('ItemPicker page errors', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Pack' }))
     await userEvent.click(await screen.findByRole('option', { name: 'Vault of Night' }))
     await userEvent.click(screen.getByRole('button', { name: 'Set' }))
-    await userEvent.click(await screen.findByRole('option', { name: capturedSetPage.sets[0].name }))
+    await userEvent.click(await screen.findByRole('option', { name: retiredSet }))
     expect(
-      await screen.findByText(
-        `Set: "${capturedSetPage.sets[0].name}" is no longer in the game data.`,
-      ),
+      await screen.findByText(`Set: "${retiredSet}" is no longer in the game data.`),
     ).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Remove from Set' }))
     await waitFor(() => expect(resourceResultCount()).toHaveTextContent(/^1 result$/))
@@ -484,23 +491,30 @@ describe('ItemPicker page errors', () => {
   it.each([false, true])(
     'recovers from two saved rejected values with separate filters: %s',
     async (hasSeparateFilters) => {
-      const keptPack = packsResponse.adventure_packs[2].name
       const staleSelections = [
-        { label: 'Pack', parameter: 'pack', value: packsResponse.adventure_packs[0].name },
+        {
+          label: 'Pack',
+          parameter: 'pack',
+          value: capturedParameter(REJECTED_PACK, 'pack'),
+          rejection: REJECTED_PACK,
+        },
         hasSeparateFilters
-          ? { label: 'Set', parameter: 'set', value: capturedSetPage.sets[0].name }
-          : { label: 'Pack', parameter: 'pack', value: packsResponse.adventure_packs[1].name },
+          ? { label: 'Set', parameter: 'set', value: retiredSet, rejection: REJECTED_SET }
+          : {
+              label: 'Pack',
+              parameter: 'pack',
+              value: capturedParameter(SECOND_REJECTED_PACK, 'pack'),
+              rejection: SECOND_REJECTED_PACK,
+            },
       ]
       let hasRetiredValues = false
       const itemRequests: URL[] = []
       vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) => {
         const url = new URL(String(request))
         if (url.pathname === '/v1/adventure-packs')
-          return new Response(JSON.stringify(packsResponse))
+          return new Response(JSON.stringify(packsBeforeRetirement))
         if (url.pathname === '/v1/sets')
-          return new Response(
-            JSON.stringify({ ...capturedSetPage, total: capturedSetPage.sets.length }),
-          )
+          return new Response(JSON.stringify(setPageBeforeRetirement))
         expect(url.pathname).toBe('/v1/items')
         itemRequests.push(url)
         const rejected =
@@ -509,12 +523,7 @@ describe('ItemPicker page errors', () => {
             url.searchParams.getAll(parameter).includes(value),
           )
         return rejected
-          ? new Response(
-              JSON.stringify({
-                error: `unknown ${rejected.parameter} ${JSON.stringify(rejected.value)}; accepted values: ${keptPack}`,
-              }),
-              { status: 400 },
-            )
+          ? capturedRejection(rejected.rejection)
           : new Response(JSON.stringify({ total: 0, limit: 200, offset: 0, items: [] }))
       })
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -528,7 +537,7 @@ describe('ItemPicker page errors', () => {
       await waitFor(() => expect(resourceResultCount()).toHaveTextContent(/^0 results$/))
       for (const selection of [
         ...staleSelections,
-        { label: 'Pack', parameter: 'pack', value: keptPack },
+        { label: 'Pack', parameter: 'pack', value: keptPack.name },
       ]) {
         await userEvent.click(screen.getByRole('button', { name: selection.label }))
         await userEvent.click(await screen.findByRole('option', { name: selection.value }))
@@ -564,7 +573,7 @@ describe('ItemPicker page errors', () => {
         expect(itemRequests.at(-1)?.searchParams.getAll(rejected.parameter)).not.toContain(
           rejected.value,
         )
-        expect(itemRequests.at(-1)?.searchParams.getAll('pack')).toContain(keptPack)
+        expect(itemRequests.at(-1)?.searchParams.getAll('pack')).toContain(keptPack.name)
         expect(itemRequests.at(-1)?.searchParams.get('offset')).toBe('0')
         expect(screen.queryByText(heading)).toBeNull()
       }
@@ -572,7 +581,7 @@ describe('ItemPicker page errors', () => {
       expect(screen.queryByText(/no longer in the game data/)).toBeNull()
       expect(screen.queryByText('Something went wrong on our side.')).toBeNull()
       expect(screen.getByRole('searchbox', { name: 'Search items' })).toHaveFocus()
-      expect(itemRequests.at(-1)?.searchParams.getAll('pack')).toEqual([keptPack])
+      expect(itemRequests.at(-1)?.searchParams.getAll('pack')).toEqual([keptPack.name])
       expect(itemRequests.at(-1)?.searchParams.getAll('set')).toEqual([])
     },
   )
@@ -581,7 +590,7 @@ describe('ItemPicker page errors', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((request) => {
       const parameters = new URL(String(request)).searchParams
       if (parameters.get('sort') === 'minimum_level') {
-        return Promise.resolve(new Response('Unknown sort', { status: 400 }))
+        return Promise.resolve(capturedRejection(REJECTED_SORT))
       }
       return Promise.resolve(
         new Response(
@@ -646,7 +655,7 @@ describe('ItemPicker page errors', () => {
       listRequests += 1
       return Promise.resolve(
         listRequests === 1
-          ? new Response('Rejected', { status: 400 })
+          ? capturedRejection(REJECTED_SORT)
           : new Response(JSON.stringify({ total: 0, limit: 200, offset: 0, items: [] }), {
               status: 200,
             }),
@@ -799,7 +808,7 @@ describe('declared item filter options', () => {
           fetchMock.mock.calls.filter(([request]) => new URL(String(request)).pathname === path),
         ).toHaveLength(hasDistinctLabel ? 1 : 0)
         if (isFailure) {
-          release(new Response('Vocabulary unavailable', { status: 400 }))
+          release(capturedRejection(REJECTED_VOCABULARY))
           await waitFor(() =>
             expect(
               restoredClient.getQueryState(declaration.optionSource.queryOptions('').queryKey)
@@ -994,7 +1003,7 @@ describe('declared item filter options', () => {
         expect(screen.getByText('Loading options…')).toBeInTheDocument()
         release(
           isFailure
-            ? new Response('Vocabulary unavailable', { status: 400 })
+            ? capturedRejection(REJECTED_VOCABULARY)
             : new Response(JSON.stringify(capture.response)),
         )
         if (isFailure) {

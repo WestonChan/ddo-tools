@@ -1,7 +1,11 @@
 import { expect, test } from '@playwright/test'
 import capturedItem from '../src/features/resources/queries/fixtures/item-stolen-necklace-level-25.json' with { type: 'json' }
 import capturedPacks from '../src/lib/api/fixtures/adventure-packs.json' with { type: 'json' }
+import { capturedAnswer, capturedParameter } from '../src/test/capturedAnswer'
 import capturedEffects from '../src/features/resources/queries/fixtures/effects-page.json' with { type: 'json' }
+
+const REJECTED_SORT = 'src/lib/api/fixtures/rejected-sort.json'
+const REJECTED_PACK = 'src/lib/api/fixtures/rejected-retired-pack.json'
 
 for (const width of [1440, 375]) {
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -10,27 +14,29 @@ for (const width of [1440, 375]) {
     }, testInfo) => {
       await page.setViewportSize({ width, height: 900 })
       await page.emulateMedia({ colorScheme })
-      const pack = capturedPacks.adventure_packs[0].name
+      const pack = capturedParameter(REJECTED_PACK, 'pack')
+      const packsBeforeRetirement = {
+        ...capturedPacks,
+        adventure_packs: [
+          { ...capturedPacks.adventure_packs[0], name: pack },
+          ...capturedPacks.adventure_packs.slice(1),
+        ],
+      }
       const effect = capturedEffects.effects[0]
       const bonusType = effect.bonus_types.find((type) => type.item_count > 0)!.name
       let responseKind: 'success' | 'ordinary' | 'rejected' = 'success'
       await page.route('**/v1/**', async (route) => {
         const url = new URL(route.request().url())
-        if (url.pathname === '/v1/adventure-packs') return route.fulfill({ json: capturedPacks })
+        if (url.pathname === '/v1/adventure-packs')
+          return route.fulfill({ json: packsBeforeRetirement })
         if (url.pathname === '/v1/effects') return route.fulfill({ json: capturedEffects })
         expect(url.pathname).toBe('/v1/items')
         if (responseKind !== 'success') {
           expect(url.searchParams.getAll('pack')).toContain(pack)
           expect(url.searchParams.getAll('bonus')).toContain(`${effect.name}:${bonusType}`)
-          return route.fulfill({
-            status: 400,
-            json: {
-              error:
-                responseKind === 'ordinary'
-                  ? `unknown bonus type ${JSON.stringify(bonusType)}`
-                  : `unknown pack ${JSON.stringify(pack)}; accepted values: ${capturedPacks.adventure_packs[1].name}`,
-            },
-          })
+          return route.fulfill(
+            capturedAnswer(responseKind === 'ordinary' ? REJECTED_SORT : REJECTED_PACK),
+          )
         }
         return route.fulfill({ json: { total: 0, limit: 200, offset: 0, items: [] } })
       })
@@ -100,7 +106,7 @@ test('an unknown slug shows the missing link and a way back to items', async ({ 
     const path = new URL(route.request().url()).pathname
     await route.fulfill(
       path === '/v1/items/unknown-item'
-        ? { status: 404, json: { error: 'Not found' } }
+        ? capturedAnswer('src/lib/api/fixtures/missing-item.json')
         : { json: { total: 0, limit: 200, offset: 0, items: [] } },
     )
   })

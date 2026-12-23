@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 import { apiFixture } from '../../../test/apiFixture'
+import { capturedRejection } from '../../../test/capturedAnswer'
 import * as queries from './useItems'
 import adversion from './fixtures/item-adversion.json'
 import blightInferno from './fixtures/item-blight-inferno.json'
@@ -46,7 +47,7 @@ function recordedApi(responsesReleased: Promise<void> = Promise.resolve()): URL[
     const detail = [...items, ...sets].find((record) => url.pathname.endsWith(`/${record.slug}`))
     return detail
       ? new Response(JSON.stringify(detail))
-      : new Response('{"error":"not found"}', { status: 404 })
+      : capturedRejection('src/lib/api/fixtures/missing-item.json')
   })
   return requests
 }

@@ -7,6 +7,7 @@ import mightyResponse from '../src/features/resources/queries/fixtures/effects-p
 import capturedGroupDetail from '../src/features/resources/queries/fixtures/effect-charisma-skills.json' with { type: 'json' }
 import capturedRaidPage from '../src/features/resources/queries/fixtures/quests-page-raid-and-quest.json' with { type: 'json' }
 import capturedSetPage from '../src/features/resources/queries/fixtures/sets-page.json' with { type: 'json' }
+import { capturedAnswer } from '../src/test/capturedAnswer'
 
 const items = [
   {
@@ -76,7 +77,7 @@ test.beforeEach(async ({ context }) => {
     const requestedUrl = new URL(route.request().url())
     const path = requestedUrl.pathname
     if (path === '/v1/items' && requestedUrl.searchParams.has('order')) {
-      await route.fulfill({ status: 400, body: 'Unknown field: order' })
+      await route.fulfill(capturedAnswer('src/lib/api/fixtures/rejected-item-parameter.json'))
       return
     }
     const sortedItems = [...items]

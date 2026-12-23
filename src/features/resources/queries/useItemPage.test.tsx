@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { slugFromPathSegment } from '../../../lib/api'
 import { apiFixture } from '../../../test/apiFixture'
+import { capturedRejection } from '../../../test/capturedAnswer'
 import capturedTwoSetItemResponse from './fixtures/item-barbettes-bracers.json'
 import capturedNoSetItemResponse from './fixtures/item-stolen-necklace-level-25.json'
 import {
@@ -112,7 +113,7 @@ it('prefetches an item and its set through the same queries rendered by the card
 it('keeps a single-detail fallback error for the card without another request on mount', async () => {
   const fetchMock = vi
     .spyOn(globalThis, 'fetch')
-    .mockImplementation(async () => new Response('Missing item', { status: 404 }))
+    .mockImplementation(async () => capturedRejection('src/lib/api/fixtures/missing-item.json'))
   const queryClient = new QueryClient()
   await expect(prefetchItemCard(queryClient, capturedRing.slug)).rejects.toThrow()
   expect(isItemCardReady(queryClient, capturedRing.slug)).toBe(true)
@@ -270,17 +271,20 @@ describe('useItemPage', () => {
   })
 
   it.each([
-    { name: '400', body: 'Unknown bonus', status: 400, kind: 'api-http' },
+    {
+      name: '400',
+      answer: () => capturedRejection('src/lib/api/fixtures/rejected-bonus-value.json'),
+      kind: 'api-http',
+    },
     {
       name: 'invalid envelope',
-      body: JSON.stringify({ total: 0, limit: 200, offset: 0, augments: [] }),
-      status: 200,
+      answer: () => new Response(JSON.stringify({ total: 0, limit: 200, offset: 0, augments: [] })),
       kind: 'api-response',
     },
-  ])('shows a $name error without a query retry', async ({ body, status, kind }) => {
+  ])('shows a $name error without a query retry', async ({ answer, kind }) => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
-      .mockImplementation(() => Promise.resolve(new Response(body, { status })))
+      .mockImplementation(() => Promise.resolve(answer()))
     const { result } = renderHook(
       () => useItemPage(EMPTY_ITEM_FILTERS, '', DEFAULT_ITEM_MATCH_SOURCES),
       {

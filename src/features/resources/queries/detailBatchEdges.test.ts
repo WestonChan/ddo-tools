@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 import { slugFromPathSegment, type ApiItemDetail, type ApiSetDetail } from '../../../lib/api'
 import { apiFixture } from '../../../test/apiFixture'
+import { capturedRejection } from '../../../test/capturedAnswer'
 import { fetchItem, fetchItemBatch, fetchEffectDetail, fetchEffectBatch, toItem } from './items'
 import { fetchSet, fetchSetBatch, toSetDetail } from './sets'
 import {
@@ -17,6 +18,8 @@ import otherItemCapture from './fixtures/item-adversion.json'
 import setCapture from './fixtures/set-adherent-of-the-mists-set-heroic.json'
 import effectCapture from './fixtures/effect-strength.json'
 import craftedItemCapture from './fixtures/item-flawless-shadow-dragonplate-armor.json'
+
+const MISSING_ITEM = 'src/lib/api/fixtures/missing-item.json'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -167,7 +170,7 @@ it.each(['success', 'error'] as const)(
       .mockResolvedValueOnce(
         outcome === 'success'
           ? new Response(JSON.stringify(item))
-          : new Response('Missing hovered item', { status: 404 }),
+          : capturedRejection(MISSING_ITEM),
       )
     const prefetchError = await prefetchItemCard(client, item.slug, [neighbour.slug]).then(
       () => null,
@@ -193,7 +196,7 @@ it('leaves a failed batch neighbour untouched until that neighbour is hovered', 
     .mockRejectedValueOnce(new TypeError('Offline'))
     .mockResolvedValueOnce(new Response(JSON.stringify(effect)))
     .mockResolvedValueOnce(detailPage('effects', []))
-    .mockResolvedValueOnce(new Response('Missing effect', { status: 404 }))
+    .mockResolvedValueOnce(capturedRejection(MISSING_ITEM))
   await expect(prefetchEffect(client, effect.slug, [missing])).resolves.toEqual(effect)
   expect(client.getQueryState(effectDetailQueryOptions(missing).queryKey)).toBeUndefined()
   await expect(prefetchEffect(client, effect.slug, [missing])).resolves.toEqual(effect)
@@ -241,7 +244,7 @@ it('splits more than fifty dependent sets into full pages without detail request
           'sets',
           url.searchParams.getAll('slug').map((slug) => ({ ...capturedSet, slug })),
         )
-      : new Response('Unexpected detail request', { status: 404 })
+      : capturedRejection(MISSING_ITEM)
   })
   await prefetchItemCard(client, item.slug)
   expect(
