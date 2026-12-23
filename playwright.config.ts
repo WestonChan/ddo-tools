@@ -11,7 +11,10 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
   reporter: process.env.CI
-    ? 'github'
+    ? [
+        ['github'],
+        ['json', { outputFile: `${process.env.DDO_E2E_ARTIFACTS ?? 'test-results'}/report.json` }],
+      ]
     : [
         ['list'],
         [
