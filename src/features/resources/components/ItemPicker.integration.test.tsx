@@ -849,7 +849,7 @@ describe('declared item filter options', () => {
     ).toEqual(['/v1/crafting-systems', '/v1/items', '/v1/quests'])
   })
 
-  it('keeps restored typed bonuses as stored values until opening loads the unsearched labels', async () => {
+  it('labels restored typed bonuses before opening the picker without requesting vocabulary', async () => {
     const stat = effectPageResponse.effects.find(
       (row) => row.kind === 'stat' && row.bonus_types.length > 0,
     )!
@@ -886,9 +886,6 @@ describe('declared item filter options', () => {
         ),
       ).toBe(true),
     )
-    const storedValue = fetchMock.mock.calls
-      .map(([request]) => new URL(String(request)).searchParams.get('bonus'))
-      .find(Boolean)!
     view.unmount()
     client.clear()
     resetPersistedStateForTests()
@@ -904,9 +901,12 @@ describe('declared item filter options', () => {
     expect(
       fetchMock.mock.calls.some(([request]) => new URL(String(request)).pathname === '/v1/effects'),
     ).toBe(false)
-    expect(screen.getByRole('button', { name: `Remove Bonuses: ${storedValue}` })).toBeVisible()
+    expect(screen.getByRole('button', { name: `Remove Bonuses: ${label}` })).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Bonuses' }))
-    expect(await screen.findByRole('button', { name: `Remove Bonuses: ${label}` })).toBeVisible()
+    expect(
+      await screen.findByRole('option', { name: (name) => name.startsWith(label), selected: true }),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: `Remove Bonuses: ${label}` })).toBeVisible()
     const vocabularyRequests = fetchMock.mock.calls
       .map(([request]) => new URL(String(request)))
       .filter((url) => url.pathname === '/v1/effects')

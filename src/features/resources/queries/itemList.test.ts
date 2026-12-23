@@ -20,6 +20,10 @@ import packs from '../../../lib/api/fixtures/adventure-packs.json'
 import raids from './fixtures/quests-page-raid-and-quest.json'
 import sets from './fixtures/sets-null-icon-page.json'
 import effects from './fixtures/effects-page.json'
+import strengthEffects from './fixtures/effects-page-strength.json'
+import spellsightEffects from './fixtures/effects-page-spellsight.json'
+import groupEffects from './fixtures/effects-page-groups.json'
+import mightyEffects from './fixtures/effects-page-mighty.json'
 import openapi from '../../../lib/api/openapi/v1.json'
 
 describe('item list filters', () => {
@@ -358,6 +362,71 @@ describe('ITEM_LIST_FILTERS and declaredItemFilters', () => {
       client.clear()
     },
   )
+})
+
+describe('restored bonus labels', () => {
+  it.each([effects, strengthEffects, spellsightEffects, groupEffects, mightyEffects])(
+    'matches every captured option label before its vocabulary loads (%#)',
+    async (capture) => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(capture)))
+      const client = new QueryClient()
+      const source = ITEM_LIST_FILTERS.bonuses.optionSource
+      const vocabulary = await client.fetchQuery(source.queryOptions(''))
+      const loaded = source.toOptionSet({
+        shown: vocabulary,
+        unsearched: vocabulary,
+        values: EMPTY_ITEM_FILTERS,
+      })
+      const options = loaded.options.flatMap((option) => [option, ...(option.children ?? [])])
+      expect(options.length).toBeGreaterThan(0)
+      const restored = source.toOptionSet({
+        shown: undefined,
+        unsearched: undefined,
+        values: { ...EMPTY_ITEM_FILTERS, bonuses: options.map((option) => option.value) },
+      })
+      expect(restored.options).toEqual([])
+      for (const option of options) {
+        expect(restored.selectedOptionLabels?.get(option.value), option.value).toBe(option.label)
+        expect(loaded.selectedOptionLabels?.get(option.value), option.value).toBe(option.label)
+      }
+      client.clear()
+    },
+  )
+
+  it.each([
+    'Feat: Mobility',
+    'Enchantable: Crystal Rush',
+    "Graz'zt's Magic: Trap the Soul",
+    'Absorb Enchantment Spells - 5 Charges (Recharged/Day: 5)',
+  ])('preserves the whole effect name %s before and after vocabulary loads', async (name) => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ...effects,
+          total: 1,
+          effects: [{ ...effects.effects[0], name, kind: 'effect', bonus_types: [] }],
+        }),
+      ),
+    )
+    const client = new QueryClient()
+    const source = ITEM_LIST_FILTERS.bonuses.optionSource
+    const vocabulary = await client.fetchQuery(source.queryOptions(''))
+    const loaded = source.toOptionSet({
+      shown: vocabulary,
+      unsearched: vocabulary,
+      values: EMPTY_ITEM_FILTERS,
+    })
+    expect(loaded.options).toMatchObject([{ value: name, label: name }])
+    for (const unsearched of [undefined, vocabulary]) {
+      const restored = source.toOptionSet({
+        shown: unsearched,
+        unsearched,
+        values: { ...EMPTY_ITEM_FILTERS, bonuses: loaded.options.map((option) => option.value) },
+      })
+      expect(restored.selectedOptionLabels?.get(name)).toBe(name)
+    }
+    client.clear()
+  })
 })
 
 function createApiItemRow(overrides: Partial<ApiItemRow> = {}): ApiItemRow {

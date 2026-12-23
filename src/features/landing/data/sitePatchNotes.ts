@@ -10,6 +10,7 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
       'Show every option’s full name and item count in filter menus; long names wrap to a second line',
       'List only the bonus type under a stat in the Bonuses menu, and show how many items have that type on the stat’s card',
       'Show a socket’s family, crafting system and item count on a card when you hover it in the Socket menu',
+      'Show a saved bonus filter’s stat and type properly after a reload, before its menu is opened',
     ],
   },
   {

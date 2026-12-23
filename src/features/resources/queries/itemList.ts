@@ -210,6 +210,10 @@ function createSingleValueItemFilterDeclaration(
   return { isWeaponOnly: false, ...chip, parameter, matchKey: null }
 }
 
+function bonusFilterLabel(value: string): string {
+  return value.replace(/:(?=\S)/, ' · ')
+}
+
 export const ITEM_LIST_FILTERS = {
   slot: createSingleValueItemFilterDeclaration('slot', {
     label: 'Gear slot',
@@ -243,15 +247,16 @@ export const ITEM_LIST_FILTERS = {
       toOptionSet: ({ shown, unsearched, values }) => {
         return {
           optionCount: unsearched?.total ?? shown?.rows.length ?? 0,
-          selectedOptionLabels: new Map(
-            (unsearched?.rows ?? []).flatMap((row): Array<[string, string]> => [
+          selectedOptionLabels: new Map([
+            ...values.bonuses.map((value): [string, string] => [value, bonusFilterLabel(value)]),
+            ...(unsearched?.rows ?? []).flatMap((row): Array<[string, string]> => [
               [row.name, row.name],
               ...row.bonus_types.map((bonusType): [string, string] => [
                 statBonusFilterValue(row.name, bonusType.name),
-                `${row.name} · ${bonusType.name}`,
+                bonusFilterLabel(statBonusFilterValue(row.name, bonusType.name)),
               ]),
             ]),
-          ),
+          ]),
           options: (shown?.rows ?? []).map((row) => {
             const selectedTypes = row.bonus_types.filter((bonusType) =>
               values.bonuses.includes(statBonusFilterValue(row.name, bonusType.name)),
@@ -275,7 +280,7 @@ export const ITEM_LIST_FILTERS = {
                 row.kind === 'stat'
                   ? row.bonus_types.map((bonusType) => ({
                       value: statBonusFilterValue(row.name, bonusType.name),
-                      label: `${row.name} · ${bonusType.name}`,
+                      label: bonusFilterLabel(statBonusFilterValue(row.name, bonusType.name)),
                       nestedLabel: bonusType.name,
                       itemCount: bonusType.item_count,
                       detailSlug: row.slug,
