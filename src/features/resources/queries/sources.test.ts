@@ -1,6 +1,6 @@
 import type { ApiVendorDetail, ApiCraftingSystemDetail } from '../../../lib/api'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { slugFromPathSegment } from '../../../lib/api'
+import { API_RESPONSE_ERROR, slugFromPathSegment } from '../../../lib/api'
 import { apiFixture } from '../../../test/apiFixture'
 import adventurePackResponse from './fixtures/adventure-pack-magic-of-myth-drannor.json'
 import questChainResponse from './fixtures/quest-chain-the-lost-seekers.json'
@@ -235,4 +235,36 @@ it('maps every captured vendor item price in source order', () => {
       capturedItem.price.map(({ kind, slug, name, quantity }) => ({ kind, slug, name, quantity })),
     )
   }
+})
+
+describe('a crafting system cached before its recipes named the items they upgrade', () => {
+  const current = apiFixture(craftingSystemResponse)
+  const old = structuredClone(current)
+  for (const recipe of old.recipes) Reflect.deleteProperty(recipe, 'upgrades_items')
+
+  it('is reloaded once, and a current answer is not', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(old)))
+      .mockImplementation(async () => new Response(JSON.stringify(current)))
+    const expected = toCraftingSystem(current as ApiCraftingSystemDetail)
+    await expect(fetchCraftingSystem(current.slug)).resolves.toEqual(expected)
+    await expect(fetchCraftingSystem(current.slug)).resolves.toEqual(expected)
+    expect(fetchMock.mock.calls.map(([, options]) => options?.cache === 'reload')).toEqual([
+      false,
+      true,
+      false,
+    ])
+  })
+
+  it('fails naming the missing field when the reload still lacks it', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => new Response(JSON.stringify(old)))
+    await expect(fetchCraftingSystem(old.slug)).rejects.toMatchObject({
+      kind: API_RESPONSE_ERROR,
+      message: `Invalid response for /v1/crafting-systems/${old.slug}: recipes[0].upgrades_items`,
+    })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
 })

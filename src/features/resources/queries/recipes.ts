@@ -3,6 +3,7 @@ import {
   type ApiCraftingRecipeEntry,
   type ApiCraftingSystemRecipe,
   type ApiCraftingTier,
+  type Slug,
 } from '../../../lib/api'
 import type { CostLine } from '../../../lib/costLine'
 import { toEntityReference } from './entityReferences'
@@ -12,7 +13,7 @@ import { toSocket, type Socket } from './sockets'
 export type RecipeOutput =
   | { kind: 'item'; name: string }
   | { kind: 'augment'; name: string }
-  | { kind: 'setOption'; setName: string; name: string }
+  | { kind: 'setOption'; itemName: string | null; choiceNames: string[]; doesVaryByItem: boolean }
   | { kind: 'socket'; socket: Socket }
   | { kind: 'ingredient'; name: string }
 
@@ -68,7 +69,13 @@ export function toCraftingSystemRecipe(
   assertApiResponseFields(
     response,
     path,
-    { items: 'array', augments: 'array', set_options: 'array', grants_sockets: 'array' },
+    {
+      items: 'array',
+      augments: 'array',
+      set_options: 'array',
+      upgrades_items: 'array',
+      grants_sockets: 'array',
+    },
     prefix,
   )
   const ingredient = response.yields_ingredient ?? null
@@ -78,6 +85,18 @@ export function toCraftingSystemRecipe(
     { yields_ingredient: 'nullable-string' },
     prefix,
   )
+  const upgradedItems = response.upgrades_items.map((item, index) =>
+    toEntityReference(item, path, `${prefix}upgrades_items[${index}].`),
+  )
+  const choiceNames = new Set<string>()
+  const choiceNamesBySet = new Map<Slug, Set<string>>()
+  for (const [index, option] of response.set_options.entries()) {
+    const optionPrefix = `${prefix}set_options[${index}].`
+    assertApiResponseFields(option, path, { name: 'string' }, optionPrefix)
+    const { slug } = toEntityReference(option.set, path, `${optionPrefix}set.`)
+    choiceNames.add(option.name)
+    choiceNamesBySet.set(slug, (choiceNamesBySet.get(slug) ?? new Set()).add(option.name))
+  }
   return {
     ...recipe,
     outputs: [
@@ -89,14 +108,18 @@ export function toCraftingSystemRecipe(
         const reference = toEntityReference(augment, path, `${prefix}augments[${index}].`)
         return { kind: 'augment', name: reference.name }
       }),
-      ...response.set_options.map((option, index): RecipeOutput => {
-        assertApiResponseFields(option, path, { name: 'string' }, `${prefix}set_options[${index}].`)
-        return {
-          kind: 'setOption',
-          setName: toEntityReference(option.set, path, `${prefix}set_options[${index}].set.`).name,
-          name: option.name,
-        }
-      }),
+      ...(choiceNames.size === 0
+        ? []
+        : [
+            {
+              kind: 'setOption' as const,
+              itemName: upgradedItems.length === 1 ? upgradedItems[0].name : null,
+              choiceNames: [...choiceNames],
+              doesVaryByItem: [...choiceNamesBySet.values()].some(
+                (names) => names.size < choiceNames.size,
+              ),
+            },
+          ]),
       ...response.grants_sockets.map((socket, index): RecipeOutput => ({
         kind: 'socket',
         socket: toSocket(socket, path, `${prefix}grants_sockets[${index}].`),

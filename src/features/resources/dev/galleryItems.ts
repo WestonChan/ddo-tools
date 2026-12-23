@@ -1335,10 +1335,17 @@ const GALLERY_RECIPES: Recipe[] = [
   },
   {
     ...GALLERY_RECIPE_BASE,
-    name: 'Gallery Set Recipe',
+    name: 'Gallery Item Upgrade Recipe',
     tier: 'legendary',
     recipeGroup: 'Legendary set bonus',
-    outputs: [{ kind: 'setOption', setName: GALLERY_SETS[0].name, name: 'Gallery Warding' }],
+    outputs: [
+      {
+        kind: 'setOption',
+        itemName: 'Gallery Crafted Item',
+        choiceNames: ['Gallery Warding', 'Gallery Power'],
+        doesVaryByItem: false,
+      },
+    ],
     costLines: [
       createCostLine(
         'item',
@@ -1388,6 +1395,32 @@ const GALLERY_RECIPES: Recipe[] = [
       createCostLine('item_list', GALLERY_ITEM_LIST.slug, GALLERY_ITEM_LIST.name, 2),
       createCostLine('vendor_currency', gallerySlug('tokens'), 'Gallery Tokens', 10),
     ],
+  },
+  {
+    ...GALLERY_RECIPE_BASE,
+    name: 'Gallery Shared Upgrade Recipe',
+    outputs: [
+      {
+        kind: 'setOption',
+        itemName: null,
+        choiceNames: ['Gallery Warding', 'Gallery Power'],
+        doesVaryByItem: false,
+      },
+    ],
+    costLines: [createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 4)],
+  },
+  {
+    ...GALLERY_RECIPE_BASE,
+    name: 'Gallery Varying Upgrade Recipe',
+    outputs: [
+      {
+        kind: 'setOption',
+        itemName: null,
+        choiceNames: ['Gallery Warding', 'Gallery Power'],
+        doesVaryByItem: true,
+      },
+    ],
+    costLines: [createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 6)],
   },
   { ...GALLERY_RECIPE_BASE, name: 'Gallery Reset Recipe' },
   { ...GALLERY_RECIPE_BASE, name: 'Gallery Combined Outputs Recipe', consumedOutputs: 2 },
