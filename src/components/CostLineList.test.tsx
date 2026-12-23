@@ -21,6 +21,7 @@ it('renders every captured Dragon Keeper cost on a separate plain line in order'
     price.map((line) => `${line.quantity} × ${line.name}`),
   )
   expect(container.querySelector('a, button')).toBeNull()
+  expect(container.querySelector('.cost-line-list--detail-lines')).toBeNull()
 })
 
 it('renders no element for an empty cost list', () => {

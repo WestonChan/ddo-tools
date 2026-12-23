@@ -10,6 +10,22 @@
   line-height: 1.5em;
 }
 
+.cost-line-list--detail-lines {
+  --cost-line-separator-width: calc(var(--space-4) + var(--space-0-5));
+  grid-template-columns:
+    calc(var(--detail-name-start) - var(--cost-line-separator-width))
+    var(--cost-line-separator-width) minmax(0, 1fr);
+}
+
+.cost-line-list--detail-lines .cost-line__digits {
+  min-width: 0;
+}
+
+.cost-line-list--detail-lines .cost-line__separator {
+  padding-inline: 0 calc(var(--space-2) + var(--space-px));
+  text-align: right;
+}
+
 .cost-line {
   display: contents;
 }

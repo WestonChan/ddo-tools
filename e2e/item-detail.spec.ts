@@ -26,6 +26,51 @@ import capturedRingMatches from '../src/features/resources/queries/fixtures/item
 import capturedDocent from '../src/features/resources/queries/fixtures/item-docent-of-shadow-level-8.json' with { type: 'json' }
 import capturedFalseLife from '../src/features/resources/queries/fixtures/effect-false-life.json' with { type: 'json' }
 
+for (const width of [1440, 375]) {
+  test(`detail ingredient text follows the shared name line at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/dev/components')
+    const sources = page.locator('.detail-card__section[data-section-key="sources"]')
+    await expect(sources.first()).toBeAttached()
+    await page.evaluate(() => document.fonts.ready)
+    for (const shouldExpand of [false, true]) {
+      if (shouldExpand) {
+        await sources.locator('button[aria-expanded="false"]').evaluateAll((buttons) => {
+          for (const button of buttons) (button as HTMLButtonElement).click()
+        })
+        await expect(sources.locator('button[aria-expanded="false"]')).toHaveCount(0)
+      }
+      const lines = await sources.evaluateAll((sections) =>
+        sections.flatMap((section) => {
+          const card = section.closest('.detail-card')!
+          const body = card.querySelector('.detail-card__body')!
+          const start =
+            body.getBoundingClientRect().left + parseFloat(getComputedStyle(body).paddingLeft)
+          const walker = document.createTreeWalker(section, NodeFilter.SHOW_TEXT)
+          const textLines: { text: string; offset: number }[] = []
+          while (walker.nextNode()) {
+            const node = walker.currentNode
+            const parent = node.parentElement!
+            if (!node.textContent?.trim() || !parent.closest('.cost-line__name')) continue
+            if (parent.closest('[aria-hidden="true"], [inert]')) continue
+            if (getComputedStyle(parent).visibility === 'hidden') continue
+            const range = document.createRange()
+            range.selectNodeContents(node)
+            for (const rect of range.getClientRects()) {
+              if (rect.width > 0 && rect.height > 0)
+                textLines.push({ text: node.textContent, offset: rect.left - start })
+            }
+          }
+          return textLines
+        }),
+      )
+      expect(lines.length).toBeGreaterThan(0)
+      for (const line of lines)
+        expect(Math.abs(line.offset - 48), line.text).toBeLessThanOrEqual(0.5)
+    }
+  })
+}
+
 test('wrapped recipe alternatives keep the Total and following content still at 375px', async ({
   page,
 }) => {

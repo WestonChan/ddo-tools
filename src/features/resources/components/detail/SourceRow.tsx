@@ -71,7 +71,7 @@ export function SourceRow({
         >
           {reservedCostLines && (
             <div className="resources-item-source-cost-reserve" aria-hidden inert>
-              <CostLineList lines={reservedCostLines} />
+              <CostLineList lines={reservedCostLines} hasDetailLines />
             </div>
           )}
           {costLineCount === 0 && noRecipeReason}
@@ -95,7 +95,11 @@ export function SourceRow({
                   aria-hidden={index !== costSelection.index}
                   data-active={index === costSelection.index}
                 >
-                  {lines.length ? <CostLineList lines={lines} /> : <span>No cost listed</span>}
+                  {lines.length ? (
+                    <CostLineList lines={lines} hasDetailLines />
+                  ) : (
+                    <span>No cost listed</span>
+                  )}
                 </div>
               ))}
             </div>
@@ -105,7 +109,11 @@ export function SourceRow({
             costAlternatives.map((lines, index) => (
               <Fragment key={index}>
                 {index > 0 && <span className="resources-item-source-cost-alternative">or</span>}
-                {lines.length > 0 ? <CostLineList lines={lines} /> : <span>No cost listed</span>}
+                {lines.length > 0 ? (
+                  <CostLineList lines={lines} hasDetailLines />
+                ) : (
+                  <span>No cost listed</span>
+                )}
               </Fragment>
             ))
           )}

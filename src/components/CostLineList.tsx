@@ -7,10 +7,16 @@ export interface CostLineListEntry {
   name: ReactNode
 }
 
-export function CostLineList({ lines }: { lines: readonly CostLineListEntry[] }): ReactNode {
+export function CostLineList({
+  lines,
+  hasDetailLines = false,
+}: {
+  lines: readonly CostLineListEntry[]
+  hasDetailLines?: boolean
+}): ReactNode {
   if (lines.length === 0) return null
   return (
-    <span className="cost-line-list">
+    <span className={`cost-line-list${hasDetailLines ? ' cost-line-list--detail-lines' : ''}`}>
       {lines.map((line) => (
         <span key={line.key} className="cost-line">
           <span className="cost-line__quantity">
