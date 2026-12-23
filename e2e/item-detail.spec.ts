@@ -1748,6 +1748,34 @@ test('item detail fact cells and columns render in pane and hover', async ({ pag
 })
 
 test.describe('compact enchantment tables', () => {
+  const linuxEnchantmentHeaderTextWidth = 83.6875
+  const linuxEnhancementTypeTextWidth = 74
+
+  function textGeometry(element: Element): {
+    scrollWidth: number
+    clientWidth: number
+    textWidth: number
+    visibleWidth: number
+    cellContentWidth: number
+  } {
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    const cell = element.closest('[role="columnheader"], [role="cell"]')!
+    const style = getComputedStyle(cell)
+    return {
+      scrollWidth: element.scrollWidth,
+      clientWidth: element.clientWidth,
+      textWidth: range.getBoundingClientRect().width,
+      visibleWidth: element.getBoundingClientRect().width,
+      cellContentWidth:
+        cell.getBoundingClientRect().width -
+        parseFloat(style.borderLeftWidth) -
+        parseFloat(style.borderRightWidth) -
+        parseFloat(style.paddingLeft) -
+        parseFloat(style.paddingRight),
+    }
+  }
+
   async function expectEffectValueInsideCell(cell: Locator): Promise<void> {
     const geometry = await cell.evaluate((element) => {
       const style = getComputedStyle(element)
@@ -1924,16 +1952,7 @@ test.describe('compact enchantment tables', () => {
     await page.evaluate(() => document.fonts.ready)
 
     for (const label of await headers.locator('.ledger-header-label__text').all()) {
-      const geometry = await label.evaluate((element) => {
-        const range = document.createRange()
-        range.selectNodeContents(element)
-        return {
-          scrollWidth: element.scrollWidth,
-          clientWidth: element.clientWidth,
-          textWidth: range.getBoundingClientRect().width,
-          visibleWidth: element.getBoundingClientRect().width,
-        }
-      })
+      const geometry = await label.evaluate(textGeometry)
       expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth)
       expect(geometry.textWidth).toBeLessThanOrEqual(geometry.visibleWidth)
     }
@@ -1950,7 +1969,7 @@ test.describe('compact enchantment tables', () => {
     await page.mouse.move(0, 0)
     await expect(effectCard).toBeHidden()
 
-    for (const width of [360, 480, 800]) {
+    for (const width of [360, 375, 480, 800]) {
       await page.setViewportSize({ width, height: 800 })
       await expect(headers.first()).toHaveCSS('min-width', width < 480 ? '80px' : '120px')
       const tableWidths = await table.evaluate((element) => ({
@@ -1993,6 +2012,55 @@ test.describe('compact enchantment tables', () => {
         if (width >= 480) expect(geometry.labelOverflow).toBeLessThanOrEqual(0)
       }
     }
+  })
+
+  test('fits every Type label and recorded Linux text widths at 375px', async ({ page }) => {
+    await page.goto(`/resources/items/${capturedShadowArmor.slug}`)
+    const table = page.locator('.resources-detail-pane .resources-effect-ledger .ledger-table')
+    const enchantmentLabel = table
+      .getByRole('columnheader', { name: 'Enchantment', exact: true })
+      .locator('.ledger-header-label__text')
+    await expect(enchantmentLabel).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+
+    const headerGeometry = await enchantmentLabel.evaluate(textGeometry)
+    expect
+      .soft(linuxEnchantmentHeaderTextWidth)
+      .toBeLessThanOrEqual(headerGeometry.cellContentWidth)
+    const typeLabels = table.locator('.resources-effect-type')
+    expect(await typeLabels.count()).toBeGreaterThan(0)
+    for (const label of await typeLabels.all()) {
+      const geometry = await label.evaluate(textGeometry)
+      expect.soft(geometry.textWidth).toBeLessThanOrEqual(geometry.cellContentWidth)
+      expect.soft(linuxEnhancementTypeTextWidth).toBeLessThanOrEqual(geometry.cellContentWidth)
+    }
+  })
+
+  test('detects a header label overflowing its narrowed cell', async ({ page }) => {
+    await page.goto(`/resources/items/${capturedShadowArmor.slug}`)
+    const header = page
+      .locator('.resources-detail-pane .resources-effect-ledger')
+      .getByRole('columnheader', { name: 'Enchantment', exact: true })
+    const label = header.locator('.ledger-header-label__text')
+    await expect(label).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+
+    const originalGeometry = await label.evaluate(textGeometry)
+    expect(originalGeometry.textWidth).toBeLessThanOrEqual(originalGeometry.visibleWidth)
+    await header.evaluate((element, textWidth) => {
+      const style = getComputedStyle(element)
+      const width =
+        textWidth +
+        parseFloat(style.paddingLeft) +
+        parseFloat(style.paddingRight) +
+        parseFloat(style.borderLeftWidth) +
+        parseFloat(style.borderRightWidth) -
+        2
+      element.style.minWidth = '0'
+      element.style.flex = `0 0 ${width}px`
+    }, originalGeometry.textWidth)
+    const geometry = await label.evaluate(textGeometry)
+    expect(geometry.textWidth).toBeGreaterThan(geometry.visibleWidth)
   })
 
   test('wraps compound values without clipping their cell at 375px', async ({ page }) => {
