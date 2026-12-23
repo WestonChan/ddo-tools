@@ -10,6 +10,9 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
       'Name a saved filter the game data no longer has the way the applied filters do, such as Strength · Insightful',
       'Fit the item enchantment table on phone screens, so its values show without scrolling sideways',
       'Show the Enchantment heading and the Enhancement bonus type in full on narrow screens on Linux',
+      'Show only the raid’s name in the Raid menu, and its pack, level, patron and drops on a card when you hover it',
+      'Open an option’s card in the filter menus with the arrow keys, as hovering does',
+      'Stop filter menus opening a card you can’t see when there is no room beside them',
     ],
   },
   {
