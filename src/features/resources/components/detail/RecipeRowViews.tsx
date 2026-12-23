@@ -5,7 +5,7 @@ import type { OpenItem } from './useOpenItemFromCard'
 import { CostLineList } from '../../../../components'
 import { recipeCostLines } from './recipeCostLines'
 import { recipeHeading } from './recipeHeading'
-import { titleCasedSlotLabel } from './titleCasedSlotLabel'
+import { slotName } from './slotName'
 
 export interface RecipeRowProps {
   recipe: Recipe
@@ -60,8 +60,9 @@ export function RecipeAdds({ recipe }: RecipeRowProps): JSX.Element | null {
       <span>Adds </span>
       {sockets
         .map(({ socket }) => {
-          const label = titleCasedSlotLabel(socket.label)
-          return `${/^[aeiou]/i.test(label) ? 'an' : 'a'} ${label} socket`
+          const name = slotName(socket)
+          const slot = socket.kind === 'augment_socket' ? name : `${name} socket`
+          return `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${slot}`
         })
         .join(' · ')}
     </div>

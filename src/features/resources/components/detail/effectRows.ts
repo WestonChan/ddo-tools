@@ -15,7 +15,7 @@ import type { MatchEvidence } from '../../queries/matchEvidence'
 import type { Note } from '../../queries/notes'
 import { effectValue, itemEnhancementRow, type ItemEnhancementRow } from './structuredRows'
 import { EMPTY_SOCKET_PICKS, type SocketPicks } from './socketPicks'
-import { titleCasedSlotLabel } from './titleCasedSlotLabel'
+import { slotName } from './slotName'
 import type { MatchKind } from './MatchLegend'
 import { matchEvidenceKinds } from './matchKinds'
 export interface EffectRow {
@@ -68,24 +68,20 @@ export const SLOT_ROW_DECLARATIONS = {
   augment_socket: {
     collection: 'augmentSockets',
     heading: () => 'Augment sockets',
-    name: (slot: ItemSlot) => titleCasedSlotLabel(slot.label),
   },
   crafting_slot: {
     collection: 'craftingSlots',
     heading: (slot: ItemSlot) => slot.craftingSystem?.name ?? 'Crafting',
-    name: (slot: ItemSlot) => slot.name ?? titleCasedSlotLabel(slot.label),
   },
   random_effect: {
     collection: 'randomEffects',
     heading: () => 'Random effects',
-    name: (slot: ItemSlot) => titleCasedSlotLabel(slot.label),
   },
 } satisfies Record<
   Socket['kind'],
   {
     collection: 'augmentSockets' | 'craftingSlots' | 'randomEffects'
     heading: (slot: ItemSlot) => string
-    name: (slot: ItemSlot) => string
   }
 >
 
@@ -132,7 +128,7 @@ export function itemSlotRows(
         .map((set) => set.name) ?? []
     const matchingSetLabel = matchedSetNames.length ? ` (${matchedSetNames.join(' · ')})` : ''
     const effects = choice?.effects ?? []
-    const displayName = options ? declaration.name(options) : titleCasedSlotLabel(socket.label)
+    const displayName = slotName(options ?? socket)
     const setNames =
       pick?.kind === 'option'
         ? pick.option.setNames
@@ -153,8 +149,7 @@ export function itemSlotRows(
       isMatch: Boolean(matchedSlot) || matchKinds.length > 0,
       matchKinds,
       name:
-        choice?.name ??
-        (socket.kind === 'augment_socket' ? `Empty ${displayName} Augment Slot` : displayName),
+        choice?.name ?? (socket.kind === 'augment_socket' ? `Empty ${displayName}` : displayName),
       type: effectRow?.type ?? (isSetBonus ? 'Set bonus' : null),
       value: effectRow?.value ?? (isSetBonus ? '—' : ''),
       socket: {

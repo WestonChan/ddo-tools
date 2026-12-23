@@ -365,8 +365,9 @@ it('shows the captured augment effect and dice as separate rows', () => {
   expect(screen.getByText('Artifact')).toHaveClass('detail-type-tag')
   expect(screen.getByText('1d6 Electric')).toHaveClass('detail-value-row__value')
   expect(screen.queryByText('1d10 Electric')).toBeNull()
-  expect(screen.getByLabelText('Sun slot')).toHaveClass('augment-slot-symbol--sun')
-  expect(screen.queryByRole('button', { name: 'Sun slot' })).toBeNull()
+  expect(screen.getByRole('img', { name: 'Sun Augment Slot' })).toHaveClass(
+    'augment-slot-symbol--sun',
+  )
 })
 
 it('shows an augment effect verbose name before its stat rows on nested hover', () => {

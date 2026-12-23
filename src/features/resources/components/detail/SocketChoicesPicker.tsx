@@ -37,7 +37,7 @@ export function SocketChoicesPicker({
       : { kind: 'loading' }
   return (
     <SocketPicker
-      socket={socket.definition}
+      slotName={socket.displayName}
       socketKey={row.socketKey!}
       choiceKind={socket.choiceAddress!.kind}
       input={input}

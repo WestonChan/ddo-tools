@@ -123,6 +123,7 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
   queryClient.setQueryData(socketTypesQueryOptions().queryKey, [
     {
       slug: gallerySlug('upgrade-tier-2-vaults'),
+      kind: 'crafting_slot',
       label: 'upgrade: tier 2 (vaults of the artificers)',
       family: 'upgrade',
       item_count: 112,
@@ -133,6 +134,7 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
     },
     {
       slug: gallerySlug('red'),
+      kind: 'augment_socket',
       label: 'red',
       family: 'standard',
       crafting_system: null,
@@ -140,6 +142,7 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
     },
     {
       slug: gallerySlug('blue'),
+      kind: 'augment_socket',
       label: 'blue',
       family: 'standard',
       crafting_system: null,
@@ -147,6 +150,7 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
     },
     {
       slug: gallerySlug('dino'),
+      kind: 'crafting_slot',
       label: 'isle of dread: fang (weapon)',
       family: 'dino',
       crafting_system: { slug: gallerySlug('dinosaur-bone'), name: 'Dinosaur Bone' },
@@ -154,6 +158,7 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
     },
     {
       slug: gallerySlug('lamordia'),
+      kind: 'crafting_slot',
       label: 'lamordia: dolorous (weapon)',
       family: 'lamordia',
       crafting_system: { slug: gallerySlug('viktranium'), name: 'Viktranium Experiment Crafting' },
@@ -161,6 +166,7 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
     },
     {
       slug: gallerySlug('upgrade'),
+      kind: 'crafting_slot',
       label: 'upgrade',
       family: 'upgrade',
       crafting_system: null,
@@ -168,6 +174,7 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
     },
     {
       slug: gallerySlug('upgrade-tier-2-toee'),
+      kind: 'crafting_slot',
       label: 'upgrade: tier 2 (toee)',
       family: 'upgrade',
       crafting_system: null,

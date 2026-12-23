@@ -11,7 +11,12 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
-import { slugFromPathSegment, ApiError, API_HTTP_ERROR } from '../../../lib/api'
+import {
+  slugFromPathSegment,
+  ApiError,
+  API_HTTP_ERROR,
+  type ApiAugmentSlotType,
+} from '../../../lib/api'
 import { apiFixture } from '../../../test/apiFixture'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as vocabularies from '../queries/itemFilterVocabularies'
@@ -36,7 +41,7 @@ import mightyResponse from '../queries/fixtures/effects-page-mighty.json'
 import strengthResponse from '../queries/fixtures/effects-page-strength.json'
 import spellsightResponse from '../queries/fixtures/effects-page-spellsight.json'
 import { HoverCardProvider } from '../../../components'
-import { titleCasedSlotLabel } from './detail/titleCasedSlotLabel'
+import { slotName } from './detail/slotName'
 import { ItemPicker } from './ItemPicker'
 import { type EffectVocabularyRow, type ItemSummary } from '../queries/items'
 import { resetPersistedStateForTests } from '../../../lib/persistedState'
@@ -45,6 +50,7 @@ import { useResourceListState } from '../resourceListState'
 const capturedGroups = apiFixture(capturedGroupsResponse)
 const originalFetch = globalThis.fetch
 const capturedSetPage = apiFixture(capturedSetPageResponse)
+const capturedSocketTypes = apiFixture(socketsResponse).augment_slot_types as ApiAugmentSlotType[]
 
 const navigateMock = vi.fn()
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigateMock }))
@@ -218,10 +224,7 @@ function render(
     vocabularies.itemMaterialsQueryOptions().queryKey,
     materialsResponse.item_materials,
   )
-  client.setQueryData(
-    vocabularies.socketTypesQueryOptions().queryKey,
-    apiFixture(socketsResponse).augment_slot_types,
-  )
+  client.setQueryData(vocabularies.socketTypesQueryOptions().queryKey, capturedSocketTypes)
   client.setQueryData(
     vocabularies.craftingSystemVocabularyQueryOptions().queryKey,
     apiFixture(craftingResponse).crafting_systems,
@@ -518,9 +521,7 @@ describe('ItemPicker server-backed filters', () => {
   })
 
   it('opens a Socket card from the cached options without fetching', async () => {
-    const socket = apiFixture(socketsResponse).augment_slot_types.find(
-      (row) => row.crafting_system,
-    )!
+    const socket = capturedSocketTypes.find((row) => row.crafting_system)!
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     render(
       <HoverCardProvider>
@@ -531,7 +532,7 @@ describe('ItemPicker server-backed filters', () => {
     const option = (await screen.findByText(socket.label)).closest('[role="option"]')!
     fireEvent.mouseEnter(option)
     const card = await screen.findByRole('dialog')
-    expect(within(card).getByText(titleCasedSlotLabel(socket.label))).toBeVisible()
+    expect(within(card).getByText(slotName(socket))).toBeVisible()
     expect(within(card).getByText(socket.crafting_system!.name)).toBeVisible()
     expect(fetchSpy).not.toHaveBeenCalled()
   })

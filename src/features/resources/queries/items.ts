@@ -1009,6 +1009,7 @@ export async function fetchSocketTypes(): Promise<ApiAugmentSlotType[]> {
       SOCKET_TYPE_VOCABULARY_REQUEST.path,
       {
         slug: 'string',
+        kind: 'string',
         label: 'string',
         family: 'string',
         item_count: 'number',

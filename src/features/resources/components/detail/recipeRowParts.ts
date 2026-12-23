@@ -49,7 +49,7 @@ export const RECIPE_ROW_PARTS = {
   adds: {
     systemKeys: ['grants_sockets'],
     augmentKeys: [],
-    variants: ['socket', 'none'],
+    variants: ['augmentSlot', 'craftingSlot', 'none'],
     View: RecipeAdds,
   },
   costs: {

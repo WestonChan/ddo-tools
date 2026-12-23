@@ -4,7 +4,7 @@ import type { Slug } from '../../../../lib/api'
 import { StructuredDetailCard, detailCardSection } from '../../../../components'
 import { socketTypesQueryOptions } from '../../queries/itemFilterVocabularies'
 import { CountsView } from './ResourceCardViews'
-import { titleCasedSlotLabel } from './titleCasedSlotLabel'
+import { slotName } from './slotName'
 
 export function SocketHoverCard({ detailSlug }: { detailSlug: Slug }): JSX.Element | null {
   const sockets = useQuery({ ...socketTypesQueryOptions(), enabled: false }).data
@@ -14,7 +14,7 @@ export function SocketHoverCard({ detailSlug }: { detailSlug: Slug }): JSX.Eleme
     <StructuredDetailCard
       variant="hover"
       kicker="Socket"
-      name={titleCasedSlotLabel(socket.label)}
+      name={slotName(socket)}
       facts={[
         { label: 'Family', value: socket.family },
         ...(socket.crafting_system

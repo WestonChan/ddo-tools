@@ -41,7 +41,7 @@ import gemResponse from '../../queries/fixtures/item-gem-of-many-facets.json'
 import eclipseResponse from '../../queries/fixtures/item-the-eclipse-itself.json'
 import setAugmentsResponse from '../../queries/fixtures/augments-page-slavelords-set-bonus.json'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
-import { titleCasedSlotLabel } from './titleCasedSlotLabel'
+import { slotName } from './slotName'
 import { itemSlotRows, itemEffectRows, setEffectRows } from './effectRows'
 import { effectRowHoverCard } from './effectRowHoverCard'
 import {
@@ -248,15 +248,14 @@ describe.each([
       const section = container.querySelector<HTMLElement>('[data-section-key="enchantments"]')!
       const heading = section.querySelector('.ledger-row--subheading')!
       for (const socket of itemSlots(item)) {
-        const displayName = titleCasedSlotLabel(socket.label)
-        const name =
-          socket.kind === 'augment_socket'
-            ? `Empty ${displayName} Augment Slot`
-            : (socket.name ?? displayName)
         const row = section.querySelector<HTMLElement>(
           `[data-row-key="socket-${socket.sortOrder}"]`,
         )!
-        expect(row).toHaveTextContent(name)
+        expect(row.querySelector('.resources-effect-name__text')!.firstChild!.textContent).toBe(
+          socket.kind === 'augment_socket' ? `Empty ${slotName(socket)}` : slotName(socket),
+        )
+        if (socket.kind === 'augment_socket')
+          expect(row).toHaveAccessibleName(`Empty ${slotName(socket)}`)
         expect(heading.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(row).toHaveAttribute('data-row-key', `socket-${socket.sortOrder}`)
         expect(row.querySelector('.augment-slot-symbol') !== null).toBe(
@@ -297,7 +296,9 @@ describe.each([
     const rows = Array.from(container.querySelectorAll<HTMLElement>('[data-row-key]'))
     const index = rows.findIndex((row) => row.dataset.rowKey === `socket-${socket.sortOrder}`)
     expect(rows[index]).toHaveTextContent(option.name)
-    expect(rows[index]).toHaveTextContent(titleCasedSlotLabel(socket.label))
+    expect(rows[index].querySelector('.resources-socket-description')?.textContent).toBe(
+      slotName(socket),
+    )
     for (const [position, effect] of option.effects.entries())
       expect(rows[index + position + 1]).toHaveTextContent(effect.name)
     expect(
@@ -309,7 +310,7 @@ describe.each([
     rerender(<Card item={item} />)
     expect(
       container.querySelector(`[data-row-key="socket-${socket.sortOrder}"]`),
-    ).toHaveTextContent(socket.name ?? titleCasedSlotLabel(socket.label))
+    ).toHaveTextContent(slotName(socket))
   })
   it('shows a set-bonus augment without adding a set band', () => {
     const item = capturedItems[1]
@@ -356,9 +357,9 @@ describe.each([
           'data-row-key',
           `${key}/grant-${position}`,
         )
-        expect(rows[index + position + 1]).toHaveTextContent(
-          `Empty ${titleCasedSlotLabel(grant.label)}`,
-        )
+        expect(
+          rows[index + position + 1].querySelector('.resources-effect-name__text')!.textContent,
+        ).toBe(`Empty ${slotName(grant)}`)
       }
       rerender(
         <Card

@@ -536,6 +536,7 @@ export interface ApiItemMaterial {
 }
 
 export interface ApiAugmentSlotType {
+  kind: ApiSocket['kind']
   crafting_system: ApiEntityReference | null
   slug: Slug
   label: string

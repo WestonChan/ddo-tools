@@ -1,13 +1,11 @@
 import { useId, type JSX, type RefObject } from 'react'
 import { Search } from 'lucide-react'
 import { AnchoredMenu, ApiErrorNotice } from '../../../../components'
-import type { Socket } from '../../queries/sockets'
 import type { SocketPicksInput } from './socketPicks'
 import type { AugmentSummary, SlotOption } from '../../queries/items'
 import { socketChoiceKey, type SocketChoice } from '../../queries/socketChoices'
 import { MatchLegend } from './MatchLegend'
 import { matchEvidenceKinds } from './matchKinds'
-import { titleCasedSlotLabel } from './titleCasedSlotLabel'
 import { toEffectRow } from './effectRows'
 import { EffectLine } from './EffectLine'
 import { effectLineCell } from './effectLineColumns'
@@ -18,7 +16,7 @@ export type SocketPickerState =
   | { kind: 'ready'; choices: readonly SocketChoice[]; total: number }
 
 export interface SocketPickerProps {
-  socket: Socket
+  slotName: string
   socketKey: string
   choiceKind: 'augment' | 'option'
   input: Extract<SocketPicksInput, { kind: 'preview' }>
@@ -30,7 +28,7 @@ export interface SocketPickerProps {
 }
 
 export function SocketPicker({
-  socket,
+  slotName,
   socketKey,
   choiceKind,
   input,
@@ -41,7 +39,6 @@ export function SocketPicker({
   onClose,
 }: SocketPickerProps): JSX.Element {
   const id = useId()
-  const name = titleCasedSlotLabel(socket.label)
   const selected = input.picks.get(socketKey)
   const rows =
     state.kind === 'ready'
@@ -60,7 +57,7 @@ export function SocketPicker({
       anchorRef={anchorRef}
       placement="below"
       widthPx="anchor"
-      label={`${name} choices`}
+      label={`${slotName} choices`}
       className="combobox-menu resources-socket-picker"
       onClose={(reason) => (reason === 'escape' ? closeAndFocusSocket() : onClose())}
     >
@@ -71,7 +68,7 @@ export function SocketPicker({
             <input
               type="search"
               className="search-well-input"
-              aria-label={`Search ${name} choices`}
+              aria-label={`Search ${slotName} choices`}
               placeholder="Search augments"
               value={searchQuery}
               onChange={(event) => onSearchQueryChange(event.target.value)}
