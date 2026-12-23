@@ -51,25 +51,29 @@ function reportTests(json) {
   return tests
 }
 
-export function browserShardCoverage(listJson, shardReports) {
-  const problems = []
-  const parsedTests = (json, name) => {
-    try {
-      return reportTests(json)
-    } catch (error) {
-      problems.push(`${name}: Invalid Playwright JSON report: ${error.message}`)
-      return []
+function parsedTests(json, name) {
+  try {
+    return { tests: reportTests(json), problems: [] }
+  } catch (error) {
+    return {
+      tests: [],
+      problems: [`${name}: Invalid Playwright JSON report: ${error.message}`],
     }
   }
-  const listedTests = new Map(parsedTests(listJson, 'Test list').map((test) => [test.key, test]))
+}
+
+export function browserShardCoverage(listJson, shardReports) {
+  const parsedList = parsedTests(listJson, 'Test list')
+  const problems = [...parsedList.problems]
+  const listedTests = new Map(parsedList.tests.map((test) => [test.key, test]))
   if (!listedTests.size) problems.push('Test list is empty')
   if (!shardReports.length) problems.push('No shard reports found')
   const runsByTest = new Map()
   const shards = shardReports.map(({ name, json }) => {
+    const parsedShard = parsedTests(json, name)
+    problems.push(...parsedShard.problems)
     const runTests = new Map(
-      parsedTests(json, name)
-        .filter((test) => test.hasRun)
-        .map((test) => [test.key, test]),
+      parsedShard.tests.filter((test) => test.hasRun).map((test) => [test.key, test]),
     )
     for (const test of runTests.values()) {
       const runs = runsByTest.get(test.key) ?? { test, shards: [] }
