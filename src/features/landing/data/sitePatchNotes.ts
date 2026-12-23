@@ -13,6 +13,7 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
       'Show only the raid’s name in the Raid menu, and its pack, level, patron and drops on a card when you hover it',
       'Open an option’s card in the filter menus with the arrow keys, as hovering does',
       'Stop filter menus opening a card you can’t see when there is no room beside them',
+      'Show the other name that matched your Bonuses search on the bonus’s card, such as Mighty Skills Bonus for Strength Skills',
     ],
   },
   {
