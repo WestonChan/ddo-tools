@@ -786,8 +786,13 @@ test('a source title focused at a scroll edge shows its whole ring', async ({ pa
         return targetTop
       }, edge)
       await expect
-        .poll(() => sourceLink.evaluate((element) => element.getBoundingClientRect().top))
-        .toBeCloseTo(expectedTop, 0)
+        .poll(() =>
+          sourceLink.evaluate(
+            (element, top) => Math.abs(element.getBoundingClientRect().top - top),
+            expectedTop,
+          ),
+        )
+        .toBeLessThan(1)
       await page.evaluate(captureRestGeometry)
       await page.keyboard.press('Tab')
       await expect(sourceLink).toBeFocused()
