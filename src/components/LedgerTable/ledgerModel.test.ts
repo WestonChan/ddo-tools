@@ -5,7 +5,7 @@ import {
   resolvedColumnOrder,
   resizedDividerWidths,
   sortedLedgerRows,
-  visibleLedgerColumns,
+  resolvedLedgerColumns,
 } from './ledgerModel'
 import type { LedgerColumn } from './ledgerModel'
 
@@ -84,12 +84,44 @@ describe('ledger model', () => {
     ])
     expect(resizedDividerWidths(180, 44, 120, 40, 100)).toEqual({ left: 184, right: 40 })
     expect(resizedDividerWidths(180, 44, 120, 40, -100)).toEqual({ left: 120, right: 104 })
-    expect(visibleLedgerColumns(columns, 375).map((column) => column.key)).toEqual(['name', 'ml'])
-    expect(visibleLedgerColumns(columns, 800).map((column) => column.key)).toEqual([
+    expect(resolvedLedgerColumns(columns, 375).map((column) => column.key)).toEqual(['name', 'ml'])
+    expect(resolvedLedgerColumns(columns, 800).map((column) => column.key)).toEqual([
       'name',
       'ml',
       'pack',
     ])
+  })
+
+  it('resolves compact sizes below their breakpoint while preserving visibility and declarations', () => {
+    const responsiveColumns = columns.map((column) =>
+      column.key === 'name'
+        ? column
+        : { ...column, compact: { belowPx: 480, minWidth: 24, width: 32 } },
+    )
+
+    for (const viewportWidth of [480, 800, 375, 479, 480]) {
+      const visibleColumns = resolvedLedgerColumns(responsiveColumns, viewportWidth)
+      expect(visibleColumns.map((column) => column.key)).toEqual(
+        viewportWidth < 600 ? ['name', 'ml'] : ['name', 'ml', 'pack'],
+      )
+      expect(visibleColumns[0]).toBe(responsiveColumns[0])
+      expect(visibleColumns[1]).toEqual({
+        ...responsiveColumns[1],
+        minWidth: viewportWidth < 480 ? 24 : 40,
+        width: viewportWidth < 480 ? 32 : 44,
+      })
+      expect(responsiveColumns[1]).toMatchObject({ minWidth: 40, width: 44 })
+    }
+    expect(resolvedLedgerColumns([], 375)).toEqual([])
+  })
+
+  it('uses the compact minimum when the compact size omits a declared width', () => {
+    const responsiveColumns = [{ ...columns[1], compact: { belowPx: 480, minWidth: 24 } }]
+    expect(resolvedLedgerColumns(responsiveColumns, 375)[0]).toEqual({
+      ...responsiveColumns[0],
+      minWidth: 24,
+      width: undefined,
+    })
   })
 })
 

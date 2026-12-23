@@ -40,7 +40,7 @@ import {
   resizedDividerWidths,
   sortedLedgerRows,
   visibleLedgerRows,
-  visibleLedgerColumns,
+  resolvedLedgerColumns,
   type LedgerColumn,
   type LedgerRowKind,
   type LedgerSort,
@@ -367,7 +367,7 @@ function HeaderCell<Row>({
         </span>
       )}
       <span className="ledger-header-label">
-        {column.label}
+        <span className="ledger-header-label__text">{column.label}</span>
         {isSorted &&
           (sortDirection === 'asc' ? (
             <ChevronUp size={11} aria-hidden />
@@ -436,7 +436,7 @@ export function LedgerTable<Row>({
     [order, columns],
   )
   const visibleColumns = useMemo(
-    () => visibleLedgerColumns(orderedColumns, viewportWidth ?? windowWidth),
+    () => resolvedLedgerColumns(orderedColumns, viewportWidth ?? windowWidth),
     [orderedColumns, viewportWidth, windowWidth],
   )
   const announcements = useMemo(() => headerDragAnnouncements(visibleColumns), [visibleColumns])

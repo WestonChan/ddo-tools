@@ -66,6 +66,16 @@
   letter-spacing: var(--ls-eyebrow);
   text-transform: uppercase;
   white-space: nowrap;
+
+  & > svg {
+    flex-shrink: 0;
+  }
+}
+
+.ledger-header-label__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ledger-header-cell[aria-sort] .ledger-header-label {

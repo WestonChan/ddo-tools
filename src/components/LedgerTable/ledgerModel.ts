@@ -8,6 +8,7 @@ export interface LedgerColumn<Row> {
   isFlexible?: boolean
   isPrimary?: boolean
   minWidth: number
+  compact?: { belowPx: number; minWidth: number; width?: number }
   align?: 'left' | 'right' | 'center'
   isMonospaced?: boolean
   hiddenBelowPx?: number
@@ -114,9 +115,15 @@ export function resizedDividerWidths(
   return { left: Math.round(left + clampedDelta), right: Math.round(right - clampedDelta) }
 }
 
-export function visibleLedgerColumns<Row>(
+export function resolvedLedgerColumns<Row>(
   columns: LedgerColumn<Row>[],
   viewportWidth: number,
 ): LedgerColumn<Row>[] {
-  return columns.filter((column) => !column.hiddenBelowPx || viewportWidth >= column.hiddenBelowPx)
+  return columns
+    .filter((column) => !column.hiddenBelowPx || viewportWidth >= column.hiddenBelowPx)
+    .map((column) =>
+      column.compact && viewportWidth < column.compact.belowPx
+        ? { ...column, minWidth: column.compact.minWidth, width: column.compact.width }
+        : column,
+    )
 }

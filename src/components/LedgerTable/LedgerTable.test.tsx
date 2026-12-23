@@ -518,6 +518,44 @@ describe('LedgerTable', () => {
     expect(document.querySelector('.ledger-plain-body')).not.toHaveAttribute('tabindex')
   })
 
+  it('uses compact sizes for headers, cells and resize limits while preserving dragged widths', () => {
+    const responsiveColumns = columns.map((column) =>
+      column.key === 'ml'
+        ? { ...column, compact: { belowPx: 480, minWidth: 24, width: 32 } }
+        : column,
+    )
+    const props = {
+      columns: responsiveColumns,
+      rowCount: rows.length,
+      rowAt: (index: number) => rows[index],
+      rowKey: (row: (typeof rows)[number]) => row.id,
+      onRowActivate: vi.fn(),
+      isVirtualized: false,
+      viewportWidth: 375,
+    }
+    const { rerender } = render(<LedgerTable {...props} />)
+    const header = screen.getByRole('columnheader', { name: 'ML' })
+    const cell = within(screen.getByRole('row', { name: /Belt/ })).getByRole('cell', { name: '4' })
+    expect(header).toHaveStyle({ flex: '0 0 32px', minWidth: '24px' })
+    expect(cell).toHaveStyle({ flex: '0 0 32px', minWidth: '24px' })
+
+    fireEvent.pointerDown(screen.getByRole('separator', { name: 'Resize ML' }), {
+      button: 0,
+      pointerId: 1,
+      isPrimary: true,
+      clientX: 0,
+    })
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 100 })
+    expect(header).toHaveStyle({ flex: '0 0 24px', minWidth: '24px' })
+    expect(cell).toHaveStyle({ flex: '0 0 24px', minWidth: '24px' })
+    fireEvent.pointerUp(window, { pointerId: 1 })
+
+    rerender(<LedgerTable {...props} viewportWidth={480} />)
+    expect(header).toHaveStyle({ flex: '0 0 24px', minWidth: '40px' })
+    rerender(<LedgerTable {...props} />)
+    expect(header).toHaveStyle({ flex: '0 0 24px', minWidth: '24px' })
+  })
+
   it('hides columns at narrow widths and keeps selection marked', () => {
     const view = render(
       <LedgerTable
@@ -1091,7 +1129,7 @@ describe('LedgerTable', () => {
     })
     const packHeader = screen.getByRole('columnheader', { name: /Pack/ })
     fireEvent.pointerDown(
-      within(packHeader).getByText('Pack', { selector: '.ledger-header-label' }),
+      within(packHeader).getByText('Pack', { selector: '.ledger-header-label__text' }),
       {
         button: 0,
         pointerId: 1,
