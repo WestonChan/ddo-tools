@@ -24,6 +24,8 @@ import {
   type ItemListFilters,
   type ItemMatchSources,
 } from '../queries/itemList'
+import rejectedSort from '../../../lib/api/fixtures/rejected-sort.json'
+import rejectedItemParameter from '../../../lib/api/fixtures/rejected-item-parameter.json'
 import abilitiesResponse from '../queries/fixtures/weapon-abilities.json'
 import materialsResponse from '../queries/fixtures/item-materials.json'
 import socketsResponse from '../queries/fixtures/augment-slot-types-filter-families.json'
@@ -705,21 +707,6 @@ describe('ItemPicker server-backed filters', () => {
     await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(EFFECT_ROWS.length))
   })
 
-  it('does not offer Reset match for an error with no selected bonuses', async () => {
-    const view = render(<ItemPickerHarness />)
-    await userEvent.click(screen.getByRole('button', { name: 'Bonuses' }))
-    await userEvent.click(screen.getByRole('button', { name: 'All' }))
-    pageState = {
-      data: { total: 93, items: SAMPLE_ITEMS },
-      isPending: false,
-      isFetching: false,
-      error: new Error('Filter unavailable'),
-    }
-    view.rerender(<ItemPickerHarness />)
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Reset match' })).toBeNull()
-  })
-
   it('lists each selected pack and raid in its applied group', async () => {
     const user = userEvent.setup()
     renderItemPicker()
@@ -1155,40 +1142,43 @@ describe('every declared filter control', () => {
     expect(fetchNextPageMock).not.toHaveBeenCalled()
   })
 
-  it.each(['invalid sort "bogus"; allowed fields: name', 'unknown bonus type "Insightful"'])(
-    'keeps the ordinary error actions for %s',
-    async (responseErrorText) => {
-      const view = render(
-        <StrictMode>
-          <ItemPickerHarness />
-        </StrictMode>,
-      )
-      await userEvent.click(screen.getByRole('columnheader', { name: 'Name' }))
-      await userEvent.click(screen.getByRole('button', { name: 'Bonuses' }))
-      await userEvent.click(screen.getByRole('button', { name: 'All' }))
-      await userEvent.click(
-        within(screen.getByRole('option', { name: /Charisma.*Stat/ })).getByText('Stat · Any type'),
-      )
-      await userEvent.click(screen.getByRole('option', { name: /Charisma · Insightful/ }))
-      await userEvent.click(screen.getByRole('button', { name: 'Bonuses' }))
-      pageState = {
-        ...pageState,
-        error: new ApiError(API_HTTP_ERROR, 400, responseErrorText, { responseErrorText }),
-      }
-      view.rerender(
-        <StrictMode>
-          <ItemPickerHarness />
-        </StrictMode>,
-      )
-      expect(screen.getByText('Something went wrong on our side.')).toBeInTheDocument()
-      expect(
-        screen.getByText("This isn't something you can fix. Please report it so we can."),
-      ).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'Report a bug' })).toBeInTheDocument()
-      for (const name of ['Retry', 'Reset sort', 'Reset match'])
-        expect(screen.getByRole('button', { name })).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Reset Bonuses filter' })).toBeNull()
-      expect(screen.queryByRole('button', { name: /Remove from/ })).toBeNull()
-    },
-  )
+  it.each([
+    { name: 'a rejected sort', responseErrorText: rejectedSort.error },
+    { name: 'an unknown parameter', responseErrorText: rejectedItemParameter.error },
+  ])('offers only Retry, Reset sort and a bug report for $name', async ({ responseErrorText }) => {
+    const view = render(
+      <StrictMode>
+        <ItemPickerHarness />
+      </StrictMode>,
+    )
+    await userEvent.click(screen.getByRole('columnheader', { name: 'Name' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Bonuses' }))
+    await userEvent.click(screen.getByRole('button', { name: 'All' }))
+    await userEvent.click(
+      within(screen.getByRole('option', { name: /Charisma.*Stat/ })).getByText('Stat · Any type'),
+    )
+    await userEvent.click(screen.getByRole('option', { name: /Charisma · Insightful/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Bonuses' }))
+    pageState = {
+      ...pageState,
+      error: new ApiError(API_HTTP_ERROR, 400, responseErrorText, { responseErrorText }),
+    }
+    view.rerender(
+      <StrictMode>
+        <ItemPickerHarness />
+      </StrictMode>,
+    )
+    expect(screen.getByText('Something went wrong on our side.')).toBeInTheDocument()
+    expect(
+      screen.getByText("This isn't something you can fix. Please report it so we can."),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Report a bug' })).toBeInTheDocument()
+    expect(
+      within(document.querySelector<HTMLElement>('.resources-list-error')!)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Retry', 'Reset sort'])
+    expect(screen.queryByRole('button', { name: 'Reset Bonuses filter' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Remove from/ })).toBeNull()
+  })
 })

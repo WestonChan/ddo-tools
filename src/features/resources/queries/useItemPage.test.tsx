@@ -239,6 +239,18 @@ describe('useItemPage', () => {
     expect(result.current.data?.pages.map((page) => page.items[0].name)).toEqual(['Rare item'])
   })
 
+  it('does not request again for matching all bonuses before one is selected', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(apiPage('One item'))
+    const { result, rerender } = renderHook(
+      ({ filters }) => useItemPage(filters, '', DEFAULT_ITEM_MATCH_SOURCES),
+      { initialProps: { filters: EMPTY_ITEM_FILTERS }, wrapper: QueryWrapper },
+    )
+    await waitFor(() => expect(result.current.data?.pages[0].total).toBe(1))
+    rerender({ filters: { ...EMPTY_ITEM_FILTERS, bonusMatch: 'all' } })
+    expect(result.current.isFetching).toBe(false)
+    expect(fetchMock).toHaveBeenCalledOnce()
+  })
+
   it('does not request again for a match source without a bonus or set selection', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(apiPage('One item'))
     const { result, rerender } = renderHook(

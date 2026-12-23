@@ -442,26 +442,15 @@ export function ItemPicker({
                     path="/v1/items"
                     onRetry={() => void itemPageQuery.refetch()}
                     additionalActions={
-                      <>
-                        {selectedSort && (
-                          <button
-                            type="button"
-                            className="btn-ghost-sm"
-                            onClick={() => setSelectedSort(null)}
-                          >
-                            Reset sort
-                          </button>
-                        )}
-                        {filters.bonuses.length > 0 && filters.bonusMatch === 'all' && (
-                          <button
-                            type="button"
-                            className="btn-ghost-sm"
-                            onClick={() => setFilters({ ...filters, bonusMatch: 'any' })}
-                          >
-                            Reset match
-                          </button>
-                        )}
-                      </>
+                      selectedSort && (
+                        <button
+                          type="button"
+                          className="btn-ghost-sm"
+                          onClick={() => setSelectedSort(null)}
+                        >
+                          Reset sort
+                        </button>
+                      )
                     }
                   />
                 </FilteredListErrorNotice>

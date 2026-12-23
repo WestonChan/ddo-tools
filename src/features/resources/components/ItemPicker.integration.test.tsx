@@ -577,61 +577,6 @@ describe('ItemPicker page errors', () => {
     },
   )
 
-  it('offers Reset match when the All request returns 400', async () => {
-    const itemRequests: URL[] = []
-    vi.spyOn(globalThis, 'fetch').mockImplementation((request) => {
-      const url = new URL(String(request))
-      if (url.pathname === '/v1/effects') {
-        return Promise.resolve(
-          new Response(
-            JSON.stringify({
-              total: 2,
-              limit: 10000,
-              offset: 0,
-              effects: [
-                vocabularyRow('Strength', 'stat', slugFromPathSegment('test-1')!),
-                vocabularyRow('Vorpal', 'effect', slugFromPathSegment('test-2')!),
-              ],
-            }),
-            { status: 200 },
-          ),
-        )
-      }
-      itemRequests.push(url)
-      if (url.searchParams.get('bonus_match') === 'all') {
-        return Promise.resolve(new Response('Unknown bonus_match', { status: 400 }))
-      }
-      return Promise.resolve(
-        new Response(JSON.stringify({ total: 0, limit: 200, offset: 0, items: [] }), {
-          status: 200,
-        }),
-      )
-    })
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <ItemPickerHarness />
-      </QueryClientProvider>,
-    )
-    await waitFor(() => expect(resourceResultCount()).toHaveTextContent(/^0 results$/))
-    await userEvent.click(screen.getByRole('button', { name: 'Bonuses' }))
-    await userEvent.click(screen.getByRole('button', { name: 'All' }))
-    expect(itemRequests).toHaveLength(1)
-    expect(itemRequests[0].searchParams.has('bonus_match')).toBe(false)
-    expect(screen.queryByRole('button', { name: 'Reset match' })).toBeNull()
-    await userEvent.click(await screen.findByRole('option', { name: /Strength/ }))
-    await userEvent.click(screen.getByRole('option', { name: /Vorpal/ }))
-    expect(itemRequests.at(-1)?.searchParams.getAll('bonus')).toEqual(['Strength', 'Vorpal'])
-    expect(itemRequests.at(-1)?.searchParams.get('bonus_match')).toBe('all')
-    expect(await screen.findByText('Something went wrong on our side.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Reset match' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Reset match' }))
-    await waitFor(() => expect(resourceResultCount()).toHaveTextContent(/^0 results$/))
-    expect(screen.queryByRole('button', { name: 'Reset match' })).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Bonuses' }))
-    expect(screen.getByRole('button', { name: 'Any' })).toHaveAttribute('aria-pressed', 'true')
-    expect(itemRequests.some((url) => url.searchParams.get('bonus_match') === 'all')).toBe(true)
-  })
-
   it('keeps the headers and offers Reset sort after a sorted request returns 400', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((request) => {
       const parameters = new URL(String(request)).searchParams
