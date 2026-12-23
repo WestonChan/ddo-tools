@@ -15,6 +15,12 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
       'Stop filter menus opening a card you can’t see when there is no room beside them',
       'Show the other name that matched your Bonuses search on the bonus’s card, such as Mighty Skills Bonus for Strength Skills',
       'Show a stat’s bonus types when your Bonuses search matched its other name, such as Spellsight for Spellcraft',
+      'Open the choices for a crafting slot or augment socket in a list right under its row on the item card, and clear a pick with the × on the row',
+      'Give Cost to craft its own section: the total first, then each pick with its slot, a card for its effect and its ingredients',
+      'Choose between a pick’s recipes with a button that says how many there are, and see which ingredient or crafting place sets each one apart',
+      'Show every way to get a crafted item on its own row under Obtained from',
+      'Line up names, ingredients and values on the item card, and put the bonus type under the name on phones',
+      'Keep the page still when you click away from an open menu, so the click always counts',
     ],
   },
   {
