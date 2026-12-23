@@ -95,8 +95,8 @@ function renderItemDetail(): void {
 
 describe('ResourceDetailPane errors from the API path', () => {
   it('shows a report link for a 200 response the item mapper cannot read', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ ...capturedItem, augment_sockets: null })),
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => new Response(JSON.stringify({ ...capturedItem, augment_sockets: null })),
     )
     renderItemDetail()
     expect(await screen.findByText('Something went wrong on our side.')).toBeInTheDocument()

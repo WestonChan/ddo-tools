@@ -1,6 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
-import { slugFromPathSegment, type ApiItemDetail, type ApiSetDetail } from '../../../lib/api'
+import {
+  API_RESPONSE_ERROR,
+  slugFromPathSegment,
+  type ApiItemDetail,
+  type ApiSetDetail,
+} from '../../../lib/api'
 import { apiFixture } from '../../../test/apiFixture'
 import { capturedRejection } from '../../../test/capturedAnswer'
 import { fetchItem, fetchItemBatch, fetchEffectDetail, fetchEffectBatch, toItem } from './items'
@@ -18,6 +23,8 @@ import otherItemCapture from './fixtures/item-adversion.json'
 import setCapture from './fixtures/set-adherent-of-the-mists-set-heroic.json'
 import effectCapture from './fixtures/effect-strength.json'
 import craftedItemCapture from './fixtures/item-flawless-shadow-dragonplate-armor.json'
+import upgradableItemCapture from './fixtures/item-epic-blasting-chime.json'
+import randomEffectItemCapture from './fixtures/item-prismatic-cloak-blue-level-26.json'
 
 const MISSING_ITEM = 'src/lib/api/fixtures/missing-item.json'
 
@@ -30,7 +37,34 @@ function detailPage(rowsKey: string, rows: unknown[]): Response {
   return new Response(JSON.stringify({ total: rows.length, limit: 50, offset: 0, [rowsKey]: rows }))
 }
 
+const upgradableItem = apiFixture(upgradableItemCapture) as ApiItemDetail
+const randomEffectItem = apiFixture(randomEffectItemCapture) as ApiItemDetail
+
+function itemBeforeRecipeReasons(current: ApiItemDetail): ApiItemDetail {
+  const old = structuredClone(current)
+  for (const slot of [...old.crafting_slots, ...old.random_effects])
+    for (const option of slot.options) Reflect.deleteProperty(option, 'no_recipe_reasons')
+  expect(old).not.toEqual(current)
+  return old
+}
+
 it.each([
+  {
+    description: 'upgradable items cached before recipe reasons',
+    kind: 'items',
+    row: upgradableItem,
+    fetchBatch: fetchItemBatch,
+    fetchDetail: fetchItem,
+    invalidRow: itemBeforeRecipeReasons(upgradableItem),
+  },
+  {
+    description: 'random effect items cached before recipe reasons',
+    kind: 'items',
+    row: randomEffectItem,
+    fetchBatch: fetchItemBatch,
+    fetchDetail: fetchItem,
+    invalidRow: itemBeforeRecipeReasons(randomEffectItem),
+  },
   {
     description: 'crafted items',
     kind: 'items',
@@ -64,19 +98,45 @@ it.each([
     invalidRow: { ...effect, bonuses: null },
   },
 ])(
-  '$description batches validate rows and map them identically to single fetches',
+  '$description reload an invalid answer once and map identically in single and batch fetches',
   async ({ kind, row, fetchBatch, fetchDetail, invalidRow }) => {
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(invalidRow)))
       .mockResolvedValueOnce(new Response(JSON.stringify(row)))
       .mockResolvedValueOnce(detailPage(kind, [invalidRow]))
       .mockResolvedValueOnce(detailPage(kind, [row]))
+      .mockResolvedValueOnce(new Response(JSON.stringify(row)))
+      .mockResolvedValueOnce(detailPage(kind, [row]))
     const single = await fetchDetail(row.slug)
     expect(await fetchBatch([row.slug])).toEqual([single])
-    expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(fetchMock.mock.calls[2][1]?.cache).toBe('reload')
+    expect(await fetchDetail(row.slug)).toEqual(single)
+    expect(await fetchBatch([row.slug])).toEqual([single])
+    expect(fetchMock.mock.calls.map(([, options]) => options?.cache === 'reload')).toEqual([
+      false,
+      true,
+      false,
+      true,
+      false,
+      false,
+    ])
   },
 )
+
+it('names the field an item still lacks after the one reload', async () => {
+  const old = itemBeforeRecipeReasons(upgradableItem)
+  const fetchMock = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async () => new Response(JSON.stringify(old)))
+  await expect(fetchItem(old.slug)).rejects.toMatchObject({
+    kind: API_RESPONSE_ERROR,
+    message: `Invalid response for /v1/items/${old.slug}: crafting_slots[0].options[0].no_recipe_reasons`,
+  })
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+  fetchMock.mockClear().mockImplementation(async () => detailPage('items', [old]))
+  await expect(fetchItemBatch([old.slug])).rejects.toMatchObject({ kind: API_RESPONSE_ERROR })
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+})
 
 it('puts the hovered slug first, skips cached slugs, deduplicates and caps the request at fifty', async () => {
   const client = new QueryClient()

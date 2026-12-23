@@ -5,6 +5,7 @@ import {
   assertApiResponseFields,
   fetchValidatedApiJson,
   isApiEffectList,
+  responseErrorMessage,
   isApiEffectDetail,
   isApiEffectVocabularyRow,
   type ApiAdventurePack,
@@ -134,6 +135,7 @@ export interface SlotOption {
   grantedSockets: Socket[]
   setNames: string[]
   recipes: Recipe[]
+  noRecipeReason: string | null
 }
 
 export interface ItemSlot extends Socket {
@@ -373,6 +375,19 @@ export function toItemMatch(match: ApiItemMatch | null, prefix = 'matched.'): It
   }
 }
 
+function toNoRecipeReason(
+  reasons: ApiSlotOption['no_recipe_reasons'],
+  path: string,
+  field: string,
+): string | null {
+  if (reasons.length === 0) return null
+  if (reasons.length > 1)
+    throw new ApiError(API_RESPONSE_ERROR, 0, `Invalid response for ${path}: ${field}`)
+  const [reason] = reasons
+  assertApiResponseFields(reason, path, { no_recipe_reason: 'string' }, `${field}[0].`)
+  return reason.no_recipe_reason
+}
+
 export function toSlotOption(option: ApiSlotOption, path: string, prefix: string): SlotOption {
   assertApiResponseFields(
     option,
@@ -385,6 +400,7 @@ export function toSlotOption(option: ApiSlotOption, path: string, prefix: string
       grants_sockets: 'array',
       sets: 'array',
       crafting: 'array',
+      no_recipe_reasons: 'array',
     },
     prefix,
   )
@@ -406,6 +422,7 @@ export function toSlotOption(option: ApiSlotOption, path: string, prefix: string
     recipes: option.crafting.map((recipe, index) =>
       toCraftingRecipeEntry(recipe, path, `${prefix}crafting[${index}].`),
     ),
+    noRecipeReason: toNoRecipeReason(option.no_recipe_reasons, path, `${prefix}no_recipe_reasons`),
   }
 }
 
@@ -853,13 +870,19 @@ export function toEffectDamage(damage: ApiEffectDamage): EffectDamage {
   }
 }
 
-function isApiItemDetail(value: unknown): value is ApiItemDetail {
-  return (
-    value !== null &&
-    typeof value === 'object' &&
-    'effects' in value &&
-    isApiEffectList(value.effects)
+function itemResponseError(value: unknown, path: string): string | null {
+  if (
+    value === null ||
+    typeof value !== 'object' ||
+    !('effects' in value) ||
+    !isApiEffectList(value.effects)
   )
+    return `Invalid response for ${path}: effects`
+  return responseErrorMessage(() => toItem(value as ApiItemDetail, path))
+}
+
+function isApiItemDetail(value: unknown): value is ApiItemDetail {
+  return itemResponseError(value, '/v1/items') === null
 }
 
 export const fetchItemBatch = detailBatchFetcher({
@@ -875,7 +898,7 @@ export async function fetchItem(slug: Slug): Promise<Item> {
     path,
     undefined,
     isApiItemDetail,
-    `Invalid response for ${path}: effects`,
+    (invalidResponse) => itemResponseError(invalidResponse, path)!,
   )
   return toItem(response, path)
 }

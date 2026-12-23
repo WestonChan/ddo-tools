@@ -110,8 +110,8 @@ for (const reader of costLineReaders) {
     async (field, value) => {
       const invalid = structuredClone({ response: reader.response, line: reader.line })
       Object.assign(invalid.line, { [field]: value })
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-        new Response(JSON.stringify(invalid.response)),
+      vi.spyOn(globalThis, 'fetch').mockImplementation(
+        async () => new Response(JSON.stringify(invalid.response)),
       )
       await expect(reader.fetch(reader.response.slug)).rejects.toMatchObject({
         kind: API_RESPONSE_ERROR,

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from '../../../../test/renderWithQueryClient'
 import { apiFixture } from '../../../../test/apiFixture'
 import type { ApiItemDetail, ApiAugment } from '../../../../lib/api'
@@ -8,6 +8,7 @@ import { toItem, toAugmentSummary } from '../../queries/items'
 import chime from '../../queries/fixtures/item-epic-blasting-chime.json'
 import prismatic from '../../queries/fixtures/item-prismatic-cloak-blue-level-26.json'
 import collective from '../../queries/fixtures/item-legendary-collective-sight.json'
+import titan from '../../queries/fixtures/item-titan-control-matrix.json'
 import dragonplate from '../../queries/fixtures/item-flawless-black-dragonplate-armor.json'
 import blue from '../../queries/fixtures/augments-picker-blue.json'
 import greensteel from '../../queries/fixtures/item-legendary-green-steel-bastard-sword.json'
@@ -137,6 +138,56 @@ it('notes an unlinked fixed option even before another pick has a cost', () => {
   expect(container.querySelectorAll('.resources-craft-cost .resources-craft-pick')).toHaveLength(1)
   expect(container.querySelector('.resources-craft-total')).toBeNull()
   expect(container.querySelector('.resources-craft-cost-more')).toBeNull()
+})
+
+describe.each([
+  ['pane', ItemDetailCard],
+  ['hover', ItemHoverCard],
+] as const)('a pick with no known recipe in the %s', (_variant, Card) => {
+  const item = toItem(apiFixture(titan) as ApiItemDetail)
+  const slot = item.craftingSlots[0]
+  const [capturedOption] = titan.crafting_slots[0].options
+  const unknownRecipePick: readonly [string, SocketPick] = [
+    `socket-${slot.sortOrder}`,
+    { kind: 'option', position: 0, option: slot.options[0], recipePosition: 0 },
+  ]
+  const reasonSentence = `${titan.crafting_slots[0].name} · ${capturedOption.name}: ${capturedOption.no_recipe_reasons[0].no_recipe_reason}`
+
+  it('says why in place of “No cost listed”', () => {
+    const { container } = render(
+      <Card item={item} socketPicks={{ kind: 'readonly', picks: new Map([unknownRecipePick]) }} />,
+    )
+    expect(container.querySelector('.resources-craft-cost')!.textContent).toBe(reasonSentence)
+  })
+
+  it('counts among the picks, adds nothing to Total and waits behind the more line', () => {
+    const sockets = item.augmentSockets.slice(0, 2)
+    const pricedAugments = blue.augments
+      .filter(
+        (augment) =>
+          sockets.every((socket) => augment.slots.includes(socket.label)) &&
+          augment.crafting.some((recipe) => recipe.cost.length > 0),
+      )
+      .map((augment) => toAugmentSummary(apiFixture(augment) as ApiAugment))
+    const pricedPicks = sockets.map((socket, index): readonly [string, SocketPick] => [
+      `socket-${socket.sortOrder}`,
+      { kind: 'augment', augment: pricedAugments[index], recipePosition: 0 },
+    ])
+    const card = (picks: readonly (readonly [string, SocketPick])[]): JSX.Element => (
+      <Card item={item} socketPicks={{ kind: 'readonly', picks: new Map(picks) }} />
+    )
+    const { container, rerender } = render(card(pricedPicks))
+    const totalText = (): string | null =>
+      container.querySelector('.resources-craft-total')!.textContent
+    const pricedTotal = totalText()
+    rerender(card([unknownRecipePick, ...pricedPicks]))
+    expect(screen.getByRole('button', { name: 'Cost to craft 3 picks' })).toBeInTheDocument()
+    expect(totalText()).toBe(pricedTotal)
+    expect(container.querySelector('.resources-craft-cost-note')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /more ingredient|Show recipes/ }))
+    expect(container.querySelector('.resources-craft-cost-note')!.textContent).toBe(reasonSentence)
+    expect(container.querySelectorAll('.resources-craft-pick')).toHaveLength(pricedPicks.length)
+  })
 })
 
 for (const pickCount of [1, 2, 3]) {
