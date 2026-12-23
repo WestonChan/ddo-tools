@@ -64,26 +64,6 @@ export function SocketPicker({
       className="combobox-menu resources-socket-picker"
       onClose={(reason) => (reason === 'escape' ? closeAndFocusSocket() : onClose())}
     >
-      <div className="resources-socket-picker__header">
-        <strong>{name}</strong>
-        {choiceKind === 'option' && state.kind === 'ready' && (
-          <span>
-            {state.total} {state.total === 1 ? 'choice' : 'choices'}
-          </span>
-        )}
-        {selected && (
-          <button
-            type="button"
-            className="btn-ghost-sm"
-            onClick={() => {
-              input.clear(socketKey)
-              closeAndFocusSocket()
-            }}
-          >
-            {choiceKind === 'augment' ? 'Remove' : 'Clear'}
-          </button>
-        )}
-      </div>
       {choiceKind === 'augment' && (
         <div className="combobox-search-wrap">
           <label className="search-well combobox-search focus-ring-proxy focus-ring-proxy--container">

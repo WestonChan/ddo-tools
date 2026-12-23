@@ -1,5 +1,9 @@
 import { expect, test, type Locator } from '@playwright/test'
-import { platformTextLayoutClearanceTolerance } from './focusRingAudit'
+import {
+  auditFocusedRing,
+  captureRestGeometry,
+  platformTextLayoutClearanceTolerance,
+} from './focusRingAudit'
 
 async function menuAppearance(menu: Locator): Promise<{
   frame: string[]
@@ -51,6 +55,51 @@ for (const theme of ['dark', 'light']) {
 }
 
 for (const width of [1440, 375]) {
+  test(`clearing a choice preserves value and arrow positions at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/dev/components')
+    const specimen = page.locator('.component-gallery__specimen').filter({
+      has: page.getByRole('heading', { name: 'Filled socket choices', exact: true }),
+    })
+    const row = specimen.locator('.detail-card--pane [data-row-key="socket-0"]')
+    await row.scrollIntoViewIfNeeded()
+    const positions = async (): Promise<number[]> =>
+      row.evaluate((element) => [
+        element.querySelector('.ledger-cell--right')!.getBoundingClientRect().right,
+        element.querySelector('.fold-arrow')!.getBoundingClientRect().right,
+      ])
+    const before = await positions()
+    const clear = row.getByRole('button', { name: /^Clear Blue:/ })
+    const rowBox = (await row.boundingBox())!
+    const clearBox = (await clear.boundingBox())!
+    const arrowBox = (await row.locator('.fold-arrow').boundingBox())!
+    const rowEnd = rowBox.x + rowBox.width
+    expect(rowEnd - clearBox.x - clearBox.width).toBeCloseTo(14, 1)
+    expect(rowEnd - clearBox.x).toBeCloseTo(32, 1)
+    expect(rowEnd - arrowBox.x).toBeLessThanOrEqual(8)
+    await row.focus()
+    await page.evaluate(captureRestGeometry)
+    await page.keyboard.press('Tab')
+    await expect(clear).toBeFocused()
+    expect(
+      (await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)).issues,
+    ).toEqual([])
+    await clear.click()
+    await expect(row).toBeFocused()
+    await expect(row).toHaveAttribute('aria-expanded', 'false')
+    await expect(page.locator('.resources-socket-picker')).toHaveCount(0)
+    expect(await positions()).toEqual(before)
+    await row.click()
+    const picker = page.getByRole('group', { name: 'Blue choices', exact: true })
+    await picker.getByRole('button', { name: /Blue Skill Gem/ }).click()
+    expect(await positions()).toEqual(before)
+    await row.click()
+    await expect(picker).toBeVisible()
+    await clear.click()
+    await expect(picker).toHaveCount(0)
+    await expect(row).toBeFocused()
+    expect(await positions()).toEqual(before)
+  })
   test(`choice list search focus ring remains clear at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/dev/components')

@@ -1073,18 +1073,6 @@ button.resources-hover-row {
   text-align: left;
 }
 
-.resources-socket-picker__header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--fs-body-sm);
-}
-
-.resources-socket-picker__header > strong {
-  flex: 1;
-}
-
 .resources-socket-choice__name {
   display: flex;
   flex: 1;

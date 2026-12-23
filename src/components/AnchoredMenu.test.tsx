@@ -54,6 +54,34 @@ function MenuWithToggle({
   )
 }
 
+function MenuFilledLater({ rowLabel }: { rowLabel: string | null }): JSX.Element {
+  const anchorRef = useRef<HTMLButtonElement | null>(null)
+  return (
+    <div>
+      <button ref={anchorRef} type="button" autoFocus>
+        Open choices
+      </button>
+      <button type="button">Clear</button>
+      <AnchoredMenu
+        id="late-menu"
+        anchorRef={anchorRef}
+        placement="below"
+        widthPx={200}
+        label="Late menu"
+        onClose={() => {}}
+      >
+        {rowLabel ? (
+          <button key={rowLabel} type="button">
+            {rowLabel}
+          </button>
+        ) : (
+          <p role="status">Loading</p>
+        )}
+      </AnchoredMenu>
+    </div>
+  )
+}
+
 function exampleMenu(): HTMLElement | null {
   return screen.queryByRole('group', { name: 'Example menu' })
 }
@@ -106,6 +134,32 @@ describe('AnchoredMenu', () => {
 })
 
 describe('AnchoredMenu focus', () => {
+  it('takes focus once it gains something to focus, and again after losing it all', () => {
+    const { rerender } = render(<MenuFilledLater rowLabel={null} />)
+    const anchor = screen.getByRole('button', { name: 'Open choices' })
+    expect(anchor).toHaveFocus()
+
+    rerender(<MenuFilledLater rowLabel="Retry" />)
+    expect(screen.getByRole('button', { name: 'Retry' })).toHaveFocus()
+
+    rerender(<MenuFilledLater rowLabel={null} />)
+    rerender(<MenuFilledLater rowLabel="Late choice" />)
+    expect(screen.getByRole('button', { name: 'Late choice' })).toHaveFocus()
+  })
+
+  it('leaves focus where the user moved it before the menu had anything to focus', () => {
+    const { rerender } = render(<MenuFilledLater rowLabel={null} />)
+    const clear = screen.getByRole('button', { name: 'Clear' })
+    act(() => clear.focus())
+
+    rerender(<MenuFilledLater rowLabel="Late choice" />)
+    expect(clear).toHaveFocus()
+
+    act(() => screen.getByRole('button', { name: 'Open choices' }).focus())
+    rerender(<MenuFilledLater rowLabel="Later choice" />)
+    expect(screen.getByRole('button', { name: 'Open choices' })).toHaveFocus()
+  })
+
   it('moves focus to the selected row when it opens', () => {
     render(<MenuWithToggle selectedRowLabel="Second row" />)
     expect(screen.getByRole('button', { name: 'Second row' })).toHaveFocus()

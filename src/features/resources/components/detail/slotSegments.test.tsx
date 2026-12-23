@@ -55,7 +55,9 @@ it.each(capturedItems)(
       }
       return rows.map((row) => ({
         key: row.getAttribute('data-row-key'),
-        cells: [...row.querySelectorAll('[role="cell"]')].map((cell) => cell.textContent),
+        cells: [...row.querySelectorAll('.ledger-cell')].map((cell) => cell.textContent),
+        mark: row.querySelector('.ledger-start-gutter')?.innerHTML,
+        endText: row.querySelector('.ledger-end-gutter')?.textContent,
       }))
     })
     expect(cards[1]).toEqual(cards[0])

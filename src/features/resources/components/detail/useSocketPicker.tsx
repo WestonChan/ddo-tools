@@ -20,9 +20,20 @@ export function useSocketPicker(entries: readonly EffectRow[]): {
   const closePicker = useCallback(() => setActiveRowKey(null), [])
   function rowDisclosure(row: EffectRow): LedgerRowDisclosure | null {
     if (!choiceRows.includes(row)) return null
+    const socketKey = row.socketKey!
     return {
       isExpanded: row.key === activeRowKey,
       description: 'Opens a list of choices',
+      clear:
+        input.kind === 'preview' && input.picks.has(socketKey)
+          ? {
+              label: `Clear ${row.socket!.displayName}: ${row.name}`,
+              onClear: () => {
+                input.clear(socketKey)
+                closePicker()
+              },
+            }
+          : undefined,
       onToggle: () => {
         if (row.key === activeRowKey) {
           closePicker()

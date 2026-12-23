@@ -259,9 +259,22 @@ it.each(
     const cells = (rows: HTMLElement[]): unknown[] =>
       rows.map((row) => ({
         key: row.dataset.rowKey,
-        cells: [...row.querySelectorAll('[role="cell"]')].map((cell) => cell.textContent),
+        cells: [...row.querySelectorAll('.ledger-cell')].map((cell) => cell.textContent),
+        mark: row.querySelector('.ledger-start-gutter')?.innerHTML,
+        endText: row.querySelector('.ledger-end-gutter')?.textContent,
       }))
     expect(cells(hoverRows), specimen.title).toEqual(cells(paneRows))
+    for (const row of hoverRows)
+      expect(
+        row.querySelectorAll('.ledger-end-gutter button, .ledger-end-gutter .fold-arrow'),
+      ).toHaveLength(0)
+    for (const row of paneRows) {
+      const doesOpen = row.hasAttribute('aria-expanded')
+      expect(row.querySelectorAll('.ledger-end-gutter .fold-arrow')).toHaveLength(Number(doesOpen))
+      expect(row.querySelectorAll('.ledger-end-gutter button')).toHaveLength(
+        Number(doesOpen && Boolean(specimen.socketPicks?.has(row.dataset.rowKey!))),
+      )
+    }
     expect(paneRows.length).toBeGreaterThanOrEqual(
       itemSlots(galleryItemBySlug(specimen.itemSlug!)).length,
     )

@@ -67,10 +67,14 @@ function pickerProps(): Omit<SocketPickerProps, 'anchorRef'> {
     onClose: vi.fn(),
   }
 }
-it('chooses through the input, shows only returned picks as pressed, and clears a fixed choice', async () => {
+it('chooses through the input and shows only returned picks as pressed without menu chrome', async () => {
   const props = pickerProps()
   const { rerender } = render(<Picker {...props} />)
-  expect(screen.getByText(titleCasedSlotLabel(fixedSocket.label))).toBeVisible()
+  expect(
+    screen.getByRole('group', { name: `${titleCasedSlotLabel(fixedSocket.label)} choices` }),
+  ).toBeVisible()
+  expect(screen.queryByText(titleCasedSlotLabel(fixedSocket.label))).toBeNull()
+  expect(screen.queryByText(`${fixedChoices.length} choices`)).toBeNull()
   expect(screen.queryByRole('searchbox')).toBeNull()
   const pick = { ...fixedChoices[0], recipePosition: 0 }
   if (pick.kind !== 'option') throw new Error('Expected a fixed option')
@@ -88,8 +92,7 @@ it('chooses through the input, shows only returned picks as pressed, and clears 
   )
   expect(choice).toHaveAttribute('aria-pressed', 'true')
   expect(choice).toHaveClass('anchored-menu-row--selected')
-  await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
-  expect(props.input.clear).toHaveBeenCalledWith(props.socketKey)
+  expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
 })
 
 it('uses the served evidence for picker tints and the legend together', () => {
@@ -111,7 +114,7 @@ it('uses the served evidence for picker tints and the legend together', () => {
   expect(container.querySelector('.resources-socket-choice--matched')).toBeNull()
   expect(screen.queryByText('Matches your Bonuses filter')).toBeNull()
 })
-it('searches augments, removes a pick, and returns focus on Escape', async () => {
+it('searches augments without a Remove button and returns focus on Escape', async () => {
   const props = pickerProps()
   props.socket = colorSocket
   props.choiceKind = 'augment'
@@ -122,11 +125,10 @@ it('searches augments, removes a pick, and returns focus on Escape', async () =>
   const search = screen.getByRole('searchbox')
   fireEvent.change(search, { target: { value: 'Defense' } })
   expect(props.onSearchQueryChange).toHaveBeenCalledWith('Defense')
-  await userEvent.click(screen.getByRole('button', { name: 'Remove' }))
-  expect(props.input.clear).toHaveBeenCalledWith(props.socketKey)
+  expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
   search.focus()
   await userEvent.keyboard('{Escape}')
-  await waitFor(() => expect(props.onClose).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce())
   expect(screen.getByRole('button', { name: 'Socket row' })).toHaveFocus()
 })
 it('shows loading, retry, and the distinct unfiltered and searched empty states', async () => {

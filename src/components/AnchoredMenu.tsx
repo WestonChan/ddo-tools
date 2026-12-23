@@ -88,6 +88,7 @@ export function AnchoredMenu({
   children,
 }: AnchoredMenuProps): JSX.Element {
   const menuRef = useRef<HTMLDivElement | null>(null)
+  const hadNothingToFocusRef = useRef(false)
 
   useLayoutEffect(() => {
     function followAnchor(): void {
@@ -112,6 +113,19 @@ export function AnchoredMenu({
       if (menu?.contains(document.activeElement) && anchor?.isConnected) anchor.focus()
     }
   }, [anchorRef])
+
+  useLayoutEffect(() => {
+    const menu = menuRef.current
+    const row = menu && rowToFocusIn(menu)
+    if (!row) {
+      hadNothingToFocusRef.current = true
+      return
+    }
+    if (!hadNothingToFocusRef.current) return
+    hadNothingToFocusRef.current = false
+    const focused = document.activeElement
+    if (!focused || focused === document.body || focused === anchorRef.current) row.focus()
+  })
 
   useEffect(() => {
     const menu = menuRef.current
