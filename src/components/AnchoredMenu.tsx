@@ -17,6 +17,7 @@ interface AnchoredMenuProps {
   anchorRef: RefObject<HTMLElement | null>
   placement: AnchoredMenuPlacement
   widthPx: number | 'anchor'
+  endAlignedWithinRef?: RefObject<HTMLElement | null>
   label: string
   className?: string
   onClose: (reason: AnchoredMenuCloseReason) => void
@@ -34,12 +35,17 @@ function placeMenuAgainstAnchor(
   anchor: HTMLElement,
   requestedPlacement: AnchoredMenuPlacement,
   widthPx: number | 'anchor',
+  endAlignedWithin: HTMLElement | null,
 ): void {
   const anchorRect = anchor.getBoundingClientRect()
-  const menuWidth = widthPx === 'anchor' ? anchorRect.width : widthPx
+  const uncoveredRect = endAlignedWithin?.getBoundingClientRect() ?? anchorRect
+  const requestedWidth = widthPx === 'anchor' ? anchorRect.width : widthPx
+  const menuWidth = endAlignedWithin
+    ? Math.min(requestedWidth, uncoveredRect.width)
+    : requestedWidth
   menu.style.width = `min(${menuWidth}px, calc(100vw - ${ANCHOR_GAP_PX * 2}px))`
-  const roomBelowPx = window.innerHeight - anchorRect.bottom - ANCHOR_GAP_PX
-  const roomAbovePx = anchorRect.top - ANCHOR_GAP_PX
+  const roomBelowPx = window.innerHeight - uncoveredRect.bottom - ANCHOR_GAP_PX
+  const roomAbovePx = uncoveredRect.top - ANCHOR_GAP_PX
   const [requestedRoomPx, otherRoomPx] =
     requestedPlacement === 'below' ? [roomBelowPx, roomAbovePx] : [roomAbovePx, roomBelowPx]
   const shouldFlip =
@@ -48,14 +54,15 @@ function placeMenuAgainstAnchor(
 
   const rightmostLeftPx =
     window.innerWidth - Math.min(menuWidth, window.innerWidth - ANCHOR_GAP_PX * 2) - ANCHOR_GAP_PX
-  menu.style.left = `${Math.max(ANCHOR_GAP_PX, Math.min(anchorRect.left, rightmostLeftPx))}px`
+  const alignedLeftPx = endAlignedWithin ? anchorRect.right - menuWidth : anchorRect.left
+  menu.style.left = `${Math.max(ANCHOR_GAP_PX, Math.min(alignedLeftPx, rightmostLeftPx))}px`
   const roomOnChosenSidePx = isBelow ? roomBelowPx : roomAbovePx
   menu.style.maxHeight = `${Math.max(0, roomOnChosenSidePx - ANCHOR_GAP_PX)}px`
   if (isBelow) {
-    menu.style.top = `${anchorRect.bottom + ANCHOR_GAP_PX}px`
+    menu.style.top = `${uncoveredRect.bottom + ANCHOR_GAP_PX}px`
     menu.style.bottom = ''
   } else {
-    menu.style.bottom = `${window.innerHeight - anchorRect.top + ANCHOR_GAP_PX}px`
+    menu.style.bottom = `${window.innerHeight - uncoveredRect.top + ANCHOR_GAP_PX}px`
     menu.style.top = ''
   }
 }
@@ -81,6 +88,7 @@ export function AnchoredMenu({
   anchorRef,
   placement,
   widthPx,
+  endAlignedWithinRef,
   label,
   className,
   onClose,
@@ -89,12 +97,20 @@ export function AnchoredMenu({
 }: AnchoredMenuProps): JSX.Element {
   const menuRef = useRef<HTMLDivElement | null>(null)
   const hadNothingToFocusRef = useRef(false)
+  const wasClosedFromOutsideRef = useRef(false)
 
   useLayoutEffect(() => {
     function followAnchor(): void {
       const menu = menuRef.current
       const anchor = anchorRef.current
-      if (menu && anchor) placeMenuAgainstAnchor(menu, anchor, placement, widthPx)
+      if (menu && anchor)
+        placeMenuAgainstAnchor(
+          menu,
+          anchor,
+          placement,
+          widthPx,
+          endAlignedWithinRef?.current ?? null,
+        )
     }
     followAnchor()
     window.addEventListener('resize', followAnchor)
@@ -103,14 +119,15 @@ export function AnchoredMenu({
       window.removeEventListener('resize', followAnchor)
       window.removeEventListener('scroll', followAnchor, true)
     }
-  }, [anchorRef, placement, widthPx])
+  }, [anchorRef, endAlignedWithinRef, placement, widthPx])
 
   useLayoutEffect(() => {
     const menu = menuRef.current
     const anchor = anchorRef.current
     if (menu) rowToFocusIn(menu)?.focus()
     return () => {
-      if (menu?.contains(document.activeElement) && anchor?.isConnected) anchor.focus()
+      if (menu?.contains(document.activeElement) && anchor?.isConnected)
+        anchor.focus({ preventScroll: wasClosedFromOutsideRef.current })
     }
   }, [anchorRef])
 
@@ -134,7 +151,8 @@ export function AnchoredMenu({
       return !!menu?.contains(node) || !!anchor?.contains(node)
     }
     function closeOnOutsideMousedown(e: MouseEvent): void {
-      if (e.target instanceof Node && !isInsideMenuOrAnchor(e.target)) onClose('outside')
+      wasClosedFromOutsideRef.current = e.target instanceof Node && !isInsideMenuOrAnchor(e.target)
+      if (wasClosedFromOutsideRef.current) onClose('outside')
     }
     function closeOnEscape(e: KeyboardEvent): void {
       if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return

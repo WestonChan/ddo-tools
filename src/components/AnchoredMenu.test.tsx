@@ -170,6 +170,25 @@ describe('AnchoredMenu focus', () => {
     expect(screen.getByRole('button', { name: 'First row' })).toHaveFocus()
   })
 
+  it('gives focus back without scrolling only when a click elsewhere closed it', async () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    const { unmount } = render(<MenuWithToggle />)
+    focus.mockClear()
+    await userEvent.click(screen.getByText('Outside text'))
+    expect(exampleMenu()).not.toBeInTheDocument()
+    expect(focus.mock.contexts[0]).toBe(screen.getByRole('button', { name: 'Toggle menu' }))
+    expect(focus.mock.calls[0]).toEqual([{ preventScroll: true }])
+    unmount()
+
+    render(<MenuWithToggle />)
+    focus.mockClear()
+    await userEvent.keyboard('{Escape}')
+    expect(exampleMenu()).not.toBeInTheDocument()
+    expect(focus.mock.contexts[0]).toBe(screen.getByRole('button', { name: 'Toggle menu' }))
+    expect(focus.mock.calls[0]).toEqual([{ preventScroll: false }])
+    focus.mockRestore()
+  })
+
   it('returns focus to the anchor after a pick closes the menu', async () => {
     render(<MenuWithToggle />)
 
@@ -286,5 +305,93 @@ describe('AnchoredMenu placement', () => {
     render(<MenuWithToggle widthPx={300} />)
 
     expect(exampleMenu()!.style.left).toBe('96px')
+  })
+
+  function MenuEndingAtAnchor(): JSX.Element {
+    const anchorRef = useRef<HTMLButtonElement | null>(null)
+    const lineRef = useRef<HTMLDivElement | null>(null)
+    const [isOpen, setIsOpen] = useState(false)
+    return (
+      <div ref={lineRef} data-testid="line">
+        <button ref={anchorRef} type="button" onClick={() => setIsOpen(true)}>
+          Recipe 1 of 6
+        </button>
+        {isOpen && (
+          <AnchoredMenu
+            id="end-aligned-menu"
+            anchorRef={anchorRef}
+            endAlignedWithinRef={lineRef}
+            placement="below"
+            widthPx={360}
+            label="Recipes"
+            onClose={() => setIsOpen(false)}
+          >
+            <button type="button">Recipe 1</button>
+          </AnchoredMenu>
+        )}
+      </div>
+    )
+  }
+
+  function stubLineAndAnchorRects(
+    line: { left: number; width: number; top?: number; height?: number },
+    anchor: { top: number; right: number },
+  ): void {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset.testid === 'line'
+        ? new DOMRect(line.left, line.top ?? anchor.top, line.width, line.height ?? 30)
+        : new DOMRect(anchor.right - 100, anchor.top, 100, 30)
+    })
+  }
+
+  it.each([100, 700])(
+    'ends on its anchor’s right edge at top %s, never wider than the given element, through a resize',
+    (top) => {
+      setViewport(1000, 800)
+      stubLineAndAnchorRects({ left: 100, width: 600 }, { top, right: 700 })
+      render(<MenuEndingAtAnchor />)
+      act(() => screen.getByRole('button').click())
+      const menu = screen.getByRole('group', { name: 'Recipes' })
+      expect(menu).toHaveStyle({ width: '360px' })
+      expect(menu.style.left).toBe('340px')
+      expect(top === 100 ? menu.style.top : menu.style.bottom).toBe(top === 100 ? '134px' : '104px')
+
+      vi.restoreAllMocks()
+      stubLineAndAnchorRects({ left: 80, width: 250 }, { top, right: 330 })
+      act(() => window.dispatchEvent(new Event('resize')))
+      expect(menu).toHaveStyle({ width: '250px' })
+      expect(menu.style.left).toBe('80px')
+    },
+  )
+
+  it.each([100, 700])(
+    'clears the whole element an end-aligned menu ends within at top %s',
+    (top) => {
+      setViewport(1000, 800)
+      stubLineAndAnchorRects(
+        { left: 100, width: 600, top: top - 10, height: 50 },
+        { top, right: 700 },
+      )
+      render(<MenuEndingAtAnchor />)
+      act(() => screen.getByRole('button').click())
+      const menu = screen.getByRole('group', { name: 'Recipes' })
+      expect(top === 100 ? menu.style.top : menu.style.bottom).toBe(top === 100 ? '144px' : '114px')
+    },
+  )
+
+  it('keeps an end-aligned menu inside both sides of the viewport', () => {
+    setViewport(300, 800)
+    stubLineAndAnchorRects({ left: -60, width: 400 }, { top: 100, right: 340 })
+    render(<MenuEndingAtAnchor />)
+    act(() => screen.getByRole('button').click())
+    const menu = screen.getByRole('group', { name: 'Recipes' })
+    expect(menu.style.left).toBe('4px')
+
+    vi.restoreAllMocks()
+    stubLineAndAnchorRects({ left: -200, width: 280 }, { top: 100, right: 80 })
+    act(() => window.dispatchEvent(new Event('resize')))
+    expect(menu.style.left).toBe('4px')
   })
 })
