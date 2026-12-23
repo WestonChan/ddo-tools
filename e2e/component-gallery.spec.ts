@@ -752,6 +752,49 @@ for (const partition of Array.from({ length: pickerPartitionCount }, (_, index) 
   }
 }
 
+for (const cardState of ['ordinary', 'pinned']) {
+  test(`leaving the gallery with a set card (${cardState}) keeps seeded slugs local`, async ({
+    page,
+  }) => {
+    const apiRequests: string[] = []
+    await page.route('**/v1/**', async (route) => {
+      apiRequests.push(route.request().url())
+      await route.fulfill({ status: 500, body: 'Unexpected gallery API request' })
+    })
+    await page.goto('/dev/components')
+    const gallerySet = await page.evaluate(async () => {
+      const modulePath = '/src/features/resources/dev/galleryItems.ts'
+      const { GALLERY_SETS, gallerySlug } = (await import(
+        modulePath
+      )) as typeof import('../src/features/resources/dev/galleryItems')
+      const set = GALLERY_SETS.find((set) => set.slug === gallerySlug('moonlit-guard'))!
+      return { name: set.name, slug: set.slug }
+    })
+    const documentTimeOrigin = await page.evaluate(() => performance.timeOrigin)
+    await page.getByText(gallerySet.name, { exact: true }).first().hover()
+    const setCard = page.locator('.hover-card[data-kind="set"]')
+    await expect(setCard.locator('.detail-card__name')).toHaveText(gallerySet.name)
+    if (cardState === 'pinned') {
+      await page.keyboard.press('t')
+      await expect(setCard).toHaveClass(/hover-card--pinned/)
+    }
+    await expect(setCard).toBeVisible()
+    await page
+      .getByRole('link', { name: 'Settings', exact: true })
+      .evaluate((link) => (link as HTMLAnchorElement).click())
+    await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
+    await expect(page.locator('.component-gallery')).toHaveCount(0)
+    await expect.soft(page.locator('.hover-card')).toHaveCount(0)
+    const navigationBarrierStatus = await page.evaluate(async () => {
+      const response = await fetch('/__development_ready', { cache: 'no-store' })
+      return response.status
+    })
+    expect(navigationBarrierStatus).toBe(200)
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentTimeOrigin)
+    expect(apiRequests, `Leaving must not request the seeded set ${gallerySet.slug}`).toEqual([])
+  })
+}
+
 test('every gallery section uses seeded data without requesting the API', async ({ page }) => {
   const apiRequests: string[] = []
   await page.route('**/v1/**', async (route) => {
