@@ -33,7 +33,16 @@ export const FILTER_OPTION_CARDS: Readonly<Record<string, FilterOptionCard>> = {
   },
   bonus: {
     render: (option) =>
-      option.detailSlug ? <BonusHoverCard detailSlug={option.detailSlug} /> : null,
+      option.detailSlug ? (
+        <BonusHoverCard
+          detailSlug={option.detailSlug}
+          bonusType={
+            option.nestedLabel !== undefined && option.itemCount !== undefined
+              ? { name: option.nestedLabel, itemCount: option.itemCount }
+              : undefined
+          }
+        />
+      ) : null,
     prefetch: (client, option, nearby) =>
       option.detailSlug
         ? prefetchEffect(

@@ -268,6 +268,50 @@ vi.mock('../../queries/useItems', () => ({
   }),
 }))
 
+it.each([undefined, { name: 'Enhancement', itemCount: 12345 }, { name: 'Artifact', itemCount: 0 }])(
+  'shares optional bonus type counts in pane and hover: %j',
+  (bonusType) => {
+    const { container } = render(
+      <>
+        <BonusDetailCard detailSlug={riposteDetail.slug} bonusType={bonusType} />
+        <BonusHoverCard detailSlug={riposteDetail.slug} bonusType={bonusType} />
+      </>,
+    )
+    const counts = [...container.querySelectorAll('[data-section-key="found-on"]')]
+    expect(counts).toHaveLength(2)
+    for (const section of counts) {
+      expect(
+        [...section.querySelectorAll('.detail-value-row__label')].map((label) => label.textContent),
+      ).toEqual([
+        'Items',
+        ...(bonusType ? ['Items with ' + bonusType.name] : []),
+        'Augments',
+        'Set tiers',
+      ])
+      if (bonusType)
+        expect(
+          within(section as HTMLElement)
+            .getByText('Items with ' + bonusType.name)
+            .closest('.detail-value-row'),
+        ).toHaveTextContent(String(bonusType.itemCount))
+    }
+    expect(counts[0].textContent).toBe(counts[1].textContent)
+  },
+)
+
+it.each(['pending', 'failed'])('keeps type counts absent when detail is %s', (state) => {
+  pendingHoverKind = state === 'pending' ? 'effect' : null
+  failedHoverKind = state === 'failed' ? 'effect' : null
+  render(
+    <BonusHoverCard
+      detailSlug={riposteDetail.slug}
+      bonusType={{ name: 'Artifact', itemCount: 0 }}
+    />,
+  )
+  expect(screen.queryByText('Items with Artifact')).toBeNull()
+  expect(screen.queryByText('Found on')).toBeNull()
+})
+
 it('renders each effect stat in its own hover row', () => {
   render(<BonusHoverCard detailSlug={riposteDetail.slug} />)
   const armorRow = screen.getByText('Armor Class').closest('.hover-card-row')

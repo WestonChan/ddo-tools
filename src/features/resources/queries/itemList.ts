@@ -276,6 +276,7 @@ export const ITEM_LIST_FILTERS = {
                   ? row.bonus_types.map((bonusType) => ({
                       value: statBonusFilterValue(row.name, bonusType.name),
                       label: `${row.name} · ${bonusType.name}`,
+                      nestedLabel: bonusType.name,
                       itemCount: bonusType.item_count,
                       detailSlug: row.slug,
                     }))

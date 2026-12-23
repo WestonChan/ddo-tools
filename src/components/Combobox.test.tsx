@@ -179,6 +179,40 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it('draws a nested bonus type while searching and naming its full label', () => {
+  render(
+    <MultiPicker
+      pickerOptions={[
+        {
+          value: 'Strength',
+          label: 'Strength',
+          caption: 'Stat · Any type',
+          children: [
+            {
+              value: 'Strength:Insight',
+              label: 'Strength · Insight',
+              nestedLabel: 'Insight',
+              itemCount: 2,
+            },
+          ],
+        },
+      ]}
+    />,
+  )
+  const search = screen.getByRole('combobox')
+  fireEvent.change(search, { target: { value: 'strength' } })
+  fireEvent.click(screen.getByText('Stat · Any type'))
+  const option = screen.getByRole('option', { name: /Strength · Insight/ })
+  expect(within(option).getByText('Insight', { exact: true })).toBeVisible()
+  expect(option).toHaveAccessibleName('Strength · Insight 2')
+  expect(option.querySelector('mark')).toBeNull()
+  fireEvent.change(search, { target: { value: 'ins' } })
+  expect(option.querySelector('mark')).toHaveTextContent('Ins')
+  expect(option).toHaveAccessibleName('Strength · Insight 2')
+  fireEvent.click(option)
+  expect(screen.getByRole('status')).toHaveTextContent('Strength:Insight')
+})
+
 it.each([0, 12345])('shows an item count of %i', (itemCount) => {
   render(<MultiPicker pickerOptions={[{ value: 'Material', label: 'Material', itemCount }]} />)
   expect(within(screen.getByRole('option')).getByText(String(itemCount))).toBeVisible()

@@ -1061,7 +1061,29 @@ describe('gallery filters', () => {
     }
   })
 
-  it('opens a seeded Strength card from Every chip without fetching', async () => {
+  it.each(['Bonuses', 'Attack ability'])(
+    'opens an ordinary Strength card from %s without fetching',
+    async (chipName) => {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch')
+      renderWithQueryClient(
+        <GallerySections
+          sections={COMPONENT_GALLERY_SECTIONS.filter((section) => section.id === 'filters')}
+        />,
+      )
+      const specimen = within(
+        screen.getByRole('heading', { name: 'Every chip' }).closest('article')!,
+      )
+      fireEvent.click(specimen.getByRole('button', { name: chipName }))
+      const option = await screen.findByRole('option', { name: /Strength/ })
+      fireEvent.mouseEnter(option)
+      const card = await screen.findByRole('dialog')
+      expect(within(card).getByText('Strength')).toBeVisible()
+      expect(within(card).getByText('Items').closest('.detail-value-row')).toHaveTextContent('12')
+      expect(within(card).queryByText(/^Items with/)).toBeNull()
+      expect(fetchSpy).not.toHaveBeenCalled()
+    },
+  )
+  it('shows the hovered bonus-type count without fetching', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     renderWithQueryClient(
       <GallerySections
@@ -1070,13 +1092,18 @@ describe('gallery filters', () => {
     )
     const specimen = within(screen.getByRole('heading', { name: 'Every chip' }).closest('article')!)
     fireEvent.click(specimen.getByRole('button', { name: 'Bonuses' }))
-    const option = await screen.findByRole('option', { name: /Strength.*Stat/ })
+    const parent = await screen.findByRole('option', { name: /Strength.*Stat/ })
+    fireEvent.click(within(parent).getByText('Stat · Any type'))
+    const option = screen.getByRole('option', { name: /Strength · Insightful/ })
+    const itemCount = option.textContent!.match(/\d+$/)![0]
     fireEvent.mouseEnter(option)
     const card = await screen.findByRole('dialog')
-    expect(within(card).getByText('Strength')).toBeVisible()
-    expect(within(card).getByText('Items').closest('.detail-value-row')).toHaveTextContent('12')
+    expect(
+      within(card).getByText('Items with Insightful').closest('.detail-value-row'),
+    ).toHaveTextContent(itemCount)
     expect(fetchSpy).not.toHaveBeenCalled()
   })
+
   it('shows a seeded rejected saved value without fetching', () => {
     const specimen = GALLERY_SPECIMENS.find(
       (specimen) => specimen.section === 'filters' && specimen.rejectedValue,

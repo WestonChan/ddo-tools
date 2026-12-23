@@ -45,8 +45,10 @@ for (const width of [1440, 375]) {
         .getByText('Stat · Any type')
         .click()
       await page
-        .getByRole('option')
-        .getByText(`${effect.name} · ${bonusType}`, { exact: true })
+        .getByRole('option', {
+          name: `${effect.name} · ${bonusType} ${effect.bonus_types.find((type) => type.name === bonusType)!.item_count}`,
+          exact: true,
+        })
         .click()
       await page.getByRole('button', { name: 'Bonuses', exact: true }).click()
 

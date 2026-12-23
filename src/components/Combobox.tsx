@@ -15,6 +15,7 @@ export type FilterOption = {
   value: string
   key?: string
   label: string
+  nestedLabel?: string
   children?: FilterOption[]
   isNested?: boolean
   parentValue?: string
@@ -322,6 +323,13 @@ export function Combobox(props: ComboboxProps): JSX.Element {
                     }}
                     role="option"
                     aria-selected={isSelected}
+                    aria-label={
+                      option.nestedLabel !== undefined
+                        ? [option.label, option.itemCount]
+                            .filter((part) => part !== undefined)
+                            .join(' ')
+                        : undefined
+                    }
                     className={`combobox-option${index === activeIndex ? ' combobox-option--active' : ''}${option.isNested ? ' combobox-option--nested' : ''}`}
                     onMouseEnter={(event) => {
                       if (keyboardCaptionAnchor.current) hideOptionCards()
@@ -365,7 +373,9 @@ export function Combobox(props: ComboboxProps): JSX.Element {
                       {isSelected && <Check size={11} aria-hidden />}
                     </span>
                     <span className="combobox-option-label">
-                      {renderOption ? renderOption(option) : highlightedLabel(option.label)}
+                      {renderOption
+                        ? renderOption(option)
+                        : highlightedLabel(option.nestedLabel ?? option.label)}
                     </span>
                     {option.itemCount !== undefined && (
                       <span className="combobox-option-count">{option.itemCount}</span>

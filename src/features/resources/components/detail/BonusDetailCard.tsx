@@ -123,6 +123,7 @@ function EffectBonusRows({
 }
 
 interface BonusDetailCardProps {
+  bonusType?: { name: string; itemCount: number }
   effect?: Effect
   enhancement?: ItemEnhancementRow
   detailSlug?: Slug
@@ -132,6 +133,7 @@ interface BonusDetailCardProps {
 }
 
 function useBonusDetailDefinition({
+  bonusType,
   effect,
   enhancement,
   detailSlug,
@@ -204,6 +206,9 @@ function useBonusDetailDefinition({
       entries: detail
         ? [
             { label: 'Items', value: detail.items.total },
+            ...(bonusType
+              ? [{ label: `Items with ${bonusType.name}`, value: bonusType.itemCount }]
+              : []),
             { label: 'Augments', value: detail.augments.total },
             { label: 'Set tiers', value: detail.set_tiers.total },
           ]

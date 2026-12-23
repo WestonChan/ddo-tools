@@ -326,6 +326,20 @@ describe('ITEM_LIST_FILTERS and declaredItemFilters', () => {
             row.kind === 'stat' ? row.bonus_types.map((bonus) => bonus.item_count) : undefined,
           ),
         )
+        expect(
+          optionSet.options.map((option) =>
+            option.children?.map(({ label, nestedLabel }) => ({ label, nestedLabel })),
+          ),
+        ).toEqual(
+          effects.effects.map((row) =>
+            row.kind === 'stat'
+              ? row.bonus_types.map((bonus) => ({
+                  label: row.name + ' · ' + bonus.name,
+                  nestedLabel: bonus.name,
+                }))
+              : undefined,
+          ),
+        )
         for (const row of effects.effects)
           for (const bonus of row.bonus_types)
             expect(optionSet.selectedOptionLabels?.get(row.name + ':' + bonus.name)).toBe(
