@@ -7,7 +7,7 @@ interface CapturedAnswer {
   body: string
 }
 
-function captureRequest(file: string): { path: string; status: number } {
+export function capturedRequest(file: string): { path: string; status: number } {
   const capture = (manifest as Record<string, string | { path: string; status: number }>)[file]
   if (!capture) throw new Error(`Unknown API capture: ${file}`)
   return typeof capture === 'string' ? { path: capture, status: 200 } : capture
@@ -15,7 +15,7 @@ function captureRequest(file: string): { path: string; status: number } {
 
 export function capturedAnswer(file: string): CapturedAnswer {
   return {
-    status: captureRequest(file).status,
+    status: capturedRequest(file).status,
     contentType: 'application/json',
     body: readFileSync(file, 'utf8'),
   }
@@ -28,7 +28,7 @@ export function capturedRejection(file: string): Response {
 }
 
 export function capturedParameter(file: string, parameter: string): string {
-  const { path } = captureRequest(file)
+  const { path } = capturedRequest(file)
   const captured = new URL(path, 'https://captured-api.invalid').searchParams.get(parameter)
   if (captured === null) throw new Error(`${path} has no ${parameter} parameter`)
   return captured
