@@ -8,6 +8,7 @@ import { toItem, toAugmentSummary } from '../../queries/items'
 import chime from '../../queries/fixtures/item-epic-blasting-chime.json'
 import prismatic from '../../queries/fixtures/item-prismatic-cloak-blue-level-26.json'
 import collective from '../../queries/fixtures/item-legendary-collective-sight.json'
+import dragonplate from '../../queries/fixtures/item-flawless-black-dragonplate-armor.json'
 import blue from '../../queries/fixtures/augments-picker-blue.json'
 import greensteel from '../../queries/fixtures/item-legendary-green-steel-bastard-sword.json'
 import tierOne from '../../queries/fixtures/augments-legendary-greensteel-tier-one.json'
@@ -104,7 +105,7 @@ it('has no cost section without picks or for a random-effect pick', () => {
 })
 
 it('notes an unlinked fixed option even before another pick has a cost', () => {
-  const item = toItem(apiFixture(collective) as ApiItemDetail)
+  const item = toItem(apiFixture(dragonplate) as ApiItemDetail)
   const slot = item.craftingSlots.find((slot) =>
     slot.options.some((option) => option.recipes.length === 0),
   )!

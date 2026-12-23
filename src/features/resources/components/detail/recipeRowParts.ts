@@ -49,7 +49,7 @@ export const RECIPE_ROW_PARTS = {
 } as const satisfies Record<string, RecipeRowPart>
 
 export const RECIPE_UNSHOWN_KEYS = {
-  system: ['grants_slot', 'note', 'slot', 'unlocks', 'yields_ingredient_slug'],
+  system: ['grants_slot', 'note', 'slot', 'unlocks', 'upgrades_items', 'yields_ingredient_slug'],
   augment: [],
 } as const satisfies {
   system: readonly (keyof ApiCraftingSystemRecipe)[]

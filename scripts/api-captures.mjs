@@ -8,17 +8,29 @@ export const manifest = {
   'src/features/resources/queries/fixtures/item-armor-of-sunlight.json':
     '/v1/items/armor-of-sunlight',
   'src/features/resources/queries/fixtures/options-nearly-finished-socket-grant.json':
-    '/v1/crafting-systems/nearly-finished/options?slot=crafting%3A+nearly+finished&option_set=crafting-nearly-finished-constellation-cursed-blade&limit=10000&sort=min_level&sort=name',
+    '/v1/crafting-systems/nearly-finished/options?slot=crafting%3A+nearly+finished&option_set=crafting-nearly-finished-constellation-cursed-blade&item=constellation-cursed-blade&limit=10000&sort=min_level&sort=name',
+  'src/features/resources/queries/fixtures/item-legendary-stygian-wrath.json':
+    '/v1/items/legendary-stygian-wrath',
+  'src/features/resources/queries/fixtures/options-nearly-finished-legendary-stygian-wrath.json':
+    '/v1/crafting-systems/nearly-finished/options?slot=crafting%3A+nearly+finished&option_set=crafting-nearly-finished-legendary-resplendant-fury&item=legendary-stygian-wrath&sort=min_level&sort=name&limit=10000',
+  'src/features/resources/queries/fixtures/options-nearly-finished-legendary-resplendant-fury-every-item.json':
+    '/v1/crafting-systems/nearly-finished/options?slot=crafting%3A+nearly+finished&option_set=crafting-nearly-finished-legendary-resplendant-fury&sort=min_level&sort=name&limit=10000',
+  'src/features/resources/queries/fixtures/item-titan-control-matrix.json':
+    '/v1/items/titan-control-matrix',
+  'src/features/resources/queries/fixtures/options-nearly-finished-titan-control-matrix.json':
+    '/v1/crafting-systems/nearly-finished/options?slot=crafting%3A+nearly+finished&option_set=crafting-nearly-finished-titan-control-matrix&item=titan-control-matrix&sort=min_level&sort=name&limit=10000',
+  'src/features/resources/queries/fixtures/item-the-eclipse-itself.json':
+    '/v1/items/the-eclipse-itself',
   'src/features/resources/queries/fixtures/augments-picker-blue-strength.json':
     '/v1/augments?slot=blue&bonus=Strength&limit=10000&sort=min_level&sort=name',
   'src/features/resources/queries/fixtures/random-effects-prismatic-cloak.json':
-    '/v1/random-effects?option_set=crafting-variant-prismatic-cloak-blue-level-26&limit=10000&sort=min_level&sort=name',
+    '/v1/random-effects?option_set=crafting-variant-prismatic-cloak-blue-level-26&item=prismatic-cloak-blue-level-26&limit=10000&sort=min_level&sort=name',
   'src/features/resources/queries/fixtures/augments-dinosaur-mirror-claw.json':
     '/v1/crafting-systems/dinosaur-bone-crafting/augments?slot=isle%20of%20dread%3A%20artifact%20claw%20(accessory)&limit=10000&sort=min_level&sort=name',
   'src/features/resources/queries/fixtures/options-vaults-blasting-chime-sonic.json':
-    '/v1/crafting-systems/vaults-of-the-artificers/options?slot=upgrade%3A%20tier%202%20(vaults%20of%20the%20artificers)&option_set=upgrade-tier-2-vaults-of-the-artificers-epic-blasting-chime&bonus=Sonic%20Spell%20Lore&limit=10000&sort=min_level&sort=name',
+    '/v1/crafting-systems/vaults-of-the-artificers/options?slot=upgrade%3A%20tier%202%20(vaults%20of%20the%20artificers)&option_set=upgrade-tier-2-vaults-of-the-artificers-epic-blasting-chime&item=epic-blasting-chime&bonus=Sonic%20Spell%20Lore&limit=10000&sort=min_level&sort=name',
   'src/features/resources/queries/fixtures/options-vaults-blasting-chime.json':
-    '/v1/crafting-systems/vaults-of-the-artificers/options?slot=upgrade%3A%20tier%202%20(vaults%20of%20the%20artificers)&option_set=upgrade-tier-2-vaults-of-the-artificers-epic-blasting-chime&limit=10000&sort=min_level&sort=name',
+    '/v1/crafting-systems/vaults-of-the-artificers/options?slot=upgrade%3A%20tier%202%20(vaults%20of%20the%20artificers)&option_set=upgrade-tier-2-vaults-of-the-artificers-epic-blasting-chime&item=epic-blasting-chime&limit=10000&sort=min_level&sort=name',
   'src/features/resources/queries/fixtures/item-3-combustion-scorched-bastard-sword.json':
     '/v1/items/3-combustion-scorched-bastard-sword',
   'src/features/resources/queries/fixtures/item-prismatic-cloak-blue-level-26.json':
@@ -183,6 +195,8 @@ export const manifest = {
     '/v1/items/epic-adherents-pendant',
   'src/features/resources/queries/fixtures/item-epic-red-dragonscale-armor.json':
     '/v1/items/epic-red-dragonscale-armor',
+  'src/features/resources/queries/fixtures/item-flawless-black-dragonplate-armor.json':
+    '/v1/items/flawless-black-dragonplate-armor',
   'src/features/resources/queries/fixtures/item-flawless-shadow-dragonplate-armor.json':
     '/v1/items/flawless-shadow-dragonplate-armor',
   'src/features/resources/queries/fixtures/item-brigands-cutlass-level-16-pre-u39.json':
