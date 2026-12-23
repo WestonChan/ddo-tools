@@ -300,7 +300,7 @@ for (const width of [1440, 375]) {
     for (const variant of ['pane', 'hover']) {
       const card = specimen.locator(`.detail-card--${variant}`)
       const toggle = card.locator('.resources-item-source-cost-toggle')
-      await expect(toggle).toHaveText('3 ingredients · Show')
+      await expect(toggle).toHaveText('3 ingredients Show')
       await toggle.scrollIntoViewIfNeeded()
       await page.evaluate(captureRestGeometry)
       await toggle.focus()
@@ -309,9 +309,18 @@ for (const width of [1440, 375]) {
         (await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)).issues,
       ).toEqual([])
       const before = await card.locator('.resources-item-source-head').boundingBox()
+      const bounds = (await toggle.boundingBox())!
+      const headBounds = (await card.locator('.resources-item-source-head').boundingBox())!
+      expect(bounds.width).toBeGreaterThanOrEqual(headBounds.width)
+      for (const x of [1, bounds.width / 2, bounds.width - 1]) {
+        await toggle.click({ position: { x, y: bounds.height / 2 } })
+        await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+        await expect(card.locator('.cost-line')).toHaveCount(3)
+        expect(await card.locator('.resources-item-source-head').boundingBox()).toEqual(before)
+        await toggle.click({ position: { x, y: bounds.height / 2 } })
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+      }
       await toggle.click()
-      await expect(toggle).toHaveAttribute('aria-expanded', 'true')
-      await expect(card.locator('.cost-line')).toHaveCount(3)
       await page.evaluate(captureRestGeometry)
       await page.keyboard.press('Shift')
       expect(
@@ -841,7 +850,7 @@ test('every gallery section uses seeded data without requesting the API', async 
   const listPrice = `${listLine.quantity} × ${listLine.name}`
   for (const variant of ['pane', 'hover']) {
     const card = pricedSpecimen.locator(`.detail-card--${variant}`)
-    await card.getByRole('button', { name: /ingredients · Show$/ }).click()
+    await card.getByRole('button', { name: /ingredients Show$/ }).click()
     await expect(card.locator('.cost-line').filter({ hasText: listPrice })).toBeVisible()
   }
   await pricedSpecimen

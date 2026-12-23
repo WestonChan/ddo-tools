@@ -678,12 +678,13 @@ describe('gallery specimens', () => {
     ])
     for (const Card of [ItemDetailCard, ItemHoverCard]) {
       const { container, unmount } = renderWithQueryClient(<Card item={item} />)
-      const toggle = container.querySelector('.resources-item-source-cost-toggle')
-      expect(toggle !== null).toBe(expected.length > 2)
-      if (toggle) {
-        expect(container.querySelector('.cost-line-list')).toBeNull()
-        fireEvent.click(toggle)
-      }
+      const toggles = container.querySelectorAll('.resources-item-source-cost-toggle')
+      expect(toggles).toHaveLength(
+        recipes.filter(
+          (recipe) => recipe.costLines.length + Number(Boolean(recipe.consumedOutputs)) > 2,
+        ).length,
+      )
+      for (const toggle of toggles) fireEvent.click(toggle)
       expect(container.querySelectorAll('.cost-line-list')).toHaveLength(listCount)
       expect([...container.querySelectorAll('.cost-line')].map((line) => line.textContent)).toEqual(
         expected,
@@ -692,10 +693,10 @@ describe('gallery specimens', () => {
         expect(container.querySelector('.resources-item-source-price')).toHaveTextContent(
           source.noRecipeReason,
         )
-      if (listCount > 1)
-        expect(
-          container.querySelector('.resources-item-source-cost-alternative'),
-        ).toHaveTextContent('or')
+      expect(container.querySelectorAll('.resources-item-source-row')).toHaveLength(
+        Math.max(listCount, 1),
+      )
+      expect(container.querySelector('.resources-item-source-cost-alternative')).toBeNull()
       unmount()
     }
   })
@@ -708,7 +709,7 @@ describe('gallery specimens', () => {
     ).toBe(true)
     for (const Card of [ItemDetailCard, ItemHoverCard]) {
       const { container, unmount } = renderWithQueryClient(<Card item={item} />)
-      expect(screen.getByRole('button', { name: '3 ingredients · Show' })).toHaveAttribute(
+      expect(screen.getByRole('button', { name: '3 ingredients Show' })).toHaveAttribute(
         'aria-expanded',
         'false',
       )

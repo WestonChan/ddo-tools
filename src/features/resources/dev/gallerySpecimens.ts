@@ -384,8 +384,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
   {
     section: 'sources',
     title: 'Alternative recipe costs',
-    branch:
-      'Different costs show separate lists with or between them, before the recipe select arrives',
+    branch: 'Each distinct cost has its own source row',
     itemSlug: gallerySlug('crafted-alternatives'),
   },
   {

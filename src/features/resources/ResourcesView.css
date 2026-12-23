@@ -1237,21 +1237,39 @@ button.resources-hover-row {
   margin-top: var(--linked-name-row-gap);
 }
 
-.resources-item-source-cost-toggle {
-  --focus-ring-proxy-top: calc(var(--space-px) * -1.375);
-  --focus-ring-proxy-bottom: calc(var(--space-px) * -4.25);
+.resources-fold-line {
+  --focus-ring-proxy-top: calc(var(--space-px) * -1.25);
+  --focus-ring-proxy-bottom: calc(var(--space-px) * 1.25);
 
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: calc(100% + var(--detail-surface-bleed) * 2);
+  min-height: 24px;
+  margin-inline: calc(var(--detail-surface-bleed) * -1);
+  padding: var(--space-1) var(--detail-surface-bleed);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.resources-fold-line > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   color: var(--text-link);
+}
+
+.resources-fold-line__action {
+  margin-left: auto;
 }
 
 .resources-item-source-cost-toggle + .cost-line-list {
   margin-top: var(--linked-name-row-gap);
-}
-
-.resources-item-source-cost-alternative {
-  display: block;
-  margin-block: var(--linked-name-row-gap);
 }
 
 .resources-item-source-cost-options {
@@ -1338,8 +1356,7 @@ button.resources-hover-row {
 
 .resources-item-source-right {
   display: flex;
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: 0 0 auto;
   max-width: 100%;
   margin-left: auto;
   text-align: right;
@@ -1353,6 +1370,7 @@ button.resources-hover-row {
 
 .resources-item-source-location {
   margin-left: auto;
+  text-align: right;
   color: var(--text-faint);
   font-size: var(--fs-micro);
   overflow-wrap: anywhere;

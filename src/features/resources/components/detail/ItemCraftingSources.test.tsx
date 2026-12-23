@@ -10,6 +10,7 @@ import cutlassResponse from '../../queries/fixtures/item-brigands-cutlass-level-
 import goldenAgeResponse from '../../queries/fixtures/item-bastard-sword-of-the-golden-age.json'
 import { toItem } from '../../queries/items'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
+import { galleryItemBySlug, gallerySlug } from '../../dev/galleryItems'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 afterEach(cleanup)
@@ -26,6 +27,38 @@ for (const [variant, Card] of [
   ['pane', ItemDetailCard],
   ['hover', ItemHoverCard],
 ] as const) {
+  it(`gives every distinct crafting price its own row in the ${variant}`, () => {
+    const item = galleryItemBySlug(gallerySlug('crafted-alternatives'))
+    const source = item.sourcesBeyondQuests[0]
+    const { container } = render(
+      <Card
+        item={{
+          ...item,
+          sourcesBeyondQuests: [
+            {
+              ...source,
+              recipes: [
+                ...source.recipes,
+                source.recipes[0],
+                { ...source.recipes[0], costLines: [] },
+              ],
+            },
+          ],
+        }}
+      />,
+    )
+    const rows = [...container.querySelectorAll('.resources-item-source-row')]
+    expect(rows).toHaveLength(3)
+    for (const [index, recipe] of source.recipes.entries()) {
+      const toggle = rows[index].querySelector('button[aria-expanded="false"]')
+      if (toggle) fireEvent.click(toggle)
+      expect(
+        [...rows[index].querySelectorAll('.cost-line')].map((line) => line.textContent),
+      ).toEqual(recipe.costLines.map((line) => `${line.quantity} × ${line.name}`))
+    }
+    expect(rows[2]).toHaveTextContent('No cost listed')
+    expect(container.querySelector('.resources-item-source-cost-alternative')).toBeNull()
+  })
   it.each(captures)(
     `shows $name's captured crafting costs or reason in the ${variant}`,
     (capture) => {
@@ -47,7 +80,7 @@ for (const [variant, Card] of [
         if (expected.length > 2) {
           expect(row.querySelector('.cost-line-list')).toBeNull()
           const toggle = row.querySelector('button[aria-expanded="false"]')!
-          expect(toggle).toHaveTextContent(`${expected.length} ingredients · Show`)
+          expect(toggle).toHaveTextContent(`${expected.length} ingredients Show`)
           fireEvent.click(toggle)
         }
         expect([...row.querySelectorAll('.cost-line')].map((line) => line.textContent)).toEqual(

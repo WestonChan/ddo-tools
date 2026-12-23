@@ -1,5 +1,6 @@
-import { Fragment, useState, type JSX, type ReactNode } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import { CostLineList, type CostLineListEntry, WikiLinkIcon, Select } from '../../../../components'
+import { FoldLine } from './FoldLine'
 
 export function SourceRow({
   title,
@@ -76,14 +77,14 @@ export function SourceRow({
           )}
           {costLineCount === 0 && noRecipeReason}
           {hasCostFold && (
-            <button
-              type="button"
-              className="detail-card__more resources-item-source-cost-toggle focus-ring-proxy"
-              aria-expanded={areCostsExpanded}
-              onClick={() => setAreCostsExpanded((wasExpanded) => !wasExpanded)}
+            <FoldLine
+              className="resources-item-source-cost-toggle"
+              isExpanded={areCostsExpanded}
+              onToggle={() => setAreCostsExpanded((wasExpanded) => !wasExpanded)}
+              actionLabel={areCostsExpanded ? 'Hide' : 'Show'}
             >
-              {costLineCount} ingredients · {areCostsExpanded ? 'Hide' : 'Show'}
-            </button>
+              {costLineCount} ingredients
+            </FoldLine>
           )}
           {costSelection ? (
             <div className="resources-item-source-cost-options">
@@ -105,17 +106,9 @@ export function SourceRow({
             </div>
           ) : (
             costLineCount > 0 &&
-            (!hasCostFold || areCostsExpanded) &&
-            costAlternatives.map((lines, index) => (
-              <Fragment key={index}>
-                {index > 0 && <span className="resources-item-source-cost-alternative">or</span>}
-                {lines.length > 0 ? (
-                  <CostLineList lines={lines} hasDetailLines />
-                ) : (
-                  <span>No cost listed</span>
-                )}
-              </Fragment>
-            ))
+            (!hasCostFold || areCostsExpanded) && (
+              <CostLineList lines={costAlternatives[0]} hasDetailLines />
+            )
           )}
         </div>
       )}

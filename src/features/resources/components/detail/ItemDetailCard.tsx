@@ -278,12 +278,12 @@ function itemSourceEntries(
   item: Item,
   onOpenItem?: (slug: Slug, name: string) => void,
 ): ItemSourceEntry[] {
-  const sourceEntry = (source: ItemSource): ItemSourceEntry => {
+  const sourceEntries = (source: ItemSource): ItemSourceEntry[] => {
     const owner: ItemDefinitionOwner | null =
       source.slug !== null && (source.kind === 'vendor' || source.kind === 'craftingSystem')
         ? { kind: source.kind, slug: source.slug }
         : null
-    return {
+    const entry: ItemSourceEntry = {
       key: source.key,
       name: source.name,
       descriptorParts: itemSourceDescriptorParts(source),
@@ -309,6 +309,17 @@ function itemSourceEntries(
       wikiUrl: source.wikiUrl,
       onOpenItem,
     }
+    return entry.costAlternatives.length > 0
+      ? entry.costAlternatives.map((lines, index) => ({
+          ...entry,
+          key: `${entry.key}/price-${index}`,
+          costAlternatives: [lines],
+          noRecipeReason:
+            source.kind === 'craftingSystem' && source.recipes.length > 0 && lines.length === 0
+              ? 'No cost listed'
+              : entry.noRecipeReason,
+        }))
+      : [entry]
   }
   return [
     ...item.quests.map((quest) => ({
@@ -333,7 +344,7 @@ function itemSourceEntries(
       wikiUrl: null,
       onOpenItem,
     })),
-    ...item.adventurePackDrops.map(sourceEntry),
+    ...item.adventurePackDrops.flatMap(sourceEntries),
     ...item.questChains.map((chain) => ({
       key: `chain-${chain.slug}`,
       name: chain.name,
@@ -372,7 +383,7 @@ function itemSourceEntries(
       wikiUrl: saga.wikiUrl,
       onOpenItem,
     })),
-    ...item.sourcesBeyondQuests.map(sourceEntry),
+    ...item.sourcesBeyondQuests.flatMap(sourceEntries),
   ]
 }
 

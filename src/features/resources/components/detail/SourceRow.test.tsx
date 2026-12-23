@@ -25,12 +25,12 @@ it.each([3, 4])('folds %i cost lines until Show and folds them again with Hide',
   const { container } = render(
     <SourceRow title="Merchant" costAlternatives={[resourceCostLines(costs, null)]} />,
   )
-  const toggle = screen.getByRole('button', { name: `${count} ingredients · Show` })
+  const toggle = screen.getByRole('button', { name: `${count} ingredients Show` })
   expect(toggle).toHaveAttribute('aria-expanded', 'false')
   expect(container.querySelector('.cost-line-list')).toBeNull()
   fireEvent.click(toggle)
   expect(toggle).toHaveAttribute('aria-expanded', 'true')
-  expect(toggle).toHaveTextContent(`${count} ingredients · Hide`)
+  expect(toggle).toHaveTextContent(`${count} ingredients Hide`)
   expect([...container.querySelectorAll('.cost-line')].map((line) => line.textContent)).toEqual(
     costs.map((line) => `${line.quantity} × ${line.name}`),
   )
@@ -38,29 +38,10 @@ it.each([3, 4])('folds %i cost lines until Show and folds them again with Hide',
   expect(container.querySelector('.cost-line-list')).toBeNull()
 })
 
-it('folds alternatives by their total line count and separates their lists with or', () => {
-  const alternatives = [prices.slice(0, 2), prices.slice(2)].map((lines) =>
-    resourceCostLines(lines, null),
-  )
-  const { container } = render(<SourceRow title="Forge" costAlternatives={alternatives} />)
-  expect(container.querySelector('.cost-line-list')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: '4 ingredients · Show' }))
-  expect(container.querySelectorAll('.cost-line-list')).toHaveLength(2)
-  expect(screen.getByText('or', { exact: true })).toBeInTheDocument()
-  expect([...container.querySelectorAll('.cost-line')].map((line) => line.textContent)).toEqual(
-    prices.map((line) => `${line.quantity} × ${line.name}`),
-  )
-})
-
-it('keeps an empty alternative visible beside one that lists a cost', () => {
-  render(
-    <SourceRow
-      title="Forge"
-      costAlternatives={[[], resourceCostLines(prices.slice(0, 1), null)]}
-    />,
-  )
+it('keeps an unpriced recipe in its own row', () => {
+  render(<SourceRow title="Forge" costAlternatives={[[]]} noRecipeReason="No cost listed" />)
   expect(screen.getByText('No cost listed')).toBeInTheDocument()
-  expect(screen.getByText('or', { exact: true })).toBeInTheDocument()
+  expect(screen.queryByRole('button')).toBeNull()
 })
 
 it('keeps every alternative in the overlay while only the selected recipe is exposed', () => {
