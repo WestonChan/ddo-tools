@@ -118,6 +118,41 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 
+.detail-card__section-toggle {
+  --focus-ring-proxy-top: calc(var(--space-px) * -2.375);
+  --focus-ring-proxy-bottom: calc(var(--space-px) * 0.375);
+
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  width: calc(100% + var(--detail-surface-bleed) * 2);
+  margin-inline: calc(var(--detail-surface-bleed) * -1);
+  padding: var(--space-1) var(--detail-surface-bleed);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: var(--ls-eyebrow);
+  text-transform: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.detail-card__section-summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1-5);
+  margin-left: auto;
+  font-size: var(--fs-label);
+  font-weight: var(--fw-regular);
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: right;
+}
+
 .detail-card__more {
   --focus-ring-proxy-top: calc(var(--space-px) * 0.875);
   --focus-ring-proxy-right: calc(-1 * (var(--space-1-5) + var(--space-px)));

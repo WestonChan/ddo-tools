@@ -26,38 +26,26 @@ export interface DetailCardDefinition {
   afterHeader?: ReactNode
 }
 
-export interface DetailCardSectionDefinition<Entry> {
+type DetailCardSectionHeading =
+  | { heading?: string; foldSummary?: never }
+  | { heading: string; foldSummary: { open: ReactNode; closed: ReactNode } }
+
+export type DetailCardSectionDefinition<Entry> = DetailCardSectionHeading & {
   key: string
-  heading?: string
   entries: readonly Entry[]
   FullView: ComponentType<{ entries: readonly Entry[] }>
   BriefView?: ComponentType<{ entries: readonly Entry[] }>
   briefEntryLimit?: number
 }
 
-export interface DetailCardSectionContent {
-  key: string
-  heading?: string
-  entries: readonly unknown[]
-  FullView: ComponentType<{ entries: readonly unknown[] }>
-  BriefView?: ComponentType<{ entries: readonly unknown[] }>
-  briefEntryLimit?: number
-}
+export type DetailCardSectionContent = DetailCardSectionDefinition<unknown>
 
-export function detailCardSection<Entry>({
-  key,
-  heading,
-  entries,
-  FullView,
-  BriefView,
-  briefEntryLimit,
-}: DetailCardSectionDefinition<Entry>): DetailCardSectionContent {
+export function detailCardSection<Entry>(
+  definition: DetailCardSectionDefinition<Entry>,
+): DetailCardSectionContent {
   return {
-    key,
-    heading,
-    entries,
-    FullView: FullView as ComponentType<{ entries: readonly unknown[] }>,
-    BriefView: BriefView as ComponentType<{ entries: readonly unknown[] }> | undefined,
-    briefEntryLimit,
+    ...definition,
+    FullView: definition.FullView as ComponentType<{ entries: readonly unknown[] }>,
+    BriefView: definition.BriefView as ComponentType<{ entries: readonly unknown[] }> | undefined,
   }
 }
