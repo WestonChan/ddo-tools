@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
-import type { ApiQuestDetail } from '../src/lib/api'
+import type { ApiEffectDetail, ApiQuestDetail } from '../src/lib/api'
 import { slugFromPathSegment } from '../src/lib/api/entityPaths'
 import capturedGroupPage from '../src/features/resources/queries/fixtures/effects-page-groups.json' with { type: 'json' }
 import effectPage from '../src/features/resources/queries/fixtures/effects-page.json' with { type: 'json' }
 import mightyResponse from '../src/features/resources/queries/fixtures/effects-page-mighty.json' with { type: 'json' }
+import capturedGroupDetail from '../src/features/resources/queries/fixtures/effect-charisma-skills.json' with { type: 'json' }
 import capturedRaidPage from '../src/features/resources/queries/fixtures/quests-page-raid-and-quest.json' with { type: 'json' }
 import capturedSetPage from '../src/features/resources/queries/fixtures/sets-page.json' with { type: 'json' }
 
@@ -188,14 +189,35 @@ for (const width of [1440, 375]) {
     },
   ]) {
     for (const interaction of ['mouse', 'keyboard']) {
-      test(`${captionCase.picker} captions yield to names and reveal full text by ${interaction} at ${width}px`, async ({
+      test(`${captionCase.picker} captions yield to names and keyboard cards by ${interaction} at ${width}px`, async ({
         page,
       }) => {
         await page.addInitScript(() => localStorage.clear())
         await page.setViewportSize({ width, height: 900 })
+        const bonus = mightyResponse.effects[0]
+        const bonusDetail: ApiEffectDetail = {
+          ...capturedGroupDetail,
+          ...bonus,
+          kind: bonus.kind as ApiEffectDetail['kind'],
+          slug: slugFromPathSegment(bonus.slug)!,
+          bonuses: capturedGroupDetail.bonuses.map((groupBonus) => ({
+            ...groupBonus,
+            target_kind:
+              groupBonus.target_kind as ApiEffectDetail['bonuses'][number]['target_kind'],
+          })),
+          items: { ...capturedGroupDetail.items, items: [] },
+          augments: { ...capturedGroupDetail.augments, augments: [] },
+          set_tiers: { ...capturedGroupDetail.set_tiers, set_tiers: [] },
+        }
         await page.route(
           (url) => url.pathname === captionCase.path,
-          (route) => route.fulfill({ json: captionCase.response }),
+          (route) =>
+            route.fulfill({
+              json:
+                new URL(route.request().url()).searchParams.get('view') === 'full'
+                  ? listPage('effects', [bonusDetail])
+                  : captionCase.response,
+            }),
         )
         await page.goto('/resources/items')
         await page.getByRole('button', { name: captionCase.picker, exact: true }).click()
@@ -245,6 +267,8 @@ for (const width of [1440, 375]) {
           await label.click()
           await expect(option).toHaveAttribute('aria-selected', 'false')
         } else {
+          const popup = width === 1440 ? page.getByRole('dialog') : hint
+          const popupText = width === 1440 ? captionCase.name : captionCase.caption
           await page.mouse.move(0, 0)
           await search.press('ArrowUp')
           await expect(search).toHaveAttribute(
@@ -252,20 +276,20 @@ for (const width of [1440, 375]) {
             await option.evaluate((element) => element.id),
           )
           await expect(search).toBeFocused()
-          await expect(hint).toHaveText(captionCase.caption)
+          await expect(popup).toContainText(popupText)
           await search.press('Escape')
-          await expect(hint).toHaveCount(0)
+          await expect(popup).toHaveCount(0)
           await expect(search).toBeFocused()
           await search.press('ArrowDown')
-          await expect(hint).toHaveText(captionCase.caption)
+          await expect(popup).toContainText(popupText)
           await search.press('Enter')
           await expect(option).toHaveAttribute('aria-selected', 'true')
-          await expect(hint).toHaveCount(0)
+          await expect(popup).toHaveCount(0)
           await expect(search).toBeFocused()
           await search.press('ArrowDown')
-          await expect(hint).toHaveText(captionCase.caption)
+          await expect(popup).toContainText(popupText)
           await search.fill('')
-          await expect(hint).toHaveCount(0)
+          await expect(popup).toHaveCount(0)
         }
       })
     }
@@ -308,6 +332,205 @@ test('Raid rows show only the name and cache the quest card after two hovers at 
     await page.mouse.move(0, 0)
     await expect(card).toHaveCount(0)
   }
+})
+
+for (const width of [1440, 375]) {
+  test(`arrow keys open the Raid quest card only with room at ${width}px`, async ({ page }) => {
+    const raid = capturedRaidPage.quests.find((quest) => quest.is_raid)!
+    const questDetail: ApiQuestDetail = {
+      ...raid,
+      slug: slugFromPathSegment(raid.slug)!,
+      items: [],
+    }
+    const detailPath = `/v1/quests/${raid.slug}`
+    const detailRequests: string[] = []
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname
+      if (path.startsWith('/v1/quests/')) detailRequests.push(path)
+    })
+    await page.addInitScript(() => localStorage.clear())
+    await page.setViewportSize({ width, height: 900 })
+    await page.route(
+      (url) => url.pathname === '/v1/quests',
+      (route) => route.fulfill({ json: capturedRaidPage }),
+    )
+    await page.route(
+      (url) => url.pathname === detailPath,
+      (route) => route.fulfill({ json: questDetail }),
+    )
+    await page.goto('/resources/items')
+    await page.getByRole('button', { name: 'Raid', exact: true }).click()
+    const search = page.getByRole('combobox', { name: 'Raid', exact: true })
+    const option = page.getByRole('option', { name: raid.name, exact: true })
+    await expect(option).toBeVisible()
+    await page.mouse.move(0, 0)
+    await page.clock.install()
+    await page.clock.runFor(1000)
+    expect(detailRequests).toEqual([])
+    for (const key of ['ArrowDown', 'ArrowUp']) {
+      await search.press(key)
+      await expect(search).toHaveAttribute(
+        'aria-activedescendant',
+        await option.evaluate((element) => element.id),
+      )
+      await expect(search).toBeFocused()
+      await page.clock.runFor(1000)
+      const card = page.getByRole('dialog')
+      if (width === 1440) {
+        await expect(card.getByRole('heading', { name: raid.name, exact: true })).toBeVisible()
+        await expect(card.getByText(raid.pack!, { exact: true })).toBeVisible()
+        expect(detailRequests).toEqual([detailPath])
+        await search.press('Escape')
+        await expect(card).toHaveCount(0)
+        await expect(search).toBeVisible()
+      } else {
+        await expect(card).toHaveCount(0)
+        expect(detailRequests).toEqual([])
+      }
+    }
+  })
+}
+
+for (const picker of ['Socket', 'Bonuses']) {
+  for (const pointerAction of ['move', 'click']) {
+    test(`${picker} keyboard cards survive a stationary pointer and yield to ${pointerAction}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 })
+      if (picker === 'Bonuses') {
+        const effects = [...effectPage.effects, ...mightyResponse.effects]
+        const details: ApiEffectDetail[] = effects.map((effect) => ({
+          ...capturedGroupDetail,
+          ...effect,
+          slug: slugFromPathSegment(effect.slug)!,
+          kind: effect.kind as ApiEffectDetail['kind'],
+          bonuses: [],
+          items: { ...capturedGroupDetail.items, items: [] },
+          augments: { ...capturedGroupDetail.augments, augments: [] },
+          set_tiers: { ...capturedGroupDetail.set_tiers, set_tiers: [] },
+        }))
+        await page.route(
+          (url) => url.pathname === '/v1/effects',
+          (route) =>
+            route.fulfill({
+              json:
+                new URL(route.request().url()).searchParams.get('view') === 'full'
+                  ? listPage('effects', details)
+                  : listPage('effects', effects),
+            }),
+        )
+        await page.goto('/resources/items')
+        await page.getByRole('button', { name: picker, exact: true }).click()
+      } else {
+        await page.goto('/dev/components')
+        const specimen = page
+          .locator('article')
+          .filter({ has: page.getByRole('heading', { name: 'Every chip', exact: true }) })
+        await specimen.getByRole('button', { name: picker, exact: true }).click()
+      }
+      const search = page.getByRole('combobox', { name: picker, exact: true })
+      const options = page.getByRole('option')
+      await expect(options.first()).toBeVisible()
+      await page.locator('.combobox-options').evaluate((element) => {
+        element.style.maxHeight = '100px'
+      })
+      const count = await options.count()
+      expect(count).toBeGreaterThan(3)
+      if (picker === 'Bonuses') {
+        await page.locator('.combobox-option-caption-text').evaluateAll((elements) => {
+          for (const element of elements) (element as HTMLElement).style.maxWidth = '1px'
+        })
+        for (const caption of await page.locator('.combobox-option-caption').all()) {
+          await caption.hover()
+          await expect(page.getByRole('tooltip')).toBeVisible()
+        }
+      }
+      const firstTarget =
+        picker === 'Bonuses' ? options.first().locator('.combobox-option-caption') : options.first()
+      await firstTarget.scrollIntoViewIfNeeded()
+      const bounds = (await firstTarget.boundingBox())!
+      const pointer = {
+        x: bounds.x + (picker === 'Bonuses' ? bounds.width - 2 : bounds.width / 2),
+        y: bounds.y + bounds.height / 2,
+      }
+      await page.mouse.move(pointer.x, pointer.y)
+      await expect(page.getByRole(picker === 'Bonuses' ? 'tooltip' : 'dialog')).toBeVisible()
+      await page.clock.install()
+      for (let index = 1; index < count; index++) {
+        await search.press('ArrowDown')
+        await expect(search).toHaveAttribute(
+          'aria-activedescendant',
+          await options.nth(index).evaluate((element) => element.id),
+        )
+        await page.clock.runFor(1000)
+        if (picker === 'Bonuses') {
+          expect(
+            await page.evaluate(
+              ({ x, y }) =>
+                Boolean(document.elementFromPoint(x, y)?.closest('.combobox-option-caption')),
+              pointer,
+            ),
+          ).toBe(true)
+        }
+        await expect(page.getByRole('dialog')).toContainText(
+          await options.nth(index).locator('.combobox-option-label').innerText(),
+          { ignoreCase: true },
+        )
+        await expect(page.getByRole('tooltip')).toHaveCount(0)
+      }
+      const pointerRowId = await page.evaluate(
+        ({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="option"]')?.id,
+        pointer,
+      )
+      expect(pointerRowId).toBeTruthy()
+      expect(pointerRowId).not.toBe(await options.last().getAttribute('id'))
+      const pointerRow = page.locator(`[id="${pointerRowId}"]`)
+      if (pointerAction === 'click') {
+        await page.mouse.click(pointer.x, pointer.y)
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+      } else {
+        await page.mouse.move(pointer.x + 1, pointer.y)
+        await page.clock.runFor(1000)
+        if (picker === 'Bonuses') await expect(page.getByRole('tooltip')).toBeVisible()
+        else
+          await expect(page.getByRole('dialog')).toContainText(
+            await pointerRow.locator('.combobox-option-label').innerText(),
+            { ignoreCase: true },
+          )
+      }
+      await expect(search).toHaveAttribute('aria-activedescendant', pointerRowId!)
+    })
+  }
+}
+
+test('keeps the keyboard highlight when options appear beneath empty menu space', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/dev/components')
+  const specimen = page
+    .locator('article')
+    .filter({ has: page.getByRole('heading', { name: 'Every chip', exact: true }) })
+  await specimen.getByRole('button', { name: 'Socket', exact: true }).click()
+  const search = page.getByRole('combobox', { name: 'Socket', exact: true })
+  await search.fill('red')
+  await expect(page.getByRole('option')).toHaveCount(1)
+  const list = page.locator('.combobox-options')
+  await list.evaluate((element) => {
+    element.style.minHeight = '150px'
+  })
+  const bounds = (await list.boundingBox())!
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 60)
+  await search.press('ArrowDown')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await search.fill('')
+  const options = page.getByRole('option')
+  await expect(options.nth(3)).toBeVisible()
+  await expect(search).toHaveAttribute(
+    'aria-activedescendant',
+    await options.first().evaluate((element) => element.id),
+  )
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
 test('shows loot status in its columns and keeps the count on the applied line', async ({
