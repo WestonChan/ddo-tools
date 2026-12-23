@@ -4,6 +4,7 @@ import {
   captureRestGeometry,
   platformTextLayoutClearanceTolerance,
 } from './focusRingAudit'
+import { expectWholeRowRing } from './scrolledRowRing'
 
 async function menuAppearance(menu: Locator): Promise<{
   frame: string[]
@@ -149,29 +150,7 @@ for (const width of [1440, 375]) {
     const choice = picker.locator('.resources-socket-choice').first()
     await page.keyboard.press('Tab')
     await expect(choice).toBeFocused()
-    const ring = await choice.evaluate((element) => {
-      const bounds = element.getBoundingClientRect()
-      const pseudo = getComputedStyle(element, '::after')
-      const style = getComputedStyle(element)
-      const options = element.closest('.resources-socket-options')!
-      const visible = options.getBoundingClientRect()
-      const hasProxy = pseudo.content !== 'none'
-      const outline = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset)
-      return {
-        left: bounds.left + (hasProxy ? Number.parseFloat(pseudo.left) : -outline),
-        top: bounds.top + (hasProxy ? Number.parseFloat(pseudo.top) : -outline),
-        right: bounds.right - (hasProxy ? Number.parseFloat(pseudo.right) : -outline),
-        bottom: bounds.bottom - (hasProxy ? Number.parseFloat(pseudo.bottom) : -outline),
-        visibleLeft: visible.left + options.clientLeft,
-        visibleTop: visible.top + options.clientTop,
-        visibleRight: visible.left + options.clientLeft + options.clientWidth,
-        visibleBottom: visible.top + options.clientTop + options.clientHeight,
-      }
-    })
-    expect(ring.left).toBeGreaterThanOrEqual(ring.visibleLeft)
-    expect(ring.top).toBeGreaterThanOrEqual(ring.visibleTop)
-    expect(ring.right).toBeLessThanOrEqual(ring.visibleRight)
-    expect(ring.bottom).toBeLessThanOrEqual(ring.visibleBottom)
+    await expectWholeRowRing(choice, '.resources-socket-options')
   })
   for (const placement of ['below', 'above']) {
     test(`choice lists follow the row and shared text lines ${placement} at ${width}px`, async ({

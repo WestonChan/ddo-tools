@@ -17,6 +17,10 @@ export function createCostLine(
   return { kind, slug, name, quantity } as CostLine
 }
 
+export function costLineKey({ kind, slug }: CostLine): string {
+  return JSON.stringify([kind, slug])
+}
+
 export function costLineLabel(cost: CostLine): string {
   return `${cost.quantity} × ${cost.name}`
 }

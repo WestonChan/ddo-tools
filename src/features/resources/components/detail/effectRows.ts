@@ -38,6 +38,7 @@ export interface EffectRow {
     definition: Socket
     choiceAddress: SocketChoiceAddress | null
     displayName: string
+    groupHeading: string
     isEmpty: boolean
     description: string | null
     augmentSlug: Slug | null
@@ -111,7 +112,12 @@ export function itemSlotRows(
     headingKind: 'sockets',
     isMatch: false,
   }
-  function slotRows(socket: Socket, key: string, options?: ItemSlot): EffectRow[] {
+  function slotRows(
+    socket: Socket,
+    key: string,
+    groupHeading: string,
+    options?: ItemSlot,
+  ): EffectRow[] {
     const declaration = SLOT_ROW_DECLARATIONS[socket.kind]
     const pick = picks.get(key)
     const matchedSlot =
@@ -159,6 +165,7 @@ export function itemSlotRows(
             ? null
             : socketChoiceAddress(socket, options?.optionSetSlug),
         displayName,
+        groupHeading,
         isEmpty: !choice,
         augmentSlug: pick?.kind === 'augment' ? pick.augment.slug : null,
         description: matchedSlot
@@ -185,7 +192,7 @@ export function itemSlotRows(
           }))
         : []),
       ...(choice?.grantedSockets.flatMap((grant, position) =>
-        slotRows(grant, `${key}/grant-${position}`),
+        slotRows(grant, `${key}/grant-${position}`, groupHeading),
       ) ?? []),
     ]
   }
@@ -200,7 +207,9 @@ export function itemSlotRows(
     }
     return [...groups].flatMap(([key, group]) => [
       { ...baseRow, key: `slots-${key}`, name: group.name },
-      ...group.slots.flatMap((slot) => slotRows(slot, `socket-${slot.sortOrder}`, slot)),
+      ...group.slots.flatMap((slot) =>
+        slotRows(slot, `socket-${slot.sortOrder}`, group.name, slot),
+      ),
     ])
   })
 }

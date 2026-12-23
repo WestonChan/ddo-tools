@@ -4,6 +4,8 @@ import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
 import { resourceCostLines } from './resourceCostLines'
 import type { OpenItem } from './useOpenItemFromCard'
 
+export const CONSUMED_OUTPUTS_NAME = 'items this system makes'
+
 export function recipeCostLines(
   recipe: Recipe,
   owner: ItemDefinitionOwner | null,
@@ -16,7 +18,7 @@ export function recipeCostLines(
           {
             key: 'consumed-outputs',
             quantity: recipe.consumedOutputs,
-            name: 'items this system makes',
+            name: CONSUMED_OUTPUTS_NAME,
           },
         ]
       : []),
