@@ -7,6 +7,7 @@ import {
   linedSectionSelector,
 } from './detailLineAudit'
 import { expectWholeRowRing } from './scrolledRowRing'
+import { capturedAnswer } from '../src/test/capturedAnswer'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import capturedRing from '../src/features/resources/queries/fixtures/item-adversion.json' with { type: 'json' }
 import capturedRunearm from '../src/features/resources/queries/fixtures/item-blight-inferno.json' with { type: 'json' }
@@ -2066,10 +2067,9 @@ test.describe('compact enchantment tables', () => {
             json: { effects: detail ? [detail] : [], total: detail ? 1 : 0, limit: 50, offset: 0 },
           })
         } else {
-          await route.fulfill({
-            status: detail ? 200 : 404,
-            json: detail ?? { error: 'not found' },
-          })
+          await route.fulfill(
+            detail ? { json: detail } : capturedAnswer('src/lib/api/fixtures/missing-item.json'),
+          )
         }
         return
       }

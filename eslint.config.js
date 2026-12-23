@@ -8,6 +8,7 @@ import { defineConfig, includeIgnoreFile } from 'eslint/config'
 import { noComments } from './eslint-rules/no-comments.js'
 import { noCaseCollidingModules } from './eslint-rules/no-case-colliding-modules.js'
 import { importsFirst } from './eslint-rules/imports-first.js'
+import { capturedApiRejections } from './eslint-rules/captured-api-rejections.js'
 
 const FEATURE_NAMES = ['build', 'character', 'gear', 'landing', 'resources', 'settings']
 
@@ -154,6 +155,16 @@ const storageGlobalRestriction = {
   files: SOURCE_FILES,
   ignores: [...TEST_FILES, 'src/test/**', 'src/lib/persistedState.ts'],
   rules: { 'no-restricted-globals': ['error', ...STORAGE_RESTRICTED_GLOBALS] },
+}
+
+const capturedRejectionRestriction = {
+  files: [...TEST_FILES, 'src/test/**', 'e2e/**'],
+  ignores: [
+    'src/test/capturedAnswer.ts',
+    'src/lib/api/client.test.ts',
+    'src/lib/api/rejectedFilterValue.test.ts',
+  ],
+  rules: { 'local/captured-api-rejections': 'error' },
 }
 
 const barrelReExportRestriction = {
@@ -346,6 +357,7 @@ export default defineConfig([
           'no-comments': noComments,
           'no-case-colliding-modules': noCaseCollidingModules,
           'imports-first': importsFirst,
+          'captured-api-rejections': capturedApiRejections,
         },
       },
     },
@@ -391,6 +403,7 @@ export default defineConfig([
   storageOnlyRestriction,
   sentryOnlyRestriction,
   storageGlobalRestriction,
+  capturedRejectionRestriction,
   barrelReExportRestriction,
   exactRoleNameRestriction,
   popupRoleClaimRestriction,
