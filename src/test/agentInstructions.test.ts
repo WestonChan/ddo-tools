@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { expect, it, onTestFinished } from 'vitest'
 
 interface AgentInstructionLayout {
   repoPaths: string[]
@@ -86,15 +88,51 @@ it.each([
   expect(agentInstructionProblems({ repoPaths, rootInstructions })).not.toEqual([])
 })
 
-it('has one AGENTS.md per instructed folder, each linked from the root, and no CLAUDE.md', () => {
-  const repoPaths = execFileSync(
-    'git',
-    ['ls-files', '--cached', '--others', '--exclude-standard', '--deduplicate'],
-    { encoding: 'utf8' },
-  )
+function invokeGit(repositoryFolder: string, arguments_: string[]): Buffer {
+  return execFileSync('git', arguments_, {
+    cwd: repositoryFolder,
+    env: Object.fromEntries(
+      Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
+    ),
+  })
+}
+
+function repositoryAgentInstructionProblems(repositoryFolder: string): string[] {
+  const repoPaths = invokeGit(repositoryFolder, [
+    'ls-files',
+    '--cached',
+    '--others',
+    '--exclude-standard',
+    '--deduplicate',
+  ])
+    .toString('utf8')
     .split('\n')
     .filter(Boolean)
-  expect(
-    agentInstructionProblems({ repoPaths, rootInstructions: readFileSync('AGENTS.md', 'utf8') }),
-  ).toEqual([])
+  const rootInstructions = readFileSync(join(repositoryFolder, rootInstructionsPath), 'utf8')
+  return agentInstructionProblems({ repoPaths, rootInstructions })
+}
+
+function createRepository(files: [string, string][]): string {
+  const repositoryFolder = mkdtempSync(join(tmpdir(), 'agent-instructions-'))
+  onTestFinished(() => rmSync(repositoryFolder, { recursive: true, force: true }))
+  for (const [path, contents] of files) {
+    const absolutePath = join(repositoryFolder, path)
+    mkdirSync(dirname(absolutePath), { recursive: true })
+    writeFileSync(absolutePath, contents)
+  }
+  invokeGit(repositoryFolder, ['init', '-q', '--template='])
+  invokeGit(repositoryFolder, ['-c', 'core.excludesFile=/dev/null', 'add', '.'])
+  return repositoryFolder
+}
+
+it('accepts a repository whose nested AGENTS.md is linked', () => {
+  const repositoryFolder = createRepository([
+    ['AGENTS.md', '[docs](docs/AGENTS.md)'],
+    ['docs/AGENTS.md', 'Documentation instructions'],
+  ])
+  expect(repositoryAgentInstructionProblems(repositoryFolder)).toEqual([])
+})
+
+it('has one AGENTS.md per instructed folder, each linked from the root, and no CLAUDE.md', () => {
+  expect(repositoryAgentInstructionProblems(process.cwd())).toEqual([])
 })
