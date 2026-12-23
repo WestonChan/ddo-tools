@@ -6,6 +6,7 @@ import { HoverCardProvider } from '../../../components'
 import { render as renderWithQueryClient } from '../../../test/renderWithQueryClient'
 import { API_COST_LINE_KINDS, API_NETWORK_ERROR, ApiError, type Slug } from '../../../lib/api'
 import { RECIPE_ROW_PARTS } from '../components/detail/recipeRowParts'
+import { slotName } from '../components/detail/slotName'
 import { recipeHeading } from '../components/detail/recipeHeading'
 import { COST_LINE_TARGETS } from '../components/detail/costLineTargets'
 import {
@@ -101,6 +102,7 @@ const EVERY_ITEM_SOURCE_KIND: Record<ItemSourceKind, true> = {
 }
 it.each([
   'Colour socket',
+  'Filled colorless socket',
   'Dinosaur Bone mirror slot',
   'Vaults fixed option',
   'Several-line choice',
@@ -475,9 +477,14 @@ describe('gallery specimens', () => {
     )
     expect.soft([...makes].sort()).toEqual([...RECIPE_ROW_PARTS.makes.variants].sort())
     const adds = new Set(
-      source.recipes.map((recipe) =>
-        recipe.outputs.some((output) => output.kind === 'socket') ? 'socket' : 'none',
-      ),
+      source.recipes.flatMap((recipe) => {
+        const sockets = recipe.outputs.filter((output) => output.kind === 'socket')
+        return sockets.length
+          ? sockets.map(({ socket }) =>
+              socket.kind === 'augment_socket' ? 'augmentSlot' : 'craftingSlot',
+            )
+          : ['none']
+      }),
     )
     expect.soft([...adds].sort()).toEqual([...RECIPE_ROW_PARTS.adds.variants].sort())
     expect
@@ -623,7 +630,7 @@ describe('gallery specimens', () => {
                   `Adds ${sockets
                     .map(
                       ({ socket }) =>
-                        `a ${socket.label[0].toUpperCase() + socket.label.slice(1)} socket`,
+                        `a ${slotName(socket)}${socket.kind === 'augment_socket' ? '' : ' socket'}`,
                     )
                     .join(' · ')}`,
                 ]

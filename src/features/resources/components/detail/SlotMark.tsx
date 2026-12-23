@@ -11,6 +11,7 @@ export function SlotMark({ row }: { row: EffectRow }): JSX.Element | null {
       family="standard"
       label={socket.definition.label}
       name={socket.displayName}
+      isNamedByAdjacentText
     />
   ) : (
     <Diamond

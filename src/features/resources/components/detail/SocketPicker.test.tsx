@@ -22,7 +22,7 @@ import type { SocketChoice } from '../../queries/socketChoices'
 import type { ApiOptionRow } from '../../../../lib/api'
 import sonic from '../../queries/fixtures/options-vaults-blasting-chime-sonic.json'
 import { EMPTY_SOCKET_PICKS } from './socketPicks'
-import { titleCasedSlotLabel } from './titleCasedSlotLabel'
+import { slotName } from './slotName'
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
@@ -50,7 +50,7 @@ function Picker(props: Omit<SocketPickerProps, 'anchorRef'>): JSX.Element {
 }
 function pickerProps(): Omit<SocketPickerProps, 'anchorRef'> {
   return {
-    socket: fixedSocket,
+    slotName: slotName(fixedSocket),
     socketKey: `socket-${fixedSocket.sortOrder}`,
     choiceKind: 'option',
     input: {
@@ -70,10 +70,8 @@ function pickerProps(): Omit<SocketPickerProps, 'anchorRef'> {
 it('chooses through the input and shows only returned picks as pressed without menu chrome', async () => {
   const props = pickerProps()
   const { rerender } = render(<Picker {...props} />)
-  expect(
-    screen.getByRole('group', { name: `${titleCasedSlotLabel(fixedSocket.label)} choices` }),
-  ).toBeVisible()
-  expect(screen.queryByText(titleCasedSlotLabel(fixedSocket.label))).toBeNull()
+  expect(screen.getByRole('group', { name: `${slotName(fixedSocket)} choices` })).toBeVisible()
+  expect(screen.queryByText(slotName(fixedSocket))).toBeNull()
   expect(screen.queryByText(`${fixedChoices.length} choices`)).toBeNull()
   expect(screen.queryByRole('searchbox')).toBeNull()
   const pick = { ...fixedChoices[0], recipePosition: 0 }
@@ -116,7 +114,7 @@ it('uses the served evidence for picker tints and the legend together', () => {
 })
 it('searches augments without a Remove button and returns focus on Escape', async () => {
   const props = pickerProps()
-  props.socket = colorSocket
+  props.slotName = slotName(colorSocket)
   props.choiceKind = 'augment'
   props.socketKey = `socket-${colorSocket.sortOrder}`
   props.state = { kind: 'ready', choices: augmentChoices, total: augmentChoices.length }
@@ -182,7 +180,11 @@ it('renders every multi-line effect from the socket row cell declaration', () =>
         item={item}
         socketPicks={{ kind: 'readonly', picks: new Map([[`socket-${socket.sortOrder}`, pick]]) }}
       />
-      <Picker {...props} socket={socket} state={{ kind: 'ready', choices: [pick], total: 1 }} />
+      <Picker
+        {...props}
+        slotName={slotName(socket)}
+        state={{ kind: 'ready', choices: [pick], total: 1 }}
+      />
     </>,
   )
   const rows = [

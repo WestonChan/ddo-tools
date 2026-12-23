@@ -402,6 +402,21 @@ const SET_BONUS_AUGMENT: AugmentDetail = {
   effects: [],
   modifiers: [],
 }
+const COLORLESS_AUGMENT: AugmentDetail = {
+  matched: null,
+  notes: [],
+  slug: gallerySlug('augment-colorless-skill'),
+  name: 'Clear Skill Gem',
+  minimumLevel: 8,
+  slots: ['colorless'],
+  recipes: [],
+  description: null,
+  effectDescription: null,
+  grantedSockets: [],
+  setBonusName: null,
+  effects: [galleryEffect('augment-colorless-spot', 'Spot', 'Enhancement', 10, 0)],
+  modifiers: [],
+}
 export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
   {
     matched: null,
@@ -494,6 +509,7 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     effects: [galleryEffect('augment-power', 'Melee Power', 'Enhancement', 8, 0)],
     modifiers: [],
   },
+  COLORLESS_AUGMENT,
   SET_BONUS_AUGMENT,
   toAugmentDetail(clawCapture as unknown as ApiAugmentDetail),
 ]
@@ -760,6 +776,15 @@ export const GALLERY_SLOT_EXAMPLES = (
       name: 'Gallery Colour Socket',
       branch: 'A blue colour socket with a searchable augment picker',
       slot: gallerySlot(0, 'blue', 'standard'),
+    },
+    {
+      title: 'Filled colorless socket',
+      slug: 'filled-colorless-socket',
+      name: 'Gallery Colorless Socket',
+      branch:
+        'Colorless Augment Slot, the longest name an ordinary slot has, under a pick with no cost',
+      slot: gallerySlot(0, 'colorless', 'standard'),
+      pick: { kind: 'augment', augment: COLORLESS_AUGMENT, recipePosition: 0 },
     },
     {
       title: 'Dinosaur Bone mirror slot',
@@ -1384,6 +1409,22 @@ const GALLERY_RECIPES: Recipe[] = [
     costLines: [
       createCostLine('item_rule', GALLERY_ITEM_RULES[1].slug, GALLERY_ITEM_RULES[1].name, 1),
     ],
+  },
+  {
+    ...GALLERY_RECIPE_BASE,
+    name: 'Gallery Crafting Slot Recipe',
+    outputs: [
+      {
+        kind: 'socket',
+        socket: {
+          slotTypeSlug: gallerySlug('upgradeable-item'),
+          label: 'crafting: upgradeable item (gallery forge)',
+          kind: 'crafting_slot',
+          craftingSystem: { slug: gallerySlug('gallery-forge'), name: 'Gallery Forge' },
+        },
+      },
+    ],
+    costLines: [createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 7)],
   },
   {
     ...GALLERY_RECIPE_BASE,

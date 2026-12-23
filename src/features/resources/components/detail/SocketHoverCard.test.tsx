@@ -1,18 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import type { ApiAugmentSlotType } from '../../../../lib/api'
 import { apiFixture } from '../../../../test/apiFixture'
 import capturedSockets from '../../queries/fixtures/augment-slot-types-filter-families.json'
 import { socketTypesQueryOptions } from '../../queries/itemFilterVocabularies'
 import { SocketHoverCard } from './SocketHoverCard'
-import { titleCasedSlotLabel } from './titleCasedSlotLabel'
+import { slotName } from './slotName'
 
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
 })
 
-const sockets = apiFixture(capturedSockets).augment_slot_types
+const sockets = apiFixture(capturedSockets).augment_slot_types as ApiAugmentSlotType[]
 it.each([
   sockets.find((socket) => socket.crafting_system)!,
   sockets.find((socket) => socket.label === 'red')!,
@@ -27,7 +28,7 @@ it.each([
     </QueryClientProvider>,
   )
   expect(screen.getByText('Socket')).toBeVisible()
-  expect(screen.getByText(titleCasedSlotLabel(socket.label))).toBeVisible()
+  expect(screen.getByText(slotName(socket))).toBeVisible()
   expect(screen.getByText('Family').parentElement).toHaveTextContent(socket.family)
   expect(screen.getByText('Items').closest('.detail-value-row')).toHaveTextContent(
     String(socket.item_count),

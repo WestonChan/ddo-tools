@@ -849,6 +849,14 @@ describe('fetchers', () => {
       })
     },
   )
+  it('rejects a slot type without the kind that decides its name', async () => {
+    const slotType = structuredClone(socketPage.augment_slot_types[0])
+    Reflect.deleteProperty(slotType, 'kind')
+    mockFetchResponse({ ...socketPage, augment_slot_types: [slotType] })
+    await expect(fetchSocketTypes()).rejects.toMatchObject({
+      message: expect.stringContaining('augment_slot_types[0].kind'),
+    })
+  })
   it('maps the captured augment-slot-types vocabulary in served order', async () => {
     mockFetchResponse(socketPage)
     await expect(fetchSocketTypes()).resolves.toEqual(socketPage.augment_slot_types)

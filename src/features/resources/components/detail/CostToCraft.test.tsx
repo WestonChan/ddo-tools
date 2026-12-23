@@ -27,7 +27,10 @@ import { useSocketPreview } from '../../hooks/useSocketPreview'
 import type { JSX } from 'react'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 it.each([ItemDetailCard, ItemHoverCard])(
   'shows Total first and opens every captured upgrade from the more line in %s',
@@ -325,6 +328,100 @@ it('titles a pick by its augment under its slot and chooses a recipe from the li
   expect(screen.queryByRole('group', { name: /recipes$/ })).toBeNull()
   expect(button).toHaveFocus()
   expect(shownCost()).toEqual(costOf(1))
+})
+
+describe('every place that names a picked slot', () => {
+  function shownSlotNames(container: HTMLElement, rowKey: string): Record<string, string> {
+    const row = container.querySelector<HTMLElement>(`[data-row-key="${rowKey}"]`)!
+    const gem = row.querySelector('.augment-slot-symbol')
+    const cost = container.querySelector('.resources-craft-cost')!
+    fireEvent.click(row)
+    const list = document.querySelector('.resources-socket-picker')!
+    const names = {
+      underPick: row.querySelector('.resources-socket-description')?.textContent,
+      gemLabel: gem?.getAttribute('aria-label'),
+      gemTooltip: gem?.getAttribute('title'),
+      clear: row
+        .querySelector('[aria-label^="Clear "]')
+        ?.getAttribute('aria-label')
+        ?.match(/^Clear (.+): /)?.[1],
+      costHeading: cost.querySelector('.section-label')?.textContent,
+      costNote: cost.querySelector('.resources-craft-cost-note')?.textContent.split(' · ')[0],
+      recipeButton: cost
+        .querySelector('.resources-recipe-button')
+        ?.getAttribute('aria-label')
+        ?.replace(/^Recipe \d+ of \d+, /, ''),
+      choices: list.getAttribute('aria-label')?.replace(/ choices$/, ''),
+      search: list
+        .querySelector('input')
+        ?.getAttribute('aria-label')
+        ?.replace(/^Search (.+) choices$/, '$1'),
+    }
+    return Object.fromEntries(
+      Object.entries(names).filter((entry): entry is [string, string] => entry[1] != null),
+    )
+  }
+  const everyPickedSlot = ['underPick', 'clear', 'choices', 'search']
+  const blueSocket = titan.augment_sockets.find((socket) => socket.label === 'blue')!
+  const sixRecipeAugment = tierOne.augments.find((augment) => augment.crafting.length === 6)!
+  const tierOneSlot = greensteel.crafting_slots.find((slot) =>
+    sixRecipeAugment.slots.includes(slot.label),
+  )!
+  it.each([
+    {
+      pick: 'a priced augment in a blue slot',
+      itemCapture: titan,
+      sortOrder: blueSocket.sort_order,
+      augment: blue.augments.find((augment) =>
+        augment.crafting.some((recipe) => recipe.cost.length > 0),
+      )!,
+      name: 'Blue Augment Slot',
+      places: ['gemTooltip', 'costHeading'],
+    },
+    {
+      pick: 'an uncosted augment in a blue slot',
+      itemCapture: titan,
+      sortOrder: blueSocket.sort_order,
+      augment: blue.augments.find((augment) => augment.crafting.length === 0)!,
+      name: 'Blue Augment Slot',
+      places: ['gemTooltip', 'costNote'],
+    },
+    {
+      pick: 'an augment with six recipes in a crafting slot',
+      itemCapture: greensteel,
+      sortOrder: tierOneSlot.sort_order,
+      augment: sixRecipeAugment,
+      name: tierOneSlot.name,
+      places: ['costHeading', 'recipeButton'],
+    },
+  ])('says the same for $pick', ({ itemCapture, sortOrder, augment, name, places }) => {
+    vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}))
+    const key = `socket-${sortOrder}`
+    function Preview(): JSX.Element {
+      const input = useSocketPreview(
+        new Map([
+          [
+            key,
+            {
+              kind: 'augment',
+              augment: toAugmentSummary(apiFixture(augment) as ApiAugment),
+              recipePosition: 0,
+            },
+          ],
+        ]),
+      )
+      return (
+        <ItemDetailCard
+          item={toItem(apiFixture(itemCapture) as ApiItemDetail)}
+          socketPicks={input}
+        />
+      )
+    }
+    const { container } = render(<Preview />)
+    expect(shownSlotNames(container, key)).toEqual(
+      Object.fromEntries([...everyPickedSlot, ...places].map((place) => [place, name])),
+    )
+  })
 })
 
 it('counts the recipes in plain text when picks are read-only', () => {

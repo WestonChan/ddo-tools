@@ -53,7 +53,7 @@ for (const theme of ['dark', 'light']) {
       has: page.getByRole('heading', { name: 'Filled socket choices', exact: true }),
     })
     await specimen.locator('.detail-card--pane [data-row-key="socket-0"]').click()
-    const picker = page.getByRole('group', { name: 'Blue choices', exact: true })
+    const picker = page.getByRole('group', { name: 'Blue Augment Slot choices', exact: true })
     await expect(picker).toBeVisible()
     expect(await menuAppearance(picker)).toEqual(appearance)
   })
@@ -74,7 +74,7 @@ for (const width of [1440, 375]) {
         element.querySelector('.fold-arrow')!.getBoundingClientRect().right,
       ])
     const before = await positions()
-    const clear = row.getByRole('button', { name: /^Clear Blue:/ })
+    const clear = row.getByRole('button', { name: /^Clear Blue Augment Slot:/ })
     const rowBox = (await row.boundingBox())!
     const clearBox = (await clear.boundingBox())!
     const arrowBox = (await row.locator('.fold-arrow').boundingBox())!
@@ -95,7 +95,7 @@ for (const width of [1440, 375]) {
     await expect(page.locator('.resources-socket-picker')).toHaveCount(0)
     expect(await positions()).toEqual(before)
     await row.click()
-    const picker = page.getByRole('group', { name: 'Blue choices', exact: true })
+    const picker = page.getByRole('group', { name: 'Blue Augment Slot choices', exact: true })
     await picker.getByRole('button', { name: /Blue Skill Gem/ }).click()
     expect(await positions()).toEqual(before)
     await row.click()
@@ -114,7 +114,7 @@ for (const width of [1440, 375]) {
     const row = specimen.locator('.detail-card--pane [data-row-key="socket-0"]')
     await row.focus()
     await row.press('Enter')
-    const picker = page.getByRole('group', { name: 'Blue choices', exact: true })
+    const picker = page.getByRole('group', { name: 'Blue Augment Slot choices', exact: true })
     await expect(picker.getByRole('searchbox')).toBeFocused()
     await expect(picker.locator('.resources-socket-choice').first()).toBeVisible()
     const search = picker.getByRole('searchbox')
@@ -178,7 +178,7 @@ for (const width of [1440, 375]) {
         fill: getComputedStyle(element, '::before').backgroundColor,
       }))
       await row.click()
-      const picker = page.getByRole('group', { name: 'Blue choices', exact: true })
+      const picker = page.getByRole('group', { name: 'Blue Augment Slot choices', exact: true })
       await expect(picker.locator('.resources-socket-choice').first()).toBeVisible()
       await page.mouse.move(0, 0)
       const bounds = (await row.boundingBox())!
@@ -299,7 +299,7 @@ for (const width of [1440, 375]) {
         })),
       )
     await row.click()
-    const picker = page.getByRole('group', { name: 'Blue choices', exact: true })
+    const picker = page.getByRole('group', { name: 'Blue Augment Slot choices', exact: true })
     await expect(picker.getByRole('searchbox')).toBeVisible()
     await expect(picker.locator('.resources-socket-choice').first()).toBeVisible()
     expect(

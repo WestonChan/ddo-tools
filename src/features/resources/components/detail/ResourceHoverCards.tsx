@@ -44,12 +44,13 @@ import type { SetTier } from '../../queries/sets'
 import { effectDamageText, effectValue, damageExpression } from './structuredRows'
 import { ItemHoverCard } from './ItemDetailCard'
 import { useItemCardContent } from './useItemCardContent'
-import { titleCasedSlotLabel } from './titleCasedSlotLabel'
+import { slotName } from './slotName'
 import { BonusHoverCard } from './BonusDetailCard'
 import { EffectRowLabel } from './EffectRowLabel'
 import { NoteBadges } from './NoteMarker'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
 import { DamageView, DescriptionView } from './ResourceCardViews'
+import { augmentSlotSymbol } from '../../../../lib/augmentSlotSymbol'
 import type { CostLine } from '../../../../lib/costLine'
 
 export function ItemHoverContent({
@@ -133,7 +134,10 @@ function augmentFacts(
               key={`${slot}-${index}`}
               family={slot.toLowerCase().startsWith('isle of dread:') ? 'dino' : 'standard'}
               label={slot}
-              name={titleCasedSlotLabel(slot)}
+              name={slotName({
+                kind: augmentSlotSymbol('standard', slot) ? 'augment_socket' : 'crafting_slot',
+                label: slot,
+              })}
             />
           ))}
         </span>

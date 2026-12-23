@@ -23,6 +23,8 @@ import { toAugmentSummary } from '../../queries/items'
 import { sourceDetailQueryOptions } from '../../queries/useItems'
 import { SourceDetailCard, SourceHoverCard } from './ResourceHoverCards'
 import { RecipeRow } from './RecipeRow'
+import type { Socket } from '../../queries/sockets'
+import { slotName } from './slotName'
 import { recipeHeading } from './recipeHeading'
 import { RECIPE_ROW_PARTS, RECIPE_UNSHOWN_KEYS } from './recipeRowParts'
 
@@ -49,6 +51,7 @@ const socketArticles = new Map([
   ['orange', 'an'],
   ['purple', 'a'],
   ['green', 'a'],
+  ['crafting: upgradeable item (black abbot)', 'a'],
 ])
 const recipeCases = [
   { variant: 'augments and cost', system: slaveLords, index: 0 },
@@ -128,6 +131,13 @@ const recipeCases = [
     system: alchemical,
     index: alchemical.recipes.findIndex(
       (recipe) => recipe.augments.length > 0 && recipe.grants_sockets.length > 0,
+    ),
+  },
+  {
+    variant: 'crafting slot',
+    system: fountain,
+    index: fountain.recipes.findIndex((recipe) =>
+      recipe.grants_sockets.some((socket) => socket.kind === 'crafting_slot'),
     ),
   },
   {
@@ -219,7 +229,8 @@ for (const [variant, Card] of [
       else expect(makes).toBeNull()
       const sockets = recipe.grants_sockets.map((socket) => {
         expect(socketArticles.has(socket.label), socket.label).toBe(true)
-        return `${socketArticles.get(socket.label)} ${socket.label[0].toUpperCase() + socket.label.slice(1)} socket`
+        const name = slotName(socket as Pick<Socket, 'kind' | 'label'>)
+        return `${socketArticles.get(socket.label)} ${name}${socket.kind === 'augment_socket' ? '' : ' socket'}`
       })
       const adds = row.querySelector('.resources-recipe-row__adds')
       if (sockets.length) expect(adds?.textContent).toBe(`Adds ${sockets.join(' · ')}`)
