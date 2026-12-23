@@ -6,6 +6,7 @@ import { StrictMode, useRef, type ComponentProps } from 'react'
 import { LedgerTable } from './LedgerTable'
 import { HoverCardProvider } from '../HoverCard'
 import type { LedgerColumn } from './ledgerModel'
+import { DETAIL_LINE_PROPERTIES } from '..'
 
 const ledgerStyles = readFileSync('src/components/LedgerTable/LedgerTable.css', 'utf8')
 const globalStyles = readFileSync('src/index.css', 'utf8')
@@ -84,16 +85,18 @@ describe('LedgerTable', () => {
     ]
     try {
       const { container } = render(
-        <LedgerTable
-          columns={fittingColumns}
-          rowCount={rows.length}
-          rowAt={(index) => rows[index]}
-          rowKey={(row) => row.id}
-          rowDisclosure={() => null}
-          isVirtualized={false}
-          gutters={{ startPx: 48, endPx: 32 }}
-          shouldFitColumns
-        />,
+        <div style={DETAIL_LINE_PROPERTIES}>
+          <LedgerTable
+            columns={fittingColumns}
+            rowCount={rows.length}
+            rowAt={(index) => rows[index]}
+            rowKey={(row) => row.id}
+            rowDisclosure={() => null}
+            isVirtualized={false}
+            gutters={{ startPx: 48, endPx: 32 }}
+            shouldFitColumns
+          />
+        </div>,
       )
       expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
         'Name',
@@ -670,11 +673,14 @@ describe('LedgerTable', () => {
     expect(document.querySelector('.ledger-plain-body')).not.toHaveAttribute('tabindex')
   })
 
-  it('uses compact sizes for headers, cells and resize limits while preserving dragged widths', () => {
+  it('uses fitted compact sizes for headers, cells and resize limits', () => {
+    const bounds = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return { width: this.classList.contains('ledger-table') ? 152 : 0 } as DOMRect
+      })
     const responsiveColumns = columns.map((column) =>
-      column.key === 'ml'
-        ? { ...column, compact: { belowPx: 480, minWidth: 24, width: 32 } }
-        : column,
+      column.key === 'ml' ? { ...column, compact: { minWidth: 24, width: 32 } } : column,
     )
     const props = {
       columns: responsiveColumns,
@@ -685,7 +691,7 @@ describe('LedgerTable', () => {
       isVirtualized: false,
       viewportWidth: 375,
     }
-    const { rerender } = render(<LedgerTable {...props} />)
+    render(<LedgerTable {...props} shouldFitColumns />)
     const header = screen.getByRole('columnheader', { name: 'ML' })
     const cell = within(screen.getByRole('row', { name: /Belt/ })).getByRole('cell', { name: '4' })
     expect(header).toHaveStyle({ flex: '0 0 32px', minWidth: '24px' })
@@ -702,10 +708,7 @@ describe('LedgerTable', () => {
     expect(cell).toHaveStyle({ flex: '0 0 24px', minWidth: '24px' })
     fireEvent.pointerUp(window, { pointerId: 1 })
 
-    rerender(<LedgerTable {...props} viewportWidth={480} />)
-    expect(header).toHaveStyle({ flex: '0 0 24px', minWidth: '40px' })
-    rerender(<LedgerTable {...props} />)
-    expect(header).toHaveStyle({ flex: '0 0 24px', minWidth: '24px' })
+    bounds.mockRestore()
   })
 
   it('hides columns at narrow widths and keeps selection marked', () => {

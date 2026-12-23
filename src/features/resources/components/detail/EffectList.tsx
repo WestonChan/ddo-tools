@@ -1,6 +1,13 @@
 import type { JSX, RefObject } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { DetailMore, DetailValueRow, LedgerTable, useHoverCard } from '../../../../components'
+import {
+  DETAIL_LINES,
+  DetailMore,
+  DetailValueRow,
+  LedgerTable,
+  useHoverCard,
+  type LedgerRowDisclosure,
+} from '../../../../components'
 import { effectRowMatchKinds, type EffectRow } from './effectRows'
 import { MatchLegend } from './MatchLegend'
 import { EffectRowLabel } from './EffectRowLabel'
@@ -8,17 +15,18 @@ import { effectDamageText, isCalculatedEffectBonus } from './structuredRows'
 import { EFFECT_LINE_COLUMNS, calculatedMarker } from './effectLineColumns'
 import { effectRowHoverCard } from './effectRowHoverCard'
 import { useSocketPicker } from './useSocketPicker'
+import { SlotMark } from './SlotMark'
 
 function EffectLedger({
   entries,
   hasColumnHeaders = true,
   elementRef,
-  onRowActivate = () => {},
+  rowDisclosure = () => null,
 }: {
   entries: readonly EffectRow[]
   hasColumnHeaders?: boolean
   elementRef?: RefObject<HTMLDivElement | null>
-  onRowActivate?: (row: EffectRow) => void
+  rowDisclosure?: (row: EffectRow) => LedgerRowDisclosure | null
 }): JSX.Element {
   const queryClient = useQueryClient()
   return (
@@ -31,7 +39,13 @@ function EffectLedger({
         rowKind={(row) =>
           row.headingKind === 'set' ? 'collapsibleHeading' : row.headingKind ? 'subheading' : 'row'
         }
-        onRowActivate={onRowActivate}
+        rowDisclosure={rowDisclosure}
+        gutters={{
+          startPx: DETAIL_LINES.nameStartPx,
+          endPx: DETAIL_LINES.endGutterPx,
+          renderStart: (row) => <SlotMark row={row} />,
+        }}
+        shouldFitColumns
         isVirtualized={false}
         isDense
         hasColumnHeaders={hasColumnHeaders}
@@ -48,11 +62,11 @@ function EffectMatchLegend({ entries }: { entries: readonly EffectRow[] }): JSX.
 }
 
 export function EffectListFullView({ entries }: { entries: readonly EffectRow[] }): JSX.Element {
-  const { ledgerRef, activateRow, picker } = useSocketPicker()
+  const { ledgerRef, rowDisclosure, picker } = useSocketPicker(entries)
   return (
     <>
       <EffectMatchLegend entries={entries} />
-      <EffectLedger entries={entries} elementRef={ledgerRef} onRowActivate={activateRow} />
+      <EffectLedger entries={entries} elementRef={ledgerRef} rowDisclosure={rowDisclosure} />
       {picker}
     </>
   )

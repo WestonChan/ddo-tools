@@ -2,6 +2,7 @@ export type { HoverCardOptions } from './HoverCard'
 export { ConfirmModal } from './ConfirmModal'
 export { CostLineList, type CostLineListEntry } from './CostLineList'
 export { EditableText } from './EditableText'
+export { FoldArrow } from './FoldArrow'
 export {
   HoverCardProvider,
   HintAnchor,
@@ -13,6 +14,8 @@ export {
 } from './HoverCard'
 export {
   StructuredDetailCard,
+  DETAIL_LINES,
+  DETAIL_LINE_PROPERTIES,
   DetailMore,
   DetailMoreButton,
   detailCardSection,
@@ -42,6 +45,7 @@ export {
   LedgerTable,
   type LedgerColumn,
   type LedgerColumnLayout,
+  type LedgerRowDisclosure,
   type LedgerSort,
 } from './LedgerTable'
 export { PageSection } from './PageSection'

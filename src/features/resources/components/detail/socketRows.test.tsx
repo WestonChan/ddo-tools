@@ -7,10 +7,10 @@ import {
   toItemMatch,
 } from '../../queries/items'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '../../../../test/renderWithQueryClient'
 import { apiFixture } from '../../../../test/apiFixture'
 import { HoverCardProvider } from '../../../../components'
@@ -42,7 +42,74 @@ import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
 import { titleCasedSlotLabel } from './titleCasedSlotLabel'
 import { itemSlotRows, itemEffectRows, setEffectRows } from './effectRows'
 import { effectRowHoverCard } from './effectRowHoverCard'
+import {
+  GALLERY_SLOT_EXAMPLES,
+  GALLERY_FILLED_SOCKET_PICKS,
+  galleryItemBySlug,
+  gallerySlug,
+} from '../../dev/galleryItems'
+import { GalleryQueryClient } from '../../dev/GalleryQueryClient'
 afterEach(cleanup)
+
+it.each([
+  ...GALLERY_SLOT_EXAMPLES,
+  {
+    title: 'All filled slot shapes',
+    item: galleryItemBySlug(gallerySlug('filled-sockets')),
+    socketPicks: GALLERY_FILLED_SOCKET_PICKS,
+  },
+])(
+  'agrees on affordances and opening for $title in preview and read-only cards',
+  async ({ item, socketPicks }) => {
+    const rows = [...itemEffectRows({ effects: item.effects }), ...itemSlotRows(item, socketPicks)]
+    for (const kind of ['preview', 'readonly'] as const) {
+      const input = {
+        kind,
+        picks: socketPicks,
+        choose: vi.fn(),
+        chooseRecipe: vi.fn(),
+        clear: vi.fn(),
+        clearAll: vi.fn(),
+      }
+      const view = render(
+        <QueryClientProvider client={new GalleryQueryClient()}>
+          <ItemDetailCard item={item} socketPicks={input} />
+        </QueryClientProvider>,
+      )
+      for (const row of rows.filter((row) => !row.headingKind)) {
+        const element = view.container.querySelector<HTMLElement>(`[data-row-key="${row.key}"]`)!
+        const slot = row.socket?.definition
+        const authoredSlot = itemSlots(item).find(
+          (candidate) => `socket-${candidate.sortOrder}` === row.key,
+        )
+        const hasOptionSet = Boolean(authoredSlot?.optionSetSlug)
+        const hasOptions = Boolean(authoredSlot?.options.length)
+        const canOpen =
+          kind === 'preview' &&
+          !!slot &&
+          (slot.kind === 'augment_socket' ||
+            (slot.kind === 'crafting_slot' &&
+              !!slot.craftingSystem &&
+              (!hasOptionSet || hasOptions)) ||
+            (slot.kind === 'random_effect' && hasOptionSet && hasOptions))
+        expect(element.classList.contains('ledger-row--actionable'), row.key).toBe(canOpen)
+        expect(element.hasAttribute('aria-expanded'), row.key).toBe(canOpen)
+        expect(element.querySelector('.fold-arrow') !== null, row.key).toBe(canOpen)
+        if (canOpen) expect(element).toHaveAttribute('aria-description', 'Opens a list of choices')
+        await userEvent.click(element)
+        expect(document.querySelector('.resources-socket-picker') !== null, row.key).toBe(canOpen)
+        if (canOpen) {
+          expect(element).toHaveAttribute('aria-expanded', 'true')
+          await userEvent.click(element)
+          expect(document.querySelector('.resources-socket-picker')).toBeNull()
+          expect(element).toHaveAttribute('aria-expanded', 'false')
+        }
+      }
+      view.unmount()
+    }
+  },
+)
+
 it('takes own and set-tier highlights from served positions, independent of effect names', () => {
   const item = toItem(apiFixture(quarterstaff) as ApiItemDetail)
   const captured = apiFixture(

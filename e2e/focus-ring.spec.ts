@@ -231,14 +231,21 @@ for (const topShift of [0, 0.6]) {
       has: page.getByRole('heading', { name: 'Shield', exact: true }),
     })
     const table = specimen.locator('.resources-effect-ledger .ledger-table').first()
+    await table.evaluate((element) => {
+      for (const row of element.querySelectorAll<HTMLElement>('.ledger-row'))
+        row.style.minWidth = `${element.clientWidth + 100}px`
+    })
     await table.scrollIntoViewIfNeeded()
     await page.evaluate(() => document.fonts.ready)
     const geometry = await table.evaluate((element) => {
       const bounds = element.getBoundingClientRect()
       const lastRow = element.querySelector('.ledger-row:last-child')!.getBoundingClientRect()
       return {
-        left: bounds.left,
-        width: bounds.width,
+        left: bounds.left + parseFloat(getComputedStyle(element).paddingLeft),
+        width:
+          bounds.width -
+          parseFloat(getComputedStyle(element).paddingLeft) -
+          parseFloat(getComputedStyle(element).paddingRight),
         ruleTop: lastRow.bottom,
         maximumScrollLeft: element.scrollWidth - element.clientWidth,
       }

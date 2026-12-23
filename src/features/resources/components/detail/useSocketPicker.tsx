@@ -1,32 +1,46 @@
 import { useContext, useRef, useState, useCallback, type JSX, type RefObject } from 'react'
-import { useClearHoverCards } from '../../../../components'
+import { useClearHoverCards, type LedgerRowDisclosure } from '../../../../components'
 import { SocketPicksContext } from '../../contexts/SocketPicksContext'
 import type { EffectRow } from './effectRows'
 import { SocketChoicesPicker } from './SocketChoicesPicker'
 
-export function useSocketPicker(): {
+export function useSocketPicker(entries: readonly EffectRow[]): {
   ledgerRef: RefObject<HTMLDivElement | null>
-  activateRow: (row: EffectRow) => void
+  rowDisclosure: (row: EffectRow) => LedgerRowDisclosure | null
   picker: JSX.Element | null
 } {
   const input = useContext(SocketPicksContext)
   const ledgerRef = useRef<HTMLDivElement>(null)
   const anchorRef = useRef<HTMLElement>(null)
-  const [activeRow, setActiveRow] = useState<EffectRow | null>(null)
+  const [activeRowKey, setActiveRowKey] = useState<string | null>(null)
+  const choiceRows =
+    input.kind === 'preview' ? entries.filter((row) => row.socket?.choiceAddress) : []
+  const activeRow = choiceRows.find((row) => row.key === activeRowKey)
   const clearHoverCards = useClearHoverCards()
-  const closePicker = useCallback(() => setActiveRow(null), [])
-  function activateRow(row: EffectRow): void {
-    if (!row.socket?.choiceAddress || input.kind !== 'preview') return
-    anchorRef.current =
-      ledgerRef.current?.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(row.key)}"]`) ??
-      null
-    if (!anchorRef.current) return
-    clearHoverCards()
-    setActiveRow(row)
+  const closePicker = useCallback(() => setActiveRowKey(null), [])
+  function rowDisclosure(row: EffectRow): LedgerRowDisclosure | null {
+    if (!choiceRows.includes(row)) return null
+    return {
+      isExpanded: row.key === activeRowKey,
+      description: 'Opens a list of choices',
+      onToggle: () => {
+        if (row.key === activeRowKey) {
+          closePicker()
+          return
+        }
+        anchorRef.current =
+          ledgerRef.current?.querySelector<HTMLElement>(
+            `[data-row-key="${CSS.escape(row.key)}"]`,
+          ) ?? null
+        if (!anchorRef.current) return
+        clearHoverCards()
+        setActiveRowKey(row.key)
+      },
+    }
   }
   return {
     ledgerRef,
-    activateRow,
+    rowDisclosure,
     picker:
       activeRow && input.kind === 'preview' ? (
         <SocketChoicesPicker

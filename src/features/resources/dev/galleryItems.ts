@@ -739,6 +739,13 @@ export const GALLERY_SLOT_EXAMPLES = (
       pick: { kind: 'option', option: CLOAK_SLOT.options[0], position: 0, recipePosition: 0 },
     },
     {
+      title: 'Random effect without choices',
+      slug: 'random-effect-without-choices',
+      name: 'Gallery Random Effect Without Choices',
+      branch: 'A random effect without an option set remains read-only',
+      slot: { ...CLOAK_SLOT, optionSetSlug: null, options: [] },
+    },
+    {
       title: 'Crafting pick with a cost',
       slug: 'costed-crafting-pick',
       name: chimeCapture.name,

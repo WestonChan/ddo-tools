@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 
-const DETAIL_LINES = {
+export const DETAIL_LINES = {
   nameStartPx: 48,
   endGutterPx: 32,
   surfaceBleedPx: 8,

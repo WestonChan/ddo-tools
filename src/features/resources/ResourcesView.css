@@ -385,13 +385,15 @@
 
 .resources-effect-ledger .ledger-table {
   flex: none;
+  padding-inline: var(--detail-surface-bleed);
+  margin-inline: calc(-1 * var(--detail-surface-bleed));
   padding-bottom: var(--space-1);
   margin-bottom: calc(-1 * var(--space-1));
   border-top: 0;
   border-bottom-color: transparent;
   background-image: linear-gradient(var(--border-strong), var(--border-strong));
-  background-position: left bottom var(--space-1);
-  background-size: 100% var(--space-px);
+  background-position: center bottom var(--space-1);
+  background-size: calc(100% - 2 * var(--detail-surface-bleed)) var(--space-px);
   background-repeat: no-repeat;
   background-origin: border-box;
 }
@@ -399,11 +401,12 @@
 .resources-effect-ledger .ledger-row {
   --focus-ring-proxy-top: calc(-1 * (var(--space-0-5) + var(--space-px)));
   --focus-ring-proxy-bottom: calc(-1 * var(--space-0-5));
+  --focus-ring-proxy-left: calc(-1 * var(--space-1-5));
+  --focus-ring-proxy-right: calc(-1 * var(--space-1-5));
 
   height: auto;
   min-height: 30px;
   border-bottom-style: solid;
-  cursor: default;
 }
 
 .resources-effect-ledger .ledger-cell {
@@ -412,15 +415,15 @@
   white-space: normal;
 }
 
-.resources-effect-ledger .ledger-cell:last-child {
-  padding-right: var(--space-2);
+.resources-effect-ledger .ledger-cell--primary {
+  overflow: visible;
 }
 
 .resources-effect-ledger .ledger-row--heading {
   align-items: baseline;
   min-height: 34px;
   gap: var(--space-2);
-  padding: var(--space-2-5) var(--space-2) calc(var(--space-1) + var(--space-px));
+  padding: var(--space-2-5) var(--detail-surface-bleed) calc(var(--space-1) + var(--space-px));
   margin-top: 0;
   border-bottom: 1px solid var(--border-default);
   background: var(--bg-panel);
@@ -430,12 +433,28 @@
 .resources-effect-ledger .ledger-row--subheading {
   align-items: flex-end;
   min-height: 24px;
-  padding: calc(var(--space-1) + var(--space-px)) var(--space-1-5)
+  padding: calc(var(--space-1) + var(--space-px)) var(--detail-surface-bleed)
     calc(var(--space-0-5) + var(--space-px));
   border-bottom: 1px solid var(--border-hairline);
   background: var(--bg-panel);
   font-size: var(--fs-micro);
   line-height: var(--lh-dense);
+}
+
+.resources-effect-ledger :is(.ledger-row--heading, .ledger-row--subheading) {
+  --focus-ring-proxy-left: var(--space-0-5);
+  --focus-ring-proxy-right: var(--space-0-5);
+
+  width: calc(100% + 2 * var(--detail-surface-bleed));
+  margin-inline: calc(-1 * var(--detail-surface-bleed));
+}
+
+.resources-slot-mark {
+  color: var(--text-accent);
+}
+
+.resources-slot-mark--filled {
+  fill: currentColor;
 }
 
 .resources-effect-ledger .ledger-row--heading ~ :where(.ledger-row) {
@@ -493,6 +512,10 @@
   font-weight: var(--fw-regular);
   user-select: none;
   white-space: nowrap;
+}
+
+.resources-set-toggle .fold-arrow {
+  color: inherit;
 }
 
 .resources-set-tier-heading {
@@ -565,6 +588,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
+  padding-left: calc(var(--detail-name-start) - var(--space-3-5));
   margin-bottom: calc(var(--space-px) * 1.5);
   color: var(--text-faint);
   font-size: var(--fs-label);
@@ -785,11 +809,6 @@
 }
 
 @media (max-width: 599px) {
-  .resources-effect-ledger .ledger-cell:last-child {
-    padding-left: var(--space-1);
-    padding-right: var(--space-1-5);
-  }
-
   .resources-source-item-row > span:first-child {
     overflow: visible;
     white-space: normal;

@@ -245,6 +245,7 @@ function LedgerRow<Row>({
               className={
                 'ledger-cell' +
                 (column.isPrimary ? ' ledger-cell--primary' : '') +
+                (column.align === 'right' ? ' ledger-cell--right' : '') +
                 (column.isMonospaced ? ' num' : '')
               }
               style={{
@@ -918,7 +919,8 @@ export function LedgerTable<Row>({
       className={
         'ledger-table' +
         (isDense ? ' ledger-table--dense' : '') +
-        (gutters ? ' ledger-table--gutters' : '')
+        (gutters ? ' ledger-table--gutters' : '') +
+        (rowDisclosure ? ' ledger-table--disclosures' : '')
       }
     >
       {hasColumnHeaders && (

@@ -93,11 +93,9 @@ describe('ledger model', () => {
     ])
   })
 
-  it('resolves compact sizes below their breakpoint while preserving visibility and declarations', () => {
+  it('uses the viewport only for visibility and preserves compact declarations', () => {
     const responsiveColumns = columns.map((column) =>
-      column.key === 'name'
-        ? column
-        : { ...column, compact: { belowPx: 480, minWidth: 24, width: 32 } },
+      column.key === 'name' ? column : { ...column, compact: { minWidth: 24, width: 32 } },
     )
 
     for (const viewportWidth of [480, 800, 375, 479, 480]) {
@@ -106,19 +104,15 @@ describe('ledger model', () => {
         viewportWidth < 600 ? ['name', 'ml'] : ['name', 'ml', 'pack'],
       )
       expect(visibleColumns[0]).toBe(responsiveColumns[0])
-      expect(visibleColumns[1]).toEqual({
-        ...responsiveColumns[1],
-        minWidth: viewportWidth < 480 ? 24 : 40,
-        width: viewportWidth < 480 ? 32 : 44,
-      })
+      expect(visibleColumns[1]).toBe(responsiveColumns[1])
       expect(responsiveColumns[1]).toMatchObject({ minWidth: 40, width: 44 })
     }
     expect(resolvedLedgerColumns([], 375)).toEqual([])
   })
 
   it('uses the compact minimum when the compact size omits a declared width', () => {
-    const responsiveColumns = [{ ...columns[1], compact: { belowPx: 480, minWidth: 24 } }]
-    expect(resolvedLedgerColumns(responsiveColumns, 375)[0]).toEqual({
+    const responsiveColumns = [{ ...columns[1], compact: { minWidth: 24 } }]
+    expect(fittedLedgerColumns(responsiveColumns, 24, 0).columns[0]).toEqual({
       ...responsiveColumns[0],
       minWidth: 24,
       width: undefined,

@@ -154,7 +154,10 @@ export function itemSlotRows(
       socket: {
         matchParameters,
         definition: socket,
-        choiceAddress: socketChoiceAddress(socket, options?.optionSetSlug),
+        choiceAddress:
+          options?.optionSetSlug && options.options.length === 0
+            ? null
+            : socketChoiceAddress(socket, options?.optionSetSlug),
         displayName,
         isEmpty: !choice,
         augmentSlug: pick?.kind === 'augment' ? pick.augment.slug : null,

@@ -1797,6 +1797,8 @@ test('item detail fact cells and columns render in pane and hover', async ({ pag
 test.describe('compact enchantment tables', () => {
   const linuxEnchantmentHeaderTextWidth = 83.6875
   const linuxEnhancementTypeTextWidth = 74
+  const estimatedLinuxEnhancementCommaTextWidth = 78
+  const estimatedLinuxDeterminationTextWidth = 76
 
   function textGeometry(element: Element): {
     scrollWidth: number
@@ -1956,11 +1958,11 @@ test.describe('compact enchantment tables', () => {
       )
       await expect(table.getByRole('columnheader', { name: 'Type', exact: true })).toHaveCSS(
         'flex-basis',
-        '120px',
+        width === 480 ? '90px' : '120px',
       )
       await expect(table.getByRole('columnheader', { name: 'Value', exact: true })).toHaveCSS(
         'flex-basis',
-        '96px',
+        width === 480 ? '90px' : '128px',
       )
     }
 
@@ -1995,7 +1997,7 @@ test.describe('compact enchantment tables', () => {
     await page.goto(`/resources/items/${capturedShadowArmor.slug}`)
     const table = page.locator('.resources-detail-pane .resources-effect-ledger .ledger-table')
     const headers = table.getByRole('columnheader')
-    await expect(headers).toHaveCount(3)
+    await expect(headers).toHaveCount(2)
     await page.evaluate(() => document.fonts.ready)
 
     for (const label of await headers.locator('.ledger-header-label__text').all()) {
@@ -2018,7 +2020,8 @@ test.describe('compact enchantment tables', () => {
 
     for (const width of [360, 375, 480, 800]) {
       await page.setViewportSize({ width, height: 800 })
-      await expect(headers.first()).toHaveCSS('min-width', width < 480 ? '80px' : '120px')
+      await expect(headers.first()).toHaveCSS('min-width', width < 480 ? '96px' : '120px')
+      await expect(headers).toHaveCount(width < 480 ? 2 : 3)
       const tableWidths = await table.evaluate((element) => ({
         available: element.clientWidth,
         content: element.scrollWidth,
@@ -2061,7 +2064,9 @@ test.describe('compact enchantment tables', () => {
     }
   })
 
-  test('fits every Type label and recorded Linux text widths at 375px', async ({ page }) => {
+  test('fits every Type label and Linux width bound in compact and stacked layouts', async ({
+    page,
+  }) => {
     await page.goto(`/resources/items/${capturedShadowArmor.slug}`)
     const table = page.locator('.resources-detail-pane .resources-effect-ledger .ledger-table')
     const enchantmentLabel = table
@@ -2070,16 +2075,26 @@ test.describe('compact enchantment tables', () => {
     await expect(enchantmentLabel).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
 
-    const headerGeometry = await enchantmentLabel.evaluate(textGeometry)
-    expect
-      .soft(linuxEnchantmentHeaderTextWidth)
-      .toBeLessThanOrEqual(headerGeometry.cellContentWidth)
-    const typeLabels = table.locator('.resources-effect-type')
-    expect(await typeLabels.count()).toBeGreaterThan(0)
-    for (const label of await typeLabels.all()) {
-      const geometry = await label.evaluate(textGeometry)
-      expect.soft(geometry.textWidth).toBeLessThanOrEqual(geometry.cellContentWidth)
-      expect.soft(linuxEnhancementTypeTextWidth).toBeLessThanOrEqual(geometry.cellContentWidth)
+    for (const width of [360, 375, 480]) {
+      await page.setViewportSize({ width, height: 800 })
+      await expect(table.getByRole('columnheader')).toHaveCount(width < 480 ? 2 : 3)
+      await table.getByRole('columnheader', { name: 'Enchantment', exact: true }).click()
+      const headerGeometry = await enchantmentLabel.evaluate(textGeometry)
+      expect
+        .soft(linuxEnchantmentHeaderTextWidth + 15 + 1)
+        .toBeLessThanOrEqual(headerGeometry.cellContentWidth)
+      const typeLabels = table.locator('.resources-effect-type')
+      expect(await typeLabels.count()).toBeGreaterThan(0)
+      for (const label of await typeLabels.all()) {
+        const geometry = await label.evaluate(textGeometry)
+        expect.soft(geometry.textWidth).toBeLessThanOrEqual(geometry.cellContentWidth)
+        for (const textWidth of [
+          linuxEnhancementTypeTextWidth,
+          estimatedLinuxEnhancementCommaTextWidth,
+          estimatedLinuxDeterminationTextWidth,
+        ])
+          expect.soft(textWidth).toBeLessThanOrEqual(geometry.cellContentWidth)
+      }
     }
   })
 

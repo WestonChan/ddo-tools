@@ -8,7 +8,7 @@ export interface LedgerColumn<Row> {
   isFlexible?: boolean
   isPrimary?: boolean
   minWidth: number
-  compact?: { belowPx?: number; minWidth: number; width?: number }
+  compact?: { minWidth: number; width?: number }
   stacked?: { render: (row: Row) => ReactNode } | { minWidth: number; width?: number }
   align?: 'left' | 'right' | 'center'
   isMonospaced?: boolean
@@ -120,13 +120,7 @@ export function resolvedLedgerColumns<Row>(
   columns: LedgerColumn<Row>[],
   viewportWidth: number,
 ): LedgerColumn<Row>[] {
-  return columns
-    .filter((column) => !column.hiddenBelowPx || viewportWidth >= column.hiddenBelowPx)
-    .map((column) =>
-      column.compact?.belowPx !== undefined && viewportWidth < column.compact.belowPx
-        ? { ...column, minWidth: column.compact.minWidth, width: column.compact.width }
-        : column,
-    )
+  return columns.filter((column) => !column.hiddenBelowPx || viewportWidth >= column.hiddenBelowPx)
 }
 
 export function fittedLedgerColumns<Row>(

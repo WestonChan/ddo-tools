@@ -1,8 +1,6 @@
 import type { JSX, ReactNode } from 'react'
-import { ChevronDown, ChevronUp } from 'lucide-react'
-import { AugmentSlotDisplay, type LedgerColumn } from '../../../../components'
+import { FoldArrow, type LedgerColumn } from '../../../../components'
 import type { EffectRow } from './effectRows'
-import { augmentSlotSymbol } from '../../../../lib/augmentSlotSymbol'
 import { EffectRowLabel } from './EffectRowLabel'
 import { effectDamageText, isCalculatedEffectBonus } from './structuredRows'
 
@@ -39,16 +37,6 @@ function effectName({ row }: { row: EffectRow }): JSX.Element {
     <span
       className={`resources-effect-name resources-socket-name${socket.isEmpty ? ' resources-socket-name--empty' : ''}`}
     >
-      {augmentSlotSymbol(
-        socket.definition.kind === 'augment_socket' ? 'standard' : 'crafting',
-        socket.definition.label,
-      ) && (
-        <AugmentSlotDisplay
-          family={socket.definition.kind === 'augment_socket' ? 'standard' : 'crafting'}
-          label={socket.definition.label}
-          name={socket.displayName}
-        />
-      )}
       <span className="resources-effect-name__text">
         {label}
         {socket.description && (
@@ -59,7 +47,9 @@ function effectName({ row }: { row: EffectRow }): JSX.Element {
   )
 }
 
-const COMPACT_EFFECT_BREAKPOINT_PX = 480
+function effectType(row: EffectRow): JSX.Element | null {
+  return row.type ? <span className="resources-effect-type">{row.type}</span> : null
+}
 
 export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
   {
@@ -68,7 +58,8 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
     isFlexible: true,
     isPrimary: true,
     minWidth: 120,
-    compact: { belowPx: COMPACT_EFFECT_BREAKPOINT_PX, minWidth: 80 },
+    compact: { minWidth: 120 },
+    stacked: { minWidth: 96 },
     sortValue: (row) => (row.socketKey ? null : row.name),
     render: (row, heading) =>
       row.headingKind === 'set' ? (
@@ -80,7 +71,7 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
             {heading?.isExpanded
               ? 'Hide'
               : `${row.bonusCount} ${row.bonusCount === 1 ? 'bonus' : 'bonuses'}`}
-            {heading?.isExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+            <FoldArrow isExpanded={heading?.isExpanded ?? false} />
           </span>
         </span>
       ) : row.headingKind ? (
@@ -94,14 +85,13 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
     label: 'Type',
     width: 120,
     minWidth: 120,
-    compact: { belowPx: COMPACT_EFFECT_BREAKPOINT_PX, minWidth: 87, width: 87 },
+    compact: { minWidth: 90, width: 90 },
+    stacked: { render: effectType },
     sortValue: (row) => (row.socketKey ? null : (row.type ?? '')),
     render: (row) =>
-      row.headingKind || (row.socket && !row.effect && !row.type) ? null : row.type ? (
-        <span className="resources-effect-type">{row.type}</span>
-      ) : (
-        emptyBonusCell()
-      ),
+      row.headingKind || (row.socket && !row.effect && !row.type)
+        ? null
+        : (effectType(row) ?? emptyBonusCell()),
   },
   {
     key: 'value',
@@ -109,7 +99,7 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
     defaultSortDirection: 'desc',
     width: 96,
     minWidth: 96,
-    compact: { belowPx: COMPACT_EFFECT_BREAKPOINT_PX, minWidth: 53, width: 53 },
+    compact: { minWidth: 58, width: 58 },
     align: 'right',
     isMonospaced: true,
     sortValue: (row) =>
