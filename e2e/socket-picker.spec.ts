@@ -1,4 +1,243 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
+import { platformTextLayoutClearanceTolerance } from './focusRingAudit'
+
+async function menuAppearance(menu: Locator): Promise<{
+  frame: string[]
+  block: string[] | null
+  field: string[] | null
+}> {
+  return menu.evaluate((element) => {
+    const frame = getComputedStyle(element)
+    const searchBlock = element.querySelector('.combobox-search-wrap')
+    const searchField = element.querySelector('.combobox-search')
+    const block = searchBlock && getComputedStyle(searchBlock)
+    const field = searchField && getComputedStyle(searchField)
+    return {
+      frame: [
+        frame.borderColor,
+        frame.borderWidth,
+        frame.borderRadius,
+        frame.backgroundColor,
+        frame.boxShadow,
+      ],
+      block: block && [block.padding, block.borderBottomColor, block.borderBottomWidth],
+      field: field && [field.height, field.borderColor, field.borderWidth, field.backgroundColor],
+    }
+  })
+}
+
+for (const theme of ['dark', 'light']) {
+  test(`choice lists share the filter menu frame and search field in ${theme}`, async ({
+    page,
+  }) => {
+    await page.addInitScript((theme) => localStorage.setItem('theme', theme), theme)
+    await page.goto('/dev/components')
+    const filters = page.locator('.component-gallery__specimen').filter({
+      has: page.getByRole('heading', { name: 'Every chip', exact: true }),
+    })
+    await filters.getByRole('button', { name: 'Bonuses', exact: true }).click()
+    const filterMenu = page.locator('.combobox-menu')
+    await expect(filterMenu).toBeVisible()
+    const appearance = await menuAppearance(filterMenu)
+    await page.keyboard.press('Escape')
+    const specimen = page.locator('.component-gallery__specimen').filter({
+      has: page.getByRole('heading', { name: 'Filled socket choices', exact: true }),
+    })
+    await specimen.locator('.detail-card--pane [data-row-key="socket-0"]').click()
+    const picker = page.getByRole('group', { name: 'Blue choices', exact: true })
+    await expect(picker).toBeVisible()
+    expect(await menuAppearance(picker)).toEqual(appearance)
+  })
+}
+
+for (const width of [1440, 375]) {
+  test(`choice list search focus ring remains clear at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/dev/components')
+    const specimen = page.locator('.component-gallery__specimen').filter({
+      has: page.getByRole('heading', { name: 'Colour socket', exact: true }),
+    })
+    const row = specimen.locator('.detail-card--pane [data-row-key="socket-0"]')
+    await row.focus()
+    await row.press('Enter')
+    const picker = page.getByRole('group', { name: 'Blue choices', exact: true })
+    await expect(picker.getByRole('searchbox')).toBeFocused()
+    await expect(picker.locator('.resources-socket-choice').first()).toBeVisible()
+    const search = picker.getByRole('searchbox')
+    await expect(search).toBeFocused()
+    const fieldRing = await search.evaluate((element) => {
+      const field = element.closest('.combobox-search')!
+      const bounds = field.getBoundingClientRect()
+      const ring = getComputedStyle(field, '::after')
+      const menu = field.closest('.resources-socket-picker')!
+      const frame = menu.getBoundingClientRect()
+      const block = field.closest('.combobox-search-wrap')!.getBoundingClientRect()
+      return {
+        content: ring.content,
+        width: Number.parseFloat(ring.borderTopWidth),
+        clearances: [
+          bounds.left + Number.parseFloat(ring.left) - frame.left - menu.clientLeft,
+          bounds.top + Number.parseFloat(ring.top) - frame.top - menu.clientTop,
+          frame.left +
+            menu.clientLeft +
+            menu.clientWidth -
+            bounds.right +
+            Number.parseFloat(ring.right),
+          block.bottom - bounds.bottom + Number.parseFloat(ring.bottom) - 1,
+        ],
+      }
+    })
+    expect(fieldRing.content).not.toBe('none')
+    expect(fieldRing.width).toBeGreaterThanOrEqual(2)
+    for (const clearance of fieldRing.clearances)
+      expect(clearance).toBeGreaterThanOrEqual(3 - platformTextLayoutClearanceTolerance)
+    await picker.locator('.resources-socket-options').evaluate((element) => {
+      const options = element as HTMLElement
+      options.style.overflowY = 'scroll'
+      options.style.scrollbarGutter = 'stable'
+      options.style.maxHeight = '160px'
+    })
+    const choice = picker.locator('.resources-socket-choice').first()
+    await page.keyboard.press('Tab')
+    await expect(choice).toBeFocused()
+    const ring = await choice.evaluate((element) => {
+      const bounds = element.getBoundingClientRect()
+      const pseudo = getComputedStyle(element, '::after')
+      const style = getComputedStyle(element)
+      const options = element.closest('.resources-socket-options')!
+      const visible = options.getBoundingClientRect()
+      const hasProxy = pseudo.content !== 'none'
+      const outline = Number.parseFloat(style.outlineWidth) + Number.parseFloat(style.outlineOffset)
+      return {
+        left: bounds.left + (hasProxy ? Number.parseFloat(pseudo.left) : -outline),
+        top: bounds.top + (hasProxy ? Number.parseFloat(pseudo.top) : -outline),
+        right: bounds.right - (hasProxy ? Number.parseFloat(pseudo.right) : -outline),
+        bottom: bounds.bottom - (hasProxy ? Number.parseFloat(pseudo.bottom) : -outline),
+        visibleLeft: visible.left + options.clientLeft,
+        visibleTop: visible.top + options.clientTop,
+        visibleRight: visible.left + options.clientLeft + options.clientWidth,
+        visibleBottom: visible.top + options.clientTop + options.clientHeight,
+      }
+    })
+    expect(ring.left).toBeGreaterThanOrEqual(ring.visibleLeft)
+    expect(ring.top).toBeGreaterThanOrEqual(ring.visibleTop)
+    expect(ring.right).toBeLessThanOrEqual(ring.visibleRight)
+    expect(ring.bottom).toBeLessThanOrEqual(ring.visibleBottom)
+  })
+  for (const placement of ['below', 'above']) {
+    test(`choice lists follow the row and shared text lines ${placement} at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/dev/components')
+      const specimen = page.locator('.component-gallery__specimen').filter({
+        has: page.getByRole('heading', { name: 'Filled socket choices', exact: true }),
+      })
+      const row = specimen.locator('.detail-card--pane [data-row-key="socket-0"]')
+      await row.evaluate((element, placement) => {
+        const scroller = element.closest('.app-content')!
+        scroller.scrollTop +=
+          element.getBoundingClientRect().top - (placement === 'below' ? 150 : 760)
+      }, placement)
+      await row.hover()
+      const before = await row.evaluate((element) => ({
+        box: element.getBoundingClientRect().toJSON(),
+        border: getComputedStyle(element).borderBottom,
+        fill: getComputedStyle(element, '::before').backgroundColor,
+      }))
+      await row.click()
+      const picker = page.getByRole('group', { name: 'Blue choices', exact: true })
+      await expect(picker.locator('.resources-socket-choice').first()).toBeVisible()
+      await page.mouse.move(0, 0)
+      const bounds = (await row.boundingBox())!
+      const menuBounds = (await picker.boundingBox())!
+      expect(Math.abs(menuBounds.x - bounds.x)).toBeLessThanOrEqual(0.5)
+      expect(Math.abs(menuBounds.width - bounds.width)).toBeLessThanOrEqual(0.5)
+      expect(
+        placement === 'below'
+          ? menuBounds.y - bounds.y - bounds.height
+          : bounds.y - menuBounds.y - menuBounds.height,
+      ).toBeCloseTo(4, 1)
+      expect(
+        await row.evaluate((element) => ({
+          box: element.getBoundingClientRect().toJSON(),
+          border: getComputedStyle(element).borderBottom,
+          fill: getComputedStyle(element, '::before').backgroundColor,
+        })),
+      ).toEqual(before)
+      const search = picker.getByRole('searchbox')
+      await search.fill('Gem')
+      await expect(picker.locator('.resources-socket-choice').first()).toBeVisible()
+      expect((await search.boundingBox())!.x - bounds.x).toBeCloseTo(48, 1)
+      for (const shouldForceScrollbar of [false, true]) {
+        if (shouldForceScrollbar)
+          await picker.locator('.resources-socket-options').evaluate((element) => {
+            const options = element as HTMLElement
+            options.style.overflowY = 'scroll'
+            options.style.scrollbarGutter = 'stable'
+            options.style.maxHeight = '40px'
+            for (const name of options.querySelectorAll<HTMLElement>(
+              '.resources-socket-choice__name > span:first-child',
+            ))
+              name.style.width = '60px'
+          })
+        for (const choice of await picker.locator('.resources-socket-choice').all()) {
+          const name = choice.locator('.resources-socket-choice__name > span').first()
+          expect((await name.boundingBox())!.x - bounds.x).toBeCloseTo(48, 1)
+          if (shouldForceScrollbar)
+            expect(
+              await name.evaluate((element) => {
+                const range = document.createRange()
+                range.selectNodeContents(element)
+                return range.getClientRects().length
+              }),
+            ).toBeGreaterThan(1)
+          const value = choice.locator('.resources-socket-choice__value')
+          if (await value.count()) {
+            const valueBox = (await value.boundingBox())!
+            const rowValue = (await row.locator('.resources-effect-value').boundingBox())!
+            expect(valueBox.x + valueBox.width).toBeCloseTo(rowValue.x + rowValue.width, 1)
+          }
+        }
+      }
+    })
+  }
+}
+
+for (const { width, typePlace } of [
+  { width: 1440, typePlace: 'beside' },
+  { width: 375, typePlace: 'under' },
+])
+  test(`several-line choices keep each bonus type whole ${typePlace} its name at ${width}px, like the rows`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/dev/components')
+    const specimen = page.locator('.component-gallery__specimen').filter({
+      has: page.getByRole('heading', { name: 'Filled socket choices', exact: true }),
+    })
+    await specimen.locator('.detail-card--pane [data-row-key="socket-3"]').click()
+    const effectLines = page.locator('.resources-socket-choice .resources-effect-line')
+    await expect(effectLines.first()).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const typeGeometry = await effectLines.evaluateAll((lines) =>
+      lines.map((line) => {
+        const name = line.querySelector('[data-effect-line-part="name"]')!.getBoundingClientRect()
+        const type = line.querySelector('[data-effect-line-part="type"]')!
+        const range = document.createRange()
+        range.selectNodeContents(type.querySelector('.resources-effect-type')!)
+        const bounds = range.getBoundingClientRect()
+        return {
+          text: type.textContent,
+          lineCount: new Set([...range.getClientRects()].map((rect) => rect.top)).size,
+          place: bounds.top >= name.bottom - 1 && bounds.left === name.left ? 'under' : 'beside',
+        }
+      }),
+    )
+    expect(typeGeometry.length).toBeGreaterThan(1)
+    for (const type of typeGeometry)
+      expect(type).toEqual({ text: type.text, lineCount: 1, place: typePlace })
+  })
 
 for (const width of [1440, 375]) {
   test(`a colour picker floats without moving its card and returns focus at ${width}px`, async ({

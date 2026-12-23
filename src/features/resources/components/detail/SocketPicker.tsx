@@ -1,4 +1,5 @@
 import { useId, type JSX, type RefObject } from 'react'
+import { Search } from 'lucide-react'
 import { AnchoredMenu, ApiErrorNotice } from '../../../../components'
 import type { Socket } from '../../queries/sockets'
 import type { SocketPicksInput } from './socketPicks'
@@ -58,9 +59,9 @@ export function SocketPicker({
       id={id}
       anchorRef={anchorRef}
       placement="below"
-      widthPx={420}
+      widthPx="anchor"
       label={`${name} choices`}
-      className="resources-socket-picker"
+      className="combobox-menu resources-socket-picker"
       onClose={(reason) => (reason === 'escape' ? closeAndFocusSocket() : onClose())}
     >
       <div className="resources-socket-picker__header">
@@ -84,53 +85,61 @@ export function SocketPicker({
         )}
       </div>
       {choiceKind === 'augment' && (
-        <input
-          type="search"
-          aria-label={`Search ${name} choices`}
-          placeholder="Search augments"
-          value={searchQuery}
-          onChange={(event) => onSearchQueryChange(event.target.value)}
-        />
+        <div className="combobox-search-wrap">
+          <label className="search-well combobox-search focus-ring-proxy focus-ring-proxy--container">
+            <Search size={14} aria-hidden />
+            <input
+              type="search"
+              className="search-well-input"
+              aria-label={`Search ${name} choices`}
+              placeholder="Search augments"
+              value={searchQuery}
+              onChange={(event) => onSearchQueryChange(event.target.value)}
+            />
+          </label>
+        </div>
       )}
-      {state.kind === 'loading' ? (
-        <p role="status">Loading choices…</p>
-      ) : state.kind === 'failed' ? (
-        <ApiErrorNotice
-          error={state.error}
-          path={state.path}
-          onRetry={state.retry}
-          missingResourceName="socket choices"
-          isCompact
-        />
-      ) : (
-        <>
-          <MatchLegend matches={rows.flatMap((row) => row.matches)} />
-          {state.choices.length === 0 && (
-            <p role="status">
-              {searchQuery ? 'Nothing matches that filter.' : 'No choices served'}
-            </p>
-          )}
-          {rows.map(({ pick, choice, matches }) => {
-            const isSelected =
-              selected !== undefined && socketChoiceKey(selected) === socketChoiceKey(pick)
-            return (
-              <button
-                key={socketChoiceKey(pick)}
-                type="button"
-                className={`anchored-menu-row resources-socket-choice${isSelected ? ' anchored-menu-row--selected' : ''}${matches.length ? ' resources-socket-choice--matched' : ''}`}
-                data-match-kinds={matches.join(' ')}
-                aria-pressed={isSelected}
-                onClick={() => {
-                  input.choose(socketKey, { ...pick, recipePosition: 0 })
-                  closeAndFocusSocket()
-                }}
-              >
-                <SocketChoiceContents choice={choice} />
-              </button>
-            )
-          })}
-        </>
-      )}
+      <div className="resources-socket-options">
+        {state.kind === 'loading' ? (
+          <p role="status">Loading choices…</p>
+        ) : state.kind === 'failed' ? (
+          <ApiErrorNotice
+            error={state.error}
+            path={state.path}
+            onRetry={state.retry}
+            missingResourceName="socket choices"
+            isCompact
+          />
+        ) : (
+          <>
+            <MatchLegend matches={rows.flatMap((row) => row.matches)} />
+            {state.choices.length === 0 && (
+              <p role="status">
+                {searchQuery ? 'Nothing matches that filter.' : 'No choices served'}
+              </p>
+            )}
+            {rows.map(({ pick, choice, matches }) => {
+              const isSelected =
+                selected !== undefined && socketChoiceKey(selected) === socketChoiceKey(pick)
+              return (
+                <button
+                  key={socketChoiceKey(pick)}
+                  type="button"
+                  className={`anchored-menu-row resources-socket-choice focus-ring-proxy${isSelected ? ' anchored-menu-row--selected' : ''}${matches.length ? ' resources-socket-choice--matched' : ''}`}
+                  data-match-kinds={matches.join(' ')}
+                  aria-pressed={isSelected}
+                  onClick={() => {
+                    input.choose(socketKey, { ...pick, recipePosition: 0 })
+                    closeAndFocusSocket()
+                  }}
+                >
+                  <SocketChoiceContents choice={choice} />
+                </button>
+              )
+            })}
+          </>
+        )}
+      </div>
     </AnchoredMenu>
   )
 }

@@ -16,7 +16,7 @@ interface AnchoredMenuProps {
   id: string
   anchorRef: RefObject<HTMLElement | null>
   placement: AnchoredMenuPlacement
-  widthPx: number
+  widthPx: number | 'anchor'
   label: string
   className?: string
   onClose: (reason: AnchoredMenuCloseReason) => void
@@ -33,9 +33,11 @@ function placeMenuAgainstAnchor(
   menu: HTMLElement,
   anchor: HTMLElement,
   requestedPlacement: AnchoredMenuPlacement,
-  widthPx: number,
+  widthPx: number | 'anchor',
 ): void {
   const anchorRect = anchor.getBoundingClientRect()
+  const menuWidth = widthPx === 'anchor' ? anchorRect.width : widthPx
+  menu.style.width = `min(${menuWidth}px, calc(100vw - ${ANCHOR_GAP_PX * 2}px))`
   const roomBelowPx = window.innerHeight - anchorRect.bottom - ANCHOR_GAP_PX
   const roomAbovePx = anchorRect.top - ANCHOR_GAP_PX
   const [requestedRoomPx, otherRoomPx] =
@@ -45,7 +47,7 @@ function placeMenuAgainstAnchor(
   const isBelow = (requestedPlacement === 'below') !== shouldFlip
 
   const rightmostLeftPx =
-    window.innerWidth - Math.min(widthPx, window.innerWidth - ANCHOR_GAP_PX * 2) - ANCHOR_GAP_PX
+    window.innerWidth - Math.min(menuWidth, window.innerWidth - ANCHOR_GAP_PX * 2) - ANCHOR_GAP_PX
   menu.style.left = `${Math.max(ANCHOR_GAP_PX, Math.min(anchorRect.left, rightmostLeftPx))}px`
   const roomOnChosenSidePx = isBelow ? roomBelowPx : roomAbovePx
   menu.style.maxHeight = `${Math.max(0, roomOnChosenSidePx - ANCHOR_GAP_PX)}px`
@@ -153,7 +155,6 @@ export function AnchoredMenu({
       role="group"
       aria-label={label}
       className={`anchored-menu${className ? ` ${className}` : ''}`}
-      style={{ width: `min(${widthPx}px, calc(100vw - ${ANCHOR_GAP_PX * 2}px))` }}
       onMouseDown={keepFocusWhenPressingWhatTakesNoFocus}
     >
       {children}

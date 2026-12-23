@@ -7,7 +7,7 @@ import { AnchoredMenu, type AnchoredMenuPlacement } from './AnchoredMenu'
 interface MenuWithToggleProps {
   selectedRowLabel?: string
   placement?: AnchoredMenuPlacement
-  widthPx?: number
+  widthPx?: number | 'anchor'
 }
 
 function MenuWithToggle({
@@ -154,11 +154,16 @@ describe('AnchoredMenu placement', () => {
     Object.defineProperty(window, 'innerHeight', { value: heightPx, configurable: true })
   }
 
-  function stubAnchorRect(rect: { top: number; bottom: number; left: number }): void {
+  function stubAnchorRect(rect: {
+    top: number
+    bottom: number
+    left: number
+    width?: number
+  }): void {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
       ...rect,
-      right: rect.left + 100,
-      width: 100,
+      right: rect.left + (rect.width ?? 100),
+      width: rect.width ?? 100,
       height: rect.bottom - rect.top,
       x: rect.left,
       y: rect.top,
@@ -170,6 +175,24 @@ describe('AnchoredMenu placement', () => {
     vi.restoreAllMocks()
     setViewport(originalInnerWidth, originalInnerHeight)
   })
+
+  it.each([100, 700])(
+    'copies the anchor width and position at top %s and follows resizing',
+    (top) => {
+      setViewport(1000, 800)
+      stubAnchorRect({ top, bottom: top + 30, left: 50, width: 360 })
+      render(<MenuWithToggle widthPx="anchor" />)
+      const menu = exampleMenu()!
+      expect(menu).toHaveStyle({ width: '360px' })
+      expect(menu.style.left).toBe('50px')
+      expect(top === 100 ? menu.style.top : menu.style.bottom).toBe(top === 100 ? '134px' : '104px')
+      vi.restoreAllMocks()
+      stubAnchorRect({ top, bottom: top + 30, left: 75, width: 280 })
+      act(() => window.dispatchEvent(new Event('resize')))
+      expect(menu).toHaveStyle({ width: '280px' })
+      expect(menu.style.left).toBe('75px')
+    },
+  )
 
   it('opens below the anchor and fits its height to the room below, short of the viewport edge', () => {
     setViewport(1000, 800)
