@@ -42,6 +42,7 @@ import { seedGalleryQueries } from './gallerySeed'
 import { GalleryQueryClient } from './GalleryQueryClient'
 import { GALLERY_SPECIMENS, type GalleryItemSpecimen } from './gallerySpecimens'
 import { StrictMode } from 'react'
+import { FILTER_OPTION_CARDS } from '../components/filterOptionCards'
 import { ITEM_LIST_FILTERS } from '../queries/itemList'
 import { EMPTY_SOCKET_PICKS } from '../components/detail/socketPicks'
 import { seedGalleryFilterVocabularies } from './galleryFilters'
@@ -1054,6 +1055,28 @@ describe('ComponentGalleryView', () => {
   )
 })
 describe('gallery filters', () => {
+  it('has a card definition for every declared filter hover kind', () => {
+    for (const declaration of Object.values(ITEM_LIST_FILTERS)) {
+      if (declaration.hoverKind) expect(FILTER_OPTION_CARDS[declaration.hoverKind]).toBeDefined()
+    }
+  })
+
+  it('opens a seeded Strength card from Every chip without fetching', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    renderWithQueryClient(
+      <GallerySections
+        sections={COMPONENT_GALLERY_SECTIONS.filter((section) => section.id === 'filters')}
+      />,
+    )
+    const specimen = within(screen.getByRole('heading', { name: 'Every chip' }).closest('article')!)
+    fireEvent.click(specimen.getByRole('button', { name: 'Bonuses' }))
+    const option = await screen.findByRole('option', { name: /Strength.*Stat/ })
+    fireEvent.mouseEnter(option)
+    const card = await screen.findByRole('dialog')
+    expect(within(card).getByText('Strength')).toBeVisible()
+    expect(within(card).getByText('Items').closest('.detail-value-row')).toHaveTextContent('12')
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
   it('shows a seeded rejected saved value without fetching', () => {
     const specimen = GALLERY_SPECIMENS.find(
       (specimen) => specimen.section === 'filters' && specimen.rejectedValue,

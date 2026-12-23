@@ -5,16 +5,27 @@ import { DeclaredFilterChipRow } from '../filters/DeclaredFilterChipRow'
 import { FilteredListErrorNotice } from '../filters/FilteredListErrorNotice'
 import { locallySearched } from '../filters/filterOptionSources'
 import { EMPTY_ITEM_FILTERS, declaredItemFilters } from '../queries/itemList'
+import { useFilterOptionCards } from '../components/filterOptionCards'
 import { GalleryQueryClient } from './GalleryQueryClient'
 import type { GallerySpecimen } from './gallerySpecimens'
 
 const GALLERY_FILTER_DECLARATIONS = locallySearched(declaredItemFilters({ canListWeapons: true }))
 
-export function GalleryFilterSpecimen({
-  specimen,
-}: {
+interface GalleryFilterSpecimenProps {
   specimen: Extract<GallerySpecimen, { kind: 'item-filters' }>
-}): JSX.Element {
+}
+
+export function GalleryFilterSpecimen(props: GalleryFilterSpecimenProps): JSX.Element {
+  const [queryClient] = useState(() => new GalleryQueryClient())
+  return (
+    <QueryClientProvider client={queryClient}>
+      <GalleryFilterContents {...props} />
+    </QueryClientProvider>
+  )
+}
+
+function GalleryFilterContents({ specimen }: GalleryFilterSpecimenProps): JSX.Element {
+  const filterOptionCards = useFilterOptionCards(GALLERY_FILTER_DECLARATIONS)
   const [filters, setFilters] = useState(specimen.filters)
   const responseErrorText = specimen.rejectedValue
     ? `unknown ${specimen.rejectedValue.parameter} ${JSON.stringify(specimen.rejectedValue.value)}`
@@ -23,10 +34,10 @@ export function GalleryFilterSpecimen({
     responseErrorText === null
       ? null
       : new ApiError(API_HTTP_ERROR, 400, responseErrorText, { responseErrorText })
-  const [queryClient] = useState(() => new GalleryQueryClient())
   return (
-    <QueryClientProvider client={queryClient}>
+    <>
       <DeclaredFilterChipRow
+        {...filterOptionCards}
         declarations={GALLERY_FILTER_DECLARATIONS}
         values={filters}
         onChange={setFilters}
@@ -40,6 +51,6 @@ export function GalleryFilterSpecimen({
       >
         {null}
       </FilteredListErrorNotice>
-    </QueryClientProvider>
+    </>
   )
 }

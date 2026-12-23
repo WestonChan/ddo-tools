@@ -49,14 +49,11 @@ import {
   useItemPage,
   itemPageQueryKey,
   prefetchItemCard,
-  prefetchEffect,
   isItemCardReady,
-  isDetailQueryReady,
-  effectDetailQueryOptions,
 } from '../queries/useItems'
 import { StatusPlaceholder } from './StatusPlaceholder'
 import { ItemHoverContent } from './detail/ResourceHoverCards'
-import { BonusHoverCard } from './detail/BonusDetailCard'
+import { useFilterOptionCards } from './filterOptionCards'
 
 interface ItemPickerProps {
   category: 'items'
@@ -249,14 +246,7 @@ export function ItemPicker({
   )
   const declarations = useMemo(() => declaredItemFilters(ITEM_LIST_SCOPE), [])
   const hasActiveFilters = hasAppliedFilters(declarations, filters)
-  function hasBonusHover(key: keyof ItemListFilters): boolean {
-    return declarations.some(
-      (declaration) =>
-        declaration.key === key &&
-        declaration.kind === 'multi' &&
-        declaration.hoverKind === 'bonus',
-    )
-  }
+  const filterOptionCards = useFilterOptionCards(declarations)
   const rowAt = useCallback((index: number) => itemsToShow[index], [itemsToShow])
   const rowKey = useCallback((item: ItemSummary) => item.slug, [])
   const pageQueryKey = JSON.stringify(
@@ -389,27 +379,7 @@ export function ItemPicker({
           </span>
         }
         focusFallbackRef={effectiveSearchInputRef}
-        renderPickerHover={(key, option) =>
-          hasBonusHover(key) && option.detailSlug ? (
-            <BonusHoverCard detailSlug={option.detailSlug} />
-          ) : null
-        }
-        prefetchPickerHover={(key, option, nearbyOptions) =>
-          hasBonusHover(key) && option.detailSlug
-            ? prefetchEffect(
-                queryClient,
-                option.detailSlug,
-                nearbyOptions.flatMap((nearbyOption) =>
-                  nearbyOption.detailSlug ? [nearbyOption.detailSlug] : [],
-                ),
-              )
-            : Promise.resolve()
-        }
-        isPickerHoverReady={(key, option) =>
-          hasBonusHover(key) && option.detailSlug
-            ? isDetailQueryReady(queryClient, effectDetailQueryOptions(option.detailSlug))
-            : true
-        }
+        {...filterOptionCards}
         extraControls={{
           bonuses: (
             <MatchSourceCheckboxes

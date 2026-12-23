@@ -1,3 +1,6 @@
+import type { EffectVocabularyRow } from '../queries/items'
+import type { ApiEffectDetail } from '../../../lib/api'
+import { effectDetailQueryOptions } from '../queries/useItems'
 import type { QueryClient } from '@tanstack/react-query'
 import {
   adventurePackNamesQueryOptions,
@@ -22,31 +25,52 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
     rows: GALLERY_SETS.map((set) => set.name),
     total: GALLERY_SETS.length,
   })
+  const effects: EffectVocabularyRow[] = [
+    {
+      slug: gallerySlug('strength'),
+      name: 'Strength',
+      kind: 'stat',
+      matchedAlias: null,
+      item_count: 12,
+      augment_count: 1,
+      set_count: 1,
+      bonus_types: [{ name: 'Insightful', item_count: 3 }],
+    },
+    {
+      slug: gallerySlug('dexterity'),
+      name: 'Dexterity',
+      kind: 'stat',
+      matchedAlias: null,
+      item_count: 8,
+      augment_count: 1,
+      set_count: 0,
+      bonus_types: [],
+    },
+  ]
   queryClient.setQueryData(effectVocabularyQueryOptions('').queryKey, {
-    rows: [
-      {
-        slug: gallerySlug('strength'),
-        name: 'Strength',
-        kind: 'stat',
-        matchedAlias: null,
-        item_count: 12,
-        augment_count: 1,
-        set_count: 1,
-        bonus_types: [{ name: 'Insightful', item_count: 3 }],
-      },
-      {
-        slug: gallerySlug('dexterity'),
-        name: 'Dexterity',
-        kind: 'stat',
-        matchedAlias: null,
-        item_count: 8,
-        augment_count: 1,
-        set_count: 0,
-        bonus_types: [],
-      },
-    ],
-    total: 2,
+    rows: effects,
+    total: effects.length,
   })
+  for (const effect of effects) {
+    queryClient.setQueryData<ApiEffectDetail>(effectDetailQueryOptions(effect.slug).queryKey, {
+      slug: effect.slug,
+      name: effect.name,
+      kind: effect.kind,
+      category: 'ability',
+      notes: [],
+      verbose_name_template: null,
+      description_template: null,
+      wiki_url: null,
+      default_value: null,
+      default_value2: null,
+      tier: null,
+      bonuses: [],
+      damage: [],
+      items: { items: [], total: effect.item_count, limit: 0, offset: 0 },
+      augments: { augments: [], total: effect.augment_count, limit: 0, offset: 0 },
+      set_tiers: { set_tiers: [], total: effect.set_count, limit: 0, offset: 0 },
+    })
+  }
   queryClient.setQueryData(weaponAbilitiesQueryOptions().queryKey, [
     {
       slug: gallerySlug('strength'),
