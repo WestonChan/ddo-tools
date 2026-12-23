@@ -20,7 +20,7 @@ describe('rejectedFilterValue', () => {
   it.each([
     ['pack', rejectedPack, { parameter: 'pack', value: '  a"b\\c; accepted values: x  '.trim() }],
     ['bonus', rejectedBonus, { parameter: 'bonus', value: 'Made-Up' }],
-    ['bonus type', rejectedBonusType, null],
+    ['bonus type', rejectedBonusType, { parameter: 'bonus', value: 'Strength:Nope' }],
     [
       'crafting system',
       rejectedCraftingSystem,
