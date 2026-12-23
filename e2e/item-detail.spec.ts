@@ -646,39 +646,49 @@ for (const responseDelayMs of [350, 1500]) {
 }
 
 test('rapid row navigation only prefetches after a deliberate stop', async ({ page }) => {
+  await page.clock.install()
   const rapidItems = Array.from({ length: 40 }, (_, index) => ({
     ...capturedArmor,
     slug: `test-${12000 + index}`,
     name: `Rapid Armor ${index + 1}`,
   }))
+  await routeFocusRestoreItems(page, 1440, rapidItems)
+  await expect(page.locator(`[data-row-key="${rapidItems[0].slug}"]`)).toBeVisible()
+  await page.clock.pauseAt(Date.now() + 10_000)
+  const requiredItemSlug = (requestUrl: string): string | null => {
+    const url = new URL(requestUrl)
+    if (url.pathname === '/v1/items' && url.searchParams.get('view') === 'full')
+      return url.searchParams.get('slug')
+    return url.pathname.match(/^\/v1\/items\/([a-z0-9-]+)$/)?.[1] ?? null
+  }
   const requestedItemSlugs: string[] = []
   page.on('request', (request) => {
-    const match = new URL(request.url()).pathname.match(/^\/v1\/items\/([a-z0-9-]+)$/)
-    if (match) requestedItemSlugs.push(match[1])
+    const slug = requiredItemSlug(request.url())
+    if (slug !== null) requestedItemSlugs.push(slug)
   })
-  await routeFocusRestoreItems(page, 1440, rapidItems)
   const search = page.getByRole('searchbox', { name: 'Search items', exact: true })
   await search.focus()
   for (let rowIndex = 0; rowIndex < 30; rowIndex++) {
     await page.keyboard.press('ArrowDown')
-    await page.waitForFunction(
-      (expectedIndex) => document.activeElement?.getAttribute('data-row-index') === expectedIndex,
-      String(rowIndex),
-    )
+    await page.clock.runFor(40)
+    await expect(page.locator(`[data-row-key="${rapidItems[rowIndex].slug}"]`)).toBeFocused()
   }
-  expect(requestedItemSlugs.length).toBeLessThanOrEqual(6)
-  await page.keyboard.press('Escape')
-  await expect(page.locator('.hover-card[data-kind="item"]')).toHaveCount(0)
-  await page.waitForTimeout(301)
-  const stoppedRowSlug = rapidItems[30].slug
+  expect(requestedItemSlugs).toEqual([])
+  const stoppedItem = rapidItems[30]
   const stoppedRowRequest = page.waitForRequest(
-    (request) => new URL(request.url()).pathname === `/v1/items/${stoppedRowSlug}`,
+    (request) => requiredItemSlug(request.url()) === stoppedItem.slug,
   )
   await page.keyboard.press('ArrowDown')
-  await expect(page.locator(`[data-row-key="${stoppedRowSlug}"]`)).toBeFocused()
+  await expect(page.locator(`[data-row-key="${stoppedItem.slug}"]`)).toBeFocused()
+  await page.clock.runFor(100)
   await stoppedRowRequest
+  expect([...new Set(requestedItemSlugs)]).toEqual([stoppedItem.slug])
   await expect(page.locator('.hover-card[data-kind="item"]')).toHaveCount(0)
-  await expect(page.locator('.hover-card[data-kind="item"]')).toContainText('Rapid Armor 31')
+  await page.clock.runFor(200)
+  await expect(page.locator('.hover-card[data-kind="item"] .detail-card__name')).toHaveText(
+    stoppedItem.name,
+  )
+  expect([...new Set(requestedItemSlugs)]).toEqual([stoppedItem.slug])
 })
 
 test('Escape dismisses a pointer card pinned before its item loads', async ({ page }) => {
