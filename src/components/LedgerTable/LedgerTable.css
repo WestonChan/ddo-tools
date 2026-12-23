@@ -82,6 +82,70 @@
   cursor: pointer;
 }
 
+.ledger-row--actionable {
+  cursor: pointer;
+}
+
+.ledger-start-gutter,
+.ledger-end-gutter {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.ledger-start-gutter {
+  justify-content: center;
+}
+
+.ledger-end-gutter {
+  justify-content: flex-end;
+  gap: var(--space-1-5);
+}
+
+.ledger-row-clear {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.ledger-row-clear:hover {
+  color: var(--text-body);
+}
+
+.ledger-stacked-cell {
+  min-width: 0;
+  font-weight: var(--fw-regular);
+  white-space: normal;
+}
+
+.ledger-table--gutters .ledger-cell,
+.ledger-table--gutters .ledger-header-cell {
+  padding-left: var(--space-2);
+}
+
+.ledger-table--gutters .ledger-cell {
+  padding-right: var(--space-1);
+}
+
+.ledger-table--gutters .ledger-header-cell {
+  padding-right: 0;
+}
+
+.ledger-table--gutters .ledger-start-gutter + .ledger-cell,
+.ledger-table--gutters .ledger-header-cell:nth-child(2) {
+  padding-left: 0;
+}
+
 .ledger-header-cell[aria-sort='ascending'] .ledger-header-label,
 .ledger-header-cell[aria-sort='descending'] .ledger-header-label {
   color: var(--text-accent);

@@ -8,7 +8,8 @@ export interface LedgerColumn<Row> {
   isFlexible?: boolean
   isPrimary?: boolean
   minWidth: number
-  compact?: { belowPx: number; minWidth: number; width?: number }
+  compact?: { belowPx?: number; minWidth: number; width?: number }
+  stacked?: { render: (row: Row) => ReactNode } | { minWidth: number; width?: number }
   align?: 'left' | 'right' | 'center'
   isMonospaced?: boolean
   hiddenBelowPx?: number
@@ -122,8 +123,67 @@ export function resolvedLedgerColumns<Row>(
   return columns
     .filter((column) => !column.hiddenBelowPx || viewportWidth >= column.hiddenBelowPx)
     .map((column) =>
-      column.compact && viewportWidth < column.compact.belowPx
+      column.compact?.belowPx !== undefined && viewportWidth < column.compact.belowPx
         ? { ...column, minWidth: column.compact.minWidth, width: column.compact.width }
         : column,
     )
+}
+
+export function fittedLedgerColumns<Row>(
+  columns: LedgerColumn<Row>[],
+  tableWidth: number,
+  gutterWidth: number,
+  widths: Record<string, number> = {},
+): {
+  layout: 'full' | 'compact' | 'stacked'
+  columns: LedgerColumn<Row>[]
+  stackedColumns: LedgerColumn<Row>[]
+  widths: Record<string, number>
+} {
+  if (tableWidth <= 0) return { layout: 'full', columns, stackedColumns: [], widths }
+  const availableWidth = Math.floor(tableWidth - gutterWidth)
+  for (const layout of ['full', 'compact', 'stacked'] as const) {
+    const stackedColumns =
+      layout === 'stacked' && columns.some((column) => column.isPrimary)
+        ? columns.filter((column) => column.stacked && 'render' in column.stacked)
+        : []
+    const visibleColumns = columns
+      .filter((column) => !stackedColumns.includes(column))
+      .map((column) => {
+        const size =
+          layout === 'full'
+            ? undefined
+            : layout === 'stacked' && column.stacked && 'minWidth' in column.stacked
+              ? column.stacked
+              : column.compact
+        return size ? { ...column, minWidth: size.minWidth, width: size.width } : column
+      })
+    const minimumWidth = visibleColumns.reduce(
+      (sum, column) =>
+        sum + (column.isFlexible ? column.minWidth : Math.max(column.minWidth, column.width ?? 0)),
+      0,
+    )
+    if (minimumWidth > availableWidth && layout !== 'stacked') continue
+    const fittedWidths = Object.fromEntries(
+      visibleColumns.map((column) => [
+        column.key,
+        Math.max(
+          column.minWidth,
+          Math.round(widths[column.key] ?? column.width ?? column.minWidth),
+        ),
+      ]),
+    )
+    const flexibleColumns = visibleColumns.filter((column) => column.isFlexible)
+    let remainingWidth = Math.max(
+      0,
+      availableWidth - Object.values(fittedWidths).reduce((sum, width) => sum + width, 0),
+    )
+    flexibleColumns.forEach((column, index) => {
+      const share = Math.floor(remainingWidth / (flexibleColumns.length - index))
+      fittedWidths[column.key] += share
+      remainingWidth -= share
+    })
+    return { layout, columns: visibleColumns, stackedColumns, widths: fittedWidths }
+  }
+  return { layout: 'full', columns, stackedColumns: [], widths }
 }

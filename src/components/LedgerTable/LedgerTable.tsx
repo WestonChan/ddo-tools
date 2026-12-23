@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -29,10 +30,11 @@ import {
   useSortable,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { List, type ListImperativeAPI, type RowComponentProps } from 'react-window'
 import { useHoverCard, type HoverCardOptions } from '../HoverCard'
 import { useRovingGroup } from '../../hooks'
+import { FoldArrow } from '../FoldArrow'
 import {
   nextLedgerSort,
   reorderedColumnKeys,
@@ -41,6 +43,7 @@ import {
   sortedLedgerRows,
   visibleLedgerRows,
   resolvedLedgerColumns,
+  fittedLedgerColumns,
   type LedgerColumn,
   type LedgerRowKind,
   type LedgerSort,
@@ -59,7 +62,8 @@ interface LedgerTableProps<Row> extends Partial<LedgerColumnLayout> {
   rowCount: number
   rowAt: (index: number) => Row
   rowKey: (row: Row) => string | number
-  onRowActivate: (row: Row, activationSource: 'pointer' | 'keyboard') => void
+  gutters?: LedgerGutters<Row>
+  shouldFitColumns?: boolean
   navigationInputRef?: RefObject<HTMLInputElement | null>
   selectedRowKey?: string | number | null
   sort?: LedgerSort | null
@@ -78,12 +82,36 @@ interface LedgerTableProps<Row> extends Partial<LedgerColumnLayout> {
   onNearEnd?: () => void
 }
 
+export interface LedgerRowDisclosure {
+  isExpanded: boolean
+  description: string
+  onToggle: () => void
+  clear?: { label: string; onClear: () => void }
+}
+
+interface LedgerGutters<Row> {
+  startPx: number
+  endPx: number
+  renderStart?: (row: Row) => ReactNode
+}
+
+type LedgerRowInteraction<Row> =
+  | {
+      onRowActivate: (row: Row, activationSource: 'pointer' | 'keyboard') => void
+      rowDisclosure?: never
+    }
+  | { onRowActivate?: never; rowDisclosure: (row: Row) => LedgerRowDisclosure | null }
+
 interface LedgerRowProps<Row> {
   rows: Row[]
   columns: LedgerColumn<Row>[]
   widths: Record<string, number>
   rowKey: (row: Row) => string | number
-  onRowActivate: (row: Row, activationSource: 'pointer' | 'keyboard') => void
+  onRowActivate?: (row: Row, activationSource: 'pointer' | 'keyboard') => void
+  rowDisclosure?: (row: Row) => LedgerRowDisclosure | null
+  gutters?: LedgerGutters<Row>
+  stackedColumns: LedgerColumn<Row>[]
+  shouldFitColumns: boolean
   onRowKeyDown: (event: KeyboardEvent<HTMLDivElement>, index: number) => void
   onFocusedIndexChange: (index: number) => void
   tabStopIndex: number | null
@@ -100,11 +128,16 @@ interface LedgerRowProps<Row> {
 function columnStyle<Row>(
   column: LedgerColumn<Row>,
   widths: Record<string, number>,
+  shouldFitColumns = false,
+  endGutter = 0,
 ): CSSProperties {
   const width = widths[column.key] ?? column.width
-  return column.isFlexible
-    ? { flex: '1 1 0', minWidth: column.minWidth }
-    : { flex: '0 0 ' + (width ?? column.minWidth) + 'px', minWidth: column.minWidth }
+  return column.isFlexible && !(shouldFitColumns && width !== undefined)
+    ? { flex: '1 1 0', minWidth: column.minWidth + endGutter }
+    : {
+        flex: '0 0 ' + ((width ?? column.minWidth) + endGutter) + 'px',
+        minWidth: column.minWidth + endGutter,
+      }
 }
 
 function LedgerRow<Row>({
@@ -115,6 +148,10 @@ function LedgerRow<Row>({
   widths,
   rowKey,
   onRowActivate,
+  rowDisclosure,
+  gutters,
+  stackedColumns,
+  shouldFitColumns,
   onRowKeyDown,
   onFocusedIndexChange,
   tabStopIndex,
@@ -145,6 +182,8 @@ function LedgerRow<Row>({
   const isExpanded = expandedHeadingKeys.has(rowKey(row))
   const isSelected = rowKey(row) === selectedRowKey
   const isHighlightedRow = isHighlighted?.(row) ?? false
+  const disclosure = isHeading ? null : rowDisclosure?.(row)
+  const isActionable = !isHeading && (!!onRowActivate || !!disclosure)
   return (
     <div
       role="row"
@@ -154,16 +193,21 @@ function LedgerRow<Row>({
       data-hover-card-kind={hoverOptions?.kind}
       className={
         'ledger-row focus-ring-proxy focus-ring-row' +
+        (isActionable ? ' ledger-row--actionable' : '') +
+        (disclosure?.isExpanded ? ' ledger-row--open' : '') +
         (isSelected ? ' ledger-row--selected' : '') +
         (isHighlightedRow ? ' ledger-row--highlighted' : '') +
-        (isSelected || isHighlightedRow ? ' focus-ring-row--selected' : '') +
+        (isSelected || isHighlightedRow || disclosure?.isExpanded
+          ? ' focus-ring-row--selected'
+          : '') +
         (isHeading
           ? ` ledger-row--${isCollapsibleHeading ? 'heading ledger-row--collapsible' : kind}`
           : '')
       }
       style={style}
       tabIndex={isNavigable && index === tabStopIndex ? 0 : -1}
-      aria-expanded={isCollapsibleHeading ? isExpanded : undefined}
+      aria-expanded={isCollapsibleHeading ? isExpanded : disclosure?.isExpanded}
+      aria-description={disclosure?.description}
       aria-current={isSelected || undefined}
       data-hover-card-pinned={hoverOptions ? hoverAnchor['data-hover-card-pinned'] : undefined}
       onFocus={(event) => {
@@ -175,7 +219,8 @@ function LedgerRow<Row>({
       onBlur={hoverOptions ? hoverAnchor.onBlur : undefined}
       onClick={() => {
         if (isCollapsibleHeading) onToggleHeading(rowKey(row))
-        else if (!isHeading) onRowActivate(row, 'pointer')
+        else if (disclosure) disclosure.onToggle()
+        else if (!isHeading) onRowActivate?.(row, 'pointer')
       }}
       onKeyDown={(event) => isNavigable && onRowKeyDown(event, index)}
       onMouseEnter={hoverOptions ? hoverAnchor.onMouseEnter : undefined}
@@ -187,20 +232,67 @@ function LedgerRow<Row>({
           {columns[0]?.render(row, isCollapsibleHeading ? { isExpanded } : undefined)}
         </div>
       ) : (
-        columns.map((column) => (
-          <div
-            key={column.key}
-            role="cell"
-            className={
-              'ledger-cell' +
-              (column.isPrimary ? ' ledger-cell--primary' : '') +
-              (column.isMonospaced ? ' num' : '')
-            }
-            style={{ ...columnStyle(column, widths), textAlign: column.align ?? 'left' }}
-          >
-            {column.render(row)}
-          </div>
-        ))
+        <>
+          {gutters && (
+            <span className="ledger-start-gutter" style={{ flex: `0 0 ${gutters.startPx}px` }}>
+              {gutters.renderStart?.(row)}
+            </span>
+          )}
+          {columns.map((column) => (
+            <div
+              key={column.key}
+              role="cell"
+              className={
+                'ledger-cell' +
+                (column.isPrimary ? ' ledger-cell--primary' : '') +
+                (column.isMonospaced ? ' num' : '')
+              }
+              style={{
+                ...columnStyle(column, widths, shouldFitColumns),
+                textAlign: column.align ?? 'left',
+              }}
+            >
+              {column.render(row)}
+              {column.isPrimary &&
+                stackedColumns.map((stackedColumn) => (
+                  <div
+                    className="ledger-stacked-cell"
+                    key={stackedColumn.key}
+                    data-column-key={stackedColumn.key}
+                  >
+                    {stackedColumn.stacked &&
+                      'render' in stackedColumn.stacked &&
+                      stackedColumn.stacked.render(row)}
+                  </div>
+                ))}
+            </div>
+          ))}
+          {(gutters || disclosure) && (
+            <span
+              className="ledger-end-gutter"
+              role={disclosure?.clear ? 'cell' : undefined}
+              style={gutters ? { flex: `0 0 ${gutters.endPx}px` } : undefined}
+            >
+              {disclosure?.clear && (
+                <button
+                  type="button"
+                  className="ledger-row-clear focus-ring-proxy"
+                  aria-label={disclosure.clear.label}
+                  data-tip="Clear"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    const rowElement = event.currentTarget.closest<HTMLElement>('[role="row"]')
+                    disclosure.clear!.onClear()
+                    rowElement?.focus()
+                  }}
+                >
+                  <X size={12} aria-hidden />
+                </button>
+              )}
+              {disclosure && <FoldArrow isExpanded={disclosure.isExpanded} />}
+            </span>
+          )}
+        </>
       )}
     </div>
   )
@@ -244,6 +336,8 @@ interface HeaderCellProps<Row> {
   column: LedgerColumn<Row>
   widths: Record<string, number>
   isFirst: boolean
+  endGutter: number
+  shouldFitColumns: boolean
   isSorted: boolean
   isFocusedColumn: boolean
   sortDirection: 'asc' | 'desc' | null
@@ -258,6 +352,8 @@ function HeaderCell<Row>({
   column,
   widths,
   isFirst,
+  endGutter,
+  shouldFitColumns,
   isSorted,
   isFocusedColumn,
   sortDirection,
@@ -340,7 +436,7 @@ function HeaderCell<Row>({
         (isOver ? ' ledger-header-cell--over' : '')
       }
       style={{
-        ...columnStyle(column, widths),
+        ...columnStyle(column, widths, shouldFitColumns, endGutter),
         transform: CSS.Translate.toString(transform),
         transition,
       }}
@@ -385,6 +481,9 @@ export function LedgerTable<Row>({
   rowAt,
   rowKey,
   onRowActivate,
+  rowDisclosure,
+  gutters,
+  shouldFitColumns = false,
   navigationInputRef,
   selectedRowKey = null,
   sort: controlledSort,
@@ -405,7 +504,7 @@ export function LedgerTable<Row>({
   isHighlighted,
   isSortedExternally = false,
   onNearEnd,
-}: LedgerTableProps<Row>): JSX.Element {
+}: LedgerTableProps<Row> & LedgerRowInteraction<Row>): JSX.Element {
   const [uncontrolledSort, setUncontrolledSort] = useState<LedgerSort | null>(initialSort)
   const [uncontrolledOrder, setUncontrolledOrder] = useState(() =>
     columns.map((column) => column.key),
@@ -415,6 +514,8 @@ export function LedgerTable<Row>({
     () => new Set(),
   )
   const [windowWidth, setWindowWidth] = useState(() => window.innerWidth)
+  const [tableWidth, setTableWidth] = useState(0)
+  const tableRef = useRef<HTMLDivElement>(null)
   const [focusedIndex, setFocusedIndex] = useState(0)
   const [currentFocusedRowKey, setCurrentFocusedRowKey] = useState<string | number | null>(null)
   const [visibleRowRange, setVisibleRowRange] = useState<{ start: number; stop: number } | null>(
@@ -430,15 +531,40 @@ export function LedgerTable<Row>({
     () => resolvedColumnOrder(controlledOrder ?? uncontrolledOrder, columns),
     [controlledOrder, uncontrolledOrder, columns],
   )
-  const widths = controlledWidths ?? uncontrolledWidths
+  const requestedWidths = controlledWidths ?? uncontrolledWidths
   const orderedColumns = useMemo(
     () => order.flatMap((key) => columns.find((column) => column.key === key) ?? []),
     [order, columns],
   )
-  const visibleColumns = useMemo(
+  const responsiveColumns = useMemo(
     () => resolvedLedgerColumns(orderedColumns, viewportWidth ?? windowWidth),
     [orderedColumns, viewportWidth, windowWidth],
   )
+  const fittedColumns = useMemo(
+    () =>
+      shouldFitColumns
+        ? fittedLedgerColumns(
+            responsiveColumns,
+            tableWidth,
+            (gutters?.startPx ?? 0) + (gutters?.endPx ?? 0),
+            requestedWidths,
+          )
+        : {
+            layout: 'full' as const,
+            columns: responsiveColumns,
+            stackedColumns: [],
+            widths: requestedWidths,
+          },
+    [
+      shouldFitColumns,
+      responsiveColumns,
+      tableWidth,
+      gutters?.startPx,
+      gutters?.endPx,
+      requestedWidths,
+    ],
+  )
+  const { columns: visibleColumns, stackedColumns, widths } = fittedColumns
   const announcements = useMemo(() => headerDragAnnouncements(visibleColumns), [visibleColumns])
   const rows = useMemo(
     () => Array.from({ length: rowCount }, (_, index) => rowAt(index)),
@@ -482,6 +608,25 @@ export function LedgerTable<Row>({
     window.addEventListener('resize', resize)
     return () => window.removeEventListener('resize', resize)
   }, [viewportWidth])
+
+  useLayoutEffect(() => {
+    if (!shouldFitColumns || !tableRef.current) return
+    const table = tableRef.current
+    function measureTable(): void {
+      const style = getComputedStyle(table)
+      const horizontalInsets = [
+        style.paddingLeft,
+        style.paddingRight,
+        style.borderLeftWidth,
+        style.borderRightWidth,
+      ].reduce((sum, value) => sum + (parseFloat(value) || 0), 0)
+      setTableWidth(table.getBoundingClientRect().width - horizontalInsets)
+    }
+    measureTable()
+    const observer = new ResizeObserver(measureTable)
+    observer.observe(table)
+    return () => observer.disconnect()
+  }, [shouldFitColumns])
 
   const focusRow = useCallback(
     (index: number): void => {
@@ -604,7 +749,8 @@ export function LedgerTable<Row>({
       event.preventDefault()
       const row = sortedRows[index]
       if (rowKind?.(row) === 'collapsibleHeading') toggleHeading(rowKey(row))
-      else onRowActivate(row, 'keyboard')
+      else if (rowDisclosure) rowDisclosure(row)?.onToggle()
+      else onRowActivate?.(row, 'keyboard')
     }
   }
 
@@ -687,8 +833,12 @@ export function LedgerTable<Row>({
       widths[previousColumn.key] ||
       previousColumn.width ||
       previousColumn.minWidth
+    const measuredRightWidth = currentElement?.getBoundingClientRect().width
     const rightWidth =
-      currentElement?.getBoundingClientRect().width ||
+      (measuredRightWidth
+        ? measuredRightWidth -
+          (columnIndex === visibleColumns.length - 1 ? (gutters?.endPx ?? 0) : 0)
+        : 0) ||
       widths[column.key] ||
       column.width ||
       column.minWidth
@@ -702,7 +852,7 @@ export function LedgerTable<Row>({
         pointer.clientX - startX,
       )
       const nextWidths = {
-        ...widths,
+        ...requestedWidths,
         ...(previousColumn.isFlexible ? {} : { [previousColumn.key]: resized.left }),
         ...(column.isFlexible ? {} : { [column.key]: resized.right }),
       }
@@ -726,6 +876,10 @@ export function LedgerTable<Row>({
     widths,
     rowKey,
     onRowActivate,
+    rowDisclosure,
+    gutters,
+    stackedColumns,
+    shouldFitColumns,
     onRowKeyDown,
     onFocusedIndexChange: (index) => {
       const key = rowKey(sortedRows[index])
@@ -757,9 +911,15 @@ export function LedgerTable<Row>({
 
   return (
     <div
+      ref={tableRef}
       role="table"
+      data-column-layout={shouldFitColumns ? fittedColumns.layout : undefined}
       aria-label={label}
-      className={'ledger-table' + (isDense ? ' ledger-table--dense' : '')}
+      className={
+        'ledger-table' +
+        (isDense ? ' ledger-table--dense' : '') +
+        (gutters ? ' ledger-table--gutters' : '')
+      }
     >
       {hasColumnHeaders && (
         <DndContext
@@ -780,12 +940,15 @@ export function LedgerTable<Row>({
           >
             <div role="rowgroup" className="ledger-head">
               <div ref={headerRowRef} role="row" className="ledger-header-row">
+                {gutters && <span aria-hidden style={{ flex: `0 0 ${gutters.startPx}px` }} />}
                 {visibleColumns.map((column, index) => (
                   <HeaderCell
                     key={column.key}
                     column={column}
                     widths={widths}
                     isFirst={index === 0}
+                    endGutter={index === visibleColumns.length - 1 ? (gutters?.endPx ?? 0) : 0}
+                    shouldFitColumns={shouldFitColumns}
                     isSorted={sort?.key === column.key}
                     isFocusedColumn={column.key === headerGroup.tabStopKey}
                     sortDirection={sort?.key === column.key ? sort.direction : null}

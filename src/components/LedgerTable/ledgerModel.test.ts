@@ -6,6 +6,7 @@ import {
   resizedDividerWidths,
   sortedLedgerRows,
   resolvedLedgerColumns,
+  fittedLedgerColumns,
 } from './ledgerModel'
 import type { LedgerColumn } from './ledgerModel'
 
@@ -138,5 +139,53 @@ describe('resolvedColumnOrder', () => {
     ['an extra key', ['name', 'ml', 'pack', 'gone']],
   ])('gives declaration order for %s', (_, order) => {
     expect(resolvedColumnOrder(order, columns)).toEqual(['name', 'ml', 'pack'])
+  })
+})
+
+describe('columns fitted to their table', () => {
+  const fittingColumns: LedgerColumn<(typeof rows)[number]>[] = [
+    { ...columns[0], isPrimary: true, compact: { minWidth: 120 }, stacked: { minWidth: 96 } },
+    {
+      ...columns[2],
+      key: 'type',
+      width: 120,
+      minWidth: 120,
+      compact: { minWidth: 90, width: 90 },
+      stacked: { render: columns[2].render },
+    },
+    { ...columns[1], key: 'value', width: 96, minWidth: 96, compact: { minWidth: 58, width: 58 } },
+  ]
+
+  it.each([
+    [416, 'full', [120, 120, 96]],
+    [415, 'compact', [120, 90, 58]],
+    [348, 'compact', [120, 90, 58]],
+    [347, 'stacked', [96, 58]],
+    [234, 'stacked', [96, 58]],
+  ] as const)('uses the widest fitting layout at %ipx', (width, layout, minimums) => {
+    const fitted = fittedLedgerColumns(fittingColumns, width, 80)
+    expect(fitted.layout).toBe(layout)
+    expect(fitted.columns.map((column) => column.minWidth)).toEqual(minimums)
+    expect(fitted.stackedColumns.map((column) => column.key)).toEqual(
+      layout === 'stacked' ? ['type'] : [],
+    )
+  })
+
+  it('keeps every fitted width whole without overflowing any supported table width', () => {
+    for (let width = 234; width <= 700; width += 0.5) {
+      const fitted = fittedLedgerColumns(fittingColumns, width, 80)
+      const columnWidths = fitted.columns.map((column) => fitted.widths[column.key])
+      expect(columnWidths.every(Number.isInteger), String(width)).toBe(true)
+      expect(columnWidths.reduce((sum, value) => sum + value, 80)).toBeLessThanOrEqual(width)
+      expect(columnWidths.reduce((sum, value) => sum + value, 80)).toBeGreaterThan(width - 1)
+      for (const column of fitted.columns)
+        expect(fitted.widths[column.key]).toBeGreaterThanOrEqual(column.minWidth)
+    }
+  })
+
+  it('uses the full layout before measurement and retains dragged widths', () => {
+    expect(fittedLedgerColumns(fittingColumns, 0, 80).layout).toBe('full')
+    const fitted = fittedLedgerColumns(fittingColumns, 480, 80, { type: 140, value: 110 })
+    expect(fitted.widths).toEqual({ name: 150, type: 140, value: 110 })
   })
 })

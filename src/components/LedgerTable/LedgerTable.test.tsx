@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { StrictMode, useRef } from 'react'
+import { StrictMode, useRef, type ComponentProps } from 'react'
 import { LedgerTable } from './LedgerTable'
 import { HoverCardProvider } from '../HoverCard'
 import type { LedgerColumn } from './ledgerModel'
@@ -48,6 +48,158 @@ const columns: LedgerColumn<(typeof rows)[number]>[] = [
 afterEach(cleanup)
 
 describe('LedgerTable', () => {
+  it('rejects combining a universal row action with per-row disclosures', () => {
+    const conflictingProps = {
+      columns: [],
+      rowCount: 0,
+      rowAt: () => null,
+      rowKey: () => '',
+      onRowActivate: () => {},
+      rowDisclosure: () => null,
+    }
+    // @ts-expect-error Row activation and disclosure are mutually exclusive.
+    const invalidProps: ComponentProps<typeof LedgerTable> = conflictingProps
+    expect(invalidProps).toBe(conflictingProps)
+  })
+
+  it('fits to the table width and renders a stacked column once after headers move', () => {
+    const bounds = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return { width: this.classList.contains('ledger-table') ? 256.5 : 0 } as DOMRect
+      })
+    const fittingColumns = [
+      { ...columns[0], isPrimary: true, stacked: { minWidth: 96 } },
+      {
+        ...columns[2],
+        hiddenBelowPx: undefined,
+        key: 'type',
+        label: 'Type',
+        width: 120,
+        minWidth: 120,
+        compact: { minWidth: 90, width: 90 },
+        stacked: { render: columns[2].render },
+      },
+      { ...columns[1], width: 96, minWidth: 96, compact: { minWidth: 58, width: 58 } },
+    ]
+    try {
+      const { container } = render(
+        <LedgerTable
+          columns={fittingColumns}
+          rowCount={rows.length}
+          rowAt={(index) => rows[index]}
+          rowKey={(row) => row.id}
+          rowDisclosure={() => null}
+          isVirtualized={false}
+          gutters={{ startPx: 48, endPx: 32 }}
+          shouldFitColumns
+        />,
+      )
+      expect(screen.getAllByRole('columnheader').map((header) => header.textContent)).toEqual([
+        'Name',
+        'ML',
+      ])
+      expect(container.querySelectorAll('.ledger-stacked-cell')).toHaveLength(rows.length)
+      expect(within(screen.getByRole('row', { name: /Belt/ })).getAllByText('Pack')).toHaveLength(1)
+      fireEvent.keyDown(screen.getByRole('columnheader', { name: 'ML' }), {
+        key: 'ArrowLeft',
+        shiftKey: true,
+      })
+      const headers = screen.getAllByRole('columnheader')
+      expect(headers.map((header) => header.textContent)).toEqual(['ML', 'Name'])
+      expect(headers[0]).toHaveStyle({ flex: '0 0 58px' })
+      expect(headers[1]).toHaveStyle({ flex: '0 0 150px' })
+      expect(container.querySelector('.ledger-cell--primary')).toHaveStyle({ flex: '0 0 118px' })
+      expect(container.querySelectorAll('.ledger-stacked-cell')).toHaveLength(rows.length)
+    } finally {
+      bounds.mockRestore()
+    }
+  })
+
+  it('subtracts the heading end gutter before resizing its final column', () => {
+    const changeWidths = vi.fn()
+    render(
+      <LedgerTable
+        columns={columns}
+        rowCount={rows.length}
+        rowAt={(index) => rows[index]}
+        rowKey={(row) => row.id}
+        onRowActivate={() => {}}
+        isVirtualized={false}
+        viewportWidth={800}
+        gutters={{ startPx: 48, endPx: 32 }}
+        onColumnWidthsChange={changeWidths}
+      />,
+    )
+    const headers = screen.getAllByRole('columnheader')
+    vi.spyOn(headers[1], 'getBoundingClientRect').mockReturnValue({ width: 44 } as DOMRect)
+    vi.spyOn(headers[2], 'getBoundingClientRect').mockReturnValue({ width: 200 } as DOMRect)
+    fireEvent.pointerDown(screen.getByRole('separator', { name: 'Resize Pack' }), {
+      button: 0,
+      pointerId: 1,
+      isPrimary: true,
+      clientX: 0,
+    })
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 0 })
+    fireEvent.pointerUp(window, { pointerId: 1 })
+    expect(changeWidths).toHaveBeenLastCalledWith({ ml: 44, pack: 168 })
+  })
+
+  it.each([false, true])(
+    'makes only disclosed rows actionable and keeps clearing separate with expanded=%s',
+    async (isExpanded) => {
+      const user = userEvent.setup()
+      const toggle = vi.fn()
+      const clear = vi.fn()
+      render(
+        <LedgerTable
+          columns={columns}
+          rowCount={rows.length}
+          rowAt={(index) => rows[index]}
+          rowKey={(row) => row.id}
+          isVirtualized={false}
+          gutters={{ startPx: 48, endPx: 32, renderStart: () => '◇' }}
+          rowDisclosure={(row) =>
+            row.id === 1
+              ? {
+                  isExpanded,
+                  description: 'Opens a list of choices',
+                  onToggle: toggle,
+                  clear: { label: 'Clear Belt', onClear: clear },
+                }
+              : null
+          }
+        />,
+      )
+      const disclosed = screen.getByRole('row', { name: /Belt/ })
+      const inert = screen.getByRole('row', { name: /Back/ })
+      expect(disclosed).toHaveAttribute('aria-expanded', String(isExpanded))
+      expect(disclosed.classList.contains('ledger-row--open')).toBe(isExpanded)
+      expect(
+        disclosed.querySelector('.fold-arrow')?.classList.contains('fold-arrow--expanded'),
+      ).toBe(isExpanded)
+      expect(disclosed).toHaveAttribute('aria-description', 'Opens a list of choices')
+      expect(disclosed).toHaveClass('ledger-row--actionable')
+      expect(inert).not.toHaveClass('ledger-row--actionable')
+      expect(inert).not.toHaveAttribute('aria-expanded')
+      expect(inert).not.toHaveAttribute('aria-description')
+      expect(inert.querySelector('.fold-arrow')).toBeNull()
+      await user.click(inert)
+      fireEvent.keyDown(inert, { key: 'Enter' })
+      fireEvent.keyDown(inert, { key: ' ' })
+      expect(toggle).not.toHaveBeenCalled()
+      await user.click(disclosed)
+      fireEvent.keyDown(disclosed, { key: 'Enter' })
+      fireEvent.keyDown(disclosed, { key: ' ' })
+      expect(toggle).toHaveBeenCalledTimes(3)
+      await user.click(screen.getByRole('button', { name: 'Clear Belt' }))
+      expect(clear).toHaveBeenCalledOnce()
+      expect(toggle).toHaveBeenCalledTimes(3)
+      expect(disclosed).toHaveFocus()
+      expect(within(disclosed).getAllByRole('cell')).toHaveLength(columns.length + 1)
+    },
+  )
+
   it('advertises exactly the rows whose declaration opens a hover card', () => {
     const targets = [null, 'set', 'enchantment']
     const { container, rerender } = render(

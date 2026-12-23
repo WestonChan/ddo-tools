@@ -1,0 +1,9 @@
+.fold-arrow {
+  flex-shrink: 0;
+  color: var(--text-faint);
+}
+
+.fold-arrow--expanded {
+  color: var(--text-accent);
+  transform: rotate(180deg);
+}
