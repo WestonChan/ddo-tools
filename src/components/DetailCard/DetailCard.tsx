@@ -6,6 +6,7 @@ import type {
   DetailCardWikiLink,
 } from './DetailCardSections'
 import { DetailMore } from './DetailMore'
+import { DETAIL_LINE_PROPERTIES } from './detailLines'
 import './DetailCard.css'
 
 function DetailCard({
@@ -20,7 +21,7 @@ function DetailCard({
   variant?: 'pane' | 'hover'
 }): JSX.Element {
   return (
-    <article className={`detail-card detail-card--${variant}`}>
+    <article className={`detail-card detail-card--${variant}`} style={DETAIL_LINE_PROPERTIES}>
       {header}
       {afterHeader}
       <div className="detail-card__body">{children}</div>

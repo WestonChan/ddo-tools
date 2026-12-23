@@ -981,7 +981,7 @@ test('the item pane keeps the original kicker and title positions at desktop wid
   })
   expect(Math.round(positions.kickerToTitle)).toBe(18)
   expect(Math.round(positions.titleY)).toBe(33)
-  expect(Math.round(positions.titleYInPane)).toBe(86)
+  expect(Math.round(positions.titleYInPane)).toBe(74)
 })
 
 test('Escape from a tabbed detail pane returns to its focused list row at wide and narrow widths', async ({
@@ -1184,6 +1184,8 @@ test('detail sections share the title facts left edge at desktop and mobile widt
         )
       })
       expect(leftEdges.titleFact).toBeDefined()
+      const paneBounds = await detailPane.boundingBox()
+      expect(leftEdges.titleFact - paneBounds!.x).toBeCloseTo(15, 1)
       for (const name of ['toggle', 'extras', 'description', 'effects']) {
         expect(leftEdges[name], `${item.name} at ${width}px is missing ${name}`).toBeDefined()
       }

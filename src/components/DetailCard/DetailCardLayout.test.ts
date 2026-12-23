@@ -46,13 +46,15 @@ async function auditedCss(css: string): Promise<{
       root.walkDecls(/^--detail-card-/, (declaration) => {
         const property = declaration.prop
         const value = declaration.value.trim()
-        const scale = property.endsWith('-height')
-          ? /^(?:1lh|var\(--space-[a-z0-9-]+\))$/
-          : property.endsWith('-size')
-            ? /^var\(--fs-[a-z0-9-]+\)$/
-            : property.endsWith('-shadow')
-              ? /^(?:var\(--(?:shadow|inset|ring|glow)-[a-z0-9-]+\)|none)$/
-              : /^(?:0|transparent|none|var\(--(?:space|surface|border)-[a-z0-9-]+\)|1px solid var\(--border-[a-z0-9-]+\)|calc\(var\(--space-[a-z0-9-]+\) \* \d+\))$/
+        const scale = property.endsWith('-padding')
+          ? /^(?:0|var\(--space-[a-z0-9-]+\))(?:\s+(?:0|var\(--space-[a-z0-9-]+\))){0,3}$/
+          : property.endsWith('-height')
+            ? /^(?:1lh|var\(--space-[a-z0-9-]+\))$/
+            : property.endsWith('-size')
+              ? /^var\(--fs-[a-z0-9-]+\)$/
+              : property.endsWith('-shadow')
+                ? /^(?:var\(--(?:shadow|inset|ring|glow)-[a-z0-9-]+\)|none)$/
+                : /^(?:0|transparent|none|var\(--(?:space|surface|border)-[a-z0-9-]+\)|1px solid var\(--border-[a-z0-9-]+\)|calc\(var\(--space-[a-z0-9-]+\) \* \d+\))$/
         if (!scale.test(value)) invalidTokens.push(`${property}: ${value}`)
       })
     },
@@ -232,4 +234,14 @@ it('keeps shared detail layout and its tokens on the same scales in every styles
       audit.invalidTokens.map((token) => `${relative('.', stylesheet)}: ${token}`),
     ),
   ).toEqual([])
+})
+
+it.each([
+  ['--detail-card-body-padding', 'var(--space-3) var(--space-3-5)', true],
+  ['--detail-card-body-padding', 'var(--space-3) 7px', false],
+  ['--detail-card-body-padding', '0 0 0 0 0', false],
+  ['--detail-card-header-body-gap', 'var(--space-3) var(--space-3-5)', false],
+] as const)('checks the spacing shape of %s: %s', async (property, value, isAllowed) => {
+  const { invalidTokens } = await auditedCss(`.detail-card { ${property}: ${value} }`)
+  expect(invalidTokens).toEqual(isAllowed ? [] : [`${property}: ${value}`])
 })

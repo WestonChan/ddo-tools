@@ -1,6 +1,28 @@
 import stylelint from 'stylelint'
 import { expect, it } from 'vitest'
 
+it.each(['padding', 'margin', 'gap'])(
+  'accepts only declared detail lines in %s and spacing calculations',
+  async (property) => {
+    for (const token of [
+      '--detail-name-start',
+      '--detail-end-gutter',
+      '--detail-surface-bleed',
+      '--detail-unknown-line',
+    ]) {
+      for (const value of [`var(${token})`, `calc(var(${token}) + var(--space-1))`]) {
+        const result = await stylelint.lint({
+          code: `.row { ${property}: ${value}; }`,
+          configFile: 'stylelint.config.mjs',
+        })
+        expect(result.results[0].warnings, `${property}: ${value}`).toHaveLength(
+          token === '--detail-unknown-line' ? 1 : 0,
+        )
+      }
+    }
+  },
+)
+
 it.each([
   ['--linked-name-row-gap', true],
   ['--unrecognised-row-gap', false],

@@ -380,7 +380,7 @@
   flex-direction: column;
   gap: var(--space-3-5);
   min-width: 0;
-  padding: var(--space-3);
+  padding: 0 0 var(--space-3);
 }
 
 .resources-effect-ledger .ledger-table {
@@ -957,7 +957,6 @@ button.resources-hover-row {
 
 .resources-detail-body--weapon .detail-card--pane .detail-card__body {
   gap: calc(var(--space-4) + var(--space-0-5));
-  padding: var(--space-3);
 }
 
 .resources-bonus-list,
