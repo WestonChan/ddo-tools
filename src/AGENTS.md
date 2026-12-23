@@ -49,7 +49,7 @@ Identifier naming is in the Naming section of the root `AGENTS.md` and in `docs/
 
 Every hover card, picker and filter query must resolve inside the gallery’s seeded client, for any search text. `GalleryQueryClient` replaces query functions with `galleryQueryResponse`: picker searches filter seeded rows, an unknown picker/filter combination returns an empty list, and an unknown non-picker query fails locally. Nested cards share that client. Never fall through to the API or add a special seed for one test search string.
 
-`ComponentGalleryView.test.tsx` checks section/specimen coverage, source and stat kinds, item section keys, every recipe part’s variants, every cost-line kind, list/rule states, picker addresses (including granted slots), filter option sources, match evidence and pane/hover slot parity. It also checks independent StrictMode replay per section. `e2e/component-gallery.spec.ts` rejects `/v1/` requests while opening cards, filters and pickers and typing arbitrary searches. It checks the shared cost grid, including vendor prices; the gallery and focus-ring walks cover every specimen through section-sized cases. These checks cover declared variants and exercised queries; they do not prove arbitrary future component code correct.
+`ComponentGalleryView.test.tsx` checks section/specimen coverage, source and stat kinds, item section keys, every recipe part’s variants, every cost-line kind, list/rule states, picker addresses (including granted slots), filter option sources, match evidence and pane/hover slot parity. It also checks independent StrictMode replay per section. `e2e/component-gallery.spec.ts` rejects `/v1/` requests while opening cards, filters and pickers, typing arbitrary searches, and leaving the gallery with a card open, ordinary or pinned. It checks the shared cost grid, including vendor prices; the gallery and focus-ring walks cover every specimen through section-sized cases. These checks cover declared variants and exercised queries; they do not prove arbitrary future component code correct.
 
 ## Interaction patterns
 
@@ -67,7 +67,7 @@ After building or changing a frontend feature, look at it in a browser. In Claud
 
 1. Open the preview with `preview_start` (`name: "dev"` in `.claude/launch.json`), which attaches to the dev server on port 5173; if none is running, `name: "dev-start"` launches `npm run dev`.
 2. Navigate to the page (base URL `http://localhost:5173/`). The view reads from `VITE_API_URL`: run a local `ddo-api` or use the public one.
-3. Take a screenshot to inspect the rendered page, read the accessibility tree to check structure and find controls, and read the console for runtime errors.
+3. Take a screenshot to inspect the rendered page, read the accessibility tree to check structure and find controls, and read the console for runtime errors. The Browser pane may draw no frames until a screenshot asks for one, so a screenshot can catch a colour transition part-way: take a second one before calling a colour wrong.
 4. Check the layout, that the accent color is applied consistently (the accent color and light or dark mode are both user settings, so assume no particular hue or background), that nothing fails to render, and that the feature works.
 
 Leave the dev server running when you finish.
