@@ -1,6 +1,6 @@
-import { readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
+import { linesOfEachJob, readWorkflows } from './workflowJobs'
 
 interface PackageManifest {
   engines: { node: string }
@@ -30,30 +30,6 @@ function nodeMajorDisagreements({
     disagreements.push(`@types/node must be "^${major}.x.y", found "${typesNodeRange}"`)
   }
   return disagreements
-}
-
-function linesOfEachJob(workflowText: string): Map<string, string[]> {
-  const linesByJobName = new Map<string, string[]>()
-  let currentJobLines: string[] | undefined
-  let isInJobsSection = false
-  for (const line of workflowText.split('\n')) {
-    if (/^\s*#/.test(line)) continue
-    if (/^jobs:\s*$/.test(line)) {
-      isInJobsSection = true
-    } else if (/^\S/.test(line)) {
-      isInJobsSection = false
-      currentJobLines = undefined
-    } else if (isInJobsSection) {
-      if (/^ {2}\S/.test(line)) {
-        const jobName = line.match(/^ {2}(["']?)([\w-]+)\1:\s*(#.*)?$/)?.[2] ?? line.trim()
-        currentJobLines = []
-        linesByJobName.set(jobName, currentJobLines)
-      } else {
-        currentJobLines?.push(line)
-      }
-    }
-  }
-  return linesByJobName
 }
 
 function workflowJobsNotReadingNvmrc(workflowText: string): string[] {
@@ -177,12 +153,9 @@ it('declares one Node major in .nvmrc, engines and @types/node', () => {
 })
 
 it('has every job in every CI workflow read its Node version from .nvmrc', () => {
-  const workflowFileNames = readdirSync('.github/workflows').filter((fileName) =>
-    /\.ya?ml$/.test(fileName),
-  )
-  expect(workflowFileNames.length).toBeGreaterThan(0)
-  for (const fileName of workflowFileNames) {
-    const workflowText = readFileSync(join('.github/workflows', fileName), 'utf8')
+  const workflows = readWorkflows()
+  expect(workflows.length).toBeGreaterThan(0)
+  for (const { fileName, workflowText } of workflows) {
     expect(workflowJobsNotReadingNvmrc(workflowText), fileName).toEqual([])
   }
 })
