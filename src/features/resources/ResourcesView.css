@@ -785,6 +785,11 @@
 }
 
 @media (max-width: 599px) {
+  .resources-effect-ledger .ledger-cell:last-child {
+    padding-left: var(--space-1);
+    padding-right: var(--space-1-5);
+  }
+
   .resources-source-item-row > span:first-child {
     overflow: visible;
     white-space: normal;
