@@ -1,5 +1,14 @@
+import { isUtf8 } from 'node:buffer'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { expect, it, onTestFinished } from 'vitest'
@@ -98,16 +107,27 @@ function invokeGit(repositoryFolder: string, arguments_: string[]): Buffer {
 }
 
 function repositoryAgentInstructionProblems(repositoryFolder: string): string[] {
-  const repoPaths = invokeGit(repositoryFolder, [
+  const listing = invokeGit(repositoryFolder, [
     'ls-files',
+    '-z',
     '--cached',
     '--others',
     '--exclude-standard',
     '--deduplicate',
   ])
+  if (!isUtf8(listing)) throw new Error('git ls-files returned paths that are not valid UTF-8')
+  const repoPaths = listing
     .toString('utf8')
-    .split('\n')
+    .split('\0')
     .filter(Boolean)
+    .filter((path) => {
+      try {
+        lstatSync(join(repositoryFolder, path))
+        return true
+      } catch {
+        return false
+      }
+    })
   const rootInstructions = readFileSync(join(repositoryFolder, rootInstructionsPath), 'utf8')
   return agentInstructionProblems({ repoPaths, rootInstructions })
 }
@@ -131,6 +151,63 @@ it('accepts a repository whose nested AGENTS.md is linked', () => {
     ['docs/AGENTS.md', 'Documentation instructions'],
   ])
   expect(repositoryAgentInstructionProblems(repositoryFolder)).toEqual([])
+})
+
+it('reports a linked AGENTS.md deleted without staging', () => {
+  const repositoryFolder = createRepository([
+    ['AGENTS.md', '[docs](docs/AGENTS.md)'],
+    ['docs/AGENTS.md', 'Documentation instructions'],
+  ])
+  rmSync(join(repositoryFolder, 'docs/AGENTS.md'))
+  expect(repositoryAgentInstructionProblems(repositoryFolder)).toEqual([
+    'the root AGENTS.md links docs/AGENTS.md, which does not exist',
+  ])
+})
+
+it('ignores a tracked CLAUDE.md deleted without staging', () => {
+  const repositoryFolder = createRepository([
+    ['AGENTS.md', 'Root instructions'],
+    ['docs/CLAUDE.md', 'Documentation instructions'],
+  ])
+  rmSync(join(repositoryFolder, 'docs/CLAUDE.md'))
+  expect(repositoryAgentInstructionProblems(repositoryFolder)).toEqual([])
+})
+
+it('reports CLAUDE.md under a non-ASCII folder with its plain path', () => {
+  const claudePath = 'docs/caf\u00e9/CLAUDE.md'
+  const repositoryFolder = createRepository([
+    ['AGENTS.md', 'Root instructions'],
+    [claudePath, 'Documentation instructions'],
+  ])
+  expect(repositoryAgentInstructionProblems(repositoryFolder)).toEqual([
+    `${claudePath} exists; with a CLAUDE.md present, Claude Code stops reading AGENTS.md`,
+  ])
+})
+
+it('reports a linked AGENTS.md whose folder was replaced by a file', () => {
+  const repositoryFolder = createRepository([
+    ['AGENTS.md', '[docs](docs/AGENTS.md)'],
+    ['docs/AGENTS.md', 'Documentation instructions'],
+  ])
+  rmSync(join(repositoryFolder, 'docs'), { recursive: true })
+  writeFileSync(join(repositoryFolder, 'docs'), 'A file replaced the folder')
+  expect(repositoryAgentInstructionProblems(repositoryFolder)).toEqual([
+    'the root AGENTS.md links docs/AGENTS.md, which does not exist',
+  ])
+})
+
+it('reports a dangling CLAUDE.md symlink', () => {
+  const repositoryFolder = createRepository([
+    ['AGENTS.md', 'Root instructions'],
+    ['docs/CLAUDE.md', 'Documentation instructions'],
+  ])
+  const claudePath = join(repositoryFolder, 'docs/CLAUDE.md')
+  rmSync(claudePath)
+  symlinkSync('missing.md', claudePath)
+  invokeGit(repositoryFolder, ['-c', 'core.excludesFile=/dev/null', 'add', '.'])
+  expect(repositoryAgentInstructionProblems(repositoryFolder)).toEqual([
+    'docs/CLAUDE.md exists; with a CLAUDE.md present, Claude Code stops reading AGENTS.md',
+  ])
 })
 
 it('has one AGENTS.md per instructed folder, each linked from the root, and no CLAUDE.md', () => {
