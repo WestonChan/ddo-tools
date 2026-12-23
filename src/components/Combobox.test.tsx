@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState, type JSX } from 'react'
 import { slugFromPathSegment } from '../lib/api'
@@ -177,6 +177,11 @@ function HoverPicker({ isInitiallyOpen = true }: { isInitiallyOpen?: boolean }):
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+})
+
+it.each([0, 12345])('shows an item count of %i', (itemCount) => {
+  render(<MultiPicker pickerOptions={[{ value: 'Material', label: 'Material', itemCount }]} />)
+  expect(within(screen.getByRole('option')).getByText(String(itemCount))).toBeVisible()
 })
 
 it('prefetches the twelve available options on each side of the hovered option', async () => {
@@ -387,7 +392,7 @@ describe('Combobox', () => {
               value: 'Strength',
               label: 'Strength',
               caption: 'Stat · Any type',
-              children: [{ value: 'Strength:Insight', label: 'Strength · Insight', caption: '2' }],
+              children: [{ value: 'Strength:Insight', label: 'Strength · Insight', itemCount: 2 }],
             },
           ]}
         />

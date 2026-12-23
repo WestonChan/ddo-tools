@@ -55,6 +55,173 @@ for (const section of COMPONENT_GALLERY_SECTIONS) {
   })
 }
 
+const ONE_LINE_SOCKET_NAME = 'red'
+const WRAPPED_SOCKET_NAME = 'upgrade: tier 2 (vaults of the artificers)'
+const UNBROKEN_MATERIAL_NAME = 'Adamantine'.repeat(4)
+const WRAPPED_RAID_NAME_START = 'An exceptionally long gallery raid'
+const UNUSED_MATERIAL_NAME = 'Crystal'
+
+for (const width of [1440, 375]) {
+  test(`filter option names and counts remain whole at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/dev/components')
+    await page.evaluate(() => document.fonts.ready)
+    const specimen = page
+      .locator('article')
+      .filter({ has: page.getByRole('heading', { name: 'Every chip', exact: true }) })
+    const pickers = await page.evaluate(async () => {
+      const declarationsPath = '/src/features/resources/queries/itemList.ts'
+      const galleryClientPath = '/src/features/resources/dev/GalleryQueryClient.ts'
+      const { ITEM_LIST_FILTERS, EMPTY_ITEM_FILTERS } = (await import(
+        declarationsPath
+      )) as typeof import('../src/features/resources/queries/itemList')
+      const { GalleryQueryClient } = (await import(
+        galleryClientPath
+      )) as typeof import('../src/features/resources/dev/GalleryQueryClient')
+      const client = new GalleryQueryClient()
+      const declaredPickers = Object.entries(ITEM_LIST_FILTERS).map(([key, declaration]) => {
+        const vocabulary = client.getQueryData(declaration.optionSource.queryOptions('').queryKey!)
+        const { options } = declaration.optionSource.toOptionSet({
+          shown: vocabulary,
+          unsearched: vocabulary,
+          values: EMPTY_ITEM_FILTERS,
+        })
+        const expandedValue = key === 'bonuses' ? 'Strength' : null
+        return {
+          name: declaration.label,
+          expandedValue,
+          options: options.flatMap((option) => [
+            { name: option.label, itemCount: option.itemCount },
+            ...(option.value === expandedValue ? (option.children ?? []) : []).map((child) => ({
+              name: child.nestedLabel ?? child.label,
+              itemCount: child.itemCount,
+            })),
+          ]),
+        }
+      })
+      client.clear()
+      return declaredPickers
+    })
+    expect(pickers.flatMap(({ options }) => options.map(({ name }) => name))).toEqual(
+      expect.arrayContaining([
+        ONE_LINE_SOCKET_NAME,
+        WRAPPED_SOCKET_NAME,
+        UNBROKEN_MATERIAL_NAME,
+        expect.stringContaining(WRAPPED_RAID_NAME_START),
+        UNUSED_MATERIAL_NAME,
+      ]),
+    )
+    for (const picker of pickers) {
+      await specimen.getByRole('button', { name: picker.name, exact: true }).click()
+      const listbox = page.getByRole('listbox')
+      await expect(listbox).toBeVisible()
+      if (picker.expandedValue) {
+        await listbox
+          .getByRole('option', { name: /Strength.*Stat/ })
+          .getByText('Stat · Any type')
+          .click()
+        await expect(listbox.getByRole('option', { name: /Strength · Insightful/ })).toBeVisible()
+      }
+      const options = listbox.getByRole('option')
+      expect(picker.options.length, width + 'px ' + picker.name).toBeGreaterThan(0)
+      await expect(options, width + 'px ' + picker.name).toHaveCount(picker.options.length)
+      const geometries = await options.evaluateAll(
+        (rows, expectedOptions) =>
+          rows.map((row, optionIndex) => {
+            const label = row.querySelector<HTMLElement>('.combobox-option-label')!
+            const labelRects: DOMRect[] = []
+            const failures: string[] = []
+            const rowRect = row.getBoundingClientRect()
+            function textRects(root: Node): { node: Node; rect: DOMRect }[] {
+              const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+              const rectangles: { node: Node; rect: DOMRect }[] = []
+              while (walker.nextNode()) {
+                const range = document.createRange()
+                range.selectNodeContents(walker.currentNode)
+                rectangles.push(
+                  ...[...range.getClientRects()].map((rect) => ({
+                    node: walker.currentNode,
+                    rect,
+                  })),
+                )
+              }
+              return rectangles
+            }
+            function checkClipping(node: Node, rect: DOMRect, part: string): void {
+              for (let ancestor = node.parentElement; ancestor; ancestor = ancestor.parentElement) {
+                const bounds = ancestor.getBoundingClientRect()
+                const style = getComputedStyle(ancestor)
+                const doesClipX =
+                  ancestor === row || /hidden|clip|auto|scroll/.test(style.overflowX)
+                const doesClipY =
+                  ancestor === row || /hidden|clip|auto|scroll/.test(style.overflowY)
+                if (
+                  (doesClipX &&
+                    (rect.left < bounds.left - 0.5 || rect.right > bounds.right + 0.5)) ||
+                  (doesClipY && (rect.top < bounds.top - 0.5 || rect.bottom > bounds.bottom + 0.5))
+                )
+                  failures.push(part + ' clipped by ' + ancestor.className)
+                if (ancestor === row) break
+              }
+            }
+            for (const { node, rect } of textRects(label)) {
+              labelRects.push(rect)
+              checkClipping(node, rect, 'name')
+            }
+            let count: string | null = null
+            if (expectedOptions[optionIndex].itemCount !== undefined) {
+              const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT)
+              let finalText: Node | null = null
+              while (walker.nextNode()) {
+                if (!label.contains(walker.currentNode) && walker.currentNode.textContent?.trim())
+                  finalText = walker.currentNode
+              }
+              const digits = finalText?.textContent?.match(/\d+\s*$/)
+              if (!finalText || !digits) failures.push('missing count')
+              else {
+                count = digits[0].trim()
+                const range = document.createRange()
+                range.setStart(finalText, digits.index!)
+                range.setEnd(finalText, digits.index! + count.length)
+                const countRects = [...range.getClientRects()]
+                if (!countRects.length) failures.push('missing count geometry')
+                for (const rect of countRects) {
+                  checkClipping(finalText, rect, 'count')
+                  if (labelRects.some((labelRect) => labelRect.right > rect.left + 0.5))
+                    failures.push('name overlaps count')
+                }
+              }
+            }
+            return { name: label.textContent, count, height: rowRect.height, failures }
+          }),
+        picker.options,
+      )
+      for (const [optionIndex, geometry] of geometries.entries()) {
+        const expectedOption = picker.options[optionIndex]
+        const context = width + 'px ' + picker.name + ': ' + expectedOption.name
+        expect.soft(geometry.name, context).toBe(expectedOption.name)
+        expect.soft(geometry.failures, context).toEqual([])
+        if (expectedOption.itemCount !== undefined)
+          expect.soft(geometry.count, context).toBe(String(expectedOption.itemCount))
+        if (geometry.name === ONE_LINE_SOCKET_NAME) expect.soft(geometry.height, context).toBe(28)
+        if (geometry.name === WRAPPED_SOCKET_NAME) {
+          expect.soft(geometry.count, context).toBe('112')
+          expect.soft(geometry.height, context).toBeGreaterThan(28)
+        }
+        if (geometry.name === UNBROKEN_MATERIAL_NAME) {
+          expect.soft(geometry.count, context).toBe('12345')
+          expect.soft(geometry.height, context).toBeGreaterThan(28)
+        }
+        if (geometry.name?.startsWith(WRAPPED_RAID_NAME_START))
+          expect.soft(geometry.height, context).toBeGreaterThan(28)
+        if (geometry.name === UNUSED_MATERIAL_NAME) expect.soft(geometry.count, context).toBe('0')
+      }
+      await page.getByRole('combobox').press('Escape')
+      await expect(listbox).toBeHidden()
+    }
+  })
+}
+
 test('card link underlines take no layout space', async ({ page }) => {
   await page.goto('/dev/components')
   await page.evaluate(() => document.fonts.ready)

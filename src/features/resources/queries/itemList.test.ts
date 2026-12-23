@@ -287,35 +287,43 @@ describe('ITEM_LIST_FILTERS and declaredItemFilters', () => {
           values: EMPTY_ITEM_FILTERS,
         }).options,
       ).toEqual([])
+      for (const option of optionSet.options.flatMap((option) => [
+        option,
+        ...(option.children ?? []),
+      ])) {
+        expect(
+          option.caption?.split(' · ').some((part) => /^\d+$/.test(part)),
+          key,
+        ).not.toBe(true)
+        if (key === 'socket') expect(option.caption).toBeUndefined()
+      }
       if (key === 'attackAbility' || key === 'damageAbility') {
         expect(entry.shouldPreserveOptionOrder).toBe(true)
-        expect(optionSet.options.map((option) => option.caption)).toEqual(
+        expect(optionSet.options.map((option) => option.itemCount)).toEqual(
           abilities.weapon_abilities.map((row) =>
-            String(key === 'attackAbility' ? row.attack_item_count : row.damage_item_count),
+            key === 'attackAbility' ? row.attack_item_count : row.damage_item_count,
           ),
         )
       }
       if (key === 'material')
-        expect(optionSet.options.map((option) => option.caption)).toEqual(
-          materials.item_materials.map((row) => String(row.item_count)),
+        expect(optionSet.options.map((option) => option.itemCount)).toEqual(
+          materials.item_materials.map((row) => row.item_count),
         )
       if (key === 'socket')
-        expect(optionSet.options.map((option) => option.caption)).toEqual(
-          sockets.augment_slot_types.map((row) => row.family + ' · ' + row.item_count),
+        expect(optionSet.options.map((option) => option.itemCount)).toEqual(
+          sockets.augment_slot_types.map((row) => row.item_count),
         )
       if (key === 'craftingSystem')
-        expect(optionSet.options.map((option) => option.caption)).toEqual(
-          crafting.crafting_systems.map((row) => String(row.item_count)),
+        expect(optionSet.options.map((option) => option.itemCount)).toEqual(
+          crafting.crafting_systems.map((row) => row.item_count),
         )
       if (key === 'bonuses') {
         expect(optionSet.optionCount).toBe(effects.total)
         expect(
-          optionSet.options.map((option) => option.children?.map((child) => child.caption)),
+          optionSet.options.map((option) => option.children?.map((child) => child.itemCount)),
         ).toEqual(
           effects.effects.map((row) =>
-            row.kind === 'stat'
-              ? row.bonus_types.map((bonus) => String(bonus.item_count))
-              : undefined,
+            row.kind === 'stat' ? row.bonus_types.map((bonus) => bonus.item_count) : undefined,
           ),
         )
         for (const row of effects.effects)

@@ -30,11 +30,11 @@
 
 .combobox-option {
   display: grid;
-  grid-template-columns: 14px minmax(0, max-content) minmax(0, 1fr);
+  grid-template-columns: 14px minmax(0, max-content) 1fr;
   align-items: center;
   gap: var(--space-2);
   min-height: 28px;
-  padding: 0 var(--space-2-5) 0 var(--space-3);
+  padding: var(--space-0-5) var(--space-2-5) var(--space-0-5) var(--space-3);
   color: var(--text-body);
   font-size: var(--fs-body-sm);
   cursor: pointer;
@@ -96,8 +96,13 @@
 
 .combobox-option-label {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+}
+
+.combobox-option-count {
+  justify-self: end;
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
   white-space: nowrap;
 }
 

@@ -276,7 +276,7 @@ export const ITEM_LIST_FILTERS = {
                   ? row.bonus_types.map((bonusType) => ({
                       value: statBonusFilterValue(row.name, bonusType.name),
                       label: `${row.name} · ${bonusType.name}`,
-                      caption: `${bonusType.item_count}`,
+                      itemCount: bonusType.item_count,
                       detailSlug: row.slug,
                     }))
                   : undefined,
@@ -321,7 +321,7 @@ export const ITEM_LIST_FILTERS = {
           options: (shown ?? []).map((row) => ({
             value: row.name,
             label: row.name,
-            caption: String(row.attack_item_count),
+            itemCount: row.attack_item_count,
             detailSlug: row.slug,
           })),
         }
@@ -345,7 +345,7 @@ export const ITEM_LIST_FILTERS = {
           options: (shown ?? []).map((row) => ({
             value: row.name,
             label: row.name,
-            caption: String(row.damage_item_count),
+            itemCount: row.damage_item_count,
             detailSlug: row.slug,
           })),
         }
@@ -367,7 +367,7 @@ export const ITEM_LIST_FILTERS = {
           options: (shown ?? []).map((row) => ({
             value: row.name,
             label: row.name,
-            caption: String(row.item_count),
+            itemCount: row.item_count,
           })),
         }
       },
@@ -389,7 +389,7 @@ export const ITEM_LIST_FILTERS = {
           options: (shown ?? []).map((row) => ({
             value: row.label,
             label: row.label,
-            caption: [row.family, row.item_count].join(' · '),
+            itemCount: row.item_count,
             detailSlug: row.slug,
           })),
         }
@@ -447,7 +447,7 @@ export const ITEM_LIST_FILTERS = {
           options: (shown ?? []).map((row) => ({
             value: row.slug,
             label: row.name,
-            caption: String(row.item_count),
+            itemCount: row.item_count,
           })),
         }
       },

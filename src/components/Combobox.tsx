@@ -11,16 +11,15 @@ import {
 } from './HoverCard'
 import './Combobox.css'
 
-export interface FilterOption {
+export type FilterOption = {
   value: string
   key?: string
   label: string
-  caption?: string
   children?: FilterOption[]
   isNested?: boolean
   parentValue?: string
   detailSlug?: Slug
-}
+} & ({ caption?: string; itemCount?: never } | { itemCount: number; caption?: never })
 
 interface ComboboxCommonProps {
   label: string
@@ -368,6 +367,9 @@ export function Combobox(props: ComboboxProps): JSX.Element {
                     <span className="combobox-option-label">
                       {renderOption ? renderOption(option) : highlightedLabel(option.label)}
                     </span>
+                    {option.itemCount !== undefined && (
+                      <span className="combobox-option-count">{option.itemCount}</span>
+                    )}
                     {option.caption && (
                       <span
                         className={`combobox-option-caption${option.children?.length ? ' combobox-option-caption--expandable' : ''}`}

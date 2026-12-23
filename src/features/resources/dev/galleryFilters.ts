@@ -20,6 +20,11 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
   queryClient.setQueryData(adventurePackNamesQueryOptions().queryKey, ['Ravenloft', 'Sharn'])
   queryClient.setQueryData(raidQuestsQueryOptions().queryKey, [
     { slug: gallerySlug('raid'), name: 'A gallery raid', pack: 'Ravenloft' },
+    {
+      slug: gallerySlug('long-raid'),
+      name: 'An exceptionally long gallery raid whose complete name needs more than one line',
+      pack: 'Sharn',
+    },
   ])
   queryClient.setQueryData(setVocabularyQueryOptions('').queryKey, {
     rows: GALLERY_SETS.map((set) => set.name),
@@ -91,8 +96,19 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
     { name: 'Steel', sort_order: 0, item_count: 12 },
     { name: 'Silver', sort_order: 1, item_count: 5 },
     { name: 'Crystal', sort_order: 2, item_count: 0 },
+    { name: 'Adamantine'.repeat(4), sort_order: 3, item_count: 12345 },
   ])
   queryClient.setQueryData(socketTypesQueryOptions().queryKey, [
+    {
+      slug: gallerySlug('upgrade-tier-2-vaults'),
+      label: 'upgrade: tier 2 (vaults of the artificers)',
+      family: 'upgrade',
+      item_count: 112,
+      crafting_system: {
+        slug: gallerySlug('vaults-of-the-artificers'),
+        name: 'Vaults of the Artificers',
+      },
+    },
     {
       slug: gallerySlug('red'),
       label: 'red',
