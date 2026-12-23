@@ -5,6 +5,10 @@ import {
   platformTextLayoutClearanceTolerance,
 } from './focusRingAudit'
 import { expectWholeRowRing } from './scrolledRowRing'
+import { openItemWithPick } from './pickedItemPage'
+import capturedWrath from '../src/features/resources/queries/fixtures/item-legendary-stygian-wrath.json' with { type: 'json' }
+import wrathOptions from '../src/features/resources/queries/fixtures/options-nearly-finished-legendary-stygian-wrath.json' with { type: 'json' }
+import everyItemOptions from '../src/features/resources/queries/fixtures/options-nearly-finished-legendary-resplendant-fury-every-item.json' with { type: 'json' }
 
 async function menuAppearance(menu: Locator): Promise<{
   frame: string[]
@@ -316,3 +320,23 @@ for (const width of [1440, 375]) {
     expect(apiRequests).toEqual([])
   })
 }
+
+test('a pick whose choices another item shares costs only this item’s recipe', async ({ page }) => {
+  const slot = capturedWrath.crafting_slots[0]
+  const choice = slot.options.at(-1)!
+  const sharedChoice = everyItemOptions.options.find((option) => option.name === choice.name)!
+  expect(sharedChoice.crafting.length).toBeGreaterThan(1)
+  const detail = await openItemWithPick(page, {
+    item: capturedWrath,
+    slotSortOrder: slot.sort_order,
+    choiceName: choice.name,
+    choiceListFor: ({ pathname, searchParams }) => {
+      if (pathname !== `/v1/crafting-systems/${slot.crafting_system.slug}/options`) return undefined
+      return searchParams.get('item') === capturedWrath.slug ? wrathOptions : everyItemOptions
+    },
+  })
+  await expect(detail.locator('.resources-craft-cost .cost-line')).toHaveText(
+    choice.crafting[0].cost.map((line) => `${line.quantity} × ${line.name}`),
+  )
+  await expect(detail.locator('.resources-recipe-button')).toHaveCount(0)
+})

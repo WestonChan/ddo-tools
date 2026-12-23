@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { apiFixture } from '../../../test/apiFixture'
+import { capturedAnswer, capturedRequest } from '../../../test/capturedAnswer'
 import {
   API_RESPONSE_ERROR,
   WHOLE_LIST_PAGE_LIMIT,
@@ -16,6 +17,8 @@ import {
 } from './socketChoices'
 import chime from './fixtures/item-epic-blasting-chime.json'
 import dinosaur from './fixtures/item-dinosaur-bone-belt.json'
+import wrath from './fixtures/item-legendary-stygian-wrath.json'
+import titan from './fixtures/item-titan-control-matrix.json'
 import prismatic from './fixtures/item-prismatic-cloak-blue-level-26.json'
 import vaults from './fixtures/options-vaults-blasting-chime.json'
 import sonic from './fixtures/options-vaults-blasting-chime-sonic.json'
@@ -75,7 +78,7 @@ it.each([
 ] as const)('reads the complete list for $0.name', async (itemCapture, capture, collection) => {
   const item = toItem(apiFixture(itemCapture) as ApiItemDetail)
   const slot = [...item.craftingSlots, ...item.randomEffects][0]
-  const address = socketChoiceAddress(slot, slot.optionSetSlug)!
+  const address = socketChoiceAddress(slot, item.slug, slot.optionSetSlug)!
   const fetch = vi
     .spyOn(globalThis, 'fetch')
     .mockResolvedValue(new Response(JSON.stringify(capture)))
@@ -105,12 +108,40 @@ it.each([
   )
   expect(url.searchParams.get('option_set')).toBe(slot.optionSetSlug)
   expect(url.searchParams.get('slot')).toBe(collection === 'random_effects' ? null : slot.label)
+  expect(url.searchParams.get('item')).toBe(collection === 'augments' ? null : item.slug)
   expect(fetch).toHaveBeenCalledOnce()
 })
 
+it.each([wrath, titan])('lists for $name the same choices as its detail', async (itemCapture) => {
+  const captures = [
+    'options-nearly-finished-legendary-stygian-wrath.json',
+    'options-nearly-finished-legendary-resplendant-fury-every-item.json',
+    'options-nearly-finished-titan-control-matrix.json',
+  ].map((file) => `src/features/resources/queries/fixtures/${file}`)
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const { pathname, search } = new URL(String(input))
+    const file = captures.find((file) => capturedRequest(file).path === `${pathname}${search}`)
+    if (!file) throw new Error(`No capture answers ${pathname}${search}`)
+    return new Response(capturedAnswer(file).body)
+  })
+  const item = toItem(apiFixture(itemCapture) as ApiItemDetail)
+  const slot = item.craftingSlots[0]
+  const choices = await fetchSocketChoices(
+    socketChoiceAddress(slot, item.slug, slot.optionSetSlug)!,
+    '',
+  )
+  expect(choices).toHaveLength(slot.options.length)
+  expect(choices).toEqual(
+    expect.arrayContaining(
+      slot.options.map((option, position) => ({ kind: 'option', position, option })),
+    ),
+  )
+})
+
 it('retains every choice and marks only the filtered route answers', async () => {
-  const slot = toItem(apiFixture(chime) as ApiItemDetail).craftingSlots[0]
-  const address = socketChoiceAddress(slot, slot.optionSetSlug)!
+  const item = toItem(apiFixture(chime) as ApiItemDetail)
+  const slot = item.craftingSlots[0]
+  const address = socketChoiceAddress(slot, item.slug, slot.optionSetSlug)!
   const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = new URL(String(input))
     return new Response(JSON.stringify(url.searchParams.has('bonus') ? sonic : vaults))
@@ -127,6 +158,8 @@ it('retains every choice and marks only the filtered route answers', async () =>
     expect(choice.option.matched?.effects ?? []).toEqual(captured?.matched.effects ?? [])
   }
   expect(fetch).toHaveBeenCalledTimes(2)
+  for (const [input] of fetch.mock.calls)
+    expect(new URL(String(input)).searchParams.get('item')).toBe(chime.slug)
   expect(
     socketMatchRequests(address, { bonus: ['Sonic Spell Lore'], include_crafting: false }),
   ).toEqual([])
@@ -158,8 +191,9 @@ it('gates colour matches without losing any unfiltered augment choices', async (
 })
 
 it('unions requests per selected bonus and set with the same address as the list', () => {
-  const slot = toItem(apiFixture(chime) as ApiItemDetail).craftingSlots[0]
-  const address = socketChoiceAddress(slot, slot.optionSetSlug)!
+  const item = toItem(apiFixture(chime) as ApiItemDetail)
+  const slot = item.craftingSlots[0]
+  const address = socketChoiceAddress(slot, item.slug, slot.optionSetSlug)!
   const filters = {
     bonus: ['Strength', 'Constitution'],
     set: ['Ethereal'],
@@ -183,9 +217,10 @@ it.each(['position', 'option_set'] as const)(
     Reflect.deleteProperty(capture.options[0], key)
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(capture)))
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const slot = toItem(apiFixture(chime) as ApiItemDetail).craftingSlots[0]
+    const item = toItem(apiFixture(chime) as ApiItemDetail)
+    const slot = item.craftingSlots[0]
     await expect(
-      fetchSocketChoices(socketChoiceAddress(slot, slot.optionSetSlug)!, ''),
+      fetchSocketChoices(socketChoiceAddress(slot, item.slug, slot.optionSetSlug)!, ''),
     ).rejects.toMatchObject({ kind: API_RESPONSE_ERROR })
   },
 )

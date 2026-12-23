@@ -27,15 +27,23 @@ export type SocketChoice =
 
 export type SocketChoiceAddress =
   | { kind: 'augment'; slotLabel: string; systemSlug: Slug | null }
-  | { kind: 'option'; slotLabel: string; optionSetSlug: Slug; systemSlug: Slug | null }
+  | {
+      kind: 'option'
+      slotLabel: string
+      optionSetSlug: Slug
+      itemSlug: Slug
+      systemSlug: Slug | null
+    }
 
 export function socketChoiceAddress(
   socket: Socket,
+  itemSlug: Slug,
   optionSetSlug: ItemSlot['optionSetSlug'] = null,
 ): SocketChoiceAddress | null {
   if (socket.kind === 'crafting_slot' && !socket.craftingSystem) return null
   const systemSlug = socket.craftingSystem?.slug ?? null
-  if (optionSetSlug) return { kind: 'option', slotLabel: socket.label, optionSetSlug, systemSlug }
+  if (optionSetSlug)
+    return { kind: 'option', slotLabel: socket.label, optionSetSlug, itemSlug, systemSlug }
   if (socket.kind === 'random_effect') return null
   return { kind: 'augment', slotLabel: socket.label, systemSlug }
 }
@@ -55,6 +63,7 @@ export function socketChoiceRequest(
     parameters: {
       slot: address.kind === 'augment' || address.systemSlug ? address.slotLabel : undefined,
       option_set: address.kind === 'option' ? address.optionSetSlug : undefined,
+      item: address.kind === 'option' ? address.itemSlug : undefined,
       sort: ['min_level', 'name'],
       q: searchQuery.trim() || undefined,
       limit: WHOLE_LIST_PAGE_LIMIT,
