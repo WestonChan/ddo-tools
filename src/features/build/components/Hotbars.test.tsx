@@ -276,7 +276,7 @@ describe('Hotbars', () => {
     await userEvent.hover(polarRay)
     const statBlock = await screen.findByRole('dialog')
     expect(statBlock.querySelector('.detail-card')).toBeInTheDocument()
-    expect(within(statBlock).getByText('T to pin').parentElement).toBe(statBlock)
+    expect(within(statBlock).getByText('Alt to pin').parentElement).toBe(statBlock)
     expect(within(statBlock).getByText('Ability')).toBeInTheDocument()
     expect(within(statBlock).queryByRole('heading', { name: 'Damage calc' })).toBeNull()
     expect(statBlock.querySelector('.ability-detail-card__damage-calc')).toHaveTextContent(

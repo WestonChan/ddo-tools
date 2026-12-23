@@ -1156,7 +1156,7 @@ for (const cardState of ['ordinary', 'pinned']) {
     const setCard = page.locator('.hover-card[data-kind="set"]')
     await expect(setCard.locator('.detail-card__name')).toHaveText(gallerySet.name)
     if (cardState === 'pinned') {
-      await page.keyboard.press('t')
+      await page.keyboard.press('Alt')
       await expect(setCard).toHaveClass(/hover-card--pinned/)
     }
     await expect(setCard).toBeVisible()
@@ -1368,7 +1368,7 @@ for (const width of [375, 1440]) {
         expect.soft(audit.issues, stop.stop).toEqual([])
         if (geometry.isCapped && pinnedCount === 0) {
           const anchor = await page.locator(':focus').elementHandle()
-          await page.keyboard.press('t')
+          await page.keyboard.press('Alt')
           await expect(page.locator('.hover-card--pinned')).toBeVisible()
           await anchor!.focus()
           expect

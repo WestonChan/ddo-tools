@@ -958,7 +958,7 @@ for (const viewportWidth of viewportWidths) {
     expect(focusedRing.hasOpticalAudit).toBe(true)
     expect(focusedRing.issues).toEqual([])
     const focusedGeometry = await link.boundingBox()
-    await link.press('t')
+    await link.press('Alt')
     await expect(link).toHaveAttribute('data-hover-card-pinned')
     await expect(page.locator('.hover-card--pinned[data-kind="itemList"]')).toBeVisible()
     expect(await link.boundingBox()).toEqual(focusedGeometry)
@@ -975,7 +975,7 @@ test('hover source title ring clears its descriptor and centres on its lettering
   await page.evaluate(() => document.fonts.ready)
   await itemRow.hover()
   await expect(page.locator('.hover-card[data-hover-card]')).toBeVisible()
-  await itemRow.press('t')
+  await itemRow.press('Alt')
   const pinnedCard = page.locator('.hover-card--pinned[data-hover-card]')
   await expect(pinnedCard).toBeVisible()
   const sourceLink = pinnedCard
@@ -1218,7 +1218,7 @@ test('a selected row keeps the same selection fill and ring when pinned', async 
     }
   })
   expect(selectedFocus.fill).toBe(selectedFocus.expectedFill)
-  await row.press('t')
+  await row.press('Alt')
   await expect(row).toHaveAttribute('data-hover-card-pinned')
   const selectedPinned = await row.evaluate((element) => {
     const style = getComputedStyle(element, '::before')
@@ -1337,7 +1337,7 @@ for (const viewportWidth of viewportWidths) {
     expect(focusedStyle.fill).toBe(hoverStyle.fill)
     expect(focusedStyle.fillRadius).toBe(hoverStyle.fillRadius)
     expect(focusedStyle.fillRadius).toBe(focusedStyle.ringRadius)
-    await row.press('t')
+    await row.press('Alt')
     await expect(row).toHaveAttribute('data-hover-card-pinned')
     const pinnedStyle = await row.evaluate((element) => ({
       ringContent: getComputedStyle(element, '::after').content,
@@ -1429,7 +1429,7 @@ for (const viewportWidth of viewportWidths) {
     }
     const focusedGeometry = await settledQuestLinkGeometry()
     expect(focusedGeometry.ringContent).not.toBe('none')
-    await link.press('t')
+    await link.press('Alt')
     await expect(link).toHaveAttribute('data-hover-card-pinned')
     const pinnedCard = page.locator('.hover-card--pinned[data-hover-card]')
     await expect(pinnedCard).toBeVisible()

@@ -225,7 +225,7 @@ function LedgerRow<Row>({
       onKeyDown={(event) => isNavigable && onRowKeyDown(event, index)}
       onMouseEnter={hoverOptions ? hoverAnchor.onMouseEnter : undefined}
       onMouseLeave={hoverOptions ? hoverAnchor.onMouseLeave : undefined}
-      onKeyDownCapture={hoverOptions ? hoverAnchor.onKeyDown : undefined}
+      onKeyUpCapture={hoverOptions ? hoverAnchor.onKeyUp : undefined}
     >
       {isHeading ? (
         <div role="cell" className="ledger-heading-cell">

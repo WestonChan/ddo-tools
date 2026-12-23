@@ -13,6 +13,7 @@ import {
 } from './HoverCard'
 import { LedgerTable } from '../LedgerTable'
 import { StructuredDetailCard, detailCardSection } from '../DetailCard'
+import { tapPinKey } from '../../test/tapPinKey'
 
 afterEach(() => {
   cleanup()
@@ -113,11 +114,11 @@ it.each(detailCardKinds)('keeps the pin hint beside the kicker for %s cards', (k
   act(() => vi.runOnlyPendingTimers())
   const card = screen.getByRole('dialog')
   const kicker = within(card).getByText('Detail kind')
-  const pinStatus = within(card).getByText('T to pin')
+  const pinStatus = within(card).getByText('Alt to pin')
   expect(pinStatus.parentElement).toBe(card)
   expect(kicker.closest('.detail-card__kicker-row')).toBeInTheDocument()
-  fireEvent.keyDown(anchor, { key: 't' })
-  expect(within(screen.getByRole('dialog')).getByText('Pinned · Esc').parentElement).toBe(card)
+  tapPinKey(anchor)
+  expect(within(screen.getByRole('dialog')).getByText('Pinned (Esc)').parentElement).toBe(card)
 })
 
 it('reserves the pin hint width on the shared kicker line', () => {
@@ -147,6 +148,137 @@ function focusWithNavigationKey(element: HTMLElement, key = 'Tab'): void {
   fireEvent.keyDown(document.activeElement ?? document, { key })
   act(() => element.focus())
 }
+
+it.each([
+  { platform: 'MacIntel', pinHint: 'Option to pin' },
+  { platform: 'Win32', pinHint: 'Alt to pin' },
+  { platform: 'Linux x86_64', pinHint: 'Alt to pin' },
+])('names the pin key as a $platform keyboard prints it', ({ platform, pinHint }) => {
+  vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue(platform)
+  renderOpenItemCard()
+  expect(within(screen.getByRole('dialog')).getByText(pinHint)).toBeInTheDocument()
+})
+
+it('pins when Alt is released, not while it is held', () => {
+  const anchor = renderOpenItemCard()
+  fireEvent.keyDown(document, { key: 'Alt', altKey: true })
+  fireEvent.keyDown(document, { key: 'Alt', altKey: true, repeat: true })
+  expect(screen.getByRole('dialog')).not.toHaveClass('hover-card--pinned')
+  fireEvent.keyUp(document, { key: 'Alt' })
+  expect(screen.getByRole('dialog')).toHaveClass('hover-card--pinned')
+  expect(anchor).toHaveAttribute('data-hover-card-pinned')
+})
+
+it.each([
+  { gesture: 'T', send: () => fireEvent.keyDown(document, { key: 't' }) },
+  {
+    gesture: 'Alt with an arrow',
+    send: () => {
+      fireEvent.keyDown(document, { key: 'Alt', altKey: true })
+      fireEvent.keyDown(document, { key: 'ArrowLeft', altKey: true })
+      fireEvent.keyUp(document, { key: 'ArrowLeft', altKey: true })
+      fireEvent.keyUp(document, { key: 'Alt' })
+    },
+  },
+  {
+    gesture: 'Option with a letter',
+    send: () => {
+      fireEvent.keyDown(document, { key: 'Alt', altKey: true })
+      fireEvent.keyDown(document, { key: '†', altKey: true })
+      fireEvent.keyUp(document, { key: '†', altKey: true })
+      fireEvent.keyUp(document, { key: 'Alt' })
+    },
+  },
+  {
+    gesture: 'Alt with a click, then Alt repeating',
+    send: () => {
+      fireEvent.keyDown(document, { key: 'Alt', altKey: true })
+      fireEvent.pointerDown(document.body, { altKey: true })
+      fireEvent.keyDown(document, { key: 'Alt', altKey: true, repeat: true })
+      fireEvent.keyUp(document, { key: 'Alt' })
+    },
+  },
+  {
+    gesture: 'Alt with the wheel',
+    send: () => {
+      fireEvent.keyDown(document, { key: 'Alt', altKey: true })
+      fireEvent.wheel(document.body, { altKey: true })
+      fireEvent.keyUp(document, { key: 'Alt' })
+    },
+  },
+  {
+    gesture: 'Alt with a key that only reports its release, as PrintScreen does on Windows',
+    send: () => {
+      fireEvent.keyDown(document, { key: 'Alt', altKey: true })
+      fireEvent.keyUp(document, { key: 'PrintScreen', altKey: true })
+      fireEvent.keyUp(document, { key: 'Alt' })
+    },
+  },
+  ...[
+    { key: 'Shift', held: { shiftKey: true } },
+    { key: 'Control', held: { ctrlKey: true } },
+    { key: 'Meta', held: { metaKey: true } },
+  ].map(({ key, held }) => ({
+    gesture: `Alt added to a held ${key}`,
+    send: () => {
+      fireEvent.keyDown(document, { key, ...held })
+      fireEvent.keyDown(document, { key: 'Alt', altKey: true, ...held })
+      fireEvent.keyUp(document, { key: 'Alt', ...held })
+    },
+  })),
+  {
+    gesture: 'Alt held while the window loses focus',
+    send: () => {
+      fireEvent.keyDown(document, { key: 'Alt', altKey: true })
+      fireEvent.blur(window)
+      fireEvent.keyUp(document, { key: 'Alt' })
+    },
+  },
+  {
+    gesture: 'an Alt release whose press the page never saw',
+    send: () => fireEvent.keyUp(document, { key: 'Alt' }),
+  },
+])('does not pin an open card on $gesture', ({ send }) => {
+  renderOpenItemCard()
+  send()
+  expect(screen.getByRole('dialog')).not.toHaveClass('hover-card--pinned')
+  tapPinKey(document)
+  expect(screen.getByRole('dialog')).toHaveClass('hover-card--pinned')
+})
+
+it('does not pin when Alt is tapped in a field', () => {
+  vi.useFakeTimers()
+  render(
+    <HoverCardProvider>
+      <CardHarness />
+      <input aria-label="Search" />
+    </HoverCardProvider>,
+  )
+  fireEvent.mouseEnter(screen.getByRole('button', { name: 'Item anchor' }))
+  act(() => vi.advanceTimersByTime(260))
+  tapPinKey(screen.getByRole('textbox', { name: 'Search' }))
+  expect(screen.getByRole('dialog')).not.toHaveClass('hover-card--pinned')
+})
+
+it.each([
+  { cardState: 'open', hoveredMs: 260 },
+  { cardState: 'pending', hoveredMs: 20 },
+])('keeps Alt from the browser menu while a card is $cardState, not before', ({ hoveredMs }) => {
+  vi.useFakeTimers()
+  render(
+    <HoverCardProvider>
+      <CardHarness />
+    </HoverCardProvider>,
+  )
+  const isAltKeptFromBrowser = (): boolean[] => [
+    !fireEvent.keyDown(document, { key: 'Alt', altKey: true }),
+    !fireEvent.keyUp(document, { key: 'Alt' }),
+  ]
+  expect(isAltKeptFromBrowser()).toEqual([false, false])
+  fireEvent.mouseEnter(screen.getByRole('button', { name: 'Item anchor' }))
+  act(() => vi.advanceTimersByTime(hoveredMs))
+  expect(isAltKeptFromBrowser()).toEqual([true, true])
+})
 
 function stubAnimationFrames(): FrameRequestCallback[] {
   const frames: FrameRequestCallback[] = []
@@ -216,7 +348,7 @@ it('cancels prefetch when pointer intent ends before 80 ms', async () => {
 })
 
 it.each(['loaded', 'loading'] as const)(
-  'pins a pointer-hovered %s pending card on T',
+  'pins a pointer-hovered %s pending card on Alt',
   async (state) => {
     vi.useFakeTimers()
     let finishPrefetch!: () => void
@@ -230,7 +362,7 @@ it.each(['loaded', 'loading'] as const)(
     const anchor = screen.getByRole('button', { name: 'Pointer' })
     fireEvent.mouseEnter(anchor)
     await act(async () => vi.advanceTimersByTime(20))
-    fireEvent.keyDown(document, { key: 't' })
+    tapPinKey(document)
     expect(prefetch).toHaveBeenCalledOnce()
     fireEvent.mouseLeave(anchor)
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'Neighbor' }))
@@ -257,7 +389,7 @@ it.each(['Escape', 'outside mousedown', 'anchor removal'] as const)(
     const anchor = screen.getByRole('button', { name: 'Pending' })
     fireEvent.mouseEnter(anchor)
     await act(async () => vi.advanceTimersByTime(20))
-    fireEvent.keyDown(document, { key: 't' })
+    tapPinKey(document)
     expect(prefetch).toHaveBeenCalledOnce()
     if (dismissal === 'Escape') {
       const escape = new KeyboardEvent('keydown', {
@@ -406,7 +538,7 @@ it('pins a pending prefetched card as soon as its data is ready', async () => {
   )
   const anchor = screen.getByRole('button', { name: 'Pinned' })
   act(() => anchor.focus())
-  fireEvent.keyDown(anchor, { key: 't' })
+  tapPinKey(anchor)
   await act(async () => vi.advanceTimersByTime(0))
   expect(screen.queryByRole('dialog')).toBeNull()
   await act(async () => finishPrefetch())
@@ -545,7 +677,7 @@ it('ignores focus without navigation, including delayed focus after a key and fo
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
-it('opens from focus after the pointer delay, switches anchors, and pins with T', () => {
+it('opens from focus after the pointer delay, switches anchors, and pins with Alt', () => {
   vi.useFakeTimers()
   render(
     <HoverCardProvider>
@@ -563,7 +695,7 @@ it('opens from focus after the pointer delay, switches anchors, and pins with T'
   expect(screen.queryByRole('dialog')).toBeNull()
   act(() => vi.advanceTimersByTime(260))
   expect(screen.getByRole('dialog')).toBeInTheDocument()
-  fireEvent.keyDown(secondAnchor, { key: 't' })
+  tapPinKey(secondAnchor)
   act(() => vi.runOnlyPendingTimers())
   expect(secondAnchor).toHaveAttribute('data-hover-card-pinned')
   fireEvent.keyDown(document, { key: 'Escape' })
@@ -837,14 +969,14 @@ it('moves focus from an unrelated link into a pinned card and back to its anchor
   act(() => navigation.focus())
   fireEvent.mouseEnter(anchor)
   act(() => vi.advanceTimersByTime(260))
-  fireEvent.keyDown(navigation, { key: 't' })
+  tapPinKey(navigation)
   const pinnedCard = screen.getByRole('dialog')
   expect(anchor).toHaveAttribute('data-hover-card-pinned')
   expect(pinnedCard).toHaveAttribute('tabindex', '-1')
   expect(pinnedCard).toHaveFocus()
   expect(readFileSync('src/index.css', 'utf8')).toContain(':focus-visible {')
   expect(readFileSync('src/components/HoverCard/HoverCard.css', 'utf8')).toContain(
-    '.hover-card--pinned:focus-visible {\n  outline: 2px solid transparent;',
+    '.hover-card--pinned:focus {\n  outline: 2px solid transparent;',
   )
   const cardAction = screen.getByRole('button', { name: 'Card action' })
   act(() => cardAction.focus())
@@ -878,7 +1010,7 @@ it('keeps Tab and Shift+Tab inside a pinned card with two controls', async () =>
   )
   const anchor = screen.getByRole('button', { name: 'Card anchor' })
   anchor.focus()
-  fireEvent.keyDown(anchor, { key: 't' })
+  tapPinKey(anchor)
   await waitFor(() => expect(screen.getAllByRole('dialog')[0]).toHaveClass('hover-card--pinned'))
   const card = screen.getByRole('dialog')
   const firstLink = screen.getByRole('link', { name: 'First link' })
@@ -912,7 +1044,7 @@ it('keeps focus on a pinned card root when it has no focusable controls', async 
   )
   const anchor = screen.getByRole('button', { name: 'Empty card anchor' })
   anchor.focus()
-  fireEvent.keyDown(anchor, { key: 't' })
+  tapPinKey(anchor)
   await waitFor(() => expect(screen.getAllByRole('dialog')[0]).toHaveClass('hover-card--pinned'))
   const card = screen.getByRole('dialog')
   expect(card).toHaveFocus()
@@ -960,7 +1092,7 @@ it('tabs to show-more inside a pinned card and toggles every entry', async () =>
   )
   const anchor = screen.getByRole('button', { name: 'Item anchor' })
   anchor.focus()
-  fireEvent.keyDown(anchor, { key: 't' })
+  tapPinKey(anchor)
   const card = await screen.findByRole('dialog')
   await waitFor(() => expect(card).toHaveClass('hover-card--pinned'))
   await waitFor(() => expect(card).toHaveFocus())
@@ -983,14 +1115,14 @@ it('traps the top pinned card and returns the trap to its parent after Escape', 
   )
   const outerAnchor = screen.getByRole('button', { name: 'Item anchor' })
   outerAnchor.focus()
-  fireEvent.keyDown(outerAnchor, { key: 't' })
+  tapPinKey(outerAnchor)
   await waitFor(() => expect(screen.getAllByRole('dialog')[0]).toHaveClass('hover-card--pinned'))
   const outerCard = screen.getByRole('dialog')
   await userEvent.tab()
   const nestedAnchor = screen.getByRole('button', { name: 'Nested anchor' })
   expect(nestedAnchor).toHaveFocus()
   await screen.findByText('Nested facts')
-  await userEvent.keyboard('t')
+  await userEvent.keyboard('{Alt}')
   const [parentCard, nestedCard] = screen.getAllByRole('dialog')
   expect(parentCard).toBe(outerCard)
   expect(nestedCard).toHaveClass('hover-card--pinned')
@@ -1011,7 +1143,7 @@ it('traps the top pinned card and returns the trap to its parent after Escape', 
 })
 
 it.each(['focus', 'pointer'] as const)(
-  'pops a %s-opened card when Escape immediately follows T',
+  'pops a %s-opened card when Escape immediately follows Alt',
   (openedBy) => {
     vi.useFakeTimers()
     render(
@@ -1043,7 +1175,8 @@ it.each(['focus', 'pointer'] as const)(
 
     act(() => {
       const keyTarget = openedBy === 'focus' ? anchor : document
-      keyTarget.dispatchEvent(new KeyboardEvent('keydown', { key: 't', bubbles: true }))
+      keyTarget.dispatchEvent(new KeyboardEvent('keydown', { key: 'Alt', bubbles: true }))
+      keyTarget.dispatchEvent(new KeyboardEvent('keyup', { key: 'Alt', bubbles: true }))
       keyTarget.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     })
 
@@ -1070,7 +1203,7 @@ it('delays opening, pins the top card, stacks nested cards, and pops with Escape
   expect(screen.getByRole('button', { name: 'Item anchor' })).not.toHaveAttribute(
     'data-hover-card-pinned',
   )
-  fireEvent.keyDown(document, { key: 't' })
+  tapPinKey(document)
   expect(screen.getAllByRole('dialog')[0]).toHaveClass('hover-card--pinned')
   expect(screen.getByRole('button', { name: 'Item anchor' })).toHaveAttribute(
     'data-hover-card-pinned',
@@ -1091,7 +1224,7 @@ it('delays opening, pins the top card, stacks nested cards, and pops with Escape
   expect(screen.getByRole('button', { name: 'Nested anchor' })).not.toHaveAttribute(
     'data-hover-card-pinned',
   )
-  fireEvent.keyDown(document, { key: 't' })
+  tapPinKey(document)
   expect(screen.getByRole('button', { name: 'Nested anchor' })).toHaveAttribute(
     'data-hover-card-pinned',
   )
@@ -1116,7 +1249,7 @@ it('delays opening, pins the top card, stacks nested cards, and pops with Escape
 
 it('closes only deeper cards on mousedown inside a card and keeps the row click working', () => {
   const itemAnchor = renderOpenItemCard()
-  fireEvent.keyDown(document, { key: 't' })
+  tapPinKey(document)
   fireEvent.mouseLeave(itemAnchor)
   const nestedAnchor = screen.getByRole('button', { name: 'Nested anchor' })
   fireEvent.mouseEnter(nestedAnchor)
@@ -1125,7 +1258,7 @@ it('closes only deeper cards on mousedown inside a card and keeps the row click 
   fireEvent.mouseEnter(enchantmentAnchor)
   act(() => vi.advanceTimersByTime(120))
   expect(screen.getAllByRole('dialog').map((card) => card.dataset.depth)).toEqual(['0', '1', '2'])
-  fireEvent.keyDown(document, { key: 't' })
+  tapPinKey(document)
   expect(enchantmentAnchor).toHaveAttribute('data-hover-card-pinned')
 
   fireEvent.mouseDown(screen.getByText('Nested facts'))
@@ -1149,7 +1282,7 @@ it('closes a deeper card when its pinned parent is the first remaining card', ()
   const itemAnchor = renderOpenItemCard()
   fireEvent.mouseEnter(screen.getByRole('button', { name: 'Nested anchor' }))
   act(() => vi.advanceTimersByTime(120))
-  fireEvent.keyDown(document, { key: 't' })
+  tapPinKey(document)
   fireEvent.mouseLeave(itemAnchor)
   expect(screen.getAllByRole('dialog').map((card) => card.dataset.depth)).toEqual(['1'])
 
@@ -1163,7 +1296,7 @@ it('closes a deeper card when its pinned parent is the first remaining card', ()
 
 it('cancels a pending nested card on mousedown inside its parent', () => {
   const itemAnchor = renderOpenItemCard()
-  fireEvent.keyDown(document, { key: 't' })
+  tapPinKey(document)
   fireEvent.mouseEnter(screen.getByRole('button', { name: 'Nested anchor' }))
   act(() => vi.advanceTimersByTime(119))
 
@@ -1267,7 +1400,7 @@ it('closes a focus-opened card when its anchor blurs', () => {
 
 it('clears a pinned card and its nested card on outside mousedown', () => {
   const anchor = renderOpenItemCard()
-  fireEvent.keyDown(document, { key: 't' })
+  tapPinKey(document)
   expect(anchor).toHaveAttribute('data-hover-card-pinned')
   expect(screen.getByRole('dialog')).toHaveFocus()
   fireEvent.mouseLeave(anchor)
@@ -1288,7 +1421,7 @@ it('clears a pinned card and its nested card on outside mousedown', () => {
 
 it('clears a hint anchored inside a pinned card on parent and outside mousedown', () => {
   const anchor = renderOpenItemCard()
-  fireEvent.keyDown(document, { key: 't' })
+  tapPinKey(document)
   fireEvent.mouseLeave(anchor)
   fireEvent.mouseOver(screen.getByRole('button', { name: 'Hint anchor' }))
   act(() => vi.advanceTimersByTime(260))
@@ -1386,7 +1519,7 @@ it('opens a data-tip hint from focus and dismisses it on Escape without moving f
   expect(screen.queryByRole('tooltip')).toBeNull()
 })
 
-it('opens a pinned card from a focused anchor on T', () => {
+it('opens a pinned card from a focused anchor on Alt', () => {
   vi.useFakeTimers()
   const focusElement = HTMLElement.prototype.focus
   vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (
@@ -1405,7 +1538,7 @@ it('opens a pinned card from a focused anchor on T', () => {
   )
   const anchor = screen.getByText('Item anchor')
   anchor.focus()
-  fireEvent.keyDown(anchor, { key: 't' })
+  tapPinKey(anchor)
   act(() => vi.advanceTimersByTime(0))
   expect(screen.getAllByRole('dialog')[0]).toHaveClass('hover-card--pinned')
   expect(anchor).toHaveAttribute('data-hover-card-pinned')
@@ -1649,7 +1782,7 @@ it('follows a pointer row after content shifts it and freezes after pinning', as
   expect(card.style.left).toBe('509px')
   expect(card.style.top).toBe('278px')
 
-  fireEvent.keyDown(document, { key: 't' })
+  tapPinKey(document)
   expect(card).toHaveClass('hover-card--pinned')
   fireEvent.click(screen.getByRole('button', { name: 'Move row' }))
   const pinnedFrame = frames.shift()
@@ -1732,7 +1865,7 @@ it('keeps a directly pinned loading card inside the viewport as its content grow
       <QuestAnchor />
     </HoverCardProvider>,
   )
-  fireEvent.keyDown(screen.getByRole('button', { name: 'Quest link' }), { key: 't' })
+  tapPinKey(screen.getByRole('button', { name: 'Quest link' }))
   act(() => vi.advanceTimersByTime(0))
   const card = screen.getByRole('dialog')
   expect(card).toHaveClass('hover-card--pinned')
@@ -2060,7 +2193,7 @@ it.each([
   { viewportWidth: 1024, rowLeft: 400, expectedLeft: 528, expectedTop: 238, openBy: 'focus' },
   { viewportWidth: 1024, rowLeft: 650, expectedLeft: 342, expectedTop: 238, openBy: 'focus' },
   { viewportWidth: 375, rowLeft: 8, expectedLeft: 8, expectedTop: 238, openBy: 'focus' },
-  { viewportWidth: 1024, rowLeft: 400, expectedLeft: 528, expectedTop: 238, openBy: 't' },
+  { viewportWidth: 1024, rowLeft: 400, expectedLeft: 528, expectedTop: 238, openBy: 'pin key' },
   { viewportWidth: 1024, rowLeft: 400, expectedLeft: 489, expectedTop: 238, openBy: 'pointer' },
 ])(
   'places a $openBy row card beside its name cell or falls back at $viewportWidth px from $rowLeft',
@@ -2105,7 +2238,7 @@ it.each([
     else {
       if (openBy === 'focus') focusWithNavigationKey(row, 'ArrowDown')
       else act(() => row.focus())
-      if (openBy === 't') fireEvent.keyDown(row, { key: 't' })
+      if (openBy === 'pin key') tapPinKey(row)
     }
     act(() => vi.runOnlyPendingTimers())
     const card = screen.getByRole('dialog')
@@ -2141,7 +2274,7 @@ it('keeps a pinned card when its anchor unmounts until Escape closes it', () => 
   )
   fireEvent.mouseEnter(screen.getByText('Item anchor'))
   act(() => vi.advanceTimersByTime(260))
-  fireEvent.keyDown(document, { key: 't' })
+  tapPinKey(document)
   expect(screen.getAllByRole('dialog')[0]).toHaveClass('hover-card--pinned')
   view.rerender(
     <HoverCardProvider>
@@ -2165,7 +2298,7 @@ it('lets Escape pass through a pointer-opened hint without dismissing or pinning
   )
   fireEvent.mouseOver(screen.getByText('Help'))
   act(() => vi.advanceTimersByTime(260))
-  fireEvent.keyDown(screen.getByText('Help'), { key: 't' })
+  tapPinKey(screen.getByText('Help'))
   expect(screen.getByRole('tooltip')).not.toHaveClass('hover-card--pinned')
   fireEvent.keyDown(screen.getByText('Help'), { key: 'Escape' })
   expect(onEscape).toHaveBeenCalled()

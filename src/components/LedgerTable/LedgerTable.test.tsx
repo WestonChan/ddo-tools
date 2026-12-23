@@ -7,6 +7,7 @@ import { LedgerTable } from './LedgerTable'
 import { HoverCardProvider } from '../HoverCard'
 import type { LedgerColumn } from './ledgerModel'
 import { DETAIL_LINE_PROPERTIES } from '..'
+import { tapPinKey } from '../../test/tapPinKey'
 
 const ledgerStyles = readFileSync('src/components/LedgerTable/LedgerTable.css', 'utf8')
 const globalStyles = readFileSync('src/index.css', 'utf8')
@@ -435,7 +436,7 @@ describe('LedgerTable', () => {
     expect(screen.getByRole('row', { name: /Back/ })).toHaveFocus()
   })
 
-  it('opens the focused row card after the hover delay, switches cards, and pins with T', () => {
+  it('opens the focused row card after the hover delay, switches cards, and pins with Alt', () => {
     vi.useFakeTimers()
     try {
       render(
@@ -468,7 +469,7 @@ describe('LedgerTable', () => {
       expect(screen.queryByRole('dialog')).toBeNull()
       act(() => vi.advanceTimersByTime(260))
       expect(screen.getByText('Back card')).toBeInTheDocument()
-      fireEvent.keyDown(back, { key: 't' })
+      tapPinKey(back)
       act(() => vi.runOnlyPendingTimers())
       expect(back).toHaveAttribute('data-hover-card-pinned')
       expect(screen.getByRole('dialog')).toHaveFocus()
