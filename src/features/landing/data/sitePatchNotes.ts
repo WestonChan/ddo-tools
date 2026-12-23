@@ -21,6 +21,7 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
       'Show every way to get a crafted item on its own row under Obtained from',
       'Line up names, ingredients and values on the item card, and put the bonus type under the name on phones',
       'Keep the page still when you click away from an open menu, so the click always counts',
+      'Remove the Reset match button from the item list’s error message, where it never fixed anything',
     ],
   },
   {
