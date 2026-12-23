@@ -377,6 +377,7 @@ export const ITEM_LIST_FILTERS = {
     label: 'Socket',
     group: 'item',
     searchPlaceholder: 'Find socket…',
+    hoverKind: 'socket',
     shouldPreserveOptionOrder: true,
     optionSource: filterOptionSource<ItemListFilters, ApiAugmentSlotType[]>({
       request: SOCKET_TYPE_VOCABULARY_REQUEST,
@@ -389,6 +390,7 @@ export const ITEM_LIST_FILTERS = {
             value: row.label,
             label: row.label,
             caption: [row.family, row.item_count].join(' · '),
+            detailSlug: row.slug,
           })),
         }
       },

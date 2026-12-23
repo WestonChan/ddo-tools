@@ -93,25 +93,46 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
     { name: 'Crystal', sort_order: 2, item_count: 0 },
   ])
   queryClient.setQueryData(socketTypesQueryOptions().queryKey, [
-    { slug: gallerySlug('red'), label: 'red', family: 'standard', item_count: 15 },
-    { slug: gallerySlug('blue'), label: 'blue', family: 'standard', item_count: 9 },
+    {
+      slug: gallerySlug('red'),
+      label: 'red',
+      family: 'standard',
+      crafting_system: null,
+      item_count: 15,
+    },
+    {
+      slug: gallerySlug('blue'),
+      label: 'blue',
+      family: 'standard',
+      crafting_system: null,
+      item_count: 9,
+    },
     {
       slug: gallerySlug('dino'),
       label: 'isle of dread: fang (weapon)',
       family: 'dino',
+      crafting_system: { slug: gallerySlug('dinosaur-bone'), name: 'Dinosaur Bone' },
       item_count: 8,
     },
     {
       slug: gallerySlug('lamordia'),
       label: 'lamordia: dolorous (weapon)',
       family: 'lamordia',
+      crafting_system: { slug: gallerySlug('viktranium'), name: 'Viktranium Experiment Crafting' },
       item_count: 6,
     },
-    { slug: gallerySlug('upgrade'), label: 'upgrade', family: 'upgrade', item_count: 2 },
+    {
+      slug: gallerySlug('upgrade'),
+      label: 'upgrade',
+      family: 'upgrade',
+      crafting_system: null,
+      item_count: 2,
+    },
     {
       slug: gallerySlug('upgrade-tier-2-toee'),
       label: 'upgrade: tier 2 (toee)',
       family: 'upgrade',
+      crafting_system: null,
       item_count: 0,
     },
   ])

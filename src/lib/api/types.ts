@@ -530,6 +530,7 @@ export interface ApiItemMaterial {
 }
 
 export interface ApiAugmentSlotType {
+  crafting_system: ApiEntityReference | null
   slug: Slug
   label: string
   family: string

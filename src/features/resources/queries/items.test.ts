@@ -819,6 +819,20 @@ describe('fetchers', () => {
     const url = new URL(String(vi.mocked(fetch).mock.calls[0][0]))
     expect(url.pathname).toBe('/v1/item-materials')
   })
+  it.each([undefined, 'invalid', {}, { slug: 42, name: 'System' }, { slug: 'system', name: null }])(
+    'rejects malformed socket crafting systems: %j',
+    async (craftingSystem) => {
+      mockFetchResponse({
+        ...socketPage,
+        augment_slot_types: [
+          { ...socketPage.augment_slot_types[0], crafting_system: craftingSystem },
+        ],
+      })
+      await expect(fetchSocketTypes()).rejects.toMatchObject({
+        message: expect.stringContaining('augment_slot_types[0].crafting_system'),
+      })
+    },
+  )
   it('maps the captured augment-slot-types vocabulary in served order', async () => {
     mockFetchResponse(socketPage)
     await expect(fetchSocketTypes()).resolves.toEqual(socketPage.augment_slot_types)

@@ -5,6 +5,8 @@ import type { DeclaredFilterChipRow } from '../filters/DeclaredFilterChipRow'
 import type { DeclaredFilter } from '../filters/filterOptionSources'
 import type { ItemListFilters } from '../queries/itemList'
 import { effectDetailQueryOptions, isDetailQueryReady, prefetchEffect } from '../queries/useItems'
+import { socketTypesQueryOptions } from '../queries/itemFilterVocabularies'
+import { SocketHoverCard } from './detail/SocketHoverCard'
 import { BonusHoverCard } from './detail/BonusDetailCard'
 
 interface FilterOptionCard {
@@ -18,6 +20,17 @@ interface FilterOptionCard {
 }
 
 export const FILTER_OPTION_CARDS: Readonly<Record<string, FilterOptionCard>> = {
+  socket: {
+    render: (option) =>
+      option.detailSlug ? <SocketHoverCard detailSlug={option.detailSlug} /> : null,
+    prefetch: () => Promise.resolve(),
+    isReady: (client, option) =>
+      Boolean(
+        client
+          .getQueryData(socketTypesQueryOptions().queryKey)
+          ?.some((socket) => socket.slug === option.detailSlug),
+      ),
+  },
   bonus: {
     render: (option) =>
       option.detailSlug ? <BonusHoverCard detailSlug={option.detailSlug} /> : null,

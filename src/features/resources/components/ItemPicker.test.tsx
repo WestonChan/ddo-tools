@@ -33,6 +33,8 @@ import capturedSetPageResponse from '../queries/fixtures/sets-page.json'
 import mightyResponse from '../queries/fixtures/effects-page-mighty.json'
 import strengthResponse from '../queries/fixtures/effects-page-strength.json'
 import spellsightResponse from '../queries/fixtures/effects-page-spellsight.json'
+import { HoverCardProvider } from '../../../components'
+import { titleCasedSlotLabel } from './detail/titleCasedSlotLabel'
 import { ItemPicker } from './ItemPicker'
 import { type EffectVocabularyRow, type ItemSummary } from '../queries/items'
 import { resetPersistedStateForTests } from '../../../lib/persistedState'
@@ -511,6 +513,25 @@ describe('ItemPicker server-backed filters', () => {
     expect(latestFilters().bonusMatch).toBe('any')
     await user.click(screen.getByRole('button', { name: 'Bonuses' }))
     expect(screen.getByRole('button', { name: 'Any' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('opens a Socket card from the cached options without fetching', async () => {
+    const socket = apiFixture(socketsResponse).augment_slot_types.find(
+      (row) => row.crafting_system,
+    )!
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    render(
+      <HoverCardProvider>
+        <ItemPicker category="items" selectedItemSlug={null} />
+      </HoverCardProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Socket' }))
+    const option = (await screen.findByText(socket.label)).closest('[role="option"]')!
+    fireEvent.mouseEnter(option)
+    const card = await screen.findByRole('dialog')
+    expect(within(card).getByText(titleCasedSlotLabel(socket.label))).toBeVisible()
+    expect(within(card).getByText(socket.crafting_system!.name)).toBeVisible()
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 
   it('expands a stat into type choices and replaces Any type with a chosen type', async () => {

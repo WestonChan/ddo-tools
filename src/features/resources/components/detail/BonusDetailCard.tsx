@@ -27,7 +27,7 @@ import {
 } from './structuredRows'
 import { numberWithPlusSign } from './numberWithPlusSign'
 import { ResourceStatusView } from './ResourceStatusView'
-import { DamageView, DescriptionView } from './ResourceCardViews'
+import { CountsView, DamageView, DescriptionView } from './ResourceCardViews'
 import { NoteBadges } from './NoteMarker'
 import { toNotes } from '../../queries/notes'
 
@@ -291,25 +291,6 @@ function OriginView({ entries }: { entries: readonly string[] }): JSX.Element {
         <p key={index} className="resources-hover-origin">
           From {name}
         </p>
-      ))}
-    </>
-  )
-}
-
-function CountsView({
-  entries,
-}: {
-  entries: readonly { label: string; value: number }[]
-}): JSX.Element {
-  return (
-    <>
-      {entries.map((count) => (
-        <DetailValueRow
-          key={count.label}
-          label={count.label}
-          value={count.value}
-          className="hover-card-row"
-        />
       ))}
     </>
   )

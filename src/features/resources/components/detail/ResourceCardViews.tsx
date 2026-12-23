@@ -28,3 +28,22 @@ export function DescriptionView({ entries }: { entries: readonly string[] }): JS
     </>
   )
 }
+
+export function CountsView({
+  entries,
+}: {
+  entries: readonly { label: string; value: number }[]
+}): JSX.Element {
+  return (
+    <>
+      {entries.map((count) => (
+        <DetailValueRow
+          key={count.label}
+          label={count.label}
+          value={count.value}
+          className="hover-card-row"
+        />
+      ))}
+    </>
+  )
+}

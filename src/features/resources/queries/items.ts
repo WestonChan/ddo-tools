@@ -985,9 +985,23 @@ export async function fetchSocketTypes(): Promise<ApiAugmentSlotType[]> {
     assertApiResponseFields(
       row,
       SOCKET_TYPE_VOCABULARY_REQUEST.path,
-      { slug: 'string', label: 'string', family: 'string', item_count: 'number' },
+      {
+        slug: 'string',
+        label: 'string',
+        family: 'string',
+        item_count: 'number',
+        crafting_system: 'nullable-object',
+      },
       `augment_slot_types[${index}].`,
     )
+    if (row.crafting_system !== null) {
+      assertApiResponseFields(
+        row.crafting_system,
+        SOCKET_TYPE_VOCABULARY_REQUEST.path,
+        { slug: 'string', name: 'string' },
+        `augment_slot_types[${index}].crafting_system.`,
+      )
+    }
     return row
   })
 }
