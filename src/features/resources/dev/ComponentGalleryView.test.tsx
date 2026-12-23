@@ -448,7 +448,15 @@ describe('gallery specimens', () => {
     const makes = new Set(
       source.recipes.flatMap((recipe) => {
         const outputs = recipe.outputs.filter((output) => output.kind !== 'socket')
-        return outputs.length ? outputs.map((output) => output.kind) : ['none']
+        return outputs.length
+          ? outputs.map((output) =>
+              output.kind === 'setOption' && output.itemName === null
+                ? output.doesVaryByItem
+                  ? 'varyingSetOption'
+                  : 'sharedSetOption'
+                : output.kind,
+            )
+          : ['none']
       }),
     )
     const costs = new Set(

@@ -10,6 +10,8 @@ import tomeResponse from './fixtures/crafting-system-tome-of-untold-legends.json
 import weaponryResponse from './fixtures/crafting-system-weaponry-of-the-golden-age.json'
 import alchemicalResponse from './fixtures/crafting-system-alchemical-crafting.json'
 import runeArmResetResponse from './fixtures/crafting-system-rune-arm-reset.json'
+import mikromSumResponse from './fixtures/crafting-system-mikrom-sum.json'
+import fountainResponse from './fixtures/crafting-system-fountain-of-necrotic-might.json'
 import augmentResponse from './fixtures/augment-alluring-elocution.json'
 import { toCraftingSystem } from './sources'
 import { toAugmentSummary } from './items'
@@ -22,6 +24,8 @@ const systems = [
   weaponryResponse,
   alchemicalResponse,
   runeArmResetResponse,
+  mikromSumResponse,
+  fountainResponse,
 ].map(apiFixture)
 const augment = apiFixture(augmentResponse)
 const costLineFields = ({
@@ -56,18 +60,33 @@ it.each(systems)('maps every $name recipe with its complete cost in served order
       outputs: [
         ...recipe.items.map(({ name }) => ({ kind: 'item', name })),
         ...recipe.augments.map(({ name }) => ({ kind: 'augment', name })),
-        ...recipe.set_options.map(({ set, name }) => ({
-          kind: 'setOption',
-          setName: set.name,
-          name,
-        })),
+        ...(recipe.set_options.length
+          ? [
+              {
+                kind: 'setOption',
+                itemName: recipe.upgrades_items.length === 1 ? recipe.upgrades_items[0].name : null,
+                choiceNames: [...new Set(recipe.set_options.map(({ name }) => name))],
+                doesVaryByItem: recipe.set_options.some(({ name }) =>
+                  recipe.set_options.some(
+                    ({ set }) =>
+                      !recipe.set_options.some(
+                        (option) => option.set.slug === set.slug && option.name === name,
+                      ),
+                  ),
+                ),
+              },
+            ]
+          : []),
         ...recipe.grants_sockets.map((socket) => ({
           kind: 'socket',
           socket: {
             slotTypeSlug: socket.slot_type_slug,
             label: socket.label,
             kind: socket.kind,
-            craftingSystem: socket.crafting_system,
+            craftingSystem: socket.crafting_system && {
+              slug: socket.crafting_system.slug,
+              name: socket.crafting_system.name,
+            },
           },
         })),
         ...(recipe.yields_ingredient === null
@@ -117,6 +136,7 @@ it.each([
   ['augments', undefined],
   ['items', undefined],
   ['set_options', null],
+  ['upgrades_items', undefined],
   ['grants_sockets', 1],
   ['recipe_group', 1],
   ['consumed_outputs', '2'],
@@ -132,6 +152,7 @@ for (const [collection, field] of [
   ['items', 'name'],
   ['augments', 'name'],
   ['set_options', 'set'],
+  ['upgrades_items', 'name'],
   ['set_options', 'name'],
   ['grants_sockets', 'label'],
 ] as const) {

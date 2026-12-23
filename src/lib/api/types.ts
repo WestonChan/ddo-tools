@@ -130,7 +130,7 @@ export interface ApiSlotOption {
   effects: ApiEffect[]
   grants_sockets: ApiSocket[]
   sets: Array<{ slug: Slug; name: string }>
-  crafting: ApiCraftingRecipeEntry[]
+  crafting: ApiOptionCraftingRecipe[]
   no_recipe_reasons: Array<{ item: ApiEntityReference; no_recipe_reason: string }>
 }
 
@@ -405,6 +405,10 @@ export interface ApiCraftingRecipeEntry {
   recipe_group?: string | null
   consumed_outputs?: number | null
   cost: ApiCraftingCost[]
+}
+
+export interface ApiOptionCraftingRecipe extends ApiCraftingRecipeEntry {
+  upgrades_items: ApiEntityReference[]
 }
 
 export interface ApiAdventurePack {

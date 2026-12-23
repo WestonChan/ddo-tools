@@ -4,6 +4,8 @@ import {
   type Slug,
   assertApiResponseFields,
   fetchApiJson,
+  fetchValidatedApiJson,
+  responseErrorMessage,
   type ApiSourceItem,
   type ApiSourceQuest,
   type ApiAdventurePackDetail,
@@ -276,7 +278,16 @@ export async function fetchSaga(slug: Slug): Promise<SourceDetail> {
 
 export async function fetchCraftingSystem(slug: Slug): Promise<SourceDetail> {
   const path = apiDetailPath('crafting-systems', slug)
-  return toCraftingSystem(await fetchApiJson<ApiCraftingSystemDetail>(path), path)
+  const craftingSystemResponseError = (response: unknown): string | null =>
+    responseErrorMessage(() => toCraftingSystem(response as ApiCraftingSystemDetail, path))
+  const response = await fetchValidatedApiJson(
+    path,
+    undefined,
+    (response): response is ApiCraftingSystemDetail =>
+      craftingSystemResponseError(response) === null,
+    (invalidResponse) => craftingSystemResponseError(invalidResponse)!,
+  )
+  return toCraftingSystem(response, path)
 }
 
 export async function fetchVendor(slug: Slug): Promise<SourceDetail> {

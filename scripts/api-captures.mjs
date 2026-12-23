@@ -187,6 +187,10 @@ export const manifest = {
     '/v1/crafting-systems/rune-arm-reset',
   'src/features/resources/queries/fixtures/crafting-system-nearly-complete.json':
     '/v1/crafting-systems/nearly-complete',
+  'src/features/resources/queries/fixtures/crafting-system-mikrom-sum.json':
+    '/v1/crafting-systems/mikrom-sum',
+  'src/features/resources/queries/fixtures/crafting-system-fountain-of-necrotic-might.json':
+    '/v1/crafting-systems/fountain-of-necrotic-might',
   'src/features/resources/queries/fixtures/item-barovian-handwraps.json':
     '/v1/items/barovian-handwraps',
   'src/features/resources/queries/fixtures/item-shining-reliquary-longsword.json':

@@ -1,5 +1,9 @@
 import type { ComponentType } from 'react'
-import type { ApiCraftingRecipeEntry, ApiCraftingSystemRecipe } from '../../../../lib/api'
+import type {
+  ApiCraftingRecipeEntry,
+  ApiCraftingSystemRecipe,
+  ApiOptionCraftingRecipe,
+} from '../../../../lib/api'
 import {
   RecipeHeading,
   RecipeSystem,
@@ -29,9 +33,17 @@ export const RECIPE_ROW_PARTS = {
     View: RecipeSystem,
   },
   makes: {
-    systemKeys: ['items', 'augments', 'set_options', 'yields_ingredient'],
+    systemKeys: ['items', 'augments', 'set_options', 'upgrades_items', 'yields_ingredient'],
     augmentKeys: [],
-    variants: ['item', 'augment', 'setOption', 'ingredient', 'none'],
+    variants: [
+      'item',
+      'augment',
+      'setOption',
+      'sharedSetOption',
+      'varyingSetOption',
+      'ingredient',
+      'none',
+    ],
     View: RecipeMakes,
   },
   adds: {
@@ -49,9 +61,11 @@ export const RECIPE_ROW_PARTS = {
 } as const satisfies Record<string, RecipeRowPart>
 
 export const RECIPE_UNSHOWN_KEYS = {
-  system: ['grants_slot', 'note', 'slot', 'unlocks', 'upgrades_items', 'yields_ingredient_slug'],
+  system: ['grants_slot', 'note', 'slot', 'unlocks', 'yields_ingredient_slug'],
   augment: [],
+  option: ['upgrades_items'],
 } as const satisfies {
   system: readonly (keyof ApiCraftingSystemRecipe)[]
   augment: readonly (keyof ApiCraftingRecipeEntry)[]
+  option: readonly (keyof ApiOptionCraftingRecipe)[]
 }

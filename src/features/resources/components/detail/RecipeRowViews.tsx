@@ -35,8 +35,11 @@ function recipeOutputLabel(output: Exclude<RecipeOutput, { kind: 'socket' }>): s
     case 'augment':
     case 'ingredient':
       return output.name
-    case 'setOption':
-      return `${output.setName}: ${output.name}`
+    case 'setOption': {
+      const choices = output.choiceNames.join(' · ')
+      if (output.itemName !== null) return `${output.itemName}: ${choices}`
+      return output.doesVaryByItem ? `${choices} (varies by item)` : choices
+    }
   }
 }
 

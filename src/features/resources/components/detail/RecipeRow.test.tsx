@@ -15,6 +15,8 @@ import weaponryResponse from '../../queries/fixtures/crafting-system-weaponry-of
 import alchemicalResponse from '../../queries/fixtures/crafting-system-alchemical-crafting.json'
 import runeArmResetResponse from '../../queries/fixtures/crafting-system-rune-arm-reset.json'
 import nearlyCompleteResponse from '../../queries/fixtures/crafting-system-nearly-complete.json'
+import mikromSumResponse from '../../queries/fixtures/crafting-system-mikrom-sum.json'
+import fountainResponse from '../../queries/fixtures/crafting-system-fountain-of-necrotic-might.json'
 import augmentResponse from '../../queries/fixtures/augment-alluring-elocution.json'
 import { toCraftingSystem } from '../../queries/sources'
 import { toAugmentSummary } from '../../queries/items'
@@ -33,6 +35,8 @@ const weaponry = apiFixture(weaponryResponse)
 const alchemical = apiFixture(alchemicalResponse)
 const runeArmReset = apiFixture(runeArmResetResponse)
 const nearlyComplete = apiFixture(nearlyCompleteResponse)
+const mikromSum = apiFixture(mikromSumResponse)
+const fountain = apiFixture(fountainResponse)
 const augment = apiFixture(augmentResponse)
 const tierLabels = new Map([
   ['heroic', 'Heroic'],
@@ -85,9 +89,39 @@ const recipeCases = [
     doesGroupNameTier: true,
   },
   {
-    variant: 'set option',
+    variant: 'an upgrade whose choices are named after another item',
+    system: mikromSum,
+    index: mikromSum.recipes.findIndex(
+      (recipe) =>
+        recipe.upgrades_items.length === 1 &&
+        recipe.set_options.some((option) => option.set.name !== recipe.upgrades_items[0].name),
+    ),
+  },
+  {
+    variant: 'several choices of one item',
+    system: mikromSum,
+    index: mikromSum.recipes.findIndex(
+      (recipe) => recipe.upgrades_items.length === 1 && recipe.set_options.length > 1,
+    ),
+  },
+  {
+    variant: 'one choice of two items',
     system: alchemical,
-    index: alchemical.recipes.findIndex((recipe) => recipe.set_options.length > 0),
+    index: alchemical.recipes.findIndex(
+      (recipe) => recipe.upgrades_items.length === 2 && recipe.set_options.length === 1,
+    ),
+  },
+  {
+    variant: 'primary choices that differ between the items sharing the recipe',
+    system: fountain,
+    index: fountain.recipes.findIndex((recipe) => recipe.option.endsWith('Primary Augment')),
+    doesVaryByItem: true,
+  },
+  {
+    variant: 'secondary choices that differ between the items sharing the recipe',
+    system: fountain,
+    index: fountain.recipes.findIndex((recipe) => recipe.option.endsWith('Secondary Augment')),
+    doesVaryByItem: true,
   },
   {
     variant: 'augment and socket together',
@@ -138,7 +172,7 @@ for (const [variant, Card] of [
 ] as const) {
   it.each(recipeCases)(
     `shows every part of $variant in the ${variant} card`,
-    ({ system, index, doesGroupNameTier }) => {
+    ({ system, index, doesGroupNameTier, doesVaryByItem }) => {
       expect(index).toBeGreaterThanOrEqual(0)
       const { container } = render(
         <Card source={toCraftingSystem(system as ApiCraftingSystemDetail)} />,
@@ -167,10 +201,17 @@ for (const [variant, Card] of [
           expect(tierWords, `${captured.option}: ${heading}`).toHaveLength(1)
         } else expect(heading).toBe(captured.recipe_group ?? '')
       })
+      const choices = [...new Set(recipe.set_options.map((option) => option.name))].join(' · ')
       const outputs = [
         ...recipe.items.map((item) => item.name),
         ...recipe.augments.map((augment) => augment.name),
-        ...recipe.set_options.map((option) => `${option.set.name}: ${option.name}`),
+        ...(choices
+          ? [
+              recipe.upgrades_items.length === 1
+                ? `${recipe.upgrades_items[0].name}: ${choices}`
+                : `${choices}${doesVaryByItem ? ' (varies by item)' : ''}`,
+            ]
+          : []),
         ...(recipe.yields_ingredient ? [recipe.yields_ingredient] : []),
       ]
       const makes = row.querySelector('.resources-recipe-row__makes')
@@ -223,6 +264,14 @@ it.each([
     ['yields_ingredient_id'],
   ],
   ['augment', openapi.components.schemas.CraftingRecipe.properties, []],
+  [
+    'option',
+    {
+      ...openapi.components.schemas.CraftingRecipe.properties,
+      ...openapi.components.schemas.OptionCraftingRecipe.allOf[1].properties,
+    },
+    [],
+  ],
 ] as const)(
   'accounts for every %s recipe key from the captured document',
   (shape, properties, identityKeys) => {
