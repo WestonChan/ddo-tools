@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import type { ApiQuestDetail } from '../src/lib/api'
+import { slugFromPathSegment } from '../src/lib/api/entityPaths'
 import capturedGroupPage from '../src/features/resources/queries/fixtures/effects-page-groups.json' with { type: 'json' }
 import effectPage from '../src/features/resources/queries/fixtures/effects-page.json' with { type: 'json' }
 import mightyResponse from '../src/features/resources/queries/fixtures/effects-page-mighty.json' with { type: 'json' }
@@ -177,14 +179,6 @@ for (const width of [1440, 375]) {
   }
   for (const captionCase of [
     {
-      picker: 'Raid',
-      path: '/v1/quests',
-      response: capturedRaidPage,
-      query: capturedRaidPage.quests[0].name,
-      name: capturedRaidPage.quests[0].name,
-      caption: capturedRaidPage.quests[0].pack,
-    },
-    {
       picker: 'Bonuses',
       path: '/v1/effects',
       response: mightyResponse,
@@ -206,16 +200,12 @@ for (const width of [1440, 375]) {
         await page.goto('/resources/items')
         await page.getByRole('button', { name: captionCase.picker, exact: true }).click()
         const search = page.getByRole('combobox', { name: captionCase.picker, exact: true })
-        const filteredOptionsResponse =
-          captionCase.picker === 'Bonuses'
-            ? page.waitForResponse((response) => {
-                const url = new URL(response.url())
-                return (
-                  url.pathname === captionCase.path &&
-                  url.searchParams.get('q') === captionCase.query
-                )
-              })
-            : Promise.resolve()
+        const filteredOptionsResponse = page.waitForResponse((response) => {
+          const url = new URL(response.url())
+          return (
+            url.pathname === captionCase.path && url.searchParams.get('q') === captionCase.query
+          )
+        })
         await search.fill(captionCase.query)
         await filteredOptionsResponse
         await page
@@ -281,6 +271,44 @@ for (const width of [1440, 375]) {
     }
   }
 }
+
+test('Raid rows show only the name and cache the quest card after two hovers at 1440px', async ({
+  page,
+}) => {
+  const raid = capturedRaidPage.quests.find((quest) => quest.is_raid)!
+  const questDetail: ApiQuestDetail = { ...raid, slug: slugFromPathSegment(raid.slug)!, items: [] }
+  const detailPath = `/v1/quests/${raid.slug}`
+  const detailRequests: string[] = []
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/v1/quests/')) detailRequests.push(path)
+  })
+  await page.addInitScript(() => localStorage.clear())
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.route(
+    (url) => url.pathname === '/v1/quests',
+    (route) => route.fulfill({ json: capturedRaidPage }),
+  )
+  await page.route(
+    (url) => url.pathname === detailPath,
+    (route) => route.fulfill({ json: questDetail }),
+  )
+  await page.goto('/resources/items')
+  await page.getByRole('button', { name: 'Raid', exact: true }).click()
+  const option = page.getByRole('option', { name: new RegExp(raid.name) })
+  await expect(option).toHaveText(raid.name)
+  await expect(option.locator('.combobox-option-caption')).toHaveCount(0)
+  expect(detailRequests).toEqual([])
+  for (let hover = 0; hover < 2; hover++) {
+    await option.hover()
+    const card = page.getByRole('dialog')
+    await expect(card.getByRole('heading', { name: raid.name, exact: true })).toBeVisible()
+    await expect(card.getByText(raid.pack!, { exact: true })).toBeVisible()
+    expect(detailRequests).toEqual([detailPath])
+    await page.mouse.move(0, 0)
+    await expect(card).toHaveCount(0)
+  }
+})
 
 test('shows loot status in its columns and keeps the count on the applied line', async ({
   page,

@@ -269,7 +269,6 @@ export interface ItemSource {
 export interface RaidQuest {
   slug: Slug
   name: string
-  pack: string | null
 }
 
 export interface Item extends ItemAttributes {
@@ -1104,10 +1103,10 @@ export async function fetchRaidQuests(): Promise<RaidQuest[]> {
       assertApiResponseFields(
         quest,
         RAID_QUEST_VOCABULARY_REQUEST.path,
-        { slug: 'string', name: 'string', is_raid: 'boolean', pack: 'nullable-string' },
+        { slug: 'string', name: 'string', is_raid: 'boolean' },
         `quests[${index}].`,
       )
       return quest.is_raid
     })
-    .map((quest) => ({ slug: quest.slug, name: quest.name, pack: quest.pack }))
+    .map((quest) => ({ slug: quest.slug, name: quest.name }))
 }

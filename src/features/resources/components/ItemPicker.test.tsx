@@ -197,8 +197,8 @@ function render(
     'Vault of Night',
   ])
   client.setQueryData(vocabularies.raidQuestsQueryOptions().queryKey, [
-    { slug: slugFromPathSegment('test-7')!, name: 'The Raid', pack: 'Vault of Night' },
-    { slug: slugFromPathSegment('test-8')!, name: 'Empty Raid', pack: null },
+    { slug: slugFromPathSegment('test-7')!, name: 'The Raid' },
+    { slug: slugFromPathSegment('test-8')!, name: 'Empty Raid' },
   ])
   client.setQueryData(
     vocabularies.effectVocabularyQueryOptions('').queryKey,

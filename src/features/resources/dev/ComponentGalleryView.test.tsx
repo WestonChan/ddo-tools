@@ -43,7 +43,7 @@ import { GalleryQueryClient } from './GalleryQueryClient'
 import { GALLERY_SPECIMENS, type GalleryItemSpecimen } from './gallerySpecimens'
 import { StrictMode } from 'react'
 import { FILTER_OPTION_CARDS } from '../components/filterOptionCards'
-import { ITEM_LIST_FILTERS } from '../queries/itemList'
+import { ITEM_LIST_FILTERS, EMPTY_ITEM_FILTERS, declaredItemFilters } from '../queries/itemList'
 import { EMPTY_SOCKET_PICKS } from '../components/detail/socketPicks'
 import { seedGalleryFilterVocabularies } from './galleryFilters'
 import { itemSlotRows } from '../components/detail/effectRows'
@@ -1055,10 +1055,25 @@ describe('ComponentGalleryView', () => {
   )
 })
 describe('gallery filters', () => {
-  it('has a card definition for every declared filter hover kind', () => {
-    for (const declaration of Object.values(ITEM_LIST_FILTERS)) {
-      if (declaration.hoverKind) expect(FILTER_OPTION_CARDS[declaration.hoverKind]).toBeDefined()
+  it('seeds ready details for every declared filter hover option', () => {
+    const client = new GalleryQueryClient()
+    for (const declaration of declaredItemFilters({ canListWeapons: true })) {
+      if (declaration.kind !== 'multi' || !declaration.hoverKind) continue
+      const card = FILTER_OPTION_CARDS[declaration.hoverKind]
+      expect(card, declaration.hoverKind).toBeDefined()
+      const vocabulary = client.getQueryData(declaration.optionSource.queryOptions('').queryKey)
+      const { options } = declaration.optionSource.toOptionSet({
+        shown: vocabulary,
+        unsearched: vocabulary,
+        values: EMPTY_ITEM_FILTERS,
+      })
+      expect(options.length, declaration.label).toBeGreaterThan(0)
+      for (const option of options.flatMap((option) => [option, ...(option.children ?? [])])) {
+        if (option.detailSlug)
+          expect(card.isReady(client, option), `${declaration.label}: ${option.label}`).toBe(true)
+      }
     }
+    client.clear()
   })
 
   it.each(['Bonuses', 'Attack ability'])(

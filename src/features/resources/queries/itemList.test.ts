@@ -299,7 +299,8 @@ describe('ITEM_LIST_FILTERS and declaredItemFilters', () => {
           option.caption?.split(' · ').some((part) => /^\d+$/.test(part)),
           key,
         ).not.toBe(true)
-        if (key === 'socket') expect(option.caption).toBeUndefined()
+        if (key === 'socket' || key === 'raid') expect(option.caption).toBeUndefined()
+        if (key === 'raid') expect(option.detailSlug).toBe(option.value)
       }
       if (key === 'attackAbility' || key === 'damageAbility') {
         expect(entry.shouldPreserveOptionOrder).toBe(true)

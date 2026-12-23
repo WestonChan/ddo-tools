@@ -3,11 +3,12 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { slugFromPathSegment, type Slug } from '../../../lib/api'
+import { slugFromPathSegment, type Slug, type ApiQuestDetail } from '../../../lib/api'
 import { apiFixture } from '../../../test/apiFixture'
 import { resetPersistedStateForTests } from '../../../lib/persistedState'
 import capturedNullIconSetPageResponse from '../queries/fixtures/sets-null-icon-page.json'
 import { ItemPicker } from './ItemPicker'
+import { HoverCardProvider } from '../../../components'
 import effectPageResponse from '../queries/fixtures/effects-page.json'
 import capturedSetPageResponse from '../queries/fixtures/sets-page.json'
 import type { ApiEffectVocabularyRow } from '../../../lib/api'
@@ -44,6 +45,100 @@ afterEach(() => {
 function resourceResultCount(): HTMLElement {
   return document.querySelector<HTMLElement>('.resources-result-count')!
 }
+
+describe('ItemPicker Raid hover cards', () => {
+  const capturedRaid = apiFixture(raidsResponse).quests.find((quest) => quest.is_raid)!
+
+  it.each([capturedRaid.pack, null])(
+    'opens the quest card with pack %s and caches only the hovered raid',
+    async (pack) => {
+      const raid = { ...capturedRaid, pack }
+      const questDetail: ApiQuestDetail = { ...raid, items: [] }
+      const detailPath = `/v1/quests/${raid.slug}`
+      const detailRequests: string[] = []
+      vi.spyOn(globalThis, 'fetch').mockImplementation((request) => {
+        const path = new URL(String(request)).pathname
+        if (path.startsWith('/v1/quests/')) detailRequests.push(path)
+        const responses: Record<string, unknown> = {
+          '/v1/items': { total: 0, limit: 200, offset: 0, items: [] },
+          '/v1/quests': {
+            ...raidsResponse,
+            offset: 0,
+            total: 2,
+            quests: [
+              raid,
+              { ...capturedRaid, slug: 'neighbouring-raid', name: 'Neighbouring raid' },
+            ],
+          },
+          [detailPath]: questDetail,
+        }
+        expect(responses[path], path).toBeDefined()
+        return Promise.resolve(new Response(JSON.stringify(responses[path])))
+      })
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      const user = userEvent.setup()
+      const view = render(
+        <QueryClientProvider client={client}>
+          <HoverCardProvider>
+            <ItemPickerHarness />
+          </HoverCardProvider>
+        </QueryClientProvider>,
+      )
+      await user.click(await screen.findByRole('button', { name: 'Raid' }))
+      const option = await screen.findByRole('option', { name: new RegExp(raid.name) })
+      expect(screen.getAllByRole('option')).toHaveLength(2)
+      expect(detailRequests).toEqual([])
+      for (let hover = 0; hover < 2; hover++) {
+        await user.hover(option)
+        const card = await screen.findByRole('dialog')
+        expect(within(card).getByRole('heading', { name: raid.name })).toBeVisible()
+        if (pack !== null) expect(within(card).getByText(pack, { exact: true })).toBeVisible()
+        expect(detailRequests).toEqual([detailPath])
+        await user.unhover(option)
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      }
+      view.unmount()
+      client.clear()
+    },
+  )
+
+  it('shows the quest error notice when the hovered raid request fails', async () => {
+    const detailPath = `/v1/quests/${capturedRaid.slug}`
+    const detailRequests: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation((request) => {
+      const path = new URL(String(request)).pathname
+      if (path.startsWith('/v1/quests/')) {
+        detailRequests.push(path)
+        return Promise.resolve(new Response('Quest unavailable', { status: 500 }))
+      }
+      expect(['/v1/items', '/v1/quests']).toContain(path)
+      return Promise.resolve(
+        new Response(
+          JSON.stringify(
+            path === '/v1/quests' ? raidsResponse : { total: 0, limit: 200, offset: 0, items: [] },
+          ),
+        ),
+      )
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const user = userEvent.setup()
+    const view = render(
+      <QueryClientProvider client={client}>
+        <HoverCardProvider>
+          <ItemPickerHarness />
+        </HoverCardProvider>
+      </QueryClientProvider>,
+    )
+    await user.click(await screen.findByRole('button', { name: 'Raid' }))
+    await user.hover(await screen.findByRole('option', { name: new RegExp(capturedRaid.name) }))
+    const card = await screen.findByRole('dialog')
+    expect(within(card).getByRole('button', { name: 'Retry' })).toBeVisible()
+    expect(within(card).getByText('The game-data service had a problem.')).toBeVisible()
+    expect(detailRequests).toEqual([detailPath])
+    view.unmount()
+    client.clear()
+  })
+})
 
 describe('ItemPicker page errors', () => {
   it('shows a failed filter vocabulary inside its picker instead of No matches', async () => {

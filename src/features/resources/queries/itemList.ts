@@ -421,6 +421,7 @@ export const ITEM_LIST_FILTERS = {
     label: 'Raid',
     group: 'source',
     searchPlaceholder: 'Find a raid…',
+    hoverKind: 'quest',
 
     optionSource: filterOptionSource<ItemListFilters, RaidQuest[]>({
       request: RAID_QUEST_VOCABULARY_REQUEST,
@@ -432,7 +433,7 @@ export const ITEM_LIST_FILTERS = {
           options: (shown ?? []).map((row) => ({
             value: row.slug,
             label: row.name,
-            caption: row.pack ?? undefined,
+            detailSlug: row.slug,
           })),
         }
       },

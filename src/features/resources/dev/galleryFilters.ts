@@ -1,6 +1,7 @@
 import type { EffectVocabularyRow } from '../queries/items'
+import type { QuestDetail } from '../queries/quests'
 import type { ApiEffectDetail } from '../../../lib/api'
-import { effectDetailQueryOptions } from '../queries/useItems'
+import { effectDetailQueryOptions, questDetailQueryOptions } from '../queries/useItems'
 import type { QueryClient } from '@tanstack/react-query'
 import {
   adventurePackNamesQueryOptions,
@@ -18,14 +19,35 @@ import { GALLERY_SETS, gallerySlug } from './galleryItems'
 export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
   queryClient.setQueryData(equipmentSlotNamesQueryOptions().queryKey, ['Weapon', 'Ring', 'Trinket'])
   queryClient.setQueryData(adventurePackNamesQueryOptions().queryKey, ['Ravenloft', 'Sharn'])
-  queryClient.setQueryData(raidQuestsQueryOptions().queryKey, [
-    { slug: gallerySlug('raid'), name: 'A gallery raid', pack: 'Ravenloft' },
+  const raids: QuestDetail[] = [
+    {
+      slug: gallerySlug('raid'),
+      name: 'A gallery raid',
+      pack: 'Ravenloft',
+      patron: null,
+      level: null,
+      epicLevel: null,
+      isRaid: true,
+      items: [],
+    },
     {
       slug: gallerySlug('long-raid'),
       name: 'An exceptionally long gallery raid whose complete name needs more than one line',
       pack: 'Sharn',
+      patron: null,
+      level: null,
+      epicLevel: null,
+      isRaid: true,
+      items: [],
     },
-  ])
+  ]
+  queryClient.setQueryData(
+    raidQuestsQueryOptions().queryKey,
+    raids.map(({ slug, name }) => ({ slug, name })),
+  )
+  for (const raid of raids) {
+    queryClient.setQueryData(questDetailQueryOptions(raid.slug).queryKey, raid)
+  }
   queryClient.setQueryData(setVocabularyQueryOptions('').queryKey, {
     rows: GALLERY_SETS.map((set) => set.name),
     total: GALLERY_SETS.length,

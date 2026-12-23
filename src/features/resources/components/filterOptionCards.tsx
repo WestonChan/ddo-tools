@@ -4,10 +4,16 @@ import type { FilterOption } from '../../../components'
 import type { DeclaredFilterChipRow } from '../filters/DeclaredFilterChipRow'
 import type { DeclaredFilter } from '../filters/filterOptionSources'
 import type { ItemListFilters } from '../queries/itemList'
-import { effectDetailQueryOptions, isDetailQueryReady, prefetchEffect } from '../queries/useItems'
+import {
+  effectDetailQueryOptions,
+  isDetailQueryReady,
+  prefetchEffect,
+  questDetailQueryOptions,
+} from '../queries/useItems'
 import { socketTypesQueryOptions } from '../queries/itemFilterVocabularies'
 import { SocketHoverCard } from './detail/SocketHoverCard'
 import { BonusHoverCard } from './detail/BonusDetailCard'
+import { QuestHoverCard } from './detail/ResourceHoverCards'
 
 interface FilterOptionCard {
   render: (option: FilterOption) => ReactNode
@@ -20,6 +26,18 @@ interface FilterOptionCard {
 }
 
 export const FILTER_OPTION_CARDS: Readonly<Record<string, FilterOptionCard>> = {
+  quest: {
+    render: (option) =>
+      option.detailSlug ? <QuestHoverCard questSlug={option.detailSlug} /> : null,
+    prefetch: (client, option) =>
+      option.detailSlug
+        ? client.ensureQueryData(questDetailQueryOptions(option.detailSlug))
+        : Promise.resolve(),
+    isReady: (client, option) =>
+      option.detailSlug
+        ? isDetailQueryReady(client, questDetailQueryOptions(option.detailSlug))
+        : true,
+  },
   socket: {
     render: (option) =>
       option.detailSlug ? <SocketHoverCard detailSlug={option.detailSlug} /> : null,
