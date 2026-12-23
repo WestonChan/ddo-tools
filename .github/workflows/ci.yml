@@ -56,9 +56,13 @@ jobs:
       - name: Test
         run: npm run test
 
-  e2e:
-    name: E2E Tests
+  e2e-shards:
+    name: E2E Shard ${{ matrix.shard }}/${{ strategy.job-total }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -78,16 +82,65 @@ jobs:
       - name: Install Playwright Browsers
         run: npx playwright install --with-deps chromium
       - name: Run E2E Tests
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Keep Browser Failure Evidence
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: browser-failures
-          path: .verification/browser-*/
+          name: browser-failures-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: |
+            .verification/browser-*/results/**
+            !.verification/browser-*/results/.last-run.json
           include-hidden-files: true
           if-no-files-found: ignore
           retention-days: 14
+      - name: Keep Browser Test Report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-report-${{ matrix.shard }}
+          path: .verification/browser-*/report.json
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 2
+
+  e2e:
+    name: E2E Tests
+    needs: e2e-shards
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require Every Shard to Pass
+        env:
+          SHARD_RESULT: ${{ needs.e2e-shards.result }}
+        run: |
+          if [ "$SHARD_RESULT" != "success" ]; then
+            echo "::error::E2E shards did not all pass (result: $SHARD_RESULT)."
+            exit 1
+          fi
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: Cache Dependencies
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: node-modules-${{ hashFiles('package-lock.json', '.nvmrc') }}
+      - name: Install Dependencies
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: npm ci
+      - name: Download Browser Test Reports
+        uses: actions/download-artifact@v8
+        with:
+          pattern: browser-report-*
+          path: .verification/browser-reports
+      - name: Check Browser Shard Coverage
+        run: node scripts/browser-shards.mjs .verification/browser-reports
 
   build:
     name: Build
