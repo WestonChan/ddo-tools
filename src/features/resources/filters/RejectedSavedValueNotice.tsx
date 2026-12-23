@@ -3,18 +3,18 @@ import { StatusNotice } from '../../../components'
 
 interface RejectedSavedValueNoticeProps {
   label: string
-  value: string
+  valueLabel: string
   onRemove: () => void
 }
 
 export function RejectedSavedValueNotice({
   label,
-  value,
+  valueLabel,
   onRemove,
 }: RejectedSavedValueNoticeProps): JSX.Element {
   return (
     <StatusNotice
-      heading={`${label}: "${value}" is no longer in the game data.`}
+      heading={`${label}: "${valueLabel}" is no longer in the game data.`}
       hint="It was renamed or removed since you saved this filter."
       actions={
         <button type="button" className="btn-primary-sm" onClick={onRemove}>

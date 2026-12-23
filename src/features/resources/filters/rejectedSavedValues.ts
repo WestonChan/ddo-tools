@@ -4,7 +4,6 @@ import type { DeclaredFilter } from './filterOptionSources'
 
 interface RejectedSavedValue<Values extends { [Key in keyof Values]: FilterValue }> {
   declaration: DeclaredFilter<Values>
-  value: string
   savedValues: string[]
 }
 
@@ -21,7 +20,7 @@ export function rejectedSavedValue<Values extends { [Key in keyof Values]: Filte
     const savedValues = Array.isArray(selectedValues)
       ? selectedValues.filter((saved) => saved.trim() === rejected.value)
       : []
-    if (savedValues.length > 0) return { declaration, value: rejected.value, savedValues }
+    if (savedValues.length > 0) return { declaration, savedValues }
   }
   return null
 }

@@ -90,7 +90,7 @@ function isNumericRange(value: FilterValue | undefined): value is NumericRange {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function filterOptionLabel(definition: AnyFilterDefinition, value: string): string {
+export function filterOptionLabel(definition: AnyFilterDefinition, value: string): string {
   const options = 'options' in definition ? definition.options : undefined
   return (
     options

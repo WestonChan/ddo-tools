@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import type { FilterValue } from './filterModel'
-import type { DeclaredFilter } from './filterOptionSources'
+import { useQueries, type UseQueryOptions } from '@tanstack/react-query'
+import { filterOptionLabel, type FilterValue } from './filterModel'
+import { resolvedFilterDefinition, type DeclaredFilter } from './filterOptionSources'
 import { rejectedSavedValue, valuesWithoutRejectedValue } from './rejectedSavedValues'
 import { RejectedSavedValueNotice } from './RejectedSavedValueNotice'
 
@@ -20,11 +21,21 @@ export function FilteredListErrorNotice<Values extends { [Key in keyof Values]: 
   children,
 }: FilteredListErrorNoticeProps<Values>): ReactNode {
   const rejected = rejectedSavedValue(error, declarations, values)
+  const queries: UseQueryOptions[] =
+    rejected && 'optionSource' in rejected.declaration
+      ? [{ ...rejected.declaration.optionSource.queryOptions(''), enabled: false }]
+      : []
+  const [vocabulary] = useQueries({ queries })
   if (!rejected) return children
+  const definition = resolvedFilterDefinition(rejected.declaration, {
+    shown: vocabulary?.data,
+    unsearched: vocabulary?.data,
+    values,
+  })
   return (
     <RejectedSavedValueNotice
       label={rejected.declaration.label}
-      value={rejected.value}
+      valueLabel={filterOptionLabel(definition, rejected.savedValues[0])}
       onRemove={() => onChange(valuesWithoutRejectedValue(values, rejected))}
     />
   )

@@ -46,6 +46,19 @@ export type DeclaredFilter<Values extends { [Key in keyof Values]: FilterValue }
       isServerSearched?: never
     })
 
+export function resolvedFilterDefinition<Values extends { [Key in keyof Values]: FilterValue }>(
+  declaration: DeclaredFilter<Values>,
+  input: Parameters<FilterOptionSource<Values>['toOptionSet']>[0],
+): FilterDefinition<Values> {
+  if (!('optionSource' in declaration)) return declaration
+  const { optionSource, ...definition } = declaration
+  return {
+    ...definition,
+    ...optionSource.toOptionSet(input),
+    isServerSearched: optionSource.isServerSearched,
+  } as unknown as FilterDefinition<Values>
+}
+
 export function locallySearched<Values extends { [Key in keyof Values]: FilterValue }>(
   declarations: readonly DeclaredFilter<Values>[],
 ): DeclaredFilter<Values>[] {

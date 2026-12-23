@@ -1080,7 +1080,20 @@ describe('every declared filter control', () => {
       expect(latestFilters()[filterKey]).toHaveLength(2)
       await userEvent.click(screen.getByRole('button', { name: entry.label }))
       const [stale, kept] = latestFilters()[filterKey]
-      for (const rejected of [stale, kept]) {
+      await userEvent.click(screen.getByRole('button', { name: 'Show applied · 2' }))
+      const appliedButtons = within(
+        screen.getByRole('region', { name: 'Applied filters' }),
+      ).getAllByRole('button')
+      expect(appliedButtons).toHaveLength(2)
+      const rejectedSelections = [stale, kept].map((value, index) => {
+        const label = appliedButtons[index].textContent
+        expect(label).toBeTruthy()
+        if (entry.optionSource.restoredLabelSource === 'vocabulary') {
+          expect(label).not.toBe(value)
+        }
+        return { value, label }
+      })
+      for (const { value: rejected, label: rejectedLabel } of rejectedSelections) {
         const responseErrorText = `unknown ${entry.parameter} ${JSON.stringify(rejected)}${key === 'bonuses' ? '' : `; accepted values: ${kept}`}`
         pageState = {
           ...pageState,
@@ -1093,7 +1106,7 @@ describe('every declared filter control', () => {
         )
         const notice = within(
           screen
-            .getByText(`${entry.label}: "${rejected}" is no longer in the game data.`)
+            .getByText(`${entry.label}: "${rejectedLabel}" is no longer in the game data.`)
             .closest('[role="status"]') as HTMLElement,
         )
         expect(notice.getAllByRole('button')).toHaveLength(1)

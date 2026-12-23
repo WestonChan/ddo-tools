@@ -5,6 +5,12 @@ export interface PatchNote {
 
 export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
+    date: '2026-12-23',
+    changes: [
+      'Name a saved filter the game data no longer has the way the applied filters do, such as Strength · Insightful',
+    ],
+  },
+  {
     date: '2026-12-22',
     changes: [
       'Show every option’s full name and item count in filter menus; long names wrap to a second line',

@@ -58,7 +58,7 @@ describe('rejectedSavedValue', () => {
         declarations,
         values,
       )
-      expect(rejected).toMatchObject({ declaration, value: 'stale', savedValues: [' stale '] })
+      expect(rejected).toEqual({ declaration, savedValues: [' stale '] })
     },
   )
 

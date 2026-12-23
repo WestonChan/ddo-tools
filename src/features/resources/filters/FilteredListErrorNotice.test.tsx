@@ -1,8 +1,18 @@
-import { afterEach, expect, it } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { afterEach, expect, it, vi } from 'vitest'
+import {
+  act,
+  cleanup,
+  render as renderComponent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode, useState } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render } from '../../../test/renderWithQueryClient'
 import { API_HTTP_ERROR, ApiError } from '../../../lib/api'
+import { DeclaredFilterChipRow } from './DeclaredFilterChipRow'
 import { filterOptionSource, type DeclaredFilter } from './filterOptionSources'
 import { FilteredListErrorNotice } from './FilteredListErrorNotice'
 
@@ -78,3 +88,204 @@ it.each([
   expect(screen.getByText('Ordinary notice')).toBeInTheDocument()
   expect(screen.queryByRole('button')).not.toBeInTheDocument()
 })
+
+interface LabelValues {
+  tags: string[]
+  bonuses: string[]
+  raids: string[]
+  craftingSystems: string[]
+}
+
+const labelCases = [
+  { key: 'tags', label: 'Tags', parameter: 'tag', savedValue: 'stale', optionLabel: 'stale' },
+  {
+    key: 'bonuses',
+    label: 'Bonuses',
+    parameter: 'bonus',
+    savedValue: 'Strength:Nope',
+    optionLabel: 'Strength · Nope',
+  },
+  {
+    key: 'raids',
+    label: 'Raids',
+    parameter: 'raid',
+    savedValue: 'lost-raid',
+    optionLabel: 'Lost Raid',
+  },
+  {
+    key: 'craftingSystems',
+    label: 'Crafting systems',
+    parameter: 'crafting_system',
+    savedValue: 'lost-crafting',
+    optionLabel: 'Lost Crafting',
+  },
+] as const
+
+const fetchVocabulary = vi.fn<() => Promise<{ slug: string; name: string }[]>>()
+const labelDeclarations: DeclaredFilter<LabelValues>[] = labelCases.map(
+  ({ key, label, parameter }) => ({
+    key,
+    label,
+    parameter,
+    kind: 'multi',
+    optionSource: filterOptionSource<LabelValues, { slug: string; name: string }[]>({
+      request: { path: `/v1/${parameter}`, parameters: {} },
+      restoredLabelSource: key === 'raids' || key === 'craftingSystems' ? 'vocabulary' : 'value',
+      queryOptions: (search) => ({
+        queryKey: [parameter, search],
+        queryFn: fetchVocabulary,
+        staleTime: Infinity,
+      }),
+      toOptionSet: ({ shown, values }) => ({
+        options: (shown ?? []).map(({ slug, name }) => ({ value: slug, label: name })),
+        selectedOptionLabels:
+          key === 'bonuses'
+            ? new Map(values.bonuses.map((value) => [value, value.replace(':', ' · ')]))
+            : undefined,
+      }),
+    }),
+  }),
+)
+
+function LabelNotices({
+  initialValues,
+  error,
+  hasAppliedRow = true,
+}: {
+  initialValues: LabelValues
+  error: unknown
+  hasAppliedRow?: boolean
+}): React.JSX.Element {
+  const [values, setValues] = useState(initialValues)
+  return (
+    <>
+      {hasAppliedRow && (
+        <DeclaredFilterChipRow
+          declarations={labelDeclarations}
+          values={values}
+          onChange={setValues}
+          onClearAll={() => setValues({ tags: [], bonuses: [], raids: [], craftingSystems: [] })}
+        />
+      )}
+      <FilteredListErrorNotice
+        error={error}
+        declarations={labelDeclarations}
+        values={values}
+        onChange={setValues}
+      >
+        <p>Ordinary notice</p>
+      </FilteredListErrorNotice>
+      <p aria-label="Saved values">{JSON.stringify(values)}</p>
+    </>
+  )
+}
+
+it.each(
+  labelCases.flatMap((labelCase) =>
+    [false, true].flatMap((isCached) =>
+      [false, true].map((isPadded) => ({ ...labelCase, isCached, isPadded })),
+    ),
+  ),
+)(
+  'matches the applied $key label (cached: $isCached, padded: $isPadded) and removes only that value',
+  async ({ key, label, parameter, savedValue, optionLabel, isCached, isPadded }) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const savedSpelling = isPadded ? ` ${savedValue} ` : savedValue
+    const initialValues: LabelValues = {
+      tags: [],
+      bonuses: [],
+      raids: [],
+      craftingSystems: [],
+      [key]: [savedSpelling, 'kept'],
+    }
+    const declaration = labelDeclarations.find((filter) => filter.key === key)!
+    if (!('optionSource' in declaration)) throw new Error('Expected an option source')
+    fetchVocabulary.mockResolvedValue([{ slug: savedValue, name: optionLabel }])
+    if (isCached) await client.fetchQuery(declaration.optionSource.queryOptions(''))
+    fetchVocabulary.mockResolvedValue([])
+    renderComponent(
+      <StrictMode>
+        <QueryClientProvider client={client}>
+          <LabelNotices
+            initialValues={initialValues}
+            error={
+              new ApiError(API_HTTP_ERROR, 400, 'Bad request', {
+                responseErrorText: `unknown ${parameter} "${savedValue}"`,
+              })
+            }
+          />
+        </QueryClientProvider>
+      </StrictMode>,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Show applied · 2' }))
+    const expectedLabel =
+      key === 'bonuses'
+        ? isPadded
+          ? ` ${optionLabel} `
+          : optionLabel
+        : isCached && !isPadded
+          ? optionLabel
+          : savedSpelling
+    const appliedRow = within(screen.getByRole('region', { name: 'Applied filters' }))
+    const appliedValue = appliedRow.getByRole('button', {
+      name: `Remove ${label}: ${expectedLabel.trim()}`,
+    })
+    expect(appliedValue.textContent).toBe(expectedLabel)
+    expect(screen.getByRole('status')).toHaveTextContent(
+      `${label}: "${appliedValue.textContent}" is no longer in the game data.`,
+    )
+    await userEvent.click(screen.getByRole('button', { name: `Remove from ${label}` }))
+    expect(screen.getByLabelText('Saved values')).toHaveTextContent(
+      JSON.stringify({ ...initialValues, [key]: ['kept'] }),
+    )
+    expect(screen.getByText('Ordinary notice')).toBeInTheDocument()
+    expect(appliedRow.getAllByRole('button')).toHaveLength(1)
+    client.clear()
+  },
+)
+
+it.each(labelCases)(
+  'observes later $key vocabulary updates without requesting options',
+  async ({ key, parameter, label, savedValue, optionLabel }) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    fetchVocabulary.mockClear()
+    fetchVocabulary.mockResolvedValue([{ slug: savedValue, name: optionLabel }])
+    renderComponent(
+      <StrictMode>
+        <QueryClientProvider client={client}>
+          <LabelNotices
+            initialValues={{
+              tags: [],
+              bonuses: [],
+              raids: [],
+              craftingSystems: [],
+              [key]: [savedValue],
+            }}
+            error={
+              new ApiError(API_HTTP_ERROR, 400, 'Bad request', {
+                responseErrorText: `unknown ${parameter} "${savedValue}"`,
+              })
+            }
+            hasAppliedRow={false}
+          />
+        </QueryClientProvider>
+      </StrictMode>,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(
+      `${label}: "${key === 'bonuses' ? optionLabel : savedValue}" is no longer in the game data.`,
+    )
+    expect(fetchVocabulary).not.toHaveBeenCalled()
+    const declaration = labelDeclarations.find((filter) => filter.key === key)!
+    if (!('optionSource' in declaration)) throw new Error('Expected an option source')
+    await act(async () => {
+      await client.fetchQuery(declaration.optionSource.queryOptions(''))
+    })
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        `${label}: "${optionLabel}" is no longer in the game data.`,
+      ),
+    )
+    expect(fetchVocabulary).toHaveBeenCalledOnce()
+    client.clear()
+  },
+)

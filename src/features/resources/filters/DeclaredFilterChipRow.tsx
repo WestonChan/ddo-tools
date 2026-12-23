@@ -9,8 +9,8 @@ import { ApiErrorNotice } from '../../../components'
 import { useDebouncedValue } from '../../../hooks'
 import { API_BASE_URL, apiUrl } from '../../../lib/api'
 import { FilterChipRow, type FilterChipRowProps } from './FilterChipRow'
-import type { FilterDefinition, FilterValue } from './filterModel'
-import type { DeclaredFilter } from './filterOptionSources'
+import type { FilterValue } from './filterModel'
+import { resolvedFilterDefinition, type DeclaredFilter } from './filterOptionSources'
 
 type DeclaredFilterChipRowProps<Values extends { [Key in keyof Values]: FilterValue }> = Omit<
   FilterChipRowProps<Values>,
@@ -79,7 +79,7 @@ export function DeclaredFilterChipRow<Values extends { [Key in keyof Values]: Fi
     const pickerErrors: Record<string, JSX.Element> = {}
     const definitions = declarations.map((declaration) => {
       if (!('optionSource' in declaration)) return declaration
-      const { optionSource, ...definition } = declaration
+      const { optionSource } = declaration
       const queries = queryPlan.queriesByKey.get(declaration.key)!
       const activeResult = resultsByHash.get(queries.activeHash)!
       const unsearchedResult = resultsByHash.get(queries.unsearchedHash)!
@@ -97,16 +97,12 @@ export function DeclaredFilterChipRow<Values extends { [Key in keyof Values]: Fi
           />
         )
       }
-      return {
-        ...definition,
-        ...optionSource.toOptionSet({
-          shown: activeResult.data,
-          unsearched: unsearchedResult.data,
-          values,
-        }),
-        isServerSearched: optionSource.isServerSearched,
-      }
-    }) as FilterDefinition<Values>[]
+      return resolvedFilterDefinition(declaration, {
+        shown: activeResult.data,
+        unsearched: unsearchedResult.data,
+        values,
+      })
+    })
     return { definitions, loadingPickers, pickerErrors }
   }, [declarations, queryPlan, queryResults, values])
   return (
