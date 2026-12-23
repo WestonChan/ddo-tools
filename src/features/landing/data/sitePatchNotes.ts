@@ -5,6 +5,14 @@ export interface PatchNote {
 
 export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
+    date: '2026-12-22',
+    changes: [
+      'Show every option’s full name and item count in filter menus; long names wrap to a second line',
+      'List only the bonus type under a stat in the Bonuses menu, and show how many items have that type on the stat’s card',
+      'Show a socket’s family, crafting system and item count on a card when you hover it in the Socket menu',
+    ],
+  },
+  {
     date: '2026-12-06',
     changes: [
       'Group item slots into augment sockets, crafting systems and random effects; preview each choice in its picker and clear it with Reset',
