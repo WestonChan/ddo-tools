@@ -150,11 +150,10 @@ export function Combobox(props: ComboboxProps): JSX.Element {
         : [...selectedOptions, ...unselectedOptions]
     return orderedOptions.flatMap((option) => {
       if (!option.children?.length || !isOptionExpanded(option)) return [option]
+      const isOptionMatched =
+        Boolean(option.matchedAlias) || option.label.toLocaleLowerCase().includes(normalizedQuery)
       const children = option.children.filter(
-        (child) =>
-          !searchQuery ||
-          child.label.toLocaleLowerCase().includes(normalizedQuery) ||
-          option.label.toLocaleLowerCase().includes(normalizedQuery),
+        (child) => isOptionMatched || child.label.toLocaleLowerCase().includes(normalizedQuery),
       )
       return [
         option,

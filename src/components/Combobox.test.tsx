@@ -53,10 +53,12 @@ function MultiPicker({
   initialValues = [],
   pickerOptions = options,
   shouldPreserveOptionOrder = false,
+  shouldFilterLocally,
 }: {
   initialValues?: string[]
   pickerOptions?: FilterOption[]
   shouldPreserveOptionOrder?: boolean
+  shouldFilterLocally?: boolean
 }): React.JSX.Element {
   const anchorRef = useRef<HTMLButtonElement>(null)
   const [values, setValues] = useState<string[]>(initialValues)
@@ -77,6 +79,7 @@ function MultiPicker({
           searchPlaceholder="Find a bonus…"
           onRequestClose={() => setIsOpen(false)}
           shouldPreserveOptionOrder={shouldPreserveOptionOrder}
+          shouldFilterLocally={shouldFilterLocally}
         />
       )}
     </>
@@ -280,6 +283,35 @@ it.each(['pointer', 'keyboard'])(
     expect(screen.getByRole('combobox')).toHaveFocus()
   },
 )
+
+it('expands a stat found by its alias to the same bonus types as one found by its name', () => {
+  const statFoundBy = (matchedAlias: string | null): FilterOption => ({
+    value: 'Spellcraft',
+    label: 'Spellcraft',
+    caption: 'Stat · Any type',
+    matchedAlias,
+    children: ['Competence', 'Insight'].map((bonusType) => ({
+      value: `Spellcraft:${bonusType}`,
+      label: `Spellcraft · ${bonusType}`,
+      nestedLabel: bonusType,
+      itemCount: 2,
+      matchedAlias,
+    })),
+  })
+  const expandedRowLabels = (searchQuery: string, matchedAlias: string | null): string[] => {
+    render(<MultiPicker pickerOptions={[statFoundBy(matchedAlias)]} shouldFilterLocally={false} />)
+    const search = screen.getByRole('combobox')
+    fireEvent.change(search, { target: { value: searchQuery } })
+    fireEvent.keyDown(search, { key: 'ArrowRight' })
+    const rowLabels = screen.getAllByRole('option').map((row) => row.textContent)
+    cleanup()
+    return rowLabels
+  }
+  const rowsFoundByName = expandedRowLabels('spellcraft', null)
+
+  expect(rowsFoundByName).toHaveLength(3)
+  expect(expandedRowLabels('spellsight', 'Spellsight')).toEqual(rowsFoundByName)
+})
 
 describe('Combobox', () => {
   it('returns focus to its search input when a failed vocabulary recovers after Retry', async () => {
