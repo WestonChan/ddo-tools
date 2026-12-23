@@ -6,6 +6,7 @@ import { StrictMode, useEffect, useState } from 'react'
 import {
   HintAnchor,
   HoverCardProvider,
+  HoverCardPreview,
   positionedCard,
   positionedCardBeside,
   useHoverCard,
@@ -1968,25 +1969,45 @@ it('keeps a too-tall card capped after measuring its displayed box again', () =>
   expect(card.style.maxHeight).toBe('531px')
 })
 
+it('keeps floating and preview card widths equal across viewport changes', async () => {
+  vi.useFakeTimers()
+  render(
+    <HoverCardProvider>
+      <CardHarness />
+      <HoverCardPreview>Preview facts</HoverCardPreview>
+    </HoverCardProvider>,
+  )
+  fireEvent.mouseEnter(screen.getByRole('button', { name: 'Item anchor' }))
+  await act(() => vi.runAllTimersAsync())
+  const card = screen.getByRole('dialog')
+  const preview = screen.getByText('Preview facts').closest<HTMLElement>('.hover-card')!
+  for (const width of [1440, 768, 436, 375, 16, 8, 1024]) {
+    vi.stubGlobal('innerWidth', width)
+    fireEvent.resize(window)
+    const expectedWidth = Math.max(0, Math.min(420, width - 16))
+    expect(card.style.width).toBe(`${expectedWidth}px`)
+    expect(preview.style.width).toBe(card.style.width)
+  }
+})
+
 it('places a menu card beside its edge, flips left, and omits it when neither side fits', () => {
   const rightMenu = DOMRect.fromRect({ x: 400, y: 32, width: 268, height: 320 })
   const leftMenu = DOMRect.fromRect({ x: 650, y: 32, width: 268, height: 320 })
   const narrowMenu = DOMRect.fromRect({ x: 4, y: 32, width: 268, height: 320 })
-  expect(positionedCardBeside(rightMenu, 300, 180, 1024, 768)).toEqual({
+  expect(positionedCardBeside(rightMenu, 180, 1440, 768)).toEqual({
     left: 676,
     top: 32,
   })
-  expect(positionedCardBeside(leftMenu, 300, 180, 1024, 768)).toEqual({
-    left: 342,
+  expect(positionedCardBeside(leftMenu, 180, 1024, 768)).toEqual({
+    left: 222,
     top: 32,
   })
-  expect(positionedCardBeside(narrowMenu, 300, 180, 375, 768)).toBeNull()
+  expect(positionedCardBeside(narrowMenu, 180, 375, 768)).toBeNull()
   expect(
     positionedCardBeside(
       DOMRect.fromRect({ x: 400, y: 200, width: 268, height: 32 }),
-      300,
       800,
-      1024,
+      1440,
       900,
     ),
   ).toEqual({

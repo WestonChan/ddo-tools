@@ -334,8 +334,10 @@ test('Raid rows show only the name and cache the quest card after two hovers at 
   }
 })
 
-for (const width of [1440, 375]) {
-  test(`arrow keys open the Raid quest card only with room at ${width}px`, async ({ page }) => {
+for (const width of [1440, 1024, 768, 375]) {
+  test(`pointer and arrow keys open the Raid quest card only with room at ${width}px`, async ({
+    page,
+  }) => {
     const raid = capturedRaidPage.quests.find((quest) => quest.is_raid)!
     const questDetail: ApiQuestDetail = {
       ...raid,
@@ -367,8 +369,9 @@ for (const width of [1440, 375]) {
     await page.clock.install()
     await page.clock.runFor(1000)
     expect(detailRequests).toEqual([])
-    for (const key of ['ArrowDown', 'ArrowUp']) {
-      await search.press(key)
+    for (const key of ['pointer', 'ArrowDown', 'ArrowUp']) {
+      if (key === 'pointer') await option.hover()
+      else await search.press(key)
       await expect(search).toHaveAttribute(
         'aria-activedescendant',
         await option.evaluate((element) => element.id),
@@ -388,6 +391,8 @@ for (const width of [1440, 375]) {
         expect(detailRequests).toEqual([])
       }
     }
+    await search.press('Escape')
+    await expect(search).toHaveCount(0)
   })
 }
 

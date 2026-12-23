@@ -8,6 +8,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type JSX,
   type ReactNode,
 } from 'react'
@@ -174,14 +175,27 @@ export function positionedCard({
   }
 }
 
+function hoverCardWidth(viewportWidth: number): number {
+  return Math.max(0, Math.min(420, viewportWidth - CARD_VIEWPORT_MARGIN * 2))
+}
+
+function viewportHoverCardWidth(): number {
+  return hoverCardWidth(window.innerWidth)
+}
+
+function subscribeToViewportResize(onResize: () => void): () => void {
+  window.addEventListener('resize', onResize)
+  return () => window.removeEventListener('resize', onResize)
+}
+
 export function positionedCardBeside(
   horizontalAnchorRect: DOMRect,
-  width: number,
   height: number,
   viewportWidth: number,
   viewportHeight: number,
   verticalAnchorRect: DOMRect = horizontalAnchorRect,
 ): { left: number; top: number } | null {
+  const width = hoverCardWidth(viewportWidth)
   const margin = CARD_VIEWPORT_MARGIN
   const right = horizontalAnchorRect.right + margin
   const left = horizontalAnchorRect.left - width - margin
@@ -236,6 +250,11 @@ function CardLayer({
 }): JSX.Element {
   const elementRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
+  const width = useSyncExternalStore(
+    subscribeToViewportResize,
+    viewportHoverCardWidth,
+    viewportHoverCardWidth,
+  )
   const [focusRingClearance] = useState(() => {
     const style = window.getComputedStyle(document.documentElement)
     return (
@@ -261,7 +280,6 @@ function CardLayer({
       if (card.placement === 'beside') {
         const beside = positionedCardBeside(
           anchorRect,
-          width,
           height,
           window.innerWidth,
           window.innerHeight,
@@ -446,7 +464,11 @@ function CardLayer({
         data-kind={card.kind}
         data-depth={card.depth}
         className={`hover-card${card.kind === 'hint' ? ' hover-card--hint' : ''}${card.isPinned ? ' hover-card--pinned' : ''}`}
-        style={{ ...(position ?? { visibility: 'hidden' }), zIndex: 300 + card.depth }}
+        style={{
+          width: card.kind === 'hint' ? undefined : width,
+          ...(position ?? { visibility: 'hidden' }),
+          zIndex: 300 + card.depth,
+        }}
       >
         {card.kind !== 'hint' && (
           <span className="hover-card__pin-status">
@@ -462,6 +484,11 @@ function CardLayer({
 }
 
 export function HoverCardPreview({ children }: { children: ReactNode }): JSX.Element {
+  const width = useSyncExternalStore(
+    subscribeToViewportResize,
+    viewportHoverCardWidth,
+    viewportHoverCardWidth,
+  )
   return (
     <DepthContext.Provider value={1}>
       <div
@@ -469,6 +496,7 @@ export function HoverCardPreview({ children }: { children: ReactNode }): JSX.Ele
         data-kind="preview"
         data-depth={0}
         className="hover-card hover-card--preview"
+        style={{ width }}
       >
         <div className="hover-card__content">{children}</div>
       </div>

@@ -357,12 +357,13 @@ describe('Combobox', () => {
   it.each(['pointer', 'keyboard'])(
     'places the %s card beside the menu without intersecting the listbox',
     async (interaction) => {
+      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1440)
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
         this: HTMLElement,
       ) {
         if (this.matches('.combobox-menu')) return new DOMRect(400, 32, 268, 320)
         if (this.matches('.combobox-options')) return new DOMRect(400, 72, 268, 236)
-        if (this.matches('.hover-card')) return new DOMRect(0, 0, 300, 180)
+        if (this.matches('.hover-card')) return new DOMRect(0, 0, 420, 180)
         return new DOMRect(0, 0, 100, 28)
       })
       const user = userEvent.setup()
@@ -375,7 +376,7 @@ describe('Combobox', () => {
       await waitFor(() => expect(card.style.left).not.toBe(''))
       const cardLeft = Number.parseFloat(card.style.left)
       expect(cardLeft).toBeGreaterThanOrEqual(676)
-      expect(cardLeft >= listboxRect.right || cardLeft + 300 <= listboxRect.left).toBe(true)
+      expect(cardLeft >= listboxRect.right || cardLeft + 420 <= listboxRect.left).toBe(true)
     },
   )
 
@@ -543,13 +544,20 @@ describe('Combobox', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it.each(['pointer', 'keyboard'])(
-    'does not open or prefetch the %s card without room beside the menu',
-    async (interaction) => {
+  it.each([
+    { interaction: 'pointer', width: 375, left: 8 },
+    { interaction: 'keyboard', width: 375, left: 8 },
+    { interaction: 'pointer', width: 768, left: 100 },
+    { interaction: 'keyboard', width: 768, left: 100 },
+    { interaction: 'pointer', width: 1024, left: 350 },
+    { interaction: 'keyboard', width: 1024, left: 350 },
+  ])(
+    'does not open or prefetch the $interaction card without room at $width px',
+    async ({ interaction, width, left }) => {
       vi.useFakeTimers()
-      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(375)
+      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(width)
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
-        new DOMRect(8, 32, 268, 320),
+        new DOMRect(left, 32, 268, 320),
       )
       const prefetch = vi.fn().mockResolvedValue(undefined)
       render(<HoverPicker prefetchHoverCard={prefetch} />)
@@ -559,16 +567,22 @@ describe('Combobox', () => {
       await act(() => vi.runAllTimersAsync())
       expect(screen.queryByRole('dialog')).toBeNull()
       expect(prefetch).not.toHaveBeenCalled()
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' })
+      expect(screen.queryByRole('combobox')).toBeNull()
     },
   )
 
-  it.each([true, false])(
-    'uses a keyboard card before a clipped-caption hint when it fits: %s',
-    async (hasRoom) => {
+  it.each([
+    { width: 1440, left: 8, hasRoom: true },
+    { width: 375, left: 8, hasRoom: false },
+    { width: 1024, left: 350, hasRoom: false },
+  ])(
+    'uses a keyboard card before a clipped-caption hint when it fits at $width px',
+    async ({ width, left, hasRoom }) => {
       vi.useFakeTimers()
-      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(hasRoom ? 1440 : 375)
+      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(width)
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
-        new DOMRect(8, 32, 268, 320),
+        new DOMRect(left, 32, 268, 320),
       )
       render(
         <HoverPicker
@@ -588,7 +602,7 @@ describe('Combobox', () => {
       ) {
         return this.matches('.combobox-option-caption-text')
           ? new DOMRect(0, 0, 50, 12)
-          : new DOMRect(8, 32, 268, 320)
+          : new DOMRect(left, 32, 268, 320)
       })
       fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
       await act(() => vi.runAllTimersAsync())

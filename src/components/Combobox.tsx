@@ -237,13 +237,7 @@ export function Combobox(props: ComboboxProps): JSX.Element {
       !renderHoverCard ||
       !option?.detailSlug ||
       !menu ||
-      !positionedCardBeside(
-        menu.getBoundingClientRect(),
-        300,
-        0,
-        window.innerWidth,
-        window.innerHeight,
-      )
+      !positionedCardBeside(menu.getBoundingClientRect(), 0, window.innerWidth, window.innerHeight)
     )
       return false
     cardOption.current = option
