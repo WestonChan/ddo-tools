@@ -2206,9 +2206,10 @@ test.describe('compact enchantment tables', () => {
       ).toBeVisible()
     }
     await page.evaluate(() => document.fonts.ready)
-    expect(
-      await table.evaluate((element) => element.scrollWidth - element.clientWidth),
-    ).toBeLessThanOrEqual(0)
+    for (const overflow of await table.evaluateAll((tables) =>
+      tables.map((element) => element.scrollWidth - element.clientWidth),
+    ))
+      expect(overflow).toBeLessThanOrEqual(0)
   })
 })
 
@@ -2252,7 +2253,13 @@ test("Legendary Bracers of the Demon's Consort keeps its set in the folded encha
   const cardSetBand = enchantments.locator('.resources-effect-ledger .ledger-row--heading')
   await expect(cardSetBand).toBeVisible()
   await expect(cardSetBand).toHaveAttribute('aria-expanded', 'false')
-  expect(await enchantments.locator('.resources-hover-effect-row').count()).toBeLessThanOrEqual(5)
+  expect(
+    await enchantments
+      .locator(
+        '.ledger-row:not([data-row-key^="socket-"], .ledger-row--heading, .ledger-row--subheading)',
+      )
+      .count(),
+  ).toBeLessThanOrEqual(5)
   await cardSetBand.click()
   await expect(cardSetBand).toHaveAttribute('aria-expanded', 'true')
   await cardSetBand.focus()

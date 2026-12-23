@@ -250,7 +250,7 @@ for (const width of [1440, 375]) {
       const card = specimen.locator(`.detail-card--${variant}`)
       await card.getByRole('button', { name: /Cost to craft/ }).click()
     }
-    for (const variant of ['pane', 'hover']) {
+    for (const variant of ['pane']) {
       const card = specimen.locator(`.detail-card--${variant}`)
       const select = card.getByRole('combobox', { name: 'Recipe', exact: true })
       await select.scrollIntoViewIfNeeded()

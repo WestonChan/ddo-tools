@@ -216,9 +216,9 @@ it('shows dashes in the type and value columns of a text-only effect', () => {
       <EffectList effects={[effect]} variant="hover" />
     </HoverCardProvider>,
   )
-  expect(
-    screen.getByText('Anarchic Blast 3').closest('.resources-hover-effect-row'),
-  ).toHaveTextContent('Anarchic Blast 3——')
+  expect(screen.getByText('Anarchic Blast 3').closest('.ledger-row')).toHaveTextContent(
+    'Anarchic Blast 3——',
+  )
 })
 
 it('sorts the Enchantment column by effect name rather than verbose name', () => {
@@ -604,7 +604,7 @@ it('explains rounded up and rounded down bonuses from explicit arithmetic inputs
   expect(within(card).getAllByText('Calculated')).toHaveLength(2)
   cleanup()
   render(<EffectList effects={[effect]} variant="hover" />)
-  expect(screen.getByText('Riposte').closest('.resources-hover-effect-row')).toHaveTextContent('≈')
+  expect(screen.getByText('Riposte').closest('.ledger-row')).toHaveTextContent('≈')
 })
 
 it('explains a default amount and a fixed amount from captured effect lines', () => {

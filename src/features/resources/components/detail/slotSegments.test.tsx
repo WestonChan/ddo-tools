@@ -1,4 +1,4 @@
-import { cleanup } from '@testing-library/react'
+import { cleanup, fireEvent } from '@testing-library/react'
 import { render } from '../../../../test/renderWithQueryClient'
 import { afterEach, expect, it, vi } from 'vitest'
 import { apiFixture } from '../../../../test/apiFixture'
@@ -15,6 +15,52 @@ import openapi from '../../../../lib/api/openapi/v1.json'
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 
 afterEach(cleanup)
+
+const itemCaptures = Object.entries(
+  import.meta.glob<Record<string, unknown>>('../../queries/fixtures/item-*.json', {
+    eager: true,
+    import: 'default',
+  }),
+)
+const materialLists = new Map(
+  itemCaptures.filter(
+    ([, capture]) =>
+      Array.isArray(capture.item_materials) &&
+      ['total', 'limit', 'offset'].every((key) => typeof capture[key] === 'number'),
+  ),
+)
+const capturedItems = itemCaptures.filter(([path]) => !materialLists.has(path))
+
+it('compares item details and leaves out only the captured materials lookup', () => {
+  expect([...materialLists.keys()]).toEqual(['../../queries/fixtures/item-materials.json'])
+  expect(capturedItems.length).toBeGreaterThan(0)
+})
+
+it.each(capturedItems)(
+  'keeps every enchantment cell in the same order in the read-only hover card for %s',
+  (_, capture) => {
+    const item = toItem(apiFixture(capture) as unknown as ApiItemDetail)
+    const cards = [ItemDetailCard, ItemHoverCard].map((Card) => {
+      const { container } = render(<Card item={item} />)
+      const section = container.querySelector('[data-section-key="enchantments"]')
+      const more = section?.querySelector('button.detail-card__more')
+      if (more) fireEvent.click(more)
+      const rows = [...(section?.querySelectorAll('.ledger-row') ?? [])]
+      for (const row of rows) {
+        expect(row).not.toHaveClass('ledger-row--actionable')
+        if (!row.classList.contains('ledger-row--collapsible')) {
+          expect(row).not.toHaveAttribute('aria-expanded')
+          expect(row.querySelector('.fold-arrow')).toBeNull()
+        }
+      }
+      return rows.map((row) => ({
+        key: row.getAttribute('data-row-key'),
+        cells: [...row.querySelectorAll('[role="cell"]')].map((cell) => cell.textContent),
+      }))
+    })
+    expect(cards[1]).toEqual(cards[0])
+  },
+)
 
 it('declares each served slot kind once', () => {
   expect(Object.keys(SLOT_ROW_DECLARATIONS).sort()).toEqual(

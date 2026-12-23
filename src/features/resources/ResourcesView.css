@@ -606,6 +606,14 @@
   --focus-ring-proxy-bottom: calc(var(--space-0-5) + var(--space-px) / 2);
 }
 
+.resources-effect-legend
+  + .resources-effect-ledger
+  .ledger-table
+  > :first-child
+  > .ledger-row:first-child {
+  --focus-ring-proxy-top: calc(-1 * var(--space-px));
+}
+
 .resources-effect-ledger .ledger-row--highlighted,
 .resources-hover-effect-row--highlighted {
   --focus-ring-row-fill: var(--surface-selected);

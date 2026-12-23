@@ -8,7 +8,8 @@ import {
   type ApiItemMatch,
 } from '../../../../lib/api'
 import { apiFixture } from '../../../../test/apiFixture'
-import { describe, it, expect, afterEach, vi } from 'vitest'
+import { describe, it, expect, expectTypeOf, afterEach, vi } from 'vitest'
+import type { ComponentProps } from 'react'
 import { act, screen, cleanup, within, type RenderResult } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import capturedTwoSetItemResponse from '../../queries/fixtures/item-barbettes-bracers.json'
@@ -43,8 +44,15 @@ import {
 } from '../../queries/items'
 import { toSetDetail } from '../../queries/sets'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
+import type { SocketPicksInput } from './socketPicks'
 
 import * as itemDetailSections from './itemDetailSections'
+
+it('accepts only read-only picks on item hover cards', () => {
+  expectTypeOf<ComponentProps<typeof ItemHoverCard>['socketPicks']>().toEqualTypeOf<
+    Extract<SocketPicksInput, { kind: 'readonly' }> | undefined
+  >()
+})
 
 const capturedTwoSetItem = apiFixture(capturedTwoSetItemResponse)
 const capturedCaptainSet = apiFixture(capturedCaptainSetResponse)
@@ -504,7 +512,11 @@ describe('ItemDetailCard details', () => {
       </HoverCardProvider>,
     )
     const enchantments = container.querySelector('[data-section-key="enchantments"]')!
-    expect(enchantments.querySelectorAll('.resources-hover-effect-row')).toHaveLength(5)
+    expect(
+      enchantments.querySelectorAll(
+        '.ledger-row:not([data-row-key^="socket-"], .ledger-row--heading, .ledger-row--subheading)',
+      ),
+    ).toHaveLength(5)
     const setBand = within(enchantments as HTMLElement).getByRole('row', {
       name: /Adherent of the Mists/,
     })
@@ -535,7 +547,11 @@ describe('ItemDetailCard details', () => {
         <ItemHoverCard item={sixRowItem} setDetails={[setDetail]} />
       </HoverCardProvider>,
     )
-    expect(enchantments.querySelectorAll('.resources-hover-effect-row')).toHaveLength(5)
+    expect(
+      enchantments.querySelectorAll(
+        '.ledger-row:not([data-row-key^="socket-"], .ledger-row--heading, .ledger-row--subheading)',
+      ),
+    ).toHaveLength(5)
     expect(setBand).toHaveAttribute('aria-expanded', 'false')
     expect(
       within(enchantments as HTMLElement).getByRole('button', { name: '+1 more' }),
@@ -543,7 +559,11 @@ describe('ItemDetailCard details', () => {
     await userEvent.click(
       within(enchantments as HTMLElement).getByRole('button', { name: '+1 more' }),
     )
-    expect(enchantments.querySelectorAll('.resources-hover-effect-row')).toHaveLength(6)
+    expect(
+      enchantments.querySelectorAll(
+        '.ledger-row:not([data-row-key^="socket-"], .ledger-row--heading, .ledger-row--subheading)',
+      ),
+    ).toHaveLength(6)
     expect(setBand).toHaveAttribute('aria-expanded', 'false')
     rerender(
       <HoverCardProvider>
@@ -553,7 +573,11 @@ describe('ItemDetailCard details', () => {
         />
       </HoverCardProvider>,
     )
-    expect(enchantments.querySelectorAll('.resources-hover-effect-row')).toHaveLength(0)
+    expect(
+      enchantments.querySelectorAll(
+        '.ledger-row:not([data-row-key^="socket-"], .ledger-row--heading, .ledger-row--subheading)',
+      ),
+    ).toHaveLength(0)
     expect(setBand).toHaveAttribute('aria-expanded', 'false')
     expect(enchantments.querySelector('.detail-card__more')).toBeNull()
   })
@@ -637,36 +661,35 @@ describe('ItemDetailCard details', () => {
     const { container, rerender } = render(<ItemHoverCard item={weaponItem()} />)
     expect(container.querySelector('.detail-stats .detail-fact-grid')).not.toBeNull()
     rerender(<ItemHoverCard item={toItem(capturedNecklace as ApiItemDetail)} />)
-    const effectRow = container.querySelector('.resources-hover-effect-row .detail-value-row')
-    expect(effectRow).toHaveClass('hover-card-row')
-    expect(effectRow?.querySelector('.detail-value-row__label')).toHaveTextContent('Charisma')
-    expect(effectRow?.querySelector('.detail-value-row__type')).toHaveTextContent('Enhancement')
-    expect(effectRow?.querySelector('.detail-value-row__value')).toHaveTextContent('+8')
+    const effectRow = container.querySelector('.ledger-row')
+    expect(effectRow).toHaveClass('ledger-row')
+    expect(effectRow?.querySelector('.resources-effect-name')).toHaveTextContent('Charisma')
+    expect(effectRow?.querySelector('.resources-effect-type')).toHaveTextContent('Enhancement')
+    expect(effectRow?.querySelector('.resources-effect-value')).toHaveTextContent('+8')
   })
   it('keeps each captured effect value in the item hover rows', () => {
     const { container } = render(<ItemHoverCard item={toItem(capturedBracers as ApiItemDetail)} />)
-    const rows = [...container.querySelectorAll('.resources-hover-effect-row .detail-value-row')]
+    const rows = [...container.querySelectorAll('.ledger-row[data-row-key^="effect-"]')]
+    expect(rows).toHaveLength(Math.min(5, capturedBracers.effects.length))
     for (const [index, row] of rows.entries()) {
       const captured = capturedBracers.effects[index]
-      expect(row.querySelector('.detail-value-row__label')).toHaveTextContent(captured.name)
-      expect(row.querySelector('.detail-value-row__value')).toHaveTextContent(
+      expect(row.querySelector('.resources-effect-name')).toHaveTextContent(captured.name)
+      expect(row.querySelector('.ledger-cell--right')).toHaveTextContent(
         captured.value === null ? '—' : `${captured.value >= 0 ? '+' : ''}${captured.value}`,
       )
       const types = captured.bonus_type
         ? [captured.bonus_type]
         : captured.bonuses.map((bonus) => bonus.bonus_type)
       for (const type of types)
-        expect(row.querySelector('.detail-value-row__type')).toHaveTextContent(type)
+        expect(row.querySelector('.resources-effect-type')).toHaveTextContent(type)
     }
   })
   it('shows an armor enhancement first among the item hover rows', () => {
     const { container } = render(<ItemHoverCard item={toCapturedItem(capturedArmor)} />)
-    const firstRow = container.querySelector('.resources-hover-effect-row .detail-value-row')
-    expect(firstRow?.querySelector('.detail-value-row__label')).toHaveTextContent(
-      'Enhancement Bonus',
-    )
-    expect(firstRow?.querySelector('.detail-value-row__type')).toHaveTextContent('Enhancement')
-    expect(firstRow?.querySelector('.detail-value-row__value')).toHaveTextContent('+5')
+    const firstRow = container.querySelector('.ledger-row')
+    expect(firstRow?.querySelector('.resources-effect-name')).toHaveTextContent('Enhancement Bonus')
+    expect(firstRow?.querySelector('.resources-effect-type')).toHaveTextContent('Enhancement')
+    expect(firstRow?.querySelector('.resources-effect-value')).toHaveTextContent('+5')
   })
   it('omits the enchantment enhancement row for zero or missing values', () => {
     const { rerender } = renderItemDetailCard(
@@ -1313,7 +1336,7 @@ describe('ItemDetailCard header attributes', () => {
             <Card item={item} />
           </HoverCardProvider>,
         )
-        const rows = container.querySelectorAll('.ledger-row, .resources-hover-effect-row')
+        const rows = container.querySelectorAll('.ledger-row')
         const affectedRow = Array.from(rows).find((row) =>
           row.textContent?.includes(noteCase.label),
         )!

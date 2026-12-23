@@ -786,7 +786,11 @@ export function ItemDetailCard(props: ItemDetailCardProps): JSX.Element {
   )
 }
 
-export function ItemHoverCard(props: ItemDetailCardProps): JSX.Element {
+export function ItemHoverCard(
+  props: Omit<ItemDetailCardProps, 'socketPicks'> & {
+    socketPicks?: Extract<SocketPicksInput, { kind: 'readonly' }>
+  },
+): JSX.Element {
   const definition = useItemDetailDefinition(props)
   return <StructuredDetailCard variant="hover" {...definition} />
 }

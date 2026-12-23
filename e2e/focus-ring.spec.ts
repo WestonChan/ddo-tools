@@ -408,15 +408,18 @@ for (const viewportWidth of viewportWidths) {
     })
     await expect(specimen).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
-    for (const labelSelector of ['.ledger-cell', '.detail-value-row__label']) {
-      const label = specimen.locator(labelSelector).filter({ hasText: 'Charisma' })
+    for (const cardSelector of ['.detail-card--pane', '.detail-card--hover']) {
+      const label = specimen
+        .locator(cardSelector)
+        .locator('.ledger-cell--primary')
+        .filter({ hasText: 'Charisma' })
       const geometry = await label.evaluate((element) => {
         const marker = element.querySelector('.resources-note-marker')!
         const lastWord = element.querySelector('.resources-noted-label__last-word')!
         const lastWordStyle = getComputedStyle(lastWord)
         const cellBounds = element.getBoundingClientRect()
         const cellStyle = getComputedStyle(element)
-        const row = element.closest('.ledger-row, .resources-hover-effect-row')!
+        const row = element.closest('.ledger-row')!
         const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
         while (walker.nextNode()) {
           if (walker.currentNode.textContent?.includes('Charisma')) break
@@ -458,7 +461,7 @@ for (const viewportWidth of viewportWidths) {
       const canFitBesideWord =
         geometry.wordWidth + geometry.gap + geometry.markerWidth <=
         geometry.contentRight - geometry.contentLeft
-      if (viewportWidth === 1440 || labelSelector === '.detail-value-row__label') {
+      if (viewportWidth === 1440) {
         expect(canFitBesideWord).toBe(true)
       }
       if (canFitBesideWord) {
@@ -488,7 +491,7 @@ test('a note marker under a line of its name keeps its ring clear of a descender
     has: page.getByRole('heading', { name: 'Unverified notes', exact: true }),
   })
   const label = specimen
-    .locator('.detail-value-row__label')
+    .locator('.detail-card--hover .ledger-cell--primary')
     .filter({ hasText: 'Elemental Resistance' })
   await expect(label).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
@@ -549,8 +552,8 @@ for (const viewportWidth of viewportWidths) {
     })
     await expect(specimen).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
-    for (const rowSelector of ['.ledger-row', '.resources-hover-effect-row']) {
-      const rows = specimen.locator(`${rowSelector}:has(.resources-note-marker)`)
+    for (const cardSelector of ['.detail-card--pane', '.detail-card--hover']) {
+      const rows = specimen.locator(cardSelector).locator('.ledger-row:has(.resources-note-marker)')
       await expect(rows).toHaveCount(2)
       for (const row of await rows.all()) {
         for (const marker of await row.locator('.resources-note-marker').all()) {
@@ -561,7 +564,7 @@ for (const viewportWidth of viewportWidths) {
           await page.keyboard.press('Tab')
           await expect(marker).toBeFocused()
           const clearance = await marker.evaluate((element) => {
-            const row = element.closest('.ledger-row, .resources-hover-effect-row')!
+            const row = element.closest('.ledger-row')!
             const damage = row.querySelector('.resources-effect-damage')!
             const text = damage.firstChild as Text
             const textStyle = getComputedStyle(damage)

@@ -349,8 +349,8 @@ it('keeps item facts and shows its captured effect name with a plain type', () =
   render(<ItemHoverContent itemSlug={slugFromPathSegment('test-7716')!} />)
   expect(screen.getByText('Stolen Necklace (Level 25)')).toBeInTheDocument()
   expect(screen.getByText('Charisma')).toBeInTheDocument()
-  expect(screen.getByText('+8')).toHaveClass('detail-value-row__value')
-  expect(screen.getByText('Enhancement')).toHaveClass('detail-value-row__type')
+  expect(screen.getByText('+8')).toHaveClass('resources-effect-value')
+  expect(screen.getByText('Enhancement')).toHaveClass('resources-effect-type')
 })
 
 it('does not add modifier-only damage rows that the pane does not show', () => {

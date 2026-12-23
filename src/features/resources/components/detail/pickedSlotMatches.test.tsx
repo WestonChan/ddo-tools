@@ -60,7 +60,7 @@ it('keeps the picker Bonus and Set legends after choosing in both item cards', a
           <ItemDetailCard {...props} />
         </div>
         <div data-testid="hover">
-          <ItemHoverCard {...props} />
+          <ItemHoverCard {...props} socketPicks={{ kind: 'readonly', picks: socketPicks.picks }} />
         </div>
       </>
     )

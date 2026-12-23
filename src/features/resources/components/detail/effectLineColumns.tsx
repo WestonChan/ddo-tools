@@ -8,7 +8,7 @@ function emptyBonusCell(): JSX.Element {
   return <span className="resources-bonus-empty">—</span>
 }
 
-export function calculatedMarker(): JSX.Element {
+function calculatedMarker(): JSX.Element {
   return (
     <span
       className="resources-effect-calculated"
