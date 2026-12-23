@@ -67,7 +67,7 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
       slug: gallerySlug('dexterity'),
       name: 'Dexterity',
       kind: 'stat',
-      matchedAlias: null,
+      matchedAlias: 'Nimbleness of the Practised Gallery Acrobat',
       item_count: 8,
       augment_count: 1,
       set_count: 0,

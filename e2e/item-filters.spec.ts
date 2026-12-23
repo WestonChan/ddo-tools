@@ -266,9 +266,15 @@ for (const width of [1440, 375]) {
           await expect(search).toBeFocused()
           await label.click()
           await expect(option).toHaveAttribute('aria-selected', 'false')
+          if (width === 1440) {
+            await page.mouse.move(0, 0)
+            await expect(hint).toHaveCount(0)
+            await label.hover()
+            await expect(page.getByRole('dialog')).toContainText(bonus.matched_alias)
+          }
         } else {
           const popup = width === 1440 ? page.getByRole('dialog') : hint
-          const popupText = width === 1440 ? captionCase.name : captionCase.caption
+          const popupText = width === 1440 ? bonus.matched_alias : captionCase.caption
           await page.mouse.move(0, 0)
           await search.press('ArrowUp')
           await expect(search).toHaveAttribute(

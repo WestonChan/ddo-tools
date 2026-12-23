@@ -345,6 +345,30 @@ describe('ITEM_LIST_FILTERS and declaredItemFilters', () => {
               : undefined,
           ),
         )
+        for (const { effects: rows } of [effects, mightyEffects, strengthEffects]) {
+          const matchedOptions = entry.optionSource.toOptionSet({
+            shown: {
+              rows: rows.map(({ matched_alias, ...row }) => ({
+                ...row,
+                matchedAlias: matched_alias,
+              })),
+              total: rows.length,
+            },
+            unsearched: undefined,
+            values: EMPTY_ITEM_FILTERS,
+          }).options
+          expect(
+            matchedOptions.map((option) => [
+              option.matchedAlias,
+              ...(option.children ?? []).map((child) => child.matchedAlias),
+            ]),
+          ).toEqual(
+            rows.map((row) => [
+              row.matched_alias,
+              ...(row.kind === 'stat' ? row.bonus_types.map(() => row.matched_alias) : []),
+            ]),
+          )
+        }
         for (const row of effects.effects)
           for (const bonus of row.bonus_types)
             expect(optionSet.selectedOptionLabels?.get(row.name + ':' + bonus.name)).toBe(

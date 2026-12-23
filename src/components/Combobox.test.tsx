@@ -396,7 +396,8 @@ describe('Combobox', () => {
       }
       const prefetch = vi.fn().mockResolvedValue(undefined)
       const view = render(<HoverPicker pickerOptions={[original]} prefetchHoverCard={prefetch} />)
-      for (const nextOptions of [[replacement], []]) {
+      const originalMatchedByAlias = { ...original, matchedAlias: 'Mighty' }
+      for (const nextOptions of [[replacement], [originalMatchedByAlias], []]) {
         view.rerender(<HoverPicker pickerOptions={[original]} prefetchHoverCard={prefetch} />)
         fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
         if (cardState === 'open') {

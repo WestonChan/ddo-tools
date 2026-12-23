@@ -127,6 +127,7 @@ interface BonusDetailCardProps {
   effect?: Effect
   enhancement?: ItemEnhancementRow
   detailSlug?: Slug
+  matchedAlias?: string | null
   originName?: string
   modifiers?: ResourceModifier[]
   verboseName?: string | null
@@ -137,6 +138,7 @@ function useBonusDetailDefinition({
   effect,
   enhancement,
   detailSlug,
+  matchedAlias,
   originName,
   modifiers = [],
   verboseName,
@@ -170,6 +172,12 @@ function useBonusDetailDefinition({
     { label: 'Tier', value: tier },
   ]
   const sections = [
+    detailCardSection({
+      key: 'matched-alias',
+      heading: 'Also called',
+      entries: matchedAlias ? [matchedAlias] : [],
+      FullView: DescriptionView,
+    }),
     detailCardSection({
       key: 'verbose-name',
       heading: 'Verbose name',

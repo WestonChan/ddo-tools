@@ -20,6 +20,7 @@ export type FilterOption = {
   isNested?: boolean
   parentValue?: string
   detailSlug?: Slug
+  matchedAlias?: string | null
 } & ({ caption?: string; itemCount?: never } | { itemCount: number; caption?: never })
 
 interface ComboboxCommonProps {
@@ -172,7 +173,8 @@ export function Combobox(props: ComboboxProps): JSX.Element {
       currentOption &&
       openedOption &&
       (currentOption.key ?? currentOption.value) === (openedOption.key ?? openedOption.value) &&
-      currentOption.detailSlug === openedOption.detailSlug
+      currentOption.detailSlug === openedOption.detailSlug &&
+      currentOption.matchedAlias === openedOption.matchedAlias
     )
       return
     cardOptionIndex.current = null

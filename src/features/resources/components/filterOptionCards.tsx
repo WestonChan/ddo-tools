@@ -54,6 +54,7 @@ export const FILTER_OPTION_CARDS: Readonly<Record<string, FilterOptionCard>> = {
       option.detailSlug ? (
         <BonusHoverCard
           detailSlug={option.detailSlug}
+          matchedAlias={option.matchedAlias}
           bonusType={
             option.nestedLabel !== undefined && option.itemCount !== undefined
               ? { name: option.nestedLabel, itemCount: option.itemCount }

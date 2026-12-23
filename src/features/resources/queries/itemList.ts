@@ -270,6 +270,7 @@ export const ITEM_LIST_FILTERS = {
             return {
               key: row.slug,
               detailSlug: row.slug,
+              matchedAlias: row.matchedAlias,
               value: row.name,
               label: row.name,
               caption: [
@@ -284,6 +285,7 @@ export const ITEM_LIST_FILTERS = {
                       nestedLabel: bonusType.name,
                       itemCount: bonusType.item_count,
                       detailSlug: row.slug,
+                      matchedAlias: row.matchedAlias,
                     }))
                   : undefined,
             }
