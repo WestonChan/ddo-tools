@@ -14,6 +14,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useTabFocusWrap } from '../../hooks'
+import { altKeyLabel } from '../../lib/altKeyLabel'
 import { isTypingTarget } from '../../lib/isTypingTarget'
 import './HoverCard.css'
 
@@ -61,6 +62,7 @@ interface CardController {
   clear: () => void
   dismiss: (anchorId: string) => boolean
   isNavigationFocus: (target: EventTarget | null) => boolean
+  isPinKeyTap: (event: KeyboardEvent) => boolean
   pinnedAnchorIds: ReadonlySet<string>
 }
 
@@ -77,6 +79,7 @@ const NAVIGATION_KEYS = new Set([
   'PageUp',
   'PageDown',
 ])
+const PIN_KEY = 'Alt'
 const CARD_VIEWPORT_MARGIN = 8
 const CARD_ANCHOR_GAP = 6
 const CARD_ROW_HORIZONTAL_GAP = 8
@@ -98,6 +101,20 @@ interface PendingCard {
   delayTimer: number | null
   loadingTimer: number | null
   prefetchTimer: number | null
+}
+
+function isPinKeyPressedAlone(event: KeyboardEvent): boolean {
+  return (
+    event.key === PIN_KEY &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey &&
+    !isTypingTarget(event.target)
+  )
+}
+
+function topPinnableCardIndex(cards: readonly CardEntry[]): number {
+  return cards.reduce((index, card, cardIndex) => (card.kind === 'hint' ? index : cardIndex), -1)
 }
 
 function cardAnchorGap(isCapped: boolean, focusRingClearance: number): number {
@@ -472,7 +489,7 @@ function CardLayer({
       >
         {card.kind !== 'hint' && (
           <span className="hover-card__pin-status">
-            {card.isPinned ? 'Pinned · Esc' : 'T to pin'}
+            {card.isPinned ? 'Pinned (Esc)' : `${altKeyLabel()} to pin`}
           </span>
         )}
         <div ref={contentRef} className="hover-card__content">
@@ -519,11 +536,14 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
   const navigationKeyTimer = useRef<number | null>(null)
   const dismissedFocusAnchor = useRef<HTMLElement | null>(null)
   const cardToPin = useRef<CardEntry | null>(null)
+  const isPinKeyHeldAlone = useRef(false)
+  const pinKeyTap = useRef<KeyboardEvent | null>(null)
   const nextId = useRef(0)
   const isNavigationFocus = useCallback(
     (target: EventTarget | null) => target !== null && navigationFocusedElement.current === target,
     [],
   )
+  const isPinKeyTap = useCallback((event: KeyboardEvent) => pinKeyTap.current === event, [])
   const cancelPending = useCallback(() => {
     const pending = pendingCard.current
     if (pending && pending.delayTimer !== null) window.clearTimeout(pending.delayTimer)
@@ -734,10 +754,12 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
           navigationKeyTimer.current = null
         }, 0)
       else navigationKeyTimer.current = null
-      const topCardIndex = cards.reduce(
-        (index, card, cardIndex) => (card.kind === 'hint' ? index : cardIndex),
-        -1,
-      )
+      if (event.key !== PIN_KEY || !event.repeat)
+        isPinKeyHeldAlone.current = isPinKeyPressedAlone(event)
+      const pending = pendingCard.current
+      const hasPinnableCard =
+        topPinnableCardIndex(cards) >= 0 || (pending !== null && pending.entry.kind !== 'hint')
+      if (isPinKeyHeldAlone.current && hasPinnableCard) event.preventDefault()
       if (event.key === 'Escape') {
         const focusedElement = document.activeElement
         const isFocusInsideDetailPane =
@@ -808,29 +830,38 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
           dismissedFocusAnchor.current = focusedCard.anchorElement
           setCards((current) => current.slice(0, focusedCardIndex))
         }
-      } else if (event.key.toLowerCase() === 't' && !isTypingTarget(event.target)) {
-        if (topCardIndex >= 0) {
-          event.preventDefault()
-          cardToPin.current = cards[topCardIndex]
-          setCards((current) =>
-            current.map((card, index) =>
-              index === topCardIndex ? { ...card, isPinned: true } : card,
-            ),
-          )
-        } else {
-          const pending = pendingCard.current
-          if (!pending || pending.entry.kind === 'hint') return
-          event.preventDefault()
-          event.stopImmediatePropagation()
-          pending.isPinned = true
-          if (pending.delayTimer !== null) window.clearTimeout(pending.delayTimer)
-          pending.delayTimer = null
-          pending.isDelayElapsed = true
-          startPendingPrefetch(pending)
-          showPendingCard(pending)
-          startPendingLoadingGrace(pending)
-        }
       }
+    }
+    function onKeyUp(event: KeyboardEvent): void {
+      const isPinKeyReleasedAlone = event.key === PIN_KEY && isPinKeyHeldAlone.current
+      forgetHeldPinKey()
+      if (!isPinKeyReleasedAlone) return
+      pinKeyTap.current = event
+      const topCardIndex = topPinnableCardIndex(cards)
+      if (topCardIndex >= 0) {
+        event.preventDefault()
+        cardToPin.current = cards[topCardIndex]
+        setCards((current) =>
+          current.map((card, index) =>
+            index === topCardIndex ? { ...card, isPinned: true } : card,
+          ),
+        )
+        return
+      }
+      const pending = pendingCard.current
+      if (!pending || pending.entry.kind === 'hint') return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      pending.isPinned = true
+      if (pending.delayTimer !== null) window.clearTimeout(pending.delayTimer)
+      pending.delayTimer = null
+      pending.isDelayElapsed = true
+      startPendingPrefetch(pending)
+      showPendingCard(pending)
+      startPendingLoadingGrace(pending)
+    }
+    function forgetHeldPinKey(): void {
+      isPinKeyHeldAlone.current = false
     }
     function onFocusIn(event: FocusEvent): void {
       navigationFocusedElement.current = isNavigationKeyPending.current ? event.target : null
@@ -845,6 +876,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
             }, 0)
     }
     function onPointerDown(): void {
+      forgetHeldPinKey()
       isNavigationKeyPending.current = false
       navigationFocusedElement.current = null
       if (navigationKeyTimer.current !== null) window.clearTimeout(navigationKeyTimer.current)
@@ -872,11 +904,17 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
       }
     }
     document.addEventListener('keydown', onKeyDown, true)
+    document.addEventListener('keyup', onKeyUp, true)
+    document.addEventListener('wheel', forgetHeldPinKey, { capture: true, passive: true })
+    window.addEventListener('blur', forgetHeldPinKey)
     document.addEventListener('focusin', onFocusIn, true)
     document.addEventListener('pointerdown', onPointerDown, true)
     document.addEventListener('mousedown', onMouseDown, true)
     return () => {
       document.removeEventListener('keydown', onKeyDown, true)
+      document.removeEventListener('keyup', onKeyUp, true)
+      document.removeEventListener('wheel', forgetHeldPinKey, { capture: true })
+      window.removeEventListener('blur', forgetHeldPinKey)
       document.removeEventListener('focusin', onFocusIn, true)
       document.removeEventListener('pointerdown', onPointerDown, true)
       document.removeEventListener('mousedown', onMouseDown, true)
@@ -982,6 +1020,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
         clear,
         dismiss,
         isNavigationFocus,
+        isPinKeyTap,
         pinnedAnchorIds: new Set(
           cards.flatMap((card) => (card.isPinned && card.anchorId ? [card.anchorId] : [])),
         ),
@@ -1011,7 +1050,7 @@ export function useHoverCard({
   'data-hover-card-pinned': '' | undefined
   onMouseEnter: (event: React.MouseEvent<HTMLElement>) => void
   onMouseLeave: () => void
-  onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void
+  onKeyUp: (event: React.KeyboardEvent<HTMLElement>) => void
   onFocus: (event: React.FocusEvent<HTMLElement>) => void
   onBlur: () => void
 } {
@@ -1080,13 +1119,13 @@ export function useHoverCard({
       )
     },
     onBlur: () => controller?.closeFocusOpenedFrom(anchorId, depth),
-    onKeyDown: (event) => {
-      if (event.key.toLowerCase() !== 't' || isTypingTarget(event.target)) return
+    onKeyUp: (event) => {
+      if (!controller?.isPinKeyTap(event.nativeEvent)) return
       anchorElement.current = event.currentTarget
       event.preventDefault()
       event.stopPropagation()
       const anchorRect = event.currentTarget.getBoundingClientRect()
-      controller?.open(
+      controller.open(
         {
           kind,
           anchorId,

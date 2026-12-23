@@ -19,6 +19,7 @@ import {
 import userEvent from '@testing-library/user-event'
 import { slugFromPathSegment, type Slug, type ApiEffectVocabularyRow } from '../../lib/api'
 import { apiFixture } from '../../test/apiFixture'
+import { tapPinKey } from '../../test/tapPinKey'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { effectVocabularyQueryOptions } from './queries/itemFilterVocabularies'
 import capturedEffectsPageResponse from './queries/fixtures/effects-page.json'
@@ -571,7 +572,7 @@ describe('ResourcesView detail pane', () => {
     fireEvent.keyDown(document, { key: 'Tab' })
     setBand.focus()
     act(() => vi.advanceTimersByTime(120))
-    fireEvent.keyDown(setBand, { key: 't' })
+    tapPinKey(setBand)
     expect(screen.getByRole('dialog')).toHaveClass('hover-card--pinned')
     fireEvent.keyDown(setBand, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()

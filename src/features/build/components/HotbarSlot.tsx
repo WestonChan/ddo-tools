@@ -80,11 +80,9 @@ function FilledHotbarSlot({
         {...listeners}
         aria-label={`Slot ${slotNumber}: ${ability.name}`}
         aria-describedby={`${attributes['aria-describedby'] ?? ''} ${statBlockId}`}
-        onKeyDown={(event) => {
-          hoverAnchor.onKeyDown(event)
-          clearOnDeleteKey(event)
-        }}
+        onKeyDown={clearOnDeleteKey}
         onKeyUp={(event) => {
+          hoverAnchor.onKeyUp(event)
           if (event.key === ' ') event.preventDefault()
         }}
         onPointerDown={(event) => {

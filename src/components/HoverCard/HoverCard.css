@@ -51,7 +51,7 @@
   --hover-card-pin-color: var(--text-accent);
 }
 
-.hover-card--pinned:focus-visible {
+.hover-card--pinned:focus {
   outline: 2px solid transparent;
 }
 
