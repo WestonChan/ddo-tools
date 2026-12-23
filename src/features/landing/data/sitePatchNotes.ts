@@ -14,6 +14,7 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
       'Open an option’s card in the filter menus with the arrow keys, as hovering does',
       'Stop filter menus opening a card you can’t see when there is no room beside them',
       'Show the other name that matched your Bonuses search on the bonus’s card, such as Mighty Skills Bonus for Strength Skills',
+      'Show a stat’s bonus types when your Bonuses search matched its other name, such as Spellsight for Spellcraft',
     ],
   },
   {
