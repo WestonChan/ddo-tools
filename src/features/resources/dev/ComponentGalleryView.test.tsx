@@ -108,7 +108,7 @@ it.each([
   'Legacy crafting row',
   'Prismatic Cloak random effect',
   'Crafting pick with a cost',
-  'Crafting pick without a linked recipe',
+  'Crafting pick with a stated reason',
   'Picked matching choice',
 ])('exhibits %s with an item and the same rows in both cards', (title) => {
   const specimen = GALLERY_SPECIMENS.find((specimen) => specimen.title === title)

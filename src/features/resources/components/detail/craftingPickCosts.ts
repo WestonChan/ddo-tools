@@ -10,6 +10,7 @@ export interface CraftingPickCost {
   alternatives: RecipeAlternative[]
   index: number
   hasCost: boolean
+  noRecipeReason: string | null
 }
 
 export function craftingPickCosts(
@@ -32,6 +33,7 @@ export function craftingPickCosts(
         alternatives,
         index,
         hasCost: alternatives.some((alternative) => alternative.recipes[0].costLines.length > 0),
+        noRecipeReason: pick.kind === 'option' ? pick.option.noRecipeReason : null,
       },
     ]
   })

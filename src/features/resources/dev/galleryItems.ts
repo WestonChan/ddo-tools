@@ -360,6 +360,7 @@ function gallerySocketOption(name: string, overrides: Partial<SlotOption> = {}):
     grantedSockets: [],
     setNames: [],
     recipes: [],
+    noRecipeReason: null,
     ...overrides,
   }
 }
@@ -378,16 +379,11 @@ const AUGMENT_SLOTS_EVERY_FAMILY: ItemSlot[] = [
   gallerySlot(11, 'crafting: upgradeable - primary augment', 'crafting', {
     optionSetSlug: gallerySlug('primary-augment-options'),
     options: [
-      {
-        matched: null,
-        name: 'Add a Blue augment slot',
+      gallerySocketOption('Add a Blue augment slot', {
         description: 'Add a Blue augment slot to this item',
         minimumLevel: 27,
-        effects: [],
         grantedSockets: [gallerySlot(0, 'blue', 'standard')],
-        setNames: [],
-        recipes: [],
-      },
+      }),
     ],
   }),
 ]
@@ -829,10 +825,11 @@ export const GALLERY_SLOT_EXAMPLES = (
       pick: CHIME_PICK,
     },
     {
-      title: 'Crafting pick without a linked recipe',
-      slug: 'uncosted-crafting-pick',
+      title: 'Crafting pick with a stated reason',
+      slug: 'stated-reason-crafting-pick',
       name: titanCapture.name,
-      branch: 'A Nearly Finished choice with no linked recipe shows No cost listed',
+      branch:
+        'A Nearly Finished choice with no known recipe says so where other choices say No cost listed',
       slot: TITAN_SLOT,
       pick: { kind: 'option', option: TITAN_SLOT.options[0], position: 0, recipePosition: 0 },
     },

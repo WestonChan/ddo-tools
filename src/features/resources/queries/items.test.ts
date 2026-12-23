@@ -44,6 +44,7 @@ import slaveLordsSymbolResponse from './fixtures/item-legendary-symbol-of-the-sl
 import magistratesScepterResponse from './fixtures/item-magistrates-scepter-level-28.json'
 import untoldCrackResponse from './fixtures/item-untold-crack-in-the-sky.json'
 import gemOfManyFacetsResponse from './fixtures/item-gem-of-many-facets.json'
+import titanControlMatrixResponse from './fixtures/item-titan-control-matrix.json'
 import slaveLordsAugmentsResponse from './fixtures/augments-page-slavelords-set-bonus.json'
 import greensteelAugmentsResponse from './fixtures/augments-page-greensteel-charisma.json'
 import blueAugmentsResponse from './fixtures/augments-page-blue-defense.json'
@@ -64,6 +65,7 @@ const socketItems: ApiItemDetail[] = [
   magistratesScepterResponse,
   untoldCrackResponse,
   gemOfManyFacetsResponse,
+  titanControlMatrixResponse,
 ].map((response) => apiFixture(response) as ApiItemDetail)
 afterEach(() => {
   vi.restoreAllMocks()
@@ -225,8 +227,8 @@ const API_ITEM_DETAIL: ApiItemDetail = {
 }
 describe('mappers', () => {
   it('reports a missing item field with the item path', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ ...capturedItem, augment_sockets: undefined })),
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => new Response(JSON.stringify({ ...capturedItem, augment_sockets: undefined })),
     )
     await expect(fetchItem(slugFromPathSegment('test-7716')!)).rejects.toMatchObject({
       kind: 'api-response',
@@ -234,8 +236,8 @@ describe('mappers', () => {
     })
   })
   it('reports a missing item scalar instead of showing an incomplete detail', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ ...capturedItem, slot: undefined })),
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => new Response(JSON.stringify({ ...capturedItem, slot: undefined })),
     )
     await expect(fetchItem(slugFromPathSegment('test-7716')!)).rejects.toMatchObject({
       kind: 'api-response',
@@ -353,6 +355,7 @@ describe('mappers', () => {
             description: option.description,
             minimumLevel: option.min_level,
             setNames: option.sets.map((set) => set.name),
+            noRecipeReason: option.no_recipe_reasons[0]?.no_recipe_reason ?? null,
             grantedSockets: option.grants_sockets.map((grant) => ({
               slotTypeSlug: grant.slot_type_slug,
               label: grant.label,
@@ -413,7 +416,7 @@ describe('mappers', () => {
     Reflect.deleteProperty(response.crafting_slots[0], field)
     expect(() => toItem(response as ApiItemDetail)).toThrow(`crafting_slots[0].${field}`)
   })
-  it.each(['effects', 'grants_sockets', 'sets', 'crafting'])(
+  it.each(['effects', 'grants_sockets', 'sets', 'crafting', 'no_recipe_reasons'])(
     'rejects a captured option without %s',
     (field) => {
       const response = structuredClone(socketItems[0])
@@ -423,6 +426,17 @@ describe('mappers', () => {
       )
     },
   )
+  it.each([
+    ['two reasons', (reason: object) => [reason, reason], ''],
+    ['a reason without its text', () => [{}], '[0].no_recipe_reason'],
+  ] as const)('rejects a captured option with %s', (_case, invalidReasons, field) => {
+    const response = apiFixture(structuredClone(titanControlMatrixResponse))
+    const [option] = response.crafting_slots[0].options
+    Reflect.set(option, 'no_recipe_reasons', invalidReasons(option.no_recipe_reasons[0]))
+    expect(() => toItem(response as ApiItemDetail)).toThrow(
+      `crafting_slots[0].options[0].no_recipe_reasons${field}`,
+    )
+  })
   it('toItem nests every satellite the detail pane renders', () => {
     const item = toItem(API_ITEM_DETAIL)
     expect(item.equipmentSlot).toBe('Main Hand')

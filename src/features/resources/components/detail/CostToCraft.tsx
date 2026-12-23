@@ -203,7 +203,8 @@ export function CostToCraft({ entries }: { entries: readonly CostToCraftEntry[] 
             <CraftingPick key={pick.row.key} pick={pick} input={input} onOpenItem={onOpenItem} />
           ) : (
             <p key={pick.row.key} className="resources-craft-cost-note">
-              {pick.row.socket!.displayName} · {pick.choice.name}: No cost listed.
+              {pick.row.socket!.displayName} · {pick.choice.name}:{' '}
+              {pick.noRecipeReason ?? 'No cost listed.'}
             </p>
           ),
         )}
