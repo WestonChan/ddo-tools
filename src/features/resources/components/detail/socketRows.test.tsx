@@ -5,6 +5,7 @@ import {
   toAugmentSummary,
   toItemSummary,
   toItemMatch,
+  type SlotOption,
 } from '../../queries/items'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -37,6 +38,7 @@ import slaveLordsResponse from '../../queries/fixtures/item-legendary-symbol-of-
 import scepterResponse from '../../queries/fixtures/item-magistrates-scepter-level-28.json'
 import untoldResponse from '../../queries/fixtures/item-untold-crack-in-the-sky.json'
 import gemResponse from '../../queries/fixtures/item-gem-of-many-facets.json'
+import eclipseResponse from '../../queries/fixtures/item-the-eclipse-itself.json'
 import setAugmentsResponse from '../../queries/fixtures/augments-page-slavelords-set-bonus.json'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
 import { titleCasedSlotLabel } from './titleCasedSlotLabel'
@@ -148,6 +150,7 @@ const capturedItems = [
   scepterResponse,
   untoldResponse,
   gemResponse,
+  eclipseResponse,
 ].map((response) => toItem(apiFixture(response) as ApiItemDetail))
 describe.each([
   ['pane', ItemDetailCard],
@@ -328,39 +331,47 @@ describe.each([
     ).toEqual(['Set bonus', '—'])
     expect(container.querySelector('.resources-set-heading')).toBeNull()
   })
-  it('places granted sockets directly after their granting choice and ignores orphaned picks', () => {
-    const item = capturedItems[3]
-    const socket = itemSlots(item).find((socket) =>
-      socket.options.some((option) => option.grantedSockets.length > 0),
-    )!
-    const position = socket.options.findIndex((option) => option.grantedSockets.length > 0)
-    const option = socket.options[position]
-    const key = `socket-${socket.sortOrder}`
-    const socketPicks = new Map([
-      [key, { kind: 'option' as const, position, option, recipePosition: 0 }],
-    ])
-    const { container, rerender } = render(
-      <Card item={item} socketPicks={{ kind: 'readonly', picks: socketPicks }} />,
-    )
-    const rows = Array.from(container.querySelectorAll<HTMLElement>('[data-row-key]'))
-    const index = rows.findIndex((row) => row.dataset.rowKey === key)
-    for (const [position, grant] of option.grantedSockets.entries()) {
-      expect(rows[index + position + 1]).toHaveAttribute('data-row-key', `${key}/grant-${position}`)
-      expect(rows[index + position + 1]).toHaveTextContent(
-        `Empty ${titleCasedSlotLabel(grant.label)}`,
+  it.each([
+    { grantCount: 1, item: capturedItems[3] },
+    { grantCount: 2, item: capturedItems[5] },
+  ])(
+    'places $grantCount granted sockets directly after their choice on $item.name and ignores orphaned picks',
+    ({ grantCount, item }) => {
+      const grantsSockets = (option: SlotOption): boolean =>
+        option.grantedSockets.length === grantCount
+      const socket = itemSlots(item).find((socket) => socket.options.some(grantsSockets))!
+      const position = socket.options.findIndex(grantsSockets)
+      const option = socket.options[position]
+      const key = `socket-${socket.sortOrder}`
+      const socketPicks = new Map([
+        [key, { kind: 'option' as const, position, option, recipePosition: 0 }],
+      ])
+      const { container, rerender } = render(
+        <Card item={item} socketPicks={{ kind: 'readonly', picks: socketPicks }} />,
       )
-    }
-    rerender(
-      <Card
-        item={item}
-        socketPicks={{
-          kind: 'readonly',
-          picks: new Map([[`${key}/grant-0`, socketPicks.get(key)!]]),
-        }}
-      />,
-    )
-    expect(container.querySelector(`[data-row-key="${key}/grant-0"]`)).toBeNull()
-  })
+      const rows = Array.from(container.querySelectorAll<HTMLElement>('[data-row-key]'))
+      const index = rows.findIndex((row) => row.dataset.rowKey === key)
+      for (const [position, grant] of option.grantedSockets.entries()) {
+        expect(rows[index + position + 1]).toHaveAttribute(
+          'data-row-key',
+          `${key}/grant-${position}`,
+        )
+        expect(rows[index + position + 1]).toHaveTextContent(
+          `Empty ${titleCasedSlotLabel(grant.label)}`,
+        )
+      }
+      rerender(
+        <Card
+          item={item}
+          socketPicks={{
+            kind: 'readonly',
+            picks: new Map([[`${key}/grant-0`, socketPicks.get(key)!]]),
+          }}
+        />,
+      )
+      expect(container.querySelector(`[data-row-key="${key}/grant-0"]`)).toBeNull()
+    },
+  )
   it('shows sockets without effects, and omits the heading when there are no sockets', () => {
     const item = { ...capturedItems[0], effects: [], enhancementBonus: null }
     const { container, rerender } = render(<Card item={item} />)

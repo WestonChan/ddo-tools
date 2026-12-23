@@ -32,7 +32,7 @@ import chimeCapture from '../queries/fixtures/item-epic-blasting-chime.json'
 import dinosaurCapture from '../queries/fixtures/item-dinosaur-bone-belt.json'
 import cloakCapture from '../queries/fixtures/item-prismatic-cloak-blue-level-26.json'
 import legacyCapture from '../queries/fixtures/item-3-combustion-scorched-bastard-sword.json'
-import sightCapture from '../queries/fixtures/item-legendary-collective-sight.json'
+import titanCapture from '../queries/fixtures/item-titan-control-matrix.json'
 import clawCapture from '../queries/fixtures/augment-claw-spell-penetration.json'
 import chimeMatchCapture from '../queries/fixtures/options-vaults-blasting-chime-sonic.json'
 import type { SocketChoice } from '../queries/socketChoices'
@@ -744,7 +744,7 @@ const DINOSAUR_SLOT = toItem(dinosaurCapture as unknown as ApiItemDetail).crafti
 )!
 const CLOAK_SLOT = toItem(cloakCapture as unknown as ApiItemDetail).randomEffects[0]
 const LEGACY_SLOT = toItem(legacyCapture as unknown as ApiItemDetail).craftingSlots[0]
-const SIGHT_SLOT = toItem(sightCapture as unknown as ApiItemDetail).craftingSlots[0]
+const TITAN_SLOT = toItem(titanCapture as unknown as ApiItemDetail).craftingSlots[0]
 const CHIME_PICK: SocketPick = {
   kind: 'option',
   option: CHIME_SLOT.options[0],
@@ -831,10 +831,10 @@ export const GALLERY_SLOT_EXAMPLES = (
     {
       title: 'Crafting pick without a linked recipe',
       slug: 'uncosted-crafting-pick',
-      name: sightCapture.name,
+      name: titanCapture.name,
       branch: 'A Nearly Finished choice with no linked recipe shows No cost listed',
-      slot: SIGHT_SLOT,
-      pick: { kind: 'option', option: SIGHT_SLOT.options[0], position: 0, recipePosition: 0 },
+      slot: TITAN_SLOT,
+      pick: { kind: 'option', option: TITAN_SLOT.options[0], position: 0, recipePosition: 0 },
     },
     {
       title: 'Picked matching choice',

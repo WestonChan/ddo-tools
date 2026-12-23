@@ -160,6 +160,7 @@ const API_ITEM_DETAIL: ApiItemDetail = {
           grants_sockets: [],
           sets: [],
           crafting: [],
+          no_recipe_reasons: [],
         },
       ],
     },

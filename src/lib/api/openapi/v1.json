@@ -946,11 +946,16 @@
             "items": { "$ref": "#/components/schemas/CraftingUnlockResponse" },
             "type": "array"
           },
+          "upgrades_items": {
+            "items": { "$ref": "#/components/schemas/EntityReference" },
+            "type": "array"
+          },
           "yields_ingredient": { "type": ["string", "null"] },
           "yields_ingredient_id": { "format": "int64", "type": ["integer", "null"] },
           "yields_ingredient_slug": { "type": ["string", "null"] }
         },
         "required": [
+          "upgrades_items",
           "items",
           "grants_sockets",
           "unlocks",
@@ -5543,6 +5548,29 @@
         "type": "object"
       },
       "NoteKind": { "enum": ["game_bug", "unverified"], "type": "string" },
+      "OptionCraftingRecipe": {
+        "allOf": [
+          { "$ref": "#/components/schemas/CraftingRecipe" },
+          {
+            "properties": {
+              "upgrades_items": {
+                "items": { "$ref": "#/components/schemas/EntityReference" },
+                "type": "array"
+              }
+            },
+            "required": ["upgrades_items"],
+            "type": "object"
+          }
+        ]
+      },
+      "OptionNoRecipeReason": {
+        "properties": {
+          "item": { "$ref": "#/components/schemas/EntityReference" },
+          "no_recipe_reason": { "type": "string" }
+        },
+        "required": ["item", "no_recipe_reason"],
+        "type": "object"
+      },
       "OptionSetReference": {
         "properties": { "name": { "type": "string" }, "slug": { "type": "string" } },
         "required": ["slug", "name"],
@@ -6570,12 +6598,11 @@
       "SocketOption": {
         "properties": {
           "crafting": {
-            "items": { "$ref": "#/components/schemas/CraftingRecipe" },
+            "items": { "$ref": "#/components/schemas/OptionCraftingRecipe" },
             "type": "array"
           },
           "description": { "type": ["string", "null"] },
           "effects": { "items": { "$ref": "#/components/schemas/EffectLine" }, "type": "array" },
-          "grants_slot": { "type": ["string", "null"] },
           "grants_sockets": {
             "items": { "$ref": "#/components/schemas/SocketResponse" },
             "type": "array"
@@ -6587,12 +6614,24 @@
             "type": "array"
           },
           "name": { "type": "string" },
+          "no_recipe_reasons": {
+            "items": { "$ref": "#/components/schemas/OptionNoRecipeReason" },
+            "type": "array"
+          },
           "sets": {
             "items": { "$ref": "#/components/schemas/SocketOptionSetBonus" },
             "type": "array"
           }
         },
-        "required": ["grants_sockets", "crafting", "effects", "modifiers", "name", "sets"],
+        "required": [
+          "no_recipe_reasons",
+          "grants_sockets",
+          "crafting",
+          "effects",
+          "modifiers",
+          "name",
+          "sets"
+        ],
         "type": "object"
       },
       "SocketOptionModifier": {
@@ -7136,7 +7175,7 @@
     }
   },
   "info": {
-    "description": "Dungeons & Dragons Online game data, parsed from Maetrim's DDOBuilderV2 data files and served read-only. Items, augments, set bonuses, filigrees, sentient gems, feats, stances, guild and optional buffs, races, classes, enhancement trees, spells and clickies, plus the reference vocabularies they share, and the quest facts, quest chains, sagas, vendors, events and crafting recipes read from ddowiki.\n\n**Caching.** The dataset is rebuilt only when DDOBuilderV2 changes, so a response changes only with a new deployment. Each successful response carries a strong `ETag`, an `X-Dataset-Version` header naming the DDOBuilderV2 commit and `Cache-Control: public, max-age=300, stale-while-revalidate=3600`: fresh for five minutes, then revalidated with `If-None-Match`, which answers 304 unless the dataset or the API build changed (the `ETag` hashes both), so a deploy is visible within minutes. `/v1/dump.sqlite` and the icons follow the same policy. Redirects carry the data cache policy and no `ETag`. `/v1/version` reports the current commit and carries `Cache-Control: no-cache`, so every use revalidates it. Error responses (every 4xx and 5xx, 429 included) carry `Cache-Control: no-store` and no `ETag`.\n\n**Shapes.** Entities are addressed by slugs unique within their kind. Effects, groups and stats share one slug space. Numeric ids remain accepted. Renamed slugs redirect with 308 for one year. Every list returns `{ total, limit, offset, <name>: [...] }`, and detail routes return an entity with its related collections. Booleans are JSON booleans, absent values are `null`, and unknown slugs or ids return 404.\n\n**Query parameters.** Different filters are AND-ed. On `/v1/items`, repeat `slot`, `category`, `pack`, `set`, `quest`, `quest_chain`, `saga`, `bonus`, `attack_ability`, `damage_ability`, `material`, `socket` or `crafting_system` for any matching value; comma-separated lists are never used. `pack_match`, `set_match`, `quest_match`, `quest_chain_match`, `saga_match`, `bonus_match`, `attack_ability_match`, `damage_ability_match`, `socket_match` and `crafting_system_match` accept `any` (default) or `all`; `slot_match`, `category_match` and `material_match` return 400 because an item has one slot, category and material. Filter vocabulary counts exclude legacy items and are independent of active item filters. `q` matches a case-insensitive name substring unless a route says otherwise. `limit` defaults to 100 and clamps to 1–10000, or 50 for full item, effect and set views; `offset` defaults to zero and clamps to nonnegative values; `total` counts before paging. Repeat `sort` keys in priority order and prefix `-` for descending; nulls sort last in either direction. Each route lists its sort fields, and invalid or unknown query keys return 400 naming the bad key and accepted keys. Unknown vocabulary filter values return 400 listing every accepted value; `bonus` resolves names instead. On `/v1/items`, `/v1/effects` and `/v1/sets`, repeat `slug` to match any current or redirected slug or numeric id; unknown slugs contribute no row, blank values apply no filter, and results follow list sort order. These lists accept `view=full` for detail records; `summary` is the default. Effect full rows accept the same carrier limits, offsets and `include_legacy` as effect detail, applied to every row; summary rows ignore them. Carrier limits default to 100 and clamp to 0–10000; zero keeps totals and returns no carrier rows.\n\n**Effects and bonuses.** An effect is one line of equipment text; its owner link carries values and sometimes a bonus type, while its bonus rows derive zero or more typed bonuses from those amounts. Stats are effects identified by `is_stat`; direct stat links carry a value and type. Groups expand one level into member stats, with the group named on each derived bonus. Item, augment and set details render effect templates in owner order. Each line has a concise `name`, a displayed `verbose_name`, and a separate prose `description`; effect detail carriers include the same line under `line`. `/v1/effects` lists effects, groups and stats in one id space; each row's `kind` and `detail_path` identify the detail route. Its `q` also finds effects through aliases and granted stat names, never stats through effect names, and returns each effect once. Item `bonus` filters accept an effect, group, tier group or stat name, or an alias name or slug, and `stat:bonus type` narrows a stat to that type. Family and stat detail page items, augments and set tiers independently with their own limit and offset parameters; each owner is one row holding every one of its lines, so a `total` matches the vocabulary row's count. Effect lists and details include `aliases`. A line may choose alias wording while keeping its canonical effect slug and description. Alias slugs redirect to the canonical effect; member-stat aliases only change display wording. Effect lines and item, augment, set, feat and effect details add `notes` for game bugs and open verification questions. Notes appear on every affected line, or at the top level when no line is affected; game-bug notes come first.\n\n**Match evidence.** The same object appears on item rows, choice rows and each first choice. `effects` lists positions of own effects matching `bonus`. `sets` lists granted or member sets named by `set`, as id, slug and name references. With `include_set_bonuses=true`, `set_tiers` lists sets whose tier effects match `bonus`, with each set slug, tier and effect positions. Sets and set tiers are ordered by set name, then slug and tier; each set and each set-tier pair appears once, and a set can answer both filters. Item rows also carry their three slot collections.\n\n**Filter evidence.** Item list rows carry `matched` with own effect positions, member sets, matching set tiers and socket choice counts and first choices when `bonus` or `set` is present; otherwise it is null. Repeat `slug` on `/v1/items` to retrieve the same evidence independently of other filters or paging. `/v1/augments` lists fitting augment socket choices; `/v1/crafting-systems/{slug}/augments` and `/v1/crafting-systems/{slug}/options` list a system's crafting slot choices; `/v1/random-effects` lists rolled options. Use `slot` and, for options, `option_set` to address a slot. Without `bonus` or `set`, row evidence is null; with them each route returns only matching choices and their match evidence. Item evidence unions the contributors to each selected bonus and set; choice routes apply the request's match modes and require both filter groups. Query each selected bonus or set separately and union choice identities to reproduce an item's count and first choice. Use `sort=min_level` then `sort=name` for picker order, with nulls last and identity ties. Granted slots are not traversed for filter evidence.\n\n**Bulk.** Download `/v1/dump.sqlite` once instead of paging. Icons are at `/icons/{kind}/{icon}.png`, where `kind` is `items`, `augments`, `feats`, `enhancements`, `spells`, `classes`, `filigrees`, `sets`, `sentient-gems` or `ui` and `icon` is the row's `icon` field.\n\nRequests are rate limited per IP (5 per second, bursts of 100); a limited request gets 429 with `Retry-After` in seconds. CORS allows any origin for GET, on error responses too, and exposes `Retry-After`.",
+    "description": "Dungeons & Dragons Online game data, parsed from Maetrim's DDOBuilderV2 data files and served read-only. Items, augments, set bonuses, filigrees, sentient gems, feats, stances, guild and optional buffs, races, classes, enhancement trees, spells and clickies, plus the reference vocabularies they share, and the quest facts, quest chains, sagas, vendors, events and crafting recipes read from ddowiki.\n\n**Caching.** The dataset is rebuilt only when DDOBuilderV2 changes, so a response changes only with a new deployment. Each successful response carries a strong `ETag`, an `X-Dataset-Version` header naming the DDOBuilderV2 commit and `Cache-Control: public, max-age=300, stale-while-revalidate=3600`: fresh for five minutes, then revalidated with `If-None-Match`, which answers 304 unless the dataset or the API build changed (the `ETag` hashes both), so a deploy is visible within minutes. `/v1/dump.sqlite` and the icons follow the same policy. Redirects carry the data cache policy and no `ETag`. `/v1/version` reports the current commit and carries `Cache-Control: no-cache`, so every use revalidates it. Error responses (every 4xx and 5xx, 429 included) carry `Cache-Control: no-store` and no `ETag`.\n\n**Shapes.** Entities are addressed by slugs unique within their kind. Effects, groups and stats share one slug space. Numeric ids remain accepted. Renamed slugs redirect with 308 for one year. Every list returns `{ total, limit, offset, <name>: [...] }`, and detail routes return an entity with its related collections. Booleans are JSON booleans, absent values are `null`, and unknown slugs or ids return 404.\n\n**Query parameters.** Different filters are AND-ed. On `/v1/items`, repeat `slot`, `category`, `pack`, `set`, `quest`, `quest_chain`, `saga`, `bonus`, `attack_ability`, `damage_ability`, `material`, `socket` or `crafting_system` for any matching value; comma-separated lists are never used. `pack_match`, `set_match`, `quest_match`, `quest_chain_match`, `saga_match`, `bonus_match`, `attack_ability_match`, `damage_ability_match`, `socket_match` and `crafting_system_match` accept `any` (default) or `all`; `slot_match`, `category_match` and `material_match` return 400 because an item has one slot, category and material. Filter vocabulary counts exclude legacy items and are independent of active item filters. `q` matches a case-insensitive name substring unless a route says otherwise. `limit` defaults to 100 and clamps to 1–10000, or 50 for full item, effect and set views; `offset` defaults to zero and clamps to nonnegative values; `total` counts before paging. Repeat `sort` keys in priority order and prefix `-` for descending; nulls sort last in either direction. Each route lists its sort fields, and invalid or unknown query keys return 400 naming the bad key and accepted keys. Unknown vocabulary filter values return 400 listing every accepted value; `bonus` and `item` errors name the rejected value without that list. On `/v1/items`, `/v1/effects` and `/v1/sets`, repeat `slug` to match any current or redirected slug or numeric id; unknown slugs contribute no row, blank values apply no filter, and results follow list sort order. These lists accept `view=full` for detail records; `summary` is the default. Effect full rows accept the same carrier limits, offsets and `include_legacy` as effect detail, applied to every row; summary rows ignore them. Carrier limits default to 100 and clamp to 0–10000; zero keeps totals and returns no carrier rows.\n\n**Effects and bonuses.** An effect is one line of equipment text; its owner link carries values and sometimes a bonus type, while its bonus rows derive zero or more typed bonuses from those amounts. Stats are effects identified by `is_stat`; direct stat links carry a value and type. Groups expand one level into member stats, with the group named on each derived bonus. Item, augment and set details render effect templates in owner order. Each line has a concise `name`, a displayed `verbose_name`, and a separate prose `description`; effect detail carriers include the same line under `line`. `/v1/effects` lists effects, groups and stats in one id space; each row's `kind` and `detail_path` identify the detail route. Its `q` also finds effects through aliases and granted stat names, never stats through effect names, and returns each effect once. Item `bonus` filters accept an effect, group, tier group or stat name, or an alias name or slug, and `stat:bonus type` narrows a stat to that type. Family and stat detail page items, augments and set tiers independently with their own limit and offset parameters; each owner is one row holding every one of its lines, so a `total` matches the vocabulary row's count. Effect lists and details include `aliases`. A line may choose alias wording while keeping its canonical effect slug and description. Alias slugs redirect to the canonical effect; member-stat aliases only change display wording. Effect lines and item, augment, set, feat and effect details add `notes` for game bugs and open verification questions. Notes appear on every affected line, or at the top level when no line is affected; game-bug notes come first.\n\n**Match evidence.** The same object appears on item rows, choice rows and each first choice. `effects` lists positions of own effects matching `bonus`. `sets` lists granted or member sets named by `set`, as id, slug and name references. With `include_set_bonuses=true`, `set_tiers` lists sets whose tier effects match `bonus`, with each set slug, tier and effect positions. Sets and set tiers are ordered by set name, then slug and tier; each set and each set-tier pair appears once, and a set can answer both filters. Item rows also carry their three slot collections.\n\n**Filter evidence.** Item list rows carry `matched` with own effect positions, member sets, matching set tiers and socket choice counts and first choices when `bonus` or `set` is present; otherwise it is null. Repeat `slug` on `/v1/items` to retrieve the same evidence independently of other filters or paging. `/v1/augments` lists fitting augment socket choices; `/v1/crafting-systems/{slug}/augments` and `/v1/crafting-systems/{slug}/options` list a system's crafting slot choices; `/v1/random-effects` lists rolled options. Use `slot` and, for options, `option_set` to address a slot. Without `bonus` or `set`, row evidence is null; with them each route returns only matching choices and their match evidence. Item evidence unions the contributors to each selected bonus and set; choice routes apply the request's match modes and require both filter groups. Query each selected bonus or set separately and union choice identities to reproduce an item's count and first choice. Use `sort=min_level` then `sort=name` for picker order, with nulls last and identity ties. Granted slots are not traversed for filter evidence.\n\n**Bulk.** Download `/v1/dump.sqlite` once instead of paging. Icons are at `/icons/{kind}/{icon}.png`, where `kind` is `items`, `augments`, `feats`, `enhancements`, `spells`, `classes`, `filigrees`, `sets`, `sentient-gems` or `ui` and `icon` is the row's `icon` field.\n\nRequests are rate limited per IP (5 per second, bursts of 100); a limited request gets 429 with `Retry-After` in seconds. CORS allows any origin for GET, on error responses too, and exposes `Retry-After`.",
     "license": { "name": "MIT" },
     "title": "DDO Tools data API",
     "version": "v1 · dataset dfd96c44a44167655e46c278db1b7d3ed76b281b"
@@ -7318,6 +7357,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "AugmentSlotFamilies",
               "route": "/v1/augment-slot-types",
               "rows_key": "augment_slot_types",
@@ -7700,6 +7740,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "Sets",
               "route": "/v1/sets",
               "rows_key": "sets",
@@ -7715,6 +7756,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "CraftingSystems",
               "route": "/v1/crafting-systems",
               "rows_key": "crafting_systems",
@@ -7730,6 +7772,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "AugmentSlotTypes",
               "route": "/v1/augment-slot-types",
               "rows_key": "augment_slot_types",
@@ -7742,7 +7785,7 @@
             "name": "family",
             "required": false,
             "schema": { "type": "string" },
-            "x-vocabulary": { "name": "AugmentFamilies" }
+            "x-vocabulary": { "lists_accepted_values": true, "name": "AugmentFamilies" }
           },
           {
             "description": "Use true to match bonuses through tiers of sets granted by a choice; omitted is false.",
@@ -8814,6 +8857,7 @@
                       "slot": "crafting: slavelords prefix",
                       "tier": "heroic",
                       "unlocks": [],
+                      "upgrades_items": [],
                       "yields_ingredient": null,
                       "yields_ingredient_id": null,
                       "yields_ingredient_slug": null
@@ -8860,6 +8904,7 @@
                       "slot": "crafting: legendary slavelords prefix",
                       "tier": "legendary",
                       "unlocks": [],
+                      "upgrades_items": [],
                       "yields_ingredient": null,
                       "yields_ingredient_id": null,
                       "yields_ingredient_slug": null
@@ -8894,6 +8939,7 @@
                       "slot": "crafting: slavelords prefix",
                       "tier": "heroic",
                       "unlocks": [],
+                      "upgrades_items": [],
                       "yields_ingredient": null,
                       "yields_ingredient_id": null,
                       "yields_ingredient_slug": null
@@ -9036,6 +9082,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "Sets",
               "route": "/v1/sets",
               "rows_key": "sets",
@@ -9051,6 +9098,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "AugmentSlotTypes",
               "route": "/v1/augment-slot-types",
               "rows_key": "augment_slot_types",
@@ -9271,7 +9319,7 @@
     },
     "/v1/crafting-systems/{slug}/options": {
       "get": {
-        "description": "Lists options from this system's crafting slot option sets, with match evidence.",
+        "description": "Lists options from this system's crafting slots, with match evidence and item-labelled recipes and reasons.",
         "operationId": "crafting_options",
         "parameters": [
           {
@@ -9303,7 +9351,7 @@
             "schema": { "format": "int64", "type": "integer" }
           },
           {
-            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, description, min_level, icon, position, option_set, slot, bonus, set, grants_slot.",
+            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, description, min_level, icon, item, position, option_set, slot, bonus, set.",
             "explode": true,
             "in": "query",
             "name": "sort",
@@ -9346,6 +9394,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "Sets",
               "route": "/v1/sets",
               "rows_key": "sets",
@@ -9361,11 +9410,22 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "AugmentSlotTypes",
               "route": "/v1/augment-slot-types",
               "rows_key": "augment_slot_types",
               "value_key": "label"
             }
+          },
+          {
+            "description": "Repeat item slugs from /v1/items to show their options, recipes and reasons; omitted labels recipes and reasons for every carrier.",
+            "explode": true,
+            "in": "query",
+            "name": "item",
+            "required": false,
+            "schema": { "items": { "type": "string" }, "type": "array" },
+            "style": "form",
+            "x-vocabulary": { "lists_accepted_values": false, "name": "ItemSlugs" }
           },
           {
             "description": "Repeat current or redirected slugs or ids from /v1/socket-option-sets; omitted includes every eligible set.",
@@ -9376,6 +9436,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "SocketOptionSets",
               "route": "/v1/socket-option-sets",
               "rows_key": "socket_option_sets",
@@ -9399,7 +9460,48 @@
                   "offset": 0,
                   "options": [
                     {
-                      "crafting": [],
+                      "crafting": [
+                        {
+                          "consumed_outputs": null,
+                          "cost": [
+                            {
+                              "id": 533717416455972,
+                              "kind": "ingredient",
+                              "name": "Dampening Alloy",
+                              "quantity": 1,
+                              "slug": "dampening-alloy",
+                              "tier": "any"
+                            },
+                            {
+                              "id": 3486791753221758,
+                              "kind": "ingredient",
+                              "name": "Reforged Glowing Ingot",
+                              "quantity": 1,
+                              "slug": "reforged-glowing-ingot",
+                              "tier": "any"
+                            },
+                            {
+                              "id": 4113717220914280,
+                              "kind": "ingredient",
+                              "name": "Reforged Dense Ingot",
+                              "quantity": 1,
+                              "slug": "reforged-dense-ingot",
+                              "tier": "any"
+                            }
+                          ],
+                          "option": "Celestial Emerald Ring: Constitution +8",
+                          "recipe_group": "Nearly Finished",
+                          "system": "Nearly Finished",
+                          "tier": "heroic",
+                          "upgrades_items": [
+                            {
+                              "id": 7266046121332002,
+                              "name": "Celestial Emerald Ring",
+                              "slug": "celestial-emerald-ring"
+                            }
+                          ]
+                        }
+                      ],
                       "description": "+8 Enhancement bonus to Constitution",
                       "effects": [
                         {
@@ -9427,7 +9529,6 @@
                           "verbose_name": "Constitution +8"
                         }
                       ],
-                      "grants_slot": null,
                       "grants_sockets": [],
                       "icon": null,
                       "matched": { "effects": [0], "set_tiers": [], "sets": [] },
@@ -9460,6 +9561,7 @@
                         }
                       ],
                       "name": "+8 Constitution",
+                      "no_recipe_reasons": [],
                       "option_set": {
                         "name": "Celestial Emerald Ring",
                         "slug": "crafting-nearly-finished-celestial-emerald-ring"
@@ -9481,7 +9583,7 @@
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
             },
-            "description": "Unknown query key or filter value with accepted values"
+            "description": "Unknown query key or filter value; item errors omit the accepted-value list"
           },
           "404": {
             "content": {
@@ -9635,6 +9737,7 @@
             "style": "form",
             "x-unknown-values": "ignore",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "EffectSlugs",
               "route": "/v1/effects",
               "rows_key": "effects",
@@ -9648,7 +9751,7 @@
             "name": "view",
             "required": false,
             "schema": { "type": "string" },
-            "x-vocabulary": { "name": "RecordViews" }
+            "x-vocabulary": { "lists_accepted_values": true, "name": "RecordViews" }
           },
           {
             "description": "Keep effect, group or stat rows only; omitted includes every kind.",
@@ -9656,7 +9759,7 @@
             "name": "kind",
             "required": false,
             "schema": { "type": "string" },
-            "x-vocabulary": { "name": "EffectKinds" }
+            "x-vocabulary": { "lists_accepted_values": true, "name": "EffectKinds" }
           },
           {
             "description": "Maximum items per effect; defaults to 100, clamps to 0–10000, and 0 returns no rows.",
@@ -11507,7 +11610,7 @@
             "name": "source",
             "required": false,
             "schema": { "type": "string" },
-            "x-vocabulary": { "name": "FeatSources" }
+            "x-vocabulary": { "lists_accepted_values": true, "name": "FeatSources" }
           },
           {
             "description": "Exact group name listed on feats; omitted includes every group.",
@@ -11515,7 +11618,7 @@
             "name": "group",
             "required": false,
             "schema": { "type": "string" },
-            "x-vocabulary": { "name": "FeatGroups" }
+            "x-vocabulary": { "lists_accepted_values": true, "name": "FeatGroups" }
           },
           {
             "description": "How a feat is acquired, using values listed on feats such as Train or Automatic; omitted includes every rule.",
@@ -11523,7 +11626,7 @@
             "name": "acquire",
             "required": false,
             "schema": { "type": "string" },
-            "x-vocabulary": { "name": "FeatAcquisitions" }
+            "x-vocabulary": { "lists_accepted_values": true, "name": "FeatAcquisitions" }
           }
         ],
         "responses": {
@@ -12457,6 +12560,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "Sets",
               "route": "/v1/sets",
               "rows_key": "sets",
@@ -12472,7 +12576,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-unknown-values": "ignore",
-            "x-vocabulary": { "name": "ItemSlugs" }
+            "x-vocabulary": { "lists_accepted_values": false, "name": "ItemSlugs" }
           },
           {
             "description": "Repeat equipment slot names from /v1/equipment-slots to match any; omitted applies no filter.",
@@ -12483,6 +12587,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "EquipmentSlots",
               "route": "/v1/equipment-slots",
               "rows_key": "equipment_slots",
@@ -12497,7 +12602,7 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
-            "x-vocabulary": { "name": "ItemCategories" }
+            "x-vocabulary": { "lists_accepted_values": true, "name": "ItemCategories" }
           },
           {
             "description": "Repeat exact names from /v1/weapon-abilities to match a weapon's attack abilities; omitted applies no filter.",
@@ -12508,6 +12613,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "WeaponAbilities",
               "route": "/v1/weapon-abilities",
               "rows_key": "weapon_abilities",
@@ -12523,6 +12629,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "WeaponAbilities",
               "route": "/v1/weapon-abilities",
               "rows_key": "weapon_abilities",
@@ -12538,6 +12645,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "ItemMaterials",
               "route": "/v1/item-materials",
               "rows_key": "item_materials",
@@ -12553,6 +12661,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "AugmentSlotTypes",
               "route": "/v1/augment-slot-types",
               "rows_key": "augment_slot_types",
@@ -12568,6 +12677,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "ItemCraftingSystems",
               "parameters": { "has_items": "true" },
               "route": "/v1/crafting-systems",
@@ -12584,6 +12694,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "AdventurePacks",
               "route": "/v1/adventure-packs",
               "rows_key": "adventure_packs",
@@ -12599,6 +12710,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "Quests",
               "route": "/v1/quests",
               "rows_key": "quests",
@@ -12614,6 +12726,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "QuestChains",
               "route": "/v1/quest-chains",
               "rows_key": "quest_chains",
@@ -12629,6 +12742,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "Sagas",
               "route": "/v1/sagas",
               "rows_key": "sagas",
@@ -12642,7 +12756,7 @@
             "name": "view",
             "required": false,
             "schema": { "type": "string" },
-            "x-vocabulary": { "name": "RecordViews" }
+            "x-vocabulary": { "lists_accepted_values": true, "name": "RecordViews" }
           },
           {
             "description": "Use true to match bonuses through the tiers of item sets and sets granted by enabled socket choices.",
@@ -13350,7 +13464,6 @@
                                   "verbose_name": "Accuracy +9"
                                 }
                               ],
-                              "grants_slot": null,
                               "grants_sockets": [],
                               "icon": null,
                               "min_level": 25,
@@ -13382,6 +13495,7 @@
                                 }
                               ],
                               "name": "Accuracy IX",
+                              "no_recipe_reasons": [],
                               "sets": []
                             },
                             {
@@ -13413,7 +13527,6 @@
                                   "verbose_name": "Resistance Natural Armor Bonus +9"
                                 }
                               ],
-                              "grants_slot": null,
                               "grants_sockets": [],
                               "icon": null,
                               "min_level": 25,
@@ -13445,6 +13558,7 @@
                                 }
                               ],
                               "name": "Natural Armor +9",
+                              "no_recipe_reasons": [],
                               "sets": []
                             },
                             {
@@ -13476,7 +13590,6 @@
                                   "verbose_name": "Resistance +9"
                                 }
                               ],
-                              "grants_slot": null,
                               "grants_sockets": [],
                               "icon": null,
                               "min_level": 25,
@@ -13508,6 +13621,7 @@
                                 }
                               ],
                               "name": "Resistance +9",
+                              "no_recipe_reasons": [],
                               "sets": []
                             }
                           ],
@@ -14618,7 +14732,7 @@
     },
     "/v1/random-effects": {
       "get": {
-        "description": "Lists options rolled when an item drops, with per-choice match evidence.",
+        "description": "Lists options rolled when an item drops, with match evidence and item-labelled recipes and reasons.",
         "operationId": "random_effects",
         "parameters": [
           {
@@ -14643,7 +14757,7 @@
             "schema": { "format": "int64", "type": "integer" }
           },
           {
-            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, description, min_level, icon, position, option_set, slot, bonus, set, grants_slot.",
+            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, description, min_level, icon, item, position, option_set, slot, bonus, set.",
             "explode": true,
             "in": "query",
             "name": "sort",
@@ -14686,6 +14800,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "Sets",
               "route": "/v1/sets",
               "rows_key": "sets",
@@ -14701,11 +14816,22 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "AugmentSlotTypes",
               "route": "/v1/augment-slot-types",
               "rows_key": "augment_slot_types",
               "value_key": "label"
             }
+          },
+          {
+            "description": "Repeat item slugs from /v1/items to show their options, recipes and reasons; omitted labels recipes and reasons for every carrier.",
+            "explode": true,
+            "in": "query",
+            "name": "item",
+            "required": false,
+            "schema": { "items": { "type": "string" }, "type": "array" },
+            "style": "form",
+            "x-vocabulary": { "lists_accepted_values": false, "name": "ItemSlugs" }
           },
           {
             "description": "Repeat current or redirected slugs or ids from /v1/socket-option-sets; omitted includes every eligible set.",
@@ -14716,6 +14842,7 @@
             "schema": { "items": { "type": "string" }, "type": "array" },
             "style": "form",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "SocketOptionSets",
               "route": "/v1/socket-option-sets",
               "rows_key": "socket_option_sets",
@@ -14767,7 +14894,6 @@
                           "verbose_name": "Spell Points +125"
                         }
                       ],
-                      "grants_slot": null,
                       "grants_sockets": [],
                       "icon": null,
                       "matched": { "effects": [0], "set_tiers": [], "sets": [] },
@@ -14800,6 +14926,7 @@
                         }
                       ],
                       "name": "Wizardry V",
+                      "no_recipe_reasons": [],
                       "option_set": {
                         "name": "Stolen Necklace (Level 14)",
                         "slug": "crafting-variant-stolen-necklace-level-14"
@@ -14837,7 +14964,6 @@
                           "verbose_name": "Spell Points +125"
                         }
                       ],
-                      "grants_slot": null,
                       "grants_sockets": [],
                       "icon": null,
                       "matched": { "effects": [0], "set_tiers": [], "sets": [] },
@@ -14870,6 +14996,7 @@
                         }
                       ],
                       "name": "Wizardry V",
+                      "no_recipe_reasons": [],
                       "option_set": {
                         "name": "Stolen Necklace (Level 15)",
                         "slug": "crafting-variant-stolen-necklace-level-15"
@@ -14890,7 +15017,7 @@
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
             },
-            "description": "Unknown query key or filter value with accepted values"
+            "description": "Unknown query key or filter value; item errors omit the accepted-value list"
           }
         },
         "summary": "List random effect choices",
@@ -15208,6 +15335,7 @@
             "style": "form",
             "x-unknown-values": "ignore",
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "SetSlugs",
               "route": "/v1/sets",
               "rows_key": "sets",
@@ -15221,7 +15349,7 @@
             "name": "view",
             "required": false,
             "schema": { "type": "string" },
-            "x-vocabulary": { "name": "RecordViews" }
+            "x-vocabulary": { "lists_accepted_values": true, "name": "RecordViews" }
           }
         ],
         "responses": {
@@ -15946,6 +16074,7 @@
             "required": false,
             "schema": { "type": "string" },
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "AugmentSlotTypes",
               "route": "/v1/augment-slot-types",
               "rows_key": "augment_slot_types",
@@ -15983,7 +16112,7 @@
                       "variant": null
                     }
                   ],
-                  "total": 533
+                  "total": 536
                 },
                 "schema": { "$ref": "#/components/schemas/SocketOptionSetsResponse" }
               }
@@ -16003,7 +16132,7 @@
     },
     "/v1/socket-option-sets/{slug}": {
       "get": {
-        "description": "Returns a socket's fixed choices and the items that carry this set.",
+        "description": "Returns a socket's fixed choices, item-labelled recipes and reasons, and the items that carry this set.",
         "operationId": "socket_option_set_detail",
         "parameters": [
           {
@@ -16012,6 +16141,16 @@
             "name": "slug",
             "required": true,
             "schema": { "type": "string" }
+          },
+          {
+            "description": "Repeat item slugs from /v1/items to show their recipes and reasons; omitted labels recipes and reasons for every carrier.",
+            "explode": true,
+            "in": "query",
+            "name": "item",
+            "required": false,
+            "schema": { "items": { "type": "string" }, "type": "array" },
+            "style": "form",
+            "x-vocabulary": { "lists_accepted_values": false, "name": "ItemSlugs" }
           }
         ],
         "responses": {
@@ -16047,7 +16186,6 @@
                       "crafting": [],
                       "description": "Adds a Colorless augment slot to this item",
                       "effects": [],
-                      "grants_slot": "colorless",
                       "grants_sockets": [
                         {
                           "crafting_system": null,
@@ -16064,13 +16202,13 @@
                       "min_level": 5,
                       "modifiers": [],
                       "name": "Adds a Colorless augment slot",
+                      "no_recipe_reasons": [],
                       "sets": []
                     },
                     {
                       "crafting": [],
                       "description": "Adds a Red augment slot to this item",
                       "effects": [],
-                      "grants_slot": "red",
                       "grants_sockets": [
                         {
                           "crafting_system": null,
@@ -16087,13 +16225,13 @@
                       "min_level": 5,
                       "modifiers": [],
                       "name": "Adds a Red augment slot",
+                      "no_recipe_reasons": [],
                       "sets": []
                     },
                     {
                       "crafting": [],
                       "description": "Adds a Blue augment slot to this item",
                       "effects": [],
-                      "grants_slot": "blue",
                       "grants_sockets": [
                         {
                           "crafting_system": null,
@@ -16110,6 +16248,7 @@
                       "min_level": 5,
                       "modifiers": [],
                       "name": "Adds a Blue augment slot",
+                      "no_recipe_reasons": [],
                       "sets": []
                     }
                   ],
@@ -16122,6 +16261,12 @@
             "description": "The set with options and carrier items"
           },
           "308": { "description": "Renamed slug; follow Location to its current slug." },
+          "400": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            },
+            "description": "Unknown item or query parameter"
+          },
           "404": {
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
@@ -16174,7 +16319,7 @@
             "name": "school",
             "required": false,
             "schema": { "type": "string" },
-            "x-vocabulary": { "name": "SpellSchools" }
+            "x-vocabulary": { "lists_accepted_values": true, "name": "SpellSchools" }
           },
           {
             "description": "Class name from /v1/classes; keeps spells on that class's list; omitted includes every class.",
@@ -16183,6 +16328,7 @@
             "required": false,
             "schema": { "type": "string" },
             "x-vocabulary": {
+              "lists_accepted_values": true,
               "name": "Classes",
               "route": "/v1/classes",
               "rows_key": "classes",
@@ -16678,7 +16824,7 @@
                     "clickies": 219,
                     "crafting_ingredients": 417,
                     "crafting_recipe_groups": 240,
-                    "crafting_recipes": 3759,
+                    "crafting_recipes": 3763,
                     "crafting_stations": 97,
                     "crafting_system_sources": 1855,
                     "crafting_systems": 53,
@@ -16692,10 +16838,10 @@
                     "feats": 1021,
                     "filigrees": 445,
                     "guild_buffs": 37,
-                    "item_effects": 28603,
+                    "item_effects": 28610,
                     "items": 8738,
                     "legacy_items": 686,
-                    "modifiers": 15045,
+                    "modifiers": 15044,
                     "optional_buffs": 138,
                     "pack_augment_loot": 0,
                     "pack_loot": 478,
@@ -16705,14 +16851,14 @@
                     "quest_loot": 4948,
                     "quests": 607,
                     "races": 30,
-                    "requirements": 9852,
+                    "requirements": 9851,
                     "saga_rewards": 51,
                     "sagas": 17,
                     "sentient_gems": 14,
                     "set_bonus_tier_effects": 990,
                     "set_bonuses": 328,
-                    "socket_option_effects": 913,
-                    "socket_option_sets": 533,
+                    "socket_option_effects": 936,
+                    "socket_option_sets": 536,
                     "sources": 9503,
                     "spells": 710,
                     "starter_items": 174,
@@ -16723,10 +16869,10 @@
                     "wiki_quests": 4
                   },
                   "dataset": {
-                    "built_at": "2026-12-23T02:54:22Z",
+                    "built_at": "2026-12-23T21:43:20Z",
                     "upstream_sha": "dfd96c44a44167655e46c278db1b7d3ed76b281b"
                   },
-                  "schema_version": 52
+                  "schema_version": 53
                 },
                 "schema": { "$ref": "#/components/schemas/VersionReport" }
               }

@@ -131,6 +131,7 @@ export interface ApiSlotOption {
   grants_sockets: ApiSocket[]
   sets: Array<{ slug: Slug; name: string }>
   crafting: ApiCraftingRecipeEntry[]
+  no_recipe_reasons: Array<{ item: ApiEntityReference; no_recipe_reason: string }>
 }
 
 export interface ApiOptionRow extends ApiSlotOption {
@@ -482,6 +483,7 @@ export interface ApiCraftingSystemRecipe {
   items: ApiEntityReference[]
   augments: Array<ApiEntityReference & { min_level: number | null }>
   set_options: Array<{ set: ApiEntityReference; name: string }>
+  upgrades_items: ApiEntityReference[]
   grants_sockets: ApiSocket[]
   yields_ingredient?: string | null
   yields_ingredient_slug?: Slug | null
