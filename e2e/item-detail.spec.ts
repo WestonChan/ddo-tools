@@ -7,6 +7,7 @@ import {
   linedSectionSelector,
 } from './detailLineAudit'
 import { expectWholeRowRing } from './scrolledRowRing'
+import { openItemWithPick } from './pickedItemPage'
 import { capturedAnswer } from '../src/test/capturedAnswer'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import capturedRing from '../src/features/resources/queries/fixtures/item-adversion.json' with { type: 'json' }
@@ -146,30 +147,15 @@ async function openGreensteelWithTierOne(
   choice: (typeof capturedTierOne.augments)[number],
 ): Promise<{ detail: Locator; slot: (typeof capturedGreensteel.crafting_slots)[number] }> {
   const slot = capturedGreensteel.crafting_slots.find((slot) => choice.slots.includes(slot.label))!
-  await page.route('**/v1/**', async (route) => {
-    const url = new URL(route.request().url())
-    const response =
-      url.pathname === `/v1/items/${capturedGreensteel.slug}`
-        ? capturedGreensteel
-        : url.pathname === '/v1/items'
-          ? { items: [], total: 0, limit: 200, offset: 0 }
-          : url.pathname === `/v1/crafting-systems/${slot.crafting_system!.slug}/augments`
-            ? capturedTierOne
-            : undefined
-    expect(response, url.href).toBeDefined()
-    await route.fulfill({ json: response })
+  const detail = await openItemWithPick(page, {
+    item: capturedGreensteel,
+    slotSortOrder: slot.sort_order,
+    choiceName: choice.name,
+    choiceListFor: ({ pathname }) =>
+      pathname === `/v1/crafting-systems/${slot.crafting_system!.slug}/augments`
+        ? capturedTierOne
+        : undefined,
   })
-  await page.goto(`/resources/items/${capturedGreensteel.slug}`)
-  const detail = page.getByRole('region', { name: 'Item details', exact: true })
-  await detail.locator(`[data-row-key="socket-${slot.sort_order}"]`).click()
-  const picker = page.locator('.resources-socket-picker')
-  await picker
-    .locator('.resources-socket-choice')
-    .filter({ has: page.getByText(choice.name, { exact: true }) })
-    .click()
-  await expect(picker).toHaveCount(0)
-  await page.mouse.move(0, 0)
-  await page.evaluate(() => document.fonts.ready)
   return { detail, slot }
 }
 

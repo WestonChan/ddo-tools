@@ -163,7 +163,7 @@ export function itemSlotRows(
         choiceAddress:
           options?.optionSetSlug && options.options.length === 0
             ? null
-            : socketChoiceAddress(socket, options?.optionSetSlug),
+            : socketChoiceAddress(socket, item.slug, options?.optionSetSlug),
         displayName,
         groupHeading,
         isEmpty: !choice,
