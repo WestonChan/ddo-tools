@@ -4,7 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import eslintConfigPrettier from 'eslint-config-prettier/flat'
-import { defineConfig, globalIgnores } from 'eslint/config'
+import { defineConfig, includeIgnoreFile } from 'eslint/config'
 import { noComments } from './eslint-rules/no-comments.js'
 import { noCaseCollidingModules } from './eslint-rules/no-case-colliding-modules.js'
 import { importsFirst } from './eslint-rules/imports-first.js'
@@ -303,7 +303,7 @@ const booleanNamingRules = {
 }
 
 export default defineConfig([
-  globalIgnores(['dist', '.verification']),
+  includeIgnoreFile(`${import.meta.dirname}/.gitignore`),
   {
     files: ['scripts/**/*.mjs'],
     extends: [js.configs.recommended],
