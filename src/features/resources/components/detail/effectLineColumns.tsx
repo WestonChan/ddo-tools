@@ -59,6 +59,8 @@ function effectName({ row }: { row: EffectRow }): JSX.Element {
   )
 }
 
+const COMPACT_EFFECT_BREAKPOINT_PX = 480
+
 export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
   {
     key: 'name',
@@ -66,6 +68,7 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
     isFlexible: true,
     isPrimary: true,
     minWidth: 120,
+    compact: { belowPx: COMPACT_EFFECT_BREAKPOINT_PX, minWidth: 80 },
     sortValue: (row) => (row.socketKey ? null : row.name),
     render: (row, heading) =>
       row.headingKind === 'set' ? (
@@ -91,6 +94,7 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
     label: 'Type',
     width: 120,
     minWidth: 120,
+    compact: { belowPx: COMPACT_EFFECT_BREAKPOINT_PX, minWidth: 85, width: 85 },
     sortValue: (row) => (row.socketKey ? null : (row.type ?? '')),
     render: (row) =>
       row.headingKind || (row.socket && !row.effect && !row.type) ? null : row.type ? (
@@ -105,6 +109,7 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
     defaultSortDirection: 'desc',
     width: 96,
     minWidth: 96,
+    compact: { belowPx: COMPACT_EFFECT_BREAKPOINT_PX, minWidth: 56.5, width: 56.5 },
     align: 'right',
     isMonospaced: true,
     sortValue: (row) =>

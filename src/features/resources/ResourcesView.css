@@ -519,6 +519,7 @@
 }
 
 .resources-noted-label + .resources-effect-damage,
+.resources-noted-label + .resources-socket-description,
 .resources-hover-effect-row:has(.resources-noted-label)
   > .detail-value-row
   + .resources-effect-damage {
@@ -534,6 +535,7 @@
   color: var(--text-numeric);
   font-size: var(--fs-body);
   font-family: var(--font-mono);
+  white-space: normal;
 }
 
 .resources-effect-calculated {

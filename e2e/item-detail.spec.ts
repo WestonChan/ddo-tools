@@ -20,6 +20,11 @@ import capturedDinosaur from '../src/features/resources/queries/fixtures/item-di
 import capturedRedArmor from '../src/features/resources/queries/fixtures/item-epic-red-dragonscale-armor.json' with { type: 'json' }
 import capturedGreensteel from '../src/features/resources/queries/fixtures/item-legendary-green-steel-bastard-sword.json' with { type: 'json' }
 import capturedTierOne from '../src/features/resources/queries/fixtures/augments-legendary-greensteel-tier-one.json' with { type: 'json' }
+import capturedShadowArmor from '../src/features/resources/queries/fixtures/item-flawless-shadow-dragonplate-armor.json' with { type: 'json' }
+import capturedEtherealBracers from '../src/features/resources/queries/fixtures/item-epic-ethereal-bracers.json' with { type: 'json' }
+import capturedRingMatches from '../src/features/resources/queries/fixtures/items-match-adversion-set-tier.json' with { type: 'json' }
+import capturedDocent from '../src/features/resources/queries/fixtures/item-docent-of-shadow-level-8.json' with { type: 'json' }
+import capturedFalseLife from '../src/features/resources/queries/fixtures/effect-false-life.json' with { type: 'json' }
 
 test('wrapped recipe alternatives keep the Total and following content still at 375px', async ({
   page,
@@ -1730,6 +1735,341 @@ test('item detail fact cells and columns render in pane and hover', async ({ pag
     `Check penalty${capturedArmor.armor.armor_check_penalty}`,
     `Material${capturedArmor.material}`,
   ])
+})
+
+test.describe('compact enchantment tables', () => {
+  async function expectEffectValueInsideCell(cell: Locator): Promise<void> {
+    const geometry = await cell.evaluate((element) => {
+      const style = getComputedStyle(element)
+      const bounds = element.getBoundingClientRect()
+      const range = document.createRange()
+      range.selectNodeContents(element.querySelector('.resources-effect-value')!)
+      const rects = [...range.getClientRects()]
+      return {
+        contentLeft:
+          bounds.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft),
+        contentRight:
+          bounds.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight),
+        textLeft: Math.min(...rects.map((rect) => rect.left)),
+        textRight: Math.max(...rects.map((rect) => rect.right)),
+        rectCount: rects.length,
+      }
+    })
+    expect(geometry.rectCount).toBeGreaterThan(0)
+    expect(geometry.textLeft).toBeGreaterThanOrEqual(geometry.contentLeft)
+    expect(geometry.textRight).toBeLessThanOrEqual(geometry.contentRight)
+  }
+
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    const effectSlugs = new Set(
+      [
+        ...capturedShadowArmor.effects,
+        ...capturedEtherealBracers.effects,
+        ...capturedRing.effects,
+        ...capturedDocent.effects,
+        ...capturedSet.tiers.flatMap((tier) => tier.effects),
+      ].map((effect) => effect.effect_slug),
+    )
+    const effectDetailsBySlug = new Map([
+      [
+        capturedFalseLife.slug,
+        {
+          ...capturedFalseLife,
+          items: { ...capturedFalseLife.items, items: [], limit: 0 },
+          augments: { ...capturedFalseLife.augments, augments: [], limit: 0 },
+          set_tiers: { ...capturedFalseLife.set_tiers, set_tiers: [], limit: 0 },
+        },
+      ],
+    ])
+    const captures = new Map<string, unknown>([
+      ['/v1/items', capturedRingMatches],
+      [`/v1/items/${capturedShadowArmor.slug}`, capturedShadowArmor],
+      [`/v1/items/${capturedEtherealBracers.slug}`, capturedEtherealBracers],
+      [`/v1/items/${capturedRing.slug}`, capturedRing],
+      [`/v1/sets/${capturedSet.slug}`, capturedSet],
+    ])
+    await page.route('**/v1/**', async (route) => {
+      const url = new URL(route.request().url())
+      if (url.pathname === '/v1/effects' || url.pathname.startsWith('/v1/effects/')) {
+        const isEffectBatch = url.pathname === '/v1/effects'
+        const effectSlug = isEffectBatch
+          ? (url.searchParams.get('slug') ?? '')
+          : url.pathname.slice('/v1/effects/'.length)
+        expect(effectSlugs.has(effectSlug), `Unexpected API request: ${url.href}`).toBe(true)
+        expect([...url.searchParams.entries()].sort(), url.href).toEqual(
+          [
+            ['augments_limit', '0'],
+            ['items_limit', '0'],
+            ['set_tiers_limit', '0'],
+            ...(isEffectBatch
+              ? [
+                  ['limit', '50'],
+                  ['slug', effectSlug],
+                  ['view', 'full'],
+                ]
+              : []),
+          ].sort(),
+        )
+        const detail = effectDetailsBySlug.get(effectSlug)
+        if (isEffectBatch) {
+          await route.fulfill({
+            json: { effects: detail ? [detail] : [], total: detail ? 1 : 0, limit: 50, offset: 0 },
+          })
+        } else {
+          await route.fulfill({
+            status: detail ? 200 : 404,
+            json: detail ?? { error: 'not found' },
+          })
+        }
+        return
+      }
+      let response = captures.get(url.pathname)
+      if (url.searchParams.has('view')) {
+        expect(['/v1/items', '/v1/sets'], `Unexpected API request: ${url.href}`).toContain(
+          url.pathname,
+        )
+        const isItemBatch = url.pathname === '/v1/items'
+        const detail = isItemBatch ? capturedRing : capturedSet
+        expect([...url.searchParams.entries()].sort(), url.href).toEqual([
+          ['limit', '50'],
+          ['slug', detail.slug],
+          ['view', 'full'],
+        ])
+        response = {
+          [isItemBatch ? 'items' : 'sets']: [detail],
+          total: 1,
+          limit: 50,
+          offset: 0,
+        }
+      }
+      expect(response, `Unexpected API request: ${url.href}`).toBeDefined()
+      await route.fulfill({ json: response })
+    })
+  })
+
+  test('keeps the pane Value column and Enhancement word inside the table at 375px', async ({
+    page,
+  }) => {
+    await page.goto(`/resources/items/${capturedShadowArmor.slug}`)
+    const table = page.locator('.resources-detail-pane .resources-effect-ledger .ledger-table')
+    const enhancementRow = table.getByRole('row').filter({
+      has: page.getByText('Enhancement Bonus', { exact: true }),
+    })
+    const valueCell = enhancementRow.getByRole('cell', {
+      name: `+${capturedShadowArmor.enhancement_bonus}`,
+      exact: true,
+    })
+    await expect(valueCell).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+
+    for (const width of [480, 800]) {
+      await page.setViewportSize({ width, height: 800 })
+      await expect(table.getByRole('columnheader', { name: 'Enchantment', exact: true })).toHaveCSS(
+        'min-width',
+        '120px',
+      )
+      await expect(table.getByRole('columnheader', { name: 'Type', exact: true })).toHaveCSS(
+        'flex-basis',
+        '120px',
+      )
+      await expect(table.getByRole('columnheader', { name: 'Value', exact: true })).toHaveCSS(
+        'flex-basis',
+        '96px',
+      )
+    }
+
+    await page.setViewportSize({ width: 375, height: 800 })
+    await expect
+      .poll(() => table.evaluate((element) => element.scrollWidth - element.clientWidth))
+      .toBeLessThanOrEqual(0)
+    const tableRight = await table.evaluate((element) => element.getBoundingClientRect().right)
+    const valueHeader = table.getByRole('columnheader', { name: 'Value', exact: true })
+    for (const cell of [valueHeader, valueCell]) {
+      expect(
+        await cell.evaluate((element) => element.getBoundingClientRect().right),
+      ).toBeLessThanOrEqual(tableRight)
+    }
+    const enhancementWord = await enhancementRow
+      .locator('.resources-effect-name')
+      .evaluate((name) => {
+        const range = document.createRange()
+        range.setStart(name.firstChild!, 0)
+        range.setEnd(name.firstChild!, 'Enhancement'.length)
+        return {
+          text: range.toString(),
+          lineCount: new Set([...range.getClientRects()].map((rect) => rect.top)).size,
+        }
+      })
+    expect(enhancementWord).toEqual({ text: 'Enhancement', lineCount: 1 })
+  })
+
+  test('keeps header labels and sort arrows inside their columns at 360px, 375px and normal widths', async ({
+    page,
+  }) => {
+    await page.goto(`/resources/items/${capturedShadowArmor.slug}`)
+    const table = page.locator('.resources-detail-pane .resources-effect-ledger .ledger-table')
+    const headers = table.getByRole('columnheader')
+    await expect(headers).toHaveCount(3)
+    await page.evaluate(() => document.fonts.ready)
+
+    for (const label of await headers.locator('.ledger-header-label__text').all()) {
+      const geometry = await label.evaluate((element) => {
+        const range = document.createRange()
+        range.selectNodeContents(element)
+        return {
+          scrollWidth: element.scrollWidth,
+          clientWidth: element.clientWidth,
+          textWidth: range.getBoundingClientRect().width,
+          visibleWidth: element.getBoundingClientRect().width,
+        }
+      })
+      expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth)
+      expect(geometry.textWidth).toBeLessThanOrEqual(geometry.visibleWidth)
+    }
+
+    const uncapturedEffect = capturedShadowArmor.effects[0]
+    const missingDetail = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === `/v1/effects/${uncapturedEffect.effect_slug}`,
+    )
+    await table.getByRole('row').filter({ hasText: uncapturedEffect.name }).hover()
+    expect((await missingDetail).status()).toBe(404)
+    const effectCard = page.locator('.hover-card[data-kind="enchantment"]')
+    await expect(effectCard).toBeVisible()
+    await page.mouse.move(0, 0)
+    await expect(effectCard).toBeHidden()
+
+    for (const width of [360, 480, 800]) {
+      await page.setViewportSize({ width, height: 800 })
+      await expect(headers.first()).toHaveCSS('min-width', width < 480 ? '80px' : '120px')
+      const tableWidths = await table.evaluate((element) => ({
+        available: element.clientWidth,
+        content: element.scrollWidth,
+      }))
+      expect(tableWidths.available).toBeGreaterThanOrEqual(222)
+      expect(tableWidths.content).toBeLessThanOrEqual(tableWidths.available)
+
+      for (const header of await headers.all()) {
+        await header.click()
+        await expect(header).toHaveAttribute('aria-sort', /^(ascending|descending)$/)
+        const label = header.locator('.ledger-header-label__text')
+        const arrow = header.locator('.ledger-header-label > svg')
+        await expect(label).toHaveCSS('overflow', 'hidden')
+        await expect(label).toHaveCSS('text-overflow', 'ellipsis')
+        await expect(arrow).toBeVisible()
+        await expect(arrow).toHaveCSS('width', '11px')
+        const geometry = await header.evaluate((element) => {
+          const style = getComputedStyle(element)
+          const bounds = element.getBoundingClientRect()
+          const text = element.querySelector<HTMLElement>('.ledger-header-label__text')!
+          const labelBounds = text.getBoundingClientRect()
+          const arrowBounds = element.querySelector('svg')!.getBoundingClientRect()
+          return {
+            contentLeft:
+              bounds.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft),
+            contentRight:
+              bounds.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight),
+            labelLeft: labelBounds.left,
+            labelRight: labelBounds.right,
+            labelOverflow: text.scrollWidth - text.clientWidth,
+            arrowLeft: arrowBounds.left,
+            arrowRight: arrowBounds.right,
+          }
+        })
+        expect(geometry.labelLeft).toBeGreaterThanOrEqual(geometry.contentLeft)
+        expect(geometry.labelRight).toBeLessThanOrEqual(geometry.arrowLeft)
+        expect(geometry.arrowRight).toBeLessThanOrEqual(geometry.contentRight)
+        if (width >= 480) expect(geometry.labelOverflow).toBeLessThanOrEqual(0)
+      }
+    }
+  })
+
+  test('wraps compound values without clipping their cell at 375px', async ({ page }) => {
+    const compoundEffect = capturedEtherealBracers.effects.find((effect) => effect.value2 !== null)!
+    const compoundValue = `+${compoundEffect.value} / +${compoundEffect.value2}`
+    await page.goto(`/resources/items/${capturedEtherealBracers.slug}`)
+    const table = page.locator('.resources-detail-pane .resources-effect-ledger .ledger-table')
+    const valueCell = table.getByRole('cell', { name: compoundValue, exact: true })
+    await expect(valueCell).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    expect(
+      await table.evaluate((element) => element.scrollWidth - element.clientWidth),
+    ).toBeLessThanOrEqual(0)
+    expect(
+      await valueCell.evaluate((element) => element.scrollWidth - element.clientWidth),
+    ).toBeLessThanOrEqual(0)
+    await expectEffectValueInsideCell(valueCell)
+  })
+
+  test('keeps a three-digit calculated value and its marker inside the cell at 375px', async ({
+    page,
+  }) => {
+    const calculatedEffect = capturedDocent.effects.find((effect) =>
+      effect.bonuses.some((bonus) => bonus.amount_source !== 'owner' || bonus.scale !== 1),
+    )!
+    const threeDigitValue = 200
+    const item = {
+      ...capturedDocent,
+      effects: capturedDocent.effects.map((effect) =>
+        effect === calculatedEffect ? { ...effect, value: threeDigitValue } : effect,
+      ),
+    }
+    await page.route(`**/v1/items/${item.slug}`, (route) => route.fulfill({ json: item }))
+    await page.goto(`/resources/items/${item.slug}`)
+    const table = page.locator('.resources-detail-pane .resources-effect-ledger .ledger-table')
+    const calculatedRow = table.getByRole('row').filter({
+      has: page.getByText(calculatedEffect.name, { exact: true }),
+    })
+    const valueCell = calculatedRow.getByRole('cell').filter({
+      has: page.locator('.resources-effect-value'),
+    })
+    await expect(valueCell.locator('.resources-effect-value')).toHaveText(`+${threeDigitValue}≈`)
+    await expect(valueCell.getByLabel('Calculated', { exact: true })).toBeVisible()
+    const effectBatch = page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return (
+        url.pathname === '/v1/effects' &&
+        url.searchParams.get('slug') === calculatedEffect.effect_slug
+      )
+    })
+    await calculatedRow.hover()
+    expect((await effectBatch).status()).toBe(200)
+    const effectCard = page.locator('.hover-card[data-kind="enchantment"]')
+    await expect(effectCard).toBeVisible()
+    await page.mouse.move(0, 0)
+    await expect(effectCard).toBeHidden()
+    await expect(valueCell.locator('.resources-effect-value')).toHaveText(`+${threeDigitValue}≈`)
+    await page.evaluate(() => document.fonts.ready)
+    expect(
+      await table.evaluate((element) => element.scrollWidth - element.clientWidth),
+    ).toBeLessThanOrEqual(0)
+    await expectEffectValueInsideCell(valueCell)
+  })
+
+  test('keeps an expanded hover-card set band inside its table at 375px', async ({ page }) => {
+    await page.goto('/resources/items')
+    const itemRow = page.getByRole('row', { name: new RegExp(capturedRing.name) })
+    await itemRow.hover()
+    const card = page.locator('.hover-card[data-kind="item"]')
+    await expect(card).toBeVisible()
+    await page.keyboard.press('t')
+    await expect(card).toHaveClass(/hover-card--pinned/)
+    const table = card.locator('.resources-effect-ledger .ledger-table')
+    const setBand = table.locator(`[data-row-key="set-${capturedSet.slug}"]`)
+    await expect(setBand).toHaveAttribute('aria-expanded', 'false')
+    await setBand.click()
+    await expect(setBand).toHaveAttribute('aria-expanded', 'true')
+    for (const tier of capturedSet.tiers) {
+      await expect(
+        table.locator(`[data-row-key="set-${capturedSet.slug}-tier-${tier.equipped_count}"]`),
+      ).toBeVisible()
+    }
+    await page.evaluate(() => document.fonts.ready)
+    expect(
+      await table.evaluate((element) => element.scrollWidth - element.clientWidth),
+    ).toBeLessThanOrEqual(0)
+  })
 })
 
 test("Legendary Bracers of the Demon's Consort keeps its set in the folded enchantment band in the pane and pinned card", async ({

@@ -224,7 +224,7 @@ for (const topShift of [0, 0.6]) {
   test(`the effect ledger bottom rule spans the scrollport after horizontal scrolling with a ${topShift}px shift`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 375, height: 900 })
+    await page.setViewportSize({ width: 320, height: 900 })
     await page.goto('/dev/components')
     await page.addStyleTag({ content: `.component-gallery { padding-top: ${topShift}px; }` })
     const specimen = page.locator('.component-gallery__specimen').filter({
@@ -243,7 +243,7 @@ for (const topShift of [0, 0.6]) {
         maximumScrollLeft: element.scrollWidth - element.clientWidth,
       }
     })
-    expect(geometry.maximumScrollLeft).toBeGreaterThan(0)
+    expect(geometry.maximumScrollLeft).toBeGreaterThanOrEqual(50)
     const clip = {
       x: geometry.left,
       y: Math.floor(geometry.ruleTop),
@@ -405,26 +405,69 @@ for (const viewportWidth of viewportWidths) {
       const label = specimen.locator(labelSelector).filter({ hasText: 'Charisma' })
       const geometry = await label.evaluate((element) => {
         const marker = element.querySelector('.resources-note-marker')!
+        const lastWord = element.querySelector('.resources-noted-label__last-word')!
+        const lastWordStyle = getComputedStyle(lastWord)
+        const cellBounds = element.getBoundingClientRect()
+        const cellStyle = getComputedStyle(element)
+        const row = element.closest('.ledger-row, .resources-hover-effect-row')!
         const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
         while (walker.nextNode()) {
           if (walker.currentNode.textContent?.includes('Charisma')) break
         }
         const range = document.createRange()
-        range.selectNodeContents(walker.currentNode)
+        const wordStart = walker.currentNode.textContent!.indexOf('Charisma')
+        range.setStart(walker.currentNode, wordStart)
+        range.setEnd(walker.currentNode, wordStart + 'Charisma'.length)
         const wordBounds = range.getBoundingClientRect()
         const markerBounds = marker.getBoundingClientRect()
         return {
+          contentLeft:
+            cellBounds.left +
+            Number.parseFloat(cellStyle.borderLeftWidth) +
+            Number.parseFloat(cellStyle.paddingLeft),
+          contentRight:
+            cellBounds.right -
+            Number.parseFloat(cellStyle.borderRightWidth) -
+            Number.parseFloat(cellStyle.paddingRight),
+          cellTop: cellBounds.top,
+          cellBottom: cellBounds.bottom,
+          nextRowTop: row.nextElementSibling!.getBoundingClientRect().top,
+          gap: Number.parseFloat(lastWordStyle.columnGap),
+          nextLineTop:
+            lastWord.getBoundingClientRect().top + Number.parseFloat(lastWordStyle.lineHeight),
+          markerLineTop: marker.closest('[data-tip]')!.getBoundingClientRect().top,
           wordTop: wordBounds.top,
           wordBottom: wordBounds.bottom,
+          wordLeft: wordBounds.left,
           wordRight: wordBounds.right,
+          wordWidth: wordBounds.width,
           markerTop: markerBounds.top,
           markerBottom: markerBounds.bottom,
           markerLeft: markerBounds.left,
+          markerRight: markerBounds.right,
+          markerWidth: markerBounds.width,
         }
       })
-      expect(geometry.markerTop).toBeLessThan(geometry.wordBottom)
-      expect(geometry.markerBottom).toBeGreaterThan(geometry.wordTop)
-      expect(geometry.markerLeft).toBeGreaterThan(geometry.wordRight)
+      const canFitBesideWord =
+        geometry.wordWidth + geometry.gap + geometry.markerWidth <=
+        geometry.contentRight - geometry.contentLeft
+      if (viewportWidth === 1440 || labelSelector === '.detail-value-row__label') {
+        expect(canFitBesideWord).toBe(true)
+      }
+      if (canFitBesideWord) {
+        expect(geometry.markerTop).toBeLessThan(geometry.wordBottom)
+        expect(geometry.markerBottom).toBeGreaterThan(geometry.wordTop)
+        expect(geometry.markerLeft).toBeCloseTo(geometry.wordRight + geometry.gap, 1)
+      } else {
+        expect(geometry.markerTop).toBeGreaterThanOrEqual(geometry.wordBottom)
+        expect(geometry.markerLineTop).toBeCloseTo(geometry.nextLineTop, 1)
+        expect(geometry.markerLeft).toBe(geometry.wordLeft)
+      }
+      expect(geometry.markerLeft).toBeGreaterThanOrEqual(geometry.contentLeft)
+      expect(geometry.markerRight).toBeLessThanOrEqual(geometry.contentRight)
+      expect(geometry.markerTop).toBeGreaterThanOrEqual(geometry.cellTop)
+      expect(geometry.markerBottom).toBeLessThanOrEqual(geometry.cellBottom)
+      expect(geometry.markerBottom).toBeLessThanOrEqual(geometry.nextRowTop)
     }
   })
 }
