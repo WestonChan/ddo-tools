@@ -23,6 +23,9 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
       'Keep the page still when you click away from an open menu, so the click always counts',
       'Remove the Reset match button from the item list’s error message, where it never fixed anything',
       'Pin a hover card with Alt (Option on a Mac) instead of T',
+      'Show the recipe for the item you are looking at when you pick a crafting upgrade, or say when no recipe is known',
+      'Name the item each recipe upgrades on a crafting system’s card, instead of another item that shares its choices',
+      'Call augment slots by their full name on item cards, such as Blue Augment Slot',
     ],
   },
   {
