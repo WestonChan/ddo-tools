@@ -48,6 +48,27 @@ export const manifest = {
     status: 400,
   },
   'src/lib/api/fixtures/rejected-sort.json': { path: '/v1/items?sort=bogus', status: 400 },
+  'src/lib/api/fixtures/rejected-item-parameter.json': {
+    path: '/v1/items?order=name',
+    status: 400,
+  },
+  'src/lib/api/fixtures/rejected-vocabulary-parameter.json': {
+    path: '/v1/equipment-slots?order=name',
+    status: 400,
+  },
+  'src/lib/api/fixtures/rejected-retired-pack.json': {
+    path: '/v1/items?pack=Retired%20Pack',
+    status: 400,
+  },
+  'src/lib/api/fixtures/rejected-second-retired-pack.json': {
+    path: '/v1/items?pack=Second%20Retired%20Pack',
+    status: 400,
+  },
+  'src/lib/api/fixtures/rejected-retired-set.json': {
+    path: '/v1/items?set=Retired%20Set',
+    status: 400,
+  },
+  'src/lib/api/fixtures/missing-item.json': { path: '/v1/items/unknown-item', status: 404 },
   'src/lib/api/fixtures/rejected-view.json': { path: '/v1/items?view=bogus', status: 400 },
   'src/features/resources/queries/fixtures/item-rune-arm-of-the-great-decay.json':
     '/v1/items/rune-arm-of-the-great-decay',
