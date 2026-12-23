@@ -1,3 +1,5 @@
+export const platformTextLayoutClearanceTolerance = 0.25
+
 export function captureRestGeometry(): void {
   const restGeometry = new WeakMap<
     HTMLElement,

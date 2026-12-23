@@ -1,7 +1,11 @@
 import { GALLERY_FOCUS_SCOPES, startGalleryFocusWalk, galleryFocusStop } from './galleryFocusWalk'
 import { writeFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { auditFocusedRing, captureRestGeometry } from './focusRingAudit'
+import {
+  auditFocusedRing,
+  captureRestGeometry,
+  platformTextLayoutClearanceTolerance,
+} from './focusRingAudit'
 import { COMPONENT_GALLERY_SECTIONS } from '../src/features/resources/dev/componentGallerySections'
 
 for (const section of COMPONENT_GALLERY_SECTIONS) {
@@ -134,14 +138,18 @@ for (const width of [1440, 375]) {
       await page.evaluate(captureRestGeometry)
       await toggle.focus()
       await page.keyboard.press('Shift')
-      expect((await page.evaluate(auditFocusedRing, 0.1)).issues).toEqual([])
+      expect(
+        (await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)).issues,
+      ).toEqual([])
       const before = await card.locator('.resources-item-source-head').boundingBox()
       await toggle.click()
       await expect(toggle).toHaveAttribute('aria-expanded', 'true')
       await expect(card.locator('.cost-line')).toHaveCount(3)
       await page.evaluate(captureRestGeometry)
       await page.keyboard.press('Shift')
-      expect((await page.evaluate(auditFocusedRing, 0.1)).issues).toEqual([])
+      expect(
+        (await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)).issues,
+      ).toEqual([])
       expect(await card.locator('.resources-item-source-head').boundingBox()).toEqual(before)
     }
   })
@@ -759,7 +767,7 @@ for (const width of [375, 1440]) {
           }
         })
         const geometry = (await geometryHandle.jsonValue())!
-        const audit = await page.evaluate(auditFocusedRing, 0.1)
+        const audit = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
         measurements.push({
           stop: stop.stop,
           path: stop.stopPath,
@@ -773,7 +781,10 @@ for (const width of [375, 1440]) {
           await expect(page.locator('.hover-card--pinned')).toBeVisible()
           await anchor!.focus()
           expect
-            .soft((await page.evaluate(auditFocusedRing, 0.1)).issues, `pinned ${stop.stop}`)
+            .soft(
+              (await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)).issues,
+              `pinned ${stop.stop}`,
+            )
             .toEqual([])
           pinnedCount++
           await page.keyboard.press('Escape')

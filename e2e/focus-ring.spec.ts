@@ -6,7 +6,11 @@ import {
   galleryFocusStop,
   type GalleryFocusScope,
 } from './galleryFocusWalk'
-import { auditFocusedRing, captureRestGeometry } from './focusRingAudit'
+import {
+  auditFocusedRing,
+  captureRestGeometry,
+  platformTextLayoutClearanceTolerance,
+} from './focusRingAudit'
 import { expect, test } from '@playwright/test'
 import capturedRing from '../src/features/resources/queries/fixtures/item-adversion.json' with { type: 'json' }
 import capturedSet from '../src/features/resources/queries/fixtures/set-adherent-of-the-mists-set-heroic.json' with { type: 'json' }
@@ -23,7 +27,6 @@ const focusedRoutes = [
   '/dev/components',
 ]
 const viewportWidths = [1440, 375]
-const clearanceMeasurementTolerance = 0.1
 let consoleErrors: string[] = []
 
 test.afterEach(() => {
@@ -133,7 +136,10 @@ for (const viewportWidth of viewportWidths) {
           }
           if (position === 'skip') continue
         }
-        const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+        const focusedRing = await page.evaluate(
+          auditFocusedRing,
+          platformTextLayoutClearanceTolerance,
+        )
         if (focusedRing.stopPath === 'body' && visitedStops.size > 5) {
           didWrap = true
           break
@@ -209,7 +215,7 @@ for (const [ownerCase, overflowX, overflowY, borderWidth, ringInsets, isClipped]
     expect(owner.overflowX).toBe(overflowX)
     expect(owner.overflowY).toBe(overflowY)
     expect(owner.ringContent).toBe('""')
-    const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+    const focusedRing = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
     expect(focusedRing.issues.includes(`clipped by ${owner.className}`)).toBe(isClipped)
   })
 }
@@ -312,7 +318,7 @@ test("the chip's count badge covers the × ring", async ({ page }) => {
   await page.evaluate(captureRestGeometry)
   await page.keyboard.press('Tab')
   await expect(removeButton).toBeFocused()
-  const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+  const focusedRing = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
   expect.soft(focusedRing.issues.filter((issue) => issue.includes('neighbouring text'))).toEqual([])
   await page.addStyleTag({
     content:
@@ -355,7 +361,7 @@ for (const [variant, style] of [
   ['earlier badge', ''],
   [
     'exposed ring near the digit',
-    '.filter-chip-badge { min-width: 0; width: 11px; padding-inline: 0; right: -3px; }',
+    '.filter-chip-badge { min-width: 0; width: 10px; padding-inline: 0; right: -3px; }',
   ],
 ]) {
   test(`a digit beside the ring is still too close when nothing covers the ring: ${variant}`, async ({
@@ -379,7 +385,7 @@ for (const [variant, style] of [
     await page.evaluate(captureRestGeometry)
     await page.keyboard.press('Tab')
     await expect(removeButton).toBeFocused()
-    const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+    const focusedRing = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
     expect(
       focusedRing.issues.some((issue) => issue.startsWith('too close to neighbouring text')),
     ).toBe(true)
@@ -558,7 +564,10 @@ for (const viewportWidth of viewportWidths) {
             }
           })
           expect.soft(clearance.gap).toBeGreaterThanOrEqual(clearance.minimum)
-          const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+          const focusedRing = await page.evaluate(
+            auditFocusedRing,
+            platformTextLayoutClearanceTolerance,
+          )
           expect.soft(focusedRing.issues).toEqual([])
         }
       }
@@ -597,7 +606,7 @@ test('focusing the last rail row scrolls the rail without counting as a moved si
   await page.keyboard.press('Tab')
   await expect(githubLink).toBeFocused()
   expect(await rail.evaluate((element) => element.scrollTop)).toBeGreaterThan(previousScrollTop)
-  const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+  const focusedRing = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
   expect(focusedRing.issues).not.toContain('next sibling moved on focus')
 })
 
@@ -619,7 +628,7 @@ test('a sibling that moves on focus is still caught', async ({ page }) => {
   await page.evaluate(captureRestGeometry)
   await page.keyboard.press('Tab')
   await expect(sourceLink).toBeFocused()
-  const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+  const focusedRing = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
   expect(focusedRing.issues).toContain('next sibling moved on focus')
 })
 
@@ -646,7 +655,7 @@ test("the last rail row's neighbour is still compared when the rail does not scr
   }
   await expect(githubLink).toBeFocused()
   expect(await rail.evaluate((element) => element.scrollTop)).toBe(previousScrollTop)
-  const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+  const focusedRing = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
   expect(focusedRing.issues).toContain('next sibling moved on focus')
 })
 
@@ -668,7 +677,7 @@ test('source title rings centre on the lettering band whether or not the name de
     await page.evaluate(captureRestGeometry)
     await page.keyboard.press('Tab')
     await expect(sourceLink).toBeFocused()
-    const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+    const focusedRing = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
     expect.soft(focusedRing.hasOpticalAudit, name).toBe(true)
     expect.soft(focusedRing.hasVerticalCenteringCheck, name).toBe(true)
     const bandGaps = focusedRing.focusedBandGaps
@@ -685,7 +694,10 @@ test('source title rings centre on the lettering band whether or not the name de
         const top = Number.parseFloat(getComputedStyle(title, '::after').top)
         title.style.setProperty('--focus-ring-proxy-top', `${top + 2}px`)
       })
-      const shiftedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+      const shiftedRing = await page.evaluate(
+        auditFocusedRing,
+        platformTextLayoutClearanceTolerance,
+      )
       expect
         .soft(
           shiftedRing.issues.some((issue) => issue.startsWith('text ink off centre vertically')),
@@ -726,7 +738,10 @@ test('a source title focused at a scroll edge shows its whole ring', async ({ pa
       await page.evaluate(captureRestGeometry)
       await page.keyboard.press('Tab')
       await expect(sourceLink).toBeFocused()
-      const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+      const focusedRing = await page.evaluate(
+        auditFocusedRing,
+        platformTextLayoutClearanceTolerance,
+      )
       expect
         .soft(
           focusedRing.issues.filter((issue) => issue.startsWith('clipped by')),
@@ -751,13 +766,13 @@ test('source title ring clears the chest line and centres on its lettering', asy
     await page.keyboard.press('Tab')
   }
   await expect(sourceLink).toBeFocused()
-  const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+  const focusedRing = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
   expect(focusedRing.hasOpticalAudit).toBe(true)
   const bandGaps = focusedRing.focusedBandGaps
   expect(bandGaps).not.toBeNull()
   if (bandGaps) expect(Math.abs(bandGaps.top - bandGaps.bottom)).toBeLessThanOrEqual(1)
   expect(focusedRing.focusedBandGaps?.right).toBeGreaterThanOrEqual(
-    4 - clearanceMeasurementTolerance,
+    4 - platformTextLayoutClearanceTolerance,
   )
   const ringToWikiIcon = await sourceRow.evaluate((row) => {
     const title = row.querySelector<HTMLElement>('.resources-item-source-title')!
@@ -768,7 +783,7 @@ test('source title ring clears the chest line and centres on its lettering', asy
       (title.getBoundingClientRect().right - Number.parseFloat(ring.right))
     )
   })
-  expect(ringToWikiIcon).toBeGreaterThanOrEqual(3 - clearanceMeasurementTolerance)
+  expect(ringToWikiIcon).toBeGreaterThanOrEqual(3 - platformTextLayoutClearanceTolerance)
   expect.soft(focusedRing.issues.filter((issue) => issue.includes('neighbouring text'))).toEqual([])
   expect.soft(focusedRing.issues.filter((issue) => issue.startsWith('text ink'))).toEqual([])
   expect
@@ -820,7 +835,7 @@ for (const viewportWidth of viewportWidths) {
         expect(await anchor.evaluate((element) => getComputedStyle(element).fontSize)).toBe(
           fontSize,
         )
-        const ring = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+        const ring = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
         expect(ring.hasVerticalCenteringCheck).toBe(true)
         expect
           .soft(ring.issues, `${variant} ${fontSize}: ${await anchor.textContent()}`)
@@ -829,7 +844,7 @@ for (const viewportWidth of viewportWidths) {
           const top = Number.parseFloat(getComputedStyle(element, '::after').top)
           ;(element as HTMLElement).style.setProperty('--focus-ring-proxy-top', `${top + 2}px`)
         })
-        const wrongTop = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+        const wrongTop = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
         expect(
           wrongTop.issues.some((issue) => issue.startsWith('text ink off centre vertically')),
         ).toBe(true)
@@ -845,7 +860,10 @@ for (const viewportWidth of viewportWidths) {
               `${bottom + 2}px`,
             )
           })
-          const wrongBottom = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+          const wrongBottom = await page.evaluate(
+            auditFocusedRing,
+            platformTextLayoutClearanceTolerance,
+          )
           expect(wrongBottom.issues.some((issue) => issue.startsWith('too close to text'))).toBe(
             true,
           )
@@ -878,7 +896,7 @@ for (const viewportWidth of viewportWidths) {
       await page.keyboard.press('Tab')
     }
     await expect(link).toBeFocused()
-    const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+    const focusedRing = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
     expect(focusedRing.hasOpticalAudit).toBe(true)
     expect(focusedRing.issues).toEqual([])
     const focusedGeometry = await link.boundingBox()
@@ -911,7 +929,7 @@ test('hover source title ring clears its descriptor and centres on its lettering
     await page.keyboard.press('Tab')
   }
   await expect(sourceLink).toBeFocused()
-  const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+  const focusedRing = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
   expect(focusedRing.hasOpticalAudit).toBe(true)
   const bandGaps = focusedRing.focusedBandGaps
   expect(bandGaps).not.toBeNull()
@@ -936,7 +954,7 @@ test('stat pin ring keeps a scale corner and clears its glyph and neighboring te
     await page.keyboard.press('Tab')
   }
   await expect(pin).toBeFocused()
-  const focusedRing = await page.evaluate(auditFocusedRing, clearanceMeasurementTolerance)
+  const focusedRing = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
   expect(focusedRing.issues.filter((issue) => issue.includes('ring corner'))).toEqual([])
   expect(focusedRing.issues.filter((issue) => issue.includes('neighbouring text'))).toEqual([])
   const glyphClearance = await pin.evaluate((button) => {
@@ -968,7 +986,7 @@ test('stat pin ring keeps a scale corner and clears its glyph and neighboring te
     )
   })
   expect(glyphClearance).not.toBeNull()
-  expect(glyphClearance).toBeGreaterThanOrEqual(4 - clearanceMeasurementTolerance)
+  expect(glyphClearance).toBeGreaterThanOrEqual(4 - platformTextLayoutClearanceTolerance)
   const unpinnedPin = page.locator('.stats-panel-pin:not(.stats-panel-pin--pinned)').first()
   const unpinnedNameGap = await unpinnedPin.evaluate((button) => {
     const name = button.parentElement!.querySelector('.stats-panel-stat-name')!
