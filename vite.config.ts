@@ -22,6 +22,19 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.SENTRY_DSN': JSON.stringify(sentry.SENTRY_DSN ?? ''),
       'import.meta.env.SENTRY_ORG': JSON.stringify(sentry.SENTRY_ORG ?? ''),
     },
+    server: {
+      proxy: {
+        '/v1/': {
+          target: new URL(pkg.homepage).origin,
+          changeOrigin: true,
+          configure: (proxy) =>
+            proxy.on('proxyReq', (siteRequest) => {
+              siteRequest.removeHeader('cookie')
+              siteRequest.removeHeader('authorization')
+            }),
+        },
+      },
+    },
     build: {
       sourcemap: true,
       rolldownOptions: {
