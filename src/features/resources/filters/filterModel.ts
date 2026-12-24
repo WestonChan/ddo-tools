@@ -25,6 +25,12 @@ export interface RangeDefinition {
   hint: string
 }
 
+export type FilterValueLabel = { name: string } & (
+  | { qualifier?: never; pendingQualifier?: never }
+  | { qualifier: string; pendingQualifier?: never }
+  | { qualifier?: never; pendingQualifier: string }
+)
+
 interface FilterDefinitionBase<Key extends string> {
   key: Key
   label: string
@@ -33,7 +39,7 @@ interface FilterDefinitionBase<Key extends string> {
   appliedGroupLabel?: string
   group?: string
   formatValue?: (value: FilterValue) => string
-  selectedOptionLabels?: ReadonlyMap<string, string>
+  selectedOptionLabels?: ReadonlyMap<string, FilterValueLabel>
 }
 
 export type AnyFilterDefinition =
@@ -83,22 +89,29 @@ export interface AppliedFilterValue {
   key: string
   groupFacts: string[]
   value: string | boolean | null
-  text: string
+  label: FilterValueLabel
 }
 
 function isNumericRange(value: FilterValue | undefined): value is NumericRange {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export function filterOptionLabel(definition: AnyFilterDefinition, value: string): string {
+function filterValueLabel(definition: AnyFilterDefinition, value: string): FilterValueLabel {
+  const selectedLabel = definition.selectedOptionLabels?.get(value)
+  if (selectedLabel) return selectedLabel
   const options = 'options' in definition ? definition.options : undefined
-  return (
-    options
-      ?.flatMap((option) => [option, ...(option.children ?? [])])
-      .find((option) => option.value === value)?.label ??
-    definition.selectedOptionLabels?.get(value) ??
-    value
-  )
+  const option = options
+    ?.flatMap((option) => [option, ...(option.children ?? [])])
+    .find((option) => option.value === value)
+  return { name: option?.label ?? value }
+}
+
+export function plainFilterValueLabel({ name, qualifier }: FilterValueLabel): string {
+  return qualifier === undefined ? name : `${name} (${qualifier})`
+}
+
+export function filterOptionLabel(definition: AnyFilterDefinition, value: string): string {
+  return plainFilterValueLabel(filterValueLabel(definition, value))
 }
 
 export function appliedFilterValues<Values extends { [Key in keyof Values]: FilterValue }>(
@@ -122,7 +135,7 @@ export function appliedFilterValues<Values extends { [Key in keyof Values]: Filt
           key: definition.key,
           groupFacts,
           value: null,
-          text: filterChipText(definition, selectedValue),
+          label: { name: filterChipText(definition, selectedValue) },
         },
       ]
     }
@@ -132,7 +145,7 @@ export function appliedFilterValues<Values extends { [Key in keyof Values]: Filt
         key: definition.key,
         groupFacts,
         value: selected,
-        text: filterOptionLabel(definition, selected),
+        label: filterValueLabel(definition, selected),
       }))
     }
     if (typeof selectedValue !== 'string' && typeof selectedValue !== 'boolean') return []
@@ -142,10 +155,10 @@ export function appliedFilterValues<Values extends { [Key in keyof Values]: Filt
         key: definition.key,
         groupFacts,
         value: selectedValue,
-        text:
+        label:
           definition.kind === 'toggle'
-            ? definition.label
-            : filterOptionLabel(definition, String(selectedValue)),
+            ? { name: definition.label }
+            : filterValueLabel(definition, String(selectedValue)),
       },
     ]
   })

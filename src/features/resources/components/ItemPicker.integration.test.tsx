@@ -400,7 +400,9 @@ describe('ItemPicker page errors', () => {
     await user.click(screen.getByRole('button', { name: 'Bonuses' }))
     await user.click(screen.getByRole('option', { name: new RegExp(retiredBonus) }))
     expect(
-      await screen.findByText(`Bonuses: "${retiredBonus}" is no longer in the game data.`),
+      await screen.findByText(
+        `Bonuses: "${retiredBonus} (Any type)" is no longer in the game data.`,
+      ),
     ).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Report a bug' })).toBeNull()
     expect(screen.getByRole('searchbox', { name: 'Search items' })).toBeInTheDocument()
@@ -705,12 +707,19 @@ it('lists a captured set with a null icon without creating a broken image', asyn
   expect(container.querySelector('img')).toBeNull()
 })
 
-const declaredVocabularyResponses: Record<string, { response: unknown; firstLabel: string }> = {
+const declaredVocabularyResponses: Record<
+  string,
+  { response: unknown; firstLabel: string; restoredLabel?: string }
+> = {
   '/v1/equipment-slots': {
     response: slotsResponse,
     firstLabel: slotsResponse.equipment_slots[0].name,
   },
-  '/v1/effects': { response: effectPageResponse, firstLabel: effectPageResponse.effects[0].name },
+  '/v1/effects': {
+    response: effectPageResponse,
+    firstLabel: effectPageResponse.effects[0].name,
+    restoredLabel: `${effectPageResponse.effects[0].name} (Any type)`,
+  },
   '/v1/sets': {
     response: capturedNullIconSetPageResponse,
     firstLabel: capturedNullIconSetPageResponse.sets[0].name,
@@ -791,7 +800,8 @@ describe('declared item filter options', () => {
       view.unmount()
       client.clear()
       isReloaded = true
-      const hasDistinctLabel = storedValue !== capture.firstLabel
+      const restoredLabel = capture.restoredLabel ?? capture.firstLabel
+      const hasDistinctLabel = storedValue !== restoredLabel
       for (const isFailure of hasDistinctLabel ? [false, true] : [false]) {
         resetPersistedStateForTests()
         fetchMock.mockClear()
@@ -801,9 +811,13 @@ describe('declared item filter options', () => {
             <ItemPickerHarness />
           </QueryClientProvider>,
         )
-        await userEvent.click(
-          await screen.findByRole('button', { name: namedByFacts('Show applied', '1') }),
-        )
+        const appliedToggle = await screen.findByRole('button', {
+          name: namedByFacts('Show applied', '1'),
+        })
+        expect(
+          fetchMock.mock.calls.filter(([request]) => new URL(String(request)).pathname === path),
+        ).toHaveLength(hasDistinctLabel ? 1 : 0)
+        await userEvent.click(appliedToggle)
         const appliedValue = screen.getByRole('button', {
           name: `Remove ${declaration.label}: ${storedValue}`,
         })
@@ -828,7 +842,7 @@ describe('declared item filter options', () => {
         release(new Response(JSON.stringify(capture.response)))
         expect(
           await screen.findByRole('button', {
-            name: `Remove ${declaration.label}: ${capture.firstLabel}`,
+            name: `Remove ${declaration.label}: ${restoredLabel}`,
           }),
         ).toBe(appliedValue)
         if (!hasDistinctLabel || isFailure) {
@@ -847,7 +861,7 @@ describe('declared item filter options', () => {
     },
   )
 
-  it('requests only the two slug vocabularies when every chip is restored', async () => {
+  it('requests only the vocabularies its labels need when every chip is restored', async () => {
     const declarations = declaredItemFilters({ canListWeapons: true }).filter(
       (declaration) => declaration.kind === 'multi',
     )
@@ -900,14 +914,14 @@ describe('declared item filter options', () => {
     await waitFor(() => expect(resourceResultCount()).toHaveTextContent('0 results'))
     expect(
       fetchMock.mock.calls.map(([request]) => new URL(String(request)).pathname).sort(),
-    ).toEqual(['/v1/crafting-systems', '/v1/items', '/v1/quests'])
+    ).toEqual(['/v1/crafting-systems', '/v1/effects', '/v1/items', '/v1/quests'])
   })
 
   it('labels restored typed bonuses before opening the picker without requesting vocabulary', async () => {
     const stat = effectPageResponse.effects.find(
       (row) => row.kind === 'stat' && row.bonus_types.length > 0,
     )!
-    const label = `${stat.name} · ${stat.bonus_types[0].name}`
+    const label = `${stat.name} (${stat.bonus_types[0].name})`
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((request) => {
       const path = new URL(String(request)).pathname
       expect(['/v1/items', '/v1/effects']).toContain(path)

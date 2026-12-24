@@ -51,7 +51,7 @@ it('keeps socket options and bonus search through StrictMode replay without fetc
     screen.getByRole('option', { name: (name) => name.startsWith('blue') }),
   ).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Bonuses' }))
-  expect(screen.getAllByRole('option')).toHaveLength(2)
+  expect(screen.getAllByRole('option')).toHaveLength(4)
   await userEvent.type(screen.getByRole('combobox', { name: 'Bonuses' }), 'Strength')
   expect(screen.getAllByRole('option')).toHaveLength(1)
   expect(screen.getByRole('option', { name: /Strength/ })).toBeInTheDocument()

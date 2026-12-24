@@ -1,8 +1,10 @@
+import { browserAccessibleNames } from './accessibleNames'
 import { expect, test } from '@playwright/test'
 import type { ApiEffectDetail, ApiQuestDetail } from '../src/lib/api'
 import { slugFromPathSegment } from '../src/lib/api/entityPaths'
 import capturedGroupPage from '../src/features/resources/queries/fixtures/effects-page-groups.json' with { type: 'json' }
 import effectPage from '../src/features/resources/queries/fixtures/effects-page.json' with { type: 'json' }
+import spellsightResponse from '../src/features/resources/queries/fixtures/effects-page-spellsight.json' with { type: 'json' }
 import mightyResponse from '../src/features/resources/queries/fixtures/effects-page-mighty.json' with { type: 'json' }
 import capturedGroupDetail from '../src/features/resources/queries/fixtures/effect-charisma-skills.json' with { type: 'json' }
 import capturedRaidPage from '../src/features/resources/queries/fixtures/quests-page-raid-and-quest.json' with { type: 'json' }
@@ -307,6 +309,151 @@ for (const width of [1440, 375]) {
   }
 }
 
+const [statWithTypes] = effectPage.effects
+const groupWithTypes = capturedGroupPage.effects.find((effect) => effect.bonus_types.length > 0)!
+
+for (const { arrival, bonus, page: vocabularyPage, drawnValue } of [
+  {
+    arrival: 'the bonus list arrives and the stat has types',
+    bonus: statWithTypes,
+    page: effectPage,
+    drawnValue: `${statWithTypes.name}: Any type`,
+  },
+  {
+    arrival: 'the bonus list arrives and the bonus takes no type',
+    bonus: groupWithTypes,
+    page: capturedGroupPage,
+    drawnValue: groupWithTypes.name,
+  },
+  {
+    arrival: 'the bonus list fails to load and arrives when the picker opens',
+    bonus: statWithTypes,
+    page: null,
+    drawnValue: `${statWithTypes.name}: Any type`,
+  },
+])
+  test(`nothing in the applied row moves when ${arrival}`, async ({ page }) => {
+    let answer: (() => void) | null = null
+    let isHeld = false
+    await page.route('**/v1/effects?*', async (route) => {
+      if (isHeld) await new Promise<void>((resolve) => (answer = resolve))
+      if (isHeld && !vocabularyPage) return route.fulfill({ status: 500, body: 'Unavailable' })
+      return route.fulfill({
+        json: bonus === groupWithTypes ? capturedGroupPage : effectPage,
+      })
+    })
+    await page.goto('/resources/items')
+    await page.getByRole('button', { name: 'Rare only', exact: true }).click()
+    await page.getByRole('button', { name: 'Bonuses', exact: true }).click()
+    await page.getByRole('option', { name: new RegExp(`^${bonus.name} `) }).click()
+    isHeld = true
+    await page.reload()
+    await page.getByRole('button', { name: 'Show applied, 2', exact: true }).click()
+    const appliedRow = page.getByRole('region', { name: 'Applied filters', exact: true })
+    const value = appliedRow.getByRole('button', {
+      name: new RegExp(`^Remove Bonuses: ${bonus.name}`),
+    })
+    await expect(value).toHaveAccessibleName(`Remove Bonuses: ${bonus.name}`)
+    await page.evaluate(() => document.fonts.ready)
+    const boxes = (): Promise<Record<string, number>[]> =>
+      page
+        .locator(
+          '.filter-chip-row *, .filter-applied-toggle-row *, .filter-applied-values, .filter-applied-values *',
+        )
+        .evaluateAll((elements) =>
+          elements.map((element) => {
+            const { x, y, width, height } = element.getBoundingClientRect()
+            return { x, y, width, height }
+          }),
+        )
+    const heldBoxes = await boxes()
+    await expect.poll(() => answer !== null).toBe(true)
+    const response = page.waitForResponse((response) => response.url().includes('/v1/effects?'))
+    answer!()
+    await (await response).finished()
+    if (!vocabularyPage) {
+      expect(await boxes()).toEqual(heldBoxes)
+      isHeld = false
+    }
+    const bonusesChip = page.getByRole('button', { name: 'Bonuses', exact: true })
+    await bonusesChip.click()
+    await expect(page.getByRole('option').first()).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('listbox')).toHaveCount(0)
+    await expect.poll(async () => (await value.innerText()).trim()).toBe(drawnValue)
+    expect(await boxes()).toEqual(heldBoxes)
+  })
+
+test('a restored typed bonus reads as a name and a type before any list is asked for', async ({
+  page,
+}) => {
+  const [bonusType] = statWithTypes.bonus_types
+  await page.goto('/resources/items')
+  await page.getByRole('button', { name: 'Bonuses', exact: true }).click()
+  await page
+    .getByRole('option', { name: new RegExp(`^${statWithTypes.name} `) })
+    .getByText('Stat, Any type')
+    .click()
+  await page
+    .getByRole('option', {
+      name: `${statWithTypes.name} (${bonusType.name}) ${bonusType.item_count}`,
+      exact: true,
+    })
+    .click()
+  const vocabularyRequests: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/v1/effects?')) vocabularyRequests.push(request.url())
+  })
+  await page.reload()
+  await page.getByRole('button', { name: 'Show applied, 1', exact: true }).click()
+  await expect(
+    page.getByRole('button', {
+      name: `Remove Bonuses: ${statWithTypes.name} (${bonusType.name})`,
+      exact: true,
+    }),
+  ).toHaveText(`${statWithTypes.name}: ${bonusType.name}`)
+  expect(vocabularyRequests).toEqual([])
+})
+
+for (const { found, name } of [
+  {
+    found: mightyResponse,
+    name: 'Strength Skills Group, also: Mighty Skills Bonus',
+  },
+  { found: spellsightResponse, name: 'Spellcraft Stat, Any type, also: Spellsight' },
+])
+  test(`an option found by its other name is read as "${name}"`, async ({ page }) => {
+    await page.route('**/v1/effects?*', (route) => route.fulfill({ json: found }))
+    await page.goto('/resources/items')
+    await page.getByRole('button', { name: 'Bonuses', exact: true }).click()
+    const option = page.getByRole('option').filter({ has: page.locator('.combobox-option-alias') })
+    await expect(option).toHaveCount(1)
+    await expect(option).toHaveAccessibleName(name)
+    expect(await browserAccessibleNames(page, 'option')).toContain(name)
+    const readLines = (await option.innerText()).split('\n').map((line) => line.trim())
+    expect(readLines.join(' ')).toBe(name)
+    expect(readLines.filter((line) => line.startsWith(','))).toEqual([])
+  })
+
+test('the hint of a caption cut short beside an alias ends with its last fact', async ({
+  page,
+}) => {
+  await page.route('**/v1/effects?*', (route) => route.fulfill({ json: spellsightResponse }))
+  await page.goto('/resources/items')
+  await page.getByRole('button', { name: 'Bonuses', exact: true }).click()
+  await page.getByRole('listbox', { name: 'Bonuses', exact: true }).evaluate((list) => {
+    list.style.width = '160px'
+  })
+  await page
+    .getByRole('option')
+    .filter({ has: page.locator('.combobox-option-alias') })
+    .locator('.combobox-option-caption')
+    .hover()
+  const hint = page.getByRole('tooltip')
+  await expect(hint).toBeVisible()
+  expect(await hint.textContent()).toBe('Stat, Any type')
+})
+
 for (const width of [1440, 375])
   test(`the alias a group was found by stands whole on a line under its name at ${width}px`, async ({
     page,
@@ -316,9 +463,12 @@ for (const width of [1440, 375])
     await page.route('**/v1/effects?*', (route) => route.fulfill({ json: mightyResponse }))
     await page.goto('/resources/items')
     await page.getByRole('button', { name: 'Bonuses', exact: true }).click()
-    const option = page.getByRole('option', { name: new RegExp(`^${group.name} Group`) })
+    const option = page.getByRole('option', {
+      name: `${group.name} Group, also: ${group.matched_alias}`,
+      exact: true,
+    })
     const alias = option.locator('.combobox-option-alias')
-    await expect(alias).toContainText(`also: ${group.matched_alias}`)
+    await expect(alias).toHaveText(`also: ${group.matched_alias}`)
     for (const listWidth of ['', '120px']) {
       await page.getByRole('listbox', { name: 'Bonuses', exact: true }).evaluate((list, width) => {
         list.style.width = width

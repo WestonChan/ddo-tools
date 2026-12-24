@@ -104,7 +104,7 @@ const labelCases = [
     label: 'Bonuses',
     parameter: 'bonus',
     savedValue: 'Strength:Nope',
-    optionLabel: 'Strength · Nope',
+    optionLabel: 'Strength (Nope)',
   },
   {
     key: 'raids',
@@ -141,7 +141,12 @@ const labelDeclarations: DeclaredFilter<LabelValues>[] = labelCases.map(
         options: (shown ?? []).map(({ slug, name }) => ({ value: slug, label: name })),
         selectedOptionLabels:
           key === 'bonuses'
-            ? new Map(values.bonuses.map((value) => [value, value.replace(':', ' · ')]))
+            ? new Map(
+                values.bonuses.map((value) => {
+                  const [name, qualifier] = value.split(':')
+                  return [value, { name, qualifier }]
+                }),
+              )
             : undefined,
       }),
     }),
@@ -222,7 +227,7 @@ it.each(
     const expectedLabel =
       key === 'bonuses'
         ? isPadded
-          ? ` ${optionLabel} `
+          ? ' Strength (Nope )'
           : optionLabel
         : isCached && !isPadded
           ? optionLabel
@@ -231,9 +236,11 @@ it.each(
     const appliedValue = appliedRow.getByRole('button', {
       name: `Remove ${label}: ${expectedLabel.trim()}`,
     })
-    expect(appliedValue.textContent).toBe(expectedLabel)
+    expect(appliedValue.textContent).toBe(
+      key === 'bonuses' ? savedSpelling.replace(':', ': ') : expectedLabel,
+    )
     expect(screen.getByRole('status')).toHaveTextContent(
-      `${label}: "${appliedValue.textContent}" is no longer in the game data.`,
+      `${label}: "${expectedLabel}" is no longer in the game data.`,
     )
     await userEvent.click(screen.getByRole('button', { name: `Remove from ${label}` }))
     expect(screen.getByLabelText('Saved values')).toHaveTextContent(

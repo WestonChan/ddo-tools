@@ -216,6 +216,14 @@
   cursor: pointer;
 }
 
+.filter-applied-qualifier {
+  color: var(--text-muted);
+}
+
+.filter-applied-qualification--held {
+  visibility: hidden;
+}
+
 .filter-applied-value-remove {
   display: inline-flex;
   align-items: center;

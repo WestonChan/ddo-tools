@@ -73,6 +73,26 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
       set_count: 0,
       bonus_types: [],
     },
+    {
+      slug: gallerySlug('hireling-physical-resistance-rating'),
+      name: 'Hireling Physical Resistance Rating',
+      kind: 'stat',
+      matchedAlias: null,
+      item_count: 4,
+      augment_count: 0,
+      set_count: 0,
+      bonus_types: [{ name: 'Stacking', item_count: 4 }],
+    },
+    {
+      slug: gallerySlug('vorpal'),
+      name: 'Vorpal',
+      kind: 'effect',
+      matchedAlias: null,
+      item_count: 6,
+      augment_count: 0,
+      set_count: 0,
+      bonus_types: [],
+    },
   ]
   queryClient.setQueryData(effectVocabularyQueryOptions('').queryKey, {
     rows: effects,

@@ -3,7 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
 import { FilterChipRow } from './FilterChipRow'
-import type { FilterDefinition, NumericRange } from './filterModel'
+import type { FilterDefinition, FilterValueLabel, NumericRange } from './filterModel'
 import { matchingFacts, namedByFacts } from '../../../test/matchingFacts'
 
 interface TestFilterValues {
@@ -237,6 +237,52 @@ describe('FilterChipRow', () => {
     const pill = screen.getByRole('button', { name: 'Remove Enchantments: Strength' })
     expect(pill).toHaveClass('filter-applied-value')
     expect(pill.querySelector('.filter-applied-value-remove')).toBeInTheDocument()
+  })
+
+  it('draws a qualified value as a name and a quieter qualifier, and holds room for a pending one', async () => {
+    const definition = (label: FilterValueLabel): FilterDefinition<{ bonuses: string[] }> => ({
+      key: 'bonuses',
+      label: 'Bonuses',
+      kind: 'multi',
+      options: [],
+      selectedOptionLabels: new Map([['Doublestrike', label]]),
+    })
+    const row = (label: FilterValueLabel): React.JSX.Element => (
+      <FilterChipRow
+        definitions={[definition(label)]}
+        values={{ bonuses: ['Doublestrike'] }}
+        onChange={() => {}}
+        onClearAll={() => {}}
+      />
+    )
+    const { rerender } = render(row({ name: 'Doublestrike', pendingQualifier: 'Any type' }))
+    const chip = screen.getByRole('button', { name: 'Bonuses' })
+    expect(chip).toHaveAttribute('data-tip', 'Bonuses: Doublestrike')
+    await userEvent.click(screen.getByRole('button', { name: namedByFacts('Show applied', '1') }))
+    const pill = screen.getByRole('button', { name: 'Remove Bonuses: Doublestrike' })
+    const room = pill.querySelector('.filter-applied-qualification--held')!
+    expect(room).toHaveAttribute('aria-hidden', 'true')
+    expect(room).toHaveTextContent(': Any type')
+
+    rerender(row({ name: 'Doublestrike' }))
+    expect(pill).toHaveAccessibleName('Remove Bonuses: Doublestrike')
+    expect(pill.querySelector('.filter-applied-qualification--held')).toHaveTextContent(
+      ': Any type',
+    )
+
+    rerender(row({ name: 'Doublestrike', qualifier: 'Any type' }))
+    expect(pill).toHaveAccessibleName('Remove Bonuses: Doublestrike (Any type)')
+    expect(pill).toHaveTextContent('Doublestrike: Any type')
+    expect(pill.querySelector('.filter-applied-qualification--held')).toBeNull()
+    expect(pill.querySelector('.filter-applied-qualifier')).toHaveTextContent(/^Any type$/)
+    expect(chip).toHaveAttribute('data-tip', 'Bonuses: Doublestrike (Any type)')
+
+    rerender(row({ name: 'Doublestrike' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Hide applied' }))
+    await userEvent.click(screen.getByRole('button', { name: namedByFacts('Show applied', '1') }))
+    expect(screen.getByRole('button', { name: 'Remove Bonuses: Doublestrike' }).textContent).toBe(
+      'Doublestrike',
+    )
   })
 
   it('shows one ML pill and groups both toggles under Show', async () => {

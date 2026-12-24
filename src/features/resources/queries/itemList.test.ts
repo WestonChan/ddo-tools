@@ -10,6 +10,7 @@ import {
   type ItemListFilters,
 } from './itemList'
 import { QueryClient } from '@tanstack/react-query'
+import { plainFilterValueLabel, type FilterValueLabel } from '../filters/filterModel'
 import { MATCHABLE_ITEM_FILTER_PARAMETERS } from '../../../lib/api/itemListParameters'
 import abilities from './fixtures/weapon-abilities.json'
 import materials from './fixtures/item-materials.json'
@@ -339,7 +340,7 @@ describe('ITEM_LIST_FILTERS and declaredItemFilters', () => {
           effects.effects.map((row) =>
             row.kind === 'stat'
               ? row.bonus_types.map((bonus) => ({
-                  label: row.name + ' · ' + bonus.name,
+                  label: `${row.name} (${bonus.name})`,
                   nestedLabel: bonus.name,
                 }))
               : undefined,
@@ -376,11 +377,6 @@ describe('ITEM_LIST_FILTERS and declaredItemFilters', () => {
             ]),
           )
         }
-        for (const row of effects.effects)
-          for (const bonus of row.bonus_types)
-            expect(optionSet.selectedOptionLabels?.get(row.name + ':' + bonus.name)).toBe(
-              row.name + ' · ' + bonus.name,
-            )
       }
       if (key === 'set') expect(optionSet.optionCount).toBe(sets.total)
       if (entry.optionSource.isServerSearched) {
@@ -404,22 +400,19 @@ describe('restored bonus labels', () => {
       const client = new QueryClient()
       const source = ITEM_LIST_FILTERS.bonuses.optionSource
       const vocabulary = await client.fetchQuery(source.queryOptions(''))
-      const loaded = source.toOptionSet({
-        shown: vocabulary,
-        unsearched: vocabulary,
-        values: EMPTY_ITEM_FILTERS,
-      })
-      const options = loaded.options.flatMap((option) => [option, ...(option.children ?? [])])
+      const options = source
+        .toOptionSet({ shown: vocabulary, unsearched: vocabulary, values: EMPTY_ITEM_FILTERS })
+        .options.flatMap((option) => [option, ...(option.children ?? [])])
       expect(options.length).toBeGreaterThan(0)
-      const restored = source.toOptionSet({
-        shown: undefined,
-        unsearched: undefined,
-        values: { ...EMPTY_ITEM_FILTERS, bonuses: options.map((option) => option.value) },
-      })
+      const values = { ...EMPTY_ITEM_FILTERS, bonuses: options.map((option) => option.value) }
+      const loaded = source.toOptionSet({ shown: vocabulary, unsearched: vocabulary, values })
+      const restored = source.toOptionSet({ shown: undefined, unsearched: undefined, values })
       expect(restored.options).toEqual([])
-      for (const option of options) {
-        expect(restored.selectedOptionLabels?.get(option.value), option.value).toBe(option.label)
-        expect(loaded.selectedOptionLabels?.get(option.value), option.value).toBe(option.label)
+      for (const { value, label, children } of options) {
+        expect(plainFilterValueLabel(restored.selectedOptionLabels!.get(value)!)).toBe(label)
+        expect(plainFilterValueLabel(loaded.selectedOptionLabels!.get(value)!)).toBe(
+          children?.length ? `${label} (Any type)` : label,
+        )
       }
       client.clear()
     },
@@ -455,7 +448,7 @@ describe('restored bonus labels', () => {
         unsearched,
         values: { ...EMPTY_ITEM_FILTERS, bonuses: loaded.options.map((option) => option.value) },
       })
-      expect(restored.selectedOptionLabels?.get(name)).toBe(name)
+      expect(plainFilterValueLabel(restored.selectedOptionLabels!.get(name)!)).toBe(name)
     }
     client.clear()
   })
@@ -640,4 +633,67 @@ describe('item page requests', () => {
       kind: 'api-response',
     })
   })
+})
+
+describe('applied bonus filter labels', () => {
+  const [typedStat] = effects.effects
+  const [bonusType] = typedStat.bonus_types
+  const typelessStat = { ...typedStat, name: 'Typeless', slug: 'typeless', bonus_types: [] }
+  const typedGroup = groupEffects.effects.find((effect) => effect.bonus_types.length > 0)!
+  const namedEffect = { ...typedGroup, name: 'Feat: Mobility', slug: 'mobility', kind: 'effect' }
+  const vocabulary = {
+    rows: [typedStat, typelessStat, typedGroup, namedEffect].map(({ matched_alias, ...row }) => ({
+      ...row,
+      matchedAlias: matched_alias,
+    })),
+    total: 4,
+  }
+  const { optionSource } = ITEM_LIST_FILTERS.bonuses
+
+  it.each([
+    {
+      saved: `${typedStat.name}:${bonusType.name}`,
+      loaded: { name: typedStat.name, qualifier: bonusType.name },
+      pending: { name: typedStat.name, qualifier: bonusType.name },
+      isVocabularyNeeded: false,
+      plainText: `${typedStat.name} (${bonusType.name})`,
+    },
+    {
+      saved: ' Removed stat:Nope ',
+      loaded: { name: ' Removed stat', qualifier: 'Nope ' },
+      pending: { name: ' Removed stat', qualifier: 'Nope ' },
+      isVocabularyNeeded: false,
+      plainText: ' Removed stat (Nope )',
+    },
+    {
+      saved: typedStat.name,
+      loaded: { name: typedStat.name, qualifier: 'Any type' },
+      pending: { name: typedStat.name, pendingQualifier: 'Any type' },
+      isVocabularyNeeded: true,
+      plainText: `${typedStat.name} (Any type)`,
+    },
+    ...[typelessStat.name, typedGroup.name, namedEffect.name, 'Removed stat'].map((name) => ({
+      saved: name,
+      loaded: { name },
+      pending: { name, pendingQualifier: 'Any type' },
+      isVocabularyNeeded: true,
+      plainText: name,
+    })),
+  ])(
+    'labels a saved "$saved" before and after the bonus list loads',
+    ({ saved, loaded, pending, isVocabularyNeeded, plainText }) => {
+      const values = { ...EMPTY_ITEM_FILTERS, bonuses: [saved] }
+      const labelWith = (unsearched: unknown): FilterValueLabel | undefined =>
+        optionSource
+          .toOptionSet({ shown: unsearched, unsearched, values })
+          .selectedOptionLabels?.get(saved)
+      expect(labelWith(undefined)).toEqual(pending)
+      expect(labelWith(vocabulary)).toEqual(loaded)
+      expect(plainFilterValueLabel(labelWith(vocabulary)!)).toBe(plainText)
+      expect(plainFilterValueLabel(labelWith(undefined)!)).toBe(
+        isVocabularyNeeded ? saved : plainText,
+      )
+      expect(optionSource.isVocabularyNeededToLabel?.(saved)).toBe(isVocabularyNeeded)
+    },
+  )
 })

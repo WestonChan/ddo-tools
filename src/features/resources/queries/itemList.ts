@@ -14,6 +14,7 @@ import {
   type ApiAugmentSlotType,
   type ApiCraftingSystemRow,
 } from '../../../lib/api'
+import { plainFilterValueLabel, type FilterValueLabel } from '../filters/filterModel'
 import { filterOptionSource, type DeclaredFilter } from '../filters/filterOptionSources'
 import { SET_VOCABULARY_REQUEST } from './sets'
 import { effectKindLabel } from './effectKindLabel'
@@ -27,6 +28,7 @@ import {
   CRAFTING_SYSTEM_VOCABULARY_REQUEST,
   EFFECT_VOCABULARY_REQUEST,
   RAID_QUEST_VOCABULARY_REQUEST,
+  type EffectVocabularyRow,
   type fetchEffectVocabulary,
   type RaidQuest,
   toItemSummary,
@@ -210,8 +212,21 @@ function createSingleValueItemFilterDeclaration(
   return { isWeaponOnly: false, ...chip, parameter, matchKey: null }
 }
 
-function bonusFilterLabel(value: string): string {
-  return value.replace(/:(?=\S)/, ' · ')
+const ANY_BONUS_TYPE_LABEL = 'Any type'
+const BONUS_TYPE_SEPARATOR = /:(?=\S)/
+
+function bonusFilterLabel(
+  value: string,
+  bonusRows: readonly EffectVocabularyRow[] | undefined,
+): FilterValueLabel {
+  const separatorIndex = value.search(BONUS_TYPE_SEPARATOR)
+  if (separatorIndex >= 0)
+    return { name: value.slice(0, separatorIndex), qualifier: value.slice(separatorIndex + 1) }
+  if (!bonusRows) return { name: value, pendingQualifier: ANY_BONUS_TYPE_LABEL }
+  const isStatWithTypes = bonusRows.some(
+    (row) => row.name === value && row.kind === 'stat' && row.bonus_types.length > 0,
+  )
+  return isStatWithTypes ? { name: value, qualifier: ANY_BONUS_TYPE_LABEL } : { name: value }
 }
 
 export const ITEM_LIST_FILTERS = {
@@ -242,28 +257,22 @@ export const ITEM_LIST_FILTERS = {
     >({
       request: EFFECT_VOCABULARY_REQUEST,
       restoredLabelSource: 'value',
+      isVocabularyNeededToLabel: (value) => !BONUS_TYPE_SEPARATOR.test(value),
       queryOptions: vocabularies.effectVocabularyQueryOptions,
       isServerSearched: true,
       toOptionSet: ({ shown, unsearched, values }) => {
         return {
           optionCount: unsearched?.total ?? shown?.rows.length ?? 0,
-          selectedOptionLabels: new Map([
-            ...values.bonuses.map((value): [string, string] => [value, bonusFilterLabel(value)]),
-            ...(unsearched?.rows ?? []).flatMap((row): Array<[string, string]> => [
-              [row.name, row.name],
-              ...row.bonus_types.map((bonusType): [string, string] => [
-                statBonusFilterValue(row.name, bonusType.name),
-                bonusFilterLabel(statBonusFilterValue(row.name, bonusType.name)),
-              ]),
-            ]),
-          ]),
+          selectedOptionLabels: new Map(
+            values.bonuses.map((value) => [value, bonusFilterLabel(value, unsearched?.rows)]),
+          ),
           options: (shown?.rows ?? []).map((row) => {
             const selectedTypes = row.bonus_types.filter((bonusType) =>
               values.bonuses.includes(statBonusFilterValue(row.name, bonusType.name)),
             )
             const typeLabel =
               selectedTypes.length === 0
-                ? 'Any type'
+                ? ANY_BONUS_TYPE_LABEL
                 : selectedTypes.length === 1
                   ? selectedTypes[0].name
                   : `${selectedTypes.length} types`
@@ -281,7 +290,7 @@ export const ITEM_LIST_FILTERS = {
                 row.kind === 'stat'
                   ? row.bonus_types.map((bonusType) => ({
                       value: statBonusFilterValue(row.name, bonusType.name),
-                      label: bonusFilterLabel(statBonusFilterValue(row.name, bonusType.name)),
+                      label: plainFilterValueLabel({ name: row.name, qualifier: bonusType.name }),
                       nestedLabel: bonusType.name,
                       itemCount: bonusType.item_count,
                       detailSlug: row.slug,
