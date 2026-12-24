@@ -24,6 +24,12 @@ function charactersTile(): HTMLElement {
   return screen.getByRole('link', { name: /^Characters & builds/ })
 }
 
+function charactersTileLines(): (string | null)[] {
+  return [...charactersTile().querySelectorAll('.landing-tile-line')].map(
+    (line) => line.textContent,
+  )
+}
+
 describe('LandingView', () => {
   it('renders one entry tile per destination', async () => {
     await renderLanding(null)
@@ -45,11 +51,12 @@ describe('LandingView', () => {
   it('summarizes the active character on the Characters tile', async () => {
     await renderLanding(THORDAK_SUMMARY)
 
-    expect(
-      within(charactersTile()).getByText(
-        'Thordak · 12 Favored Soul / 6 Artificer / 2 Alchemist · Eladrin Chaosmancer · 7 past lives',
-      ),
-    ).toBeInTheDocument()
+    expect(charactersTileLines()).toEqual([
+      'Thordak, ',
+      'Eladrin Chaosmancer, ',
+      '12 Favored Soul / 6 Artificer / 2 Alchemist, ',
+      '7 past lives',
+    ])
     expect(
       within(charactersTile()).queryByText('Manage characters, lives, planned builds'),
     ).not.toBeInTheDocument()
@@ -58,13 +65,14 @@ describe('LandingView', () => {
   it('leaves past lives out of the summary when there are none', async () => {
     await renderLanding({ ...THORDAK_SUMMARY, pastLifeTotalCount: 0 })
 
-    expect(charactersTile()).toHaveTextContent(/Eladrin Chaosmancer$/)
+    expect(charactersTileLines()).toHaveLength(3)
+    expect(charactersTile()).toHaveTextContent(/2 Alchemist$/)
   })
 
   it('counts a single past life in the singular', async () => {
     await renderLanding({ ...THORDAK_SUMMARY, pastLifeTotalCount: 1 })
 
-    expect(charactersTile()).toHaveTextContent(/Eladrin Chaosmancer · 1 past life$/)
+    expect(charactersTile()).toHaveTextContent(/2 Alchemist, 1 past life$/)
   })
 
   it('shows the site version and a GitHub link in the footer', async () => {

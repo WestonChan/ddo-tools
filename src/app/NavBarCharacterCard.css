@@ -46,7 +46,9 @@
 }
 
 .nav-bar-build-button-name,
-.nav-bar-build-button-detail {
+.nav-bar-build-button-race,
+.nav-bar-build-button-life,
+.nav-bar-build-button-classes {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -59,9 +61,25 @@
   color: var(--text-heading);
 }
 
-.nav-bar-build-button-detail {
+.nav-bar-build-button-race-line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.nav-bar-build-button-race-line,
+.nav-bar-build-button-classes {
   font-size: var(--fs-label);
   color: var(--text-muted);
+}
+
+.nav-bar-build-button-race {
+  min-width: 0;
+}
+
+.nav-bar-build-button-life {
+  flex-shrink: 0;
+  max-width: 50%;
 }
 
 .nav-bar-character-compare-prompt {

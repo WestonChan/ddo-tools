@@ -69,6 +69,10 @@
   line-height: var(--lh-body);
 }
 
+.landing-tile-line {
+  display: block;
+}
+
 .landing-patch-notes-grid {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);

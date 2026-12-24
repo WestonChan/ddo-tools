@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
 import { Link } from '@tanstack/react-router'
+import { HiddenComma } from '../../../components'
 
 export interface CharactersTileSummary {
   characterName: string
@@ -14,31 +15,36 @@ function pastLifeCountLabel(pastLifeCount: number): string {
   return pastLifeCount === 1 ? '1 past life' : `${pastLifeCount} past lives`
 }
 
-function charactersTileDescription(summary: CharactersTileSummary | null): string {
-  if (summary === null) return DEFAULT_CHARACTERS_TILE_DESCRIPTION
+function charactersTileLines(summary: CharactersTileSummary | null): string[] {
+  if (summary === null) return [DEFAULT_CHARACTERS_TILE_DESCRIPTION]
   return [
     summary.characterName,
-    summary.classLabel,
     summary.raceLabel,
+    summary.classLabel,
     summary.pastLifeTotalCount > 0 ? pastLifeCountLabel(summary.pastLifeTotalCount) : '',
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  ].filter(Boolean)
 }
 
 function EntryTile({
   to,
   title,
-  description,
+  lines,
 }: {
   to: '/characters' | '/build-plan' | '/gear' | '/resources'
   title: string
-  description: string
+  lines: readonly string[]
 }): JSX.Element {
   return (
     <Link to={to} className="landing-tile">
       <span className="landing-tile-title">{title}</span>
-      <span className="landing-tile-description">{description}</span>
+      <span className="landing-tile-description">
+        {lines.map((line, lineIndex) => (
+          <span key={lineIndex} className="landing-tile-line">
+            {line}
+            {lineIndex < lines.length - 1 && <HiddenComma />}
+          </span>
+        ))}
+      </span>
     </Link>
   )
 }
@@ -53,18 +59,18 @@ export function EntryTiles({
       <EntryTile
         to="/characters"
         title="Characters & builds"
-        description={charactersTileDescription(activeCharacterSummary)}
+        lines={charactersTileLines(activeCharacterSummary)}
       />
       <EntryTile
         to="/build-plan"
         title="Build plan"
-        description="Levels, feats, spells, enhancements"
+        lines={['Levels, feats, spells, enhancements']}
       />
-      <EntryTile to="/gear" title="Gear" description="Gear sets, finder, comparison" />
+      <EntryTile to="/gear" title="Gear" lines={['Gear sets, finder, comparison']} />
       <EntryTile
         to="/resources"
         title="Resources"
-        description="Browse items, spells, feats, crafting systems"
+        lines={['Browse items, spells, feats, crafting systems']}
       />
     </nav>
   )

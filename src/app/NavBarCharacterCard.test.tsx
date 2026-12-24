@@ -87,6 +87,43 @@ describe('NavBarCharacterCard', () => {
     expect(comparisonButton()).toHaveAccessibleName('Compare…')
   })
 
+  it('shows the race beside the life or "planned", with the classes on the next line', async () => {
+    renderCard()
+    const shownParts = (button: HTMLElement): string[] =>
+      [...button.querySelectorAll('.nav-bar-build-button-text > *')].flatMap((line) =>
+        line.childElementCount
+          ? [...line.children].map((part) => part.textContent ?? '')
+          : [line.textContent ?? ''],
+      )
+    expect(shownParts(await viewedBuildButton())).toEqual([
+      'Thordak',
+      'Eladrin Chaosmancer',
+      '12 Favored Soul / 6 Artificer / 2 Alchemist',
+    ])
+
+    await pickFromSwitcher('Life 13')
+    await pickComparison('Dwarf Tank (planned)')
+
+    expect(shownParts(await viewedBuildButton())).toEqual([
+      'Thordak',
+      'Human',
+      'Life 13',
+      '18 Paladin / 2 Rogue',
+    ])
+    expect(await viewedBuildButton()).toHaveAccessibleName(
+      'Viewed build: Thordak, Human, 18 Paladin / 2 Rogue, Life 13',
+    )
+    expect(shownParts(comparisonButton())).toEqual([
+      'Dwarf Tank',
+      'Dwarf',
+      'planned',
+      '20 Barbarian',
+    ])
+    expect(comparisonButton()).toHaveAccessibleName(
+      'Compared build: Dwarf Tank, Dwarf, 20 Barbarian, planned',
+    )
+  })
+
   it('lists each character with its lives, then the planned builds under their own eyebrow', async () => {
     renderCard()
     await userEvent.click(await viewedBuildButton())
@@ -114,7 +151,9 @@ describe('NavBarCharacterCard', () => {
     renderCard()
     await pickFromSwitcher('Dwarf Tank (planned)')
 
-    expect(await viewedBuildButton()).toHaveAccessibleName(/^Viewed build: Dwarf Tank .* planned$/)
+    expect(await viewedBuildButton()).toHaveAccessibleName(
+      /^Viewed build: Dwarf Tank, .*, planned$/,
+    )
     expect(screen.queryByRole('group', { name: 'Switch build' })).not.toBeInTheDocument()
   })
 
@@ -200,8 +239,10 @@ describe('NavBarCharacterCard', () => {
 
     await pickFromSwitcher('Life 13')
 
-    expect(await viewedBuildButton()).toHaveAccessibleName(/^Viewed build: Thordak .* Life 13$/)
-    expect(comparisonButton()).toHaveAccessibleName(/^Compared build: Thordak · [^·]+ · [^·]+$/)
+    expect(await viewedBuildButton()).toHaveAccessibleName(/^Viewed build: Thordak, .*, Life 13$/)
+    expect(comparisonButton()).toHaveAccessibleName(
+      'Compared build: Thordak, Eladrin Chaosmancer, 12 Favored Soul / 6 Artificer / 2 Alchemist',
+    )
   })
 
   it('marks the viewed and compared builds in the menus after a pick and after Swap', async () => {
@@ -209,7 +250,7 @@ describe('NavBarCharacterCard', () => {
     await pickFromSwitcher('Life 13')
     await pickComparison('Life 1 (current)')
 
-    expect(await viewedBuildButton()).toHaveAccessibleName(/^Viewed build: Thordak .* Life 13$/)
+    expect(await viewedBuildButton()).toHaveAccessibleName(/^Viewed build: Thordak, .*, Life 13$/)
     expect(await selectedRowTextIn(await viewedBuildButton(), 'Switch build')).toBe('Life 13')
     expect(comparisonButton()).toHaveAccessibleName(/^Compared build: Aelindra/)
     expect(await selectedRowTextIn(comparisonButton(), 'Compare against')).toBe('Life 1 (current)')
@@ -220,7 +261,7 @@ describe('NavBarCharacterCard', () => {
     expect(await selectedRowTextIn(await viewedBuildButton(), 'Switch build')).toBe(
       'Life 1 (current)',
     )
-    expect(comparisonButton()).toHaveAccessibleName(/^Compared build: Thordak .* Life 13$/)
+    expect(comparisonButton()).toHaveAccessibleName(/^Compared build: Thordak, .*, Life 13$/)
     expect(await selectedRowTextIn(comparisonButton(), 'Compare against')).toBe('Life 13')
   })
 
@@ -267,9 +308,9 @@ describe('NavBarCharacterCard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete Dwarf Tank' }))
 
     expect(await viewedBuildButton()).toHaveAccessibleName(
-      /^Viewed build: Thordak · [^·]+ · [^·]+$/,
+      'Viewed build: Thordak, Eladrin Chaosmancer, 12 Favored Soul / 6 Artificer / 2 Alchemist',
     )
-    expect(comparisonButton()).toHaveAccessibleName(/^Compared build: Thordak .* Life 13$/)
+    expect(comparisonButton()).toHaveAccessibleName(/^Compared build: Thordak, .*, Life 13$/)
   })
 
   it('drops the comparison when deleting the viewed planned build falls back to the compared life', async () => {
@@ -280,7 +321,7 @@ describe('NavBarCharacterCard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete Dwarf Tank' }))
 
     expect(await viewedBuildButton()).toHaveAccessibleName(
-      /^Viewed build: Thordak · [^·]+ · [^·]+$/,
+      'Viewed build: Thordak, Eladrin Chaosmancer, 12 Favored Soul / 6 Artificer / 2 Alchemist',
     )
     expect(comparisonButton()).toHaveAccessibleName('Compare…')
   })

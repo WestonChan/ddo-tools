@@ -14,7 +14,6 @@ import {
   owningCharacterOf,
   lifeLabelOf,
   raceAndClassFactsOf,
-  raceAndClassLabelOf,
 } from './utils'
 import type { Character, Life, PastLifeCounts } from './types'
 
@@ -369,18 +368,5 @@ describe('raceAndClassFactsOf', () => {
       ],
     })
     expect(raceAndClassFactsOf(build)).toEqual(['Half Elf', '18 Paladin / 2 Rogue'])
-  })
-})
-
-describe('raceAndClassLabelOf', () => {
-  it('joins the race and the class split with a middot', () => {
-    const build = createTestLife({
-      race: 'half-elf',
-      classes: [
-        { classId: 'paladin', levels: 18 },
-        { classId: 'rogue', levels: 2 },
-      ],
-    })
-    expect(raceAndClassLabelOf(build)).toBe('Half Elf · 18 Paladin / 2 Rogue')
   })
 })

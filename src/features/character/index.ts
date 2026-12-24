@@ -6,6 +6,6 @@ export {
   lifeNumbersOf,
   owningCharacterOf,
   plannedBuildLabelOf,
-  raceAndClassLabelOf,
+  raceAndClassFactsOf,
 } from './utils'
 export type { Character, Life } from './types'

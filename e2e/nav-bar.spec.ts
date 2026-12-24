@@ -374,6 +374,55 @@ test.describe('character card', () => {
   })
 })
 
+test.describe('character card', () => {
+  for (const { lifeName, isCut } of [
+    { lifeName: 'Life 13', isCut: false },
+    { lifeName: 'The last paladin life before the reaper', isCut: true },
+  ])
+    test(`the race and "${lifeName}" share a line without overlapping`, async ({ page }) => {
+      await page.setViewportSize({ width: 1200, height: 900 })
+      await page.goto('/characters')
+      await page.getByRole('button', { name: /^Life 13/ }).click()
+      const name = page.locator('.life-entry.selected .life-name')
+      await name.click()
+      await page.locator('.editable-text-input').fill(lifeName)
+      await page.keyboard.press('Enter')
+      await expect(
+        page.getByRole('button', {
+          name: `Viewed build: Thordak, Human, 18 Paladin / 2 Rogue, ${lifeName}`,
+          exact: true,
+        }),
+      ).toBeVisible()
+
+      const line = page.locator('.nav-bar-build-button-race-line').first()
+      const { row, race, life } = await line.evaluate((element) => {
+        function measured(part: Element): Record<string, number | string> {
+          const { left, right, width } = part.getBoundingClientRect()
+          return {
+            left,
+            right,
+            width,
+            hiddenWidth: part.scrollWidth - part.clientWidth,
+            text: part.textContent!,
+          }
+        }
+        return {
+          row: measured(element),
+          race: measured(element.children[0]),
+          life: measured(element.children[1]),
+        }
+      })
+      expect(race).toMatchObject({ text: 'Human', hiddenWidth: 0 })
+      expect(life.text).toBe(lifeName)
+      if (isCut) {
+        expect(life.hiddenWidth).toBeGreaterThan(0)
+        expect(life.width).toBeCloseTo((row.width as number) / 2, 0)
+      } else expect(life.hiddenWidth).toBe(0)
+      expect(life.left).toBeGreaterThanOrEqual(race.right as number)
+      expect(life.right).toBeCloseTo(row.right as number, 0)
+    })
+})
+
 async function railRowIconCenterXs(page: import('@playwright/test').Page): Promise<number[]> {
   return page.evaluate(() => {
     const icons = document.querySelectorAll('.app-nav-bar .nav-bar-row > svg:first-child')

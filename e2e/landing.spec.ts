@@ -23,7 +23,7 @@ test.describe('entry tiles', () => {
 
     const charactersTile = page.locator('.landing-tile', { hasText: 'Characters & builds' })
     await expect(charactersTile).toContainText('Thordak')
-    await expect(charactersTile).toContainText(/Eladrin Chaosmancer · \d+ past lives/)
+    await expect(charactersTile).toContainText(/Alchemist, \d+ past lives/)
   })
 
   test('Build plan tile navigates to /build-plan', async ({ page }) => {
