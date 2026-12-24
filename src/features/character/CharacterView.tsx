@@ -7,12 +7,12 @@ import {
   desiredPastLifeCountOf,
   owningCharacterOf,
   plannedBuildLabelOf,
-  raceAndClassLabelOf,
+  raceAndClassFactsOf,
   raceLabelOf,
 } from './utils'
 import { pastLifeTotalsOf } from './pastLifeTotals'
 import { useCharacters } from './hooks/useCharacters'
-import { ConfirmModal, PageSection } from '../../components'
+import { ConfirmModal, factsAsPlainText, PageSection } from '../../components'
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { PastLifeStacks } from './components/PastLifeStacks'
 import { LifeHistory } from './components/LifeHistory'
@@ -109,7 +109,7 @@ function CharacterView(): JSX.Element {
   function askToApplyPlannedBuild(plannedBuild: Life): void {
     setBuildToApply({
       buildId: plannedBuild.id,
-      buildLabel: raceAndClassLabelOf(plannedBuild),
+      buildLabel: factsAsPlainText(raceAndClassFactsOf(plannedBuild)),
       missingPastLifeWarnings: missingPastLifeWarnings(
         plannedBuild.desiredPastLives,
         selectedCharacter,

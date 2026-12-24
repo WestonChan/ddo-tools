@@ -167,3 +167,23 @@ test('the line follows the theme picked in Settings while the page stays open', 
   }
   expect(lineColors.size).toBe(2)
 })
+
+for (const { place, path, rowSelector } of [
+  { place: 'landing footer', path: '/', rowSelector: '.landing-footer' },
+  { place: 'character list', path: '/characters', rowSelector: '.roster-list' },
+])
+  test(`no line starts or ends a row of the ${place} on a phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 })
+    await page.goto(path)
+    await page.evaluate(() => document.fonts.ready)
+    const row = page.locator(rowSelector).first()
+    await expect(row.locator('.separated-facts').first()).toBeVisible()
+    const widthPx = Math.round((await row.boundingBox())!.width)
+    const sweep = await sweepSeparators(row, { minimum: 150, maximum: widthPx })
+    expect(sweep.strays).toEqual([])
+    expect(sweep.drawnCount).toBeGreaterThan(0)
+    expect(sweep.wrappedCount).toBeGreaterThan(0)
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0)
+  })

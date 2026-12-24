@@ -5,7 +5,7 @@ import type { PlaceholderAbility } from '../data/placeholderAbilities'
 import type { HotbarSlotAddress } from '../hotbars'
 import { AbilityCode } from './AbilityCode'
 import { AbilityDetailCard } from './AbilityDetailCard'
-import { ROW_CARD_OPEN_DELAY_MS, useHoverCard } from '../../../components'
+import { factsAsPlainText, ROW_CARD_OPEN_DELAY_MS, useHoverCard } from '../../../components'
 import {
   hotbarSlotDragId,
   type HotbarDragPayload,
@@ -105,8 +105,8 @@ function FilledHotbarSlot({
         <span className="hotbar-slot-number num">{slotNumber}</span>
       </button>
       <div id={statBlockId} className="sr-only">
-        {ability.name} Type {ability.kind} Cooldown {ability.cooldown} Save {ability.save} Damage{' '}
-        {ability.damage} Cost {ability.cost}
+        {ability.name} Type {factsAsPlainText(ability.kindFacts)} Cooldown {ability.cooldown} Save{' '}
+        {ability.save} Damage {ability.damage} Cost {ability.cost}
       </div>
     </>
   )

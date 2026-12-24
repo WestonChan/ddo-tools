@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import { screen, within } from '@testing-library/react'
+import { matchingFacts } from '../../test/matchingFacts'
 import { renderWithRouter } from '../../test/renderWithRouter'
 import { REPOSITORY_URL } from '../../lib/githubIssue'
 import LandingView from './LandingView'
+import { SITE_PATCH_NOTES } from './data/sitePatchNotes'
+import { formattedPatchDate, latestPatchNoteDate } from './patchNoteDates'
 import type { CharactersTileSummary } from './components/EntryTiles'
 
 const THORDAK_SUMMARY: CharactersTileSummary = {
@@ -68,7 +71,15 @@ describe('LandingView', () => {
     await renderLanding(null)
 
     const footer = screen.getByRole('contentinfo')
-    expect(footer).toHaveTextContent(`v${__APP_VERSION__}`)
+    expect(
+      within(footer).getByText(
+        matchingFacts(
+          `v${__APP_VERSION__}`,
+          `updated ${formattedPatchDate(latestPatchNoteDate(SITE_PATCH_NOTES))}`,
+          'GitHub',
+        ),
+      ),
+    ).toBeInTheDocument()
     expect(within(footer).getByRole('link', { name: /GitHub/ })).toHaveAttribute(
       'href',
       REPOSITORY_URL,

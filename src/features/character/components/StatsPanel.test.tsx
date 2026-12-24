@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { matchingFacts } from '../../../test/matchingFacts'
 import { StatsPanel } from './StatsPanel'
 import {
   DEFAULT_ACTIVE_BUFF_NAMES,
@@ -383,7 +384,26 @@ describe('StatsPanel', () => {
 
     const effectList = within(buffsPanel).getByRole('list', { name: `${buff.name} effects` })
     expect(within(effectList).getAllByRole('listitem')).toHaveLength(buff.effects.length)
-    expect(within(buffsPanel).getByText(buff.duration)).toBeInTheDocument()
+    expect(within(buffsPanel).getByText(matchingFacts(...buff.durationFacts))).toBeInTheDocument()
+  })
+
+  it('names the source beside the stat of an overridden buff effect', async () => {
+    render(<StatsPanel />)
+    const buffsPanel = await openTab(/^Buffs/)
+    const buff = ALL_BUFFS.find((candidate) =>
+      candidate.effects.some((effect) => effect.overrides),
+    )!
+    const { stat, overrides } = buff.effects.find((effect) => effect.overrides)!
+
+    await userEvent.click(
+      within(buffsPanel).getByRole('button', {
+        name: (accessibleName) => accessibleName.startsWith(buff.name),
+      }),
+    )
+
+    const effectList = within(buffsPanel).getByRole('list', { name: `${buff.name} effects` })
+    expect(within(effectList).getByText(matchingFacts(stat))).toBeInTheDocument()
+    expect(within(effectList).getByText(matchingFacts(stat, overrides!.source))).toBeInTheDocument()
   })
 
   it('expands a pinned stat row into its bonus breakdown and collapses it again', async () => {

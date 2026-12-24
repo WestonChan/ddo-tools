@@ -1,8 +1,8 @@
 import { useState, type JSX, type ReactNode } from 'react'
 import type { Character, Life, ReincarnationType } from '../types'
 import { PAST_LIFE_DEFINITIONS } from '../data/pastLifeDefinitions'
-import { capitalized, EPIC_SPHERES, raceAndClassLabelOf } from '../utils'
-import { EditableText } from '../../../components'
+import { capitalized, EPIC_SPHERES, raceAndClassFactsOf, raceAndClassLabelOf } from '../utils'
+import { EditableText, SeparatedFacts } from '../../../components'
 import { Star } from 'lucide-react'
 
 export type ReincarnationChoice =
@@ -124,7 +124,7 @@ function LifeRow({
   isViewed: boolean
   lifeNumberLabel?: ReactNode
   name: string
-  buildSummary: string
+  buildSummary: ReactNode
   onView: () => void
   onRename: (newName: string) => void
   children?: ReactNode
@@ -218,7 +218,7 @@ export function LifeHistory({
                 </>
               }
               name={life.name}
-              buildSummary={raceAndClassLabelOf(life)}
+              buildSummary={<SeparatedFacts facts={raceAndClassFactsOf(life)} />}
               onView={() => onViewLife(life.id)}
               onRename={(name) => onRenameLife(life.id, name)}
             >

@@ -1,6 +1,7 @@
 import { useCallback, useId, useRef, useState, type JSX, type ReactNode } from 'react'
 import { useDraggable, useDroppable } from '@dnd-kit/core'
 import { Plus } from 'lucide-react'
+import { SeparatedFacts } from '../../../components'
 import {
   ABILITY_POOL_GROUPS,
   ITEM_CLICKY_ABILITY_IDS,
@@ -42,7 +43,7 @@ function AbilityChipFace({ ability, kindId }: AbilityChipFaceProps): JSX.Element
           id={kindId}
           className={`ability-chip-kind${isAwaitingSwap ? ' ability-chip-kind--unequipped' : ''}`}
         >
-          {ability.kind}
+          <SeparatedFacts facts={ability.kindFacts} />
         </span>
       </span>
     </>

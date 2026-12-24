@@ -49,4 +49,5 @@ export {
 } from './LedgerTable'
 export { PageSection } from './PageSection'
 export { SeparatedFacts } from './SeparatedFacts'
+export { factsAsPlainText } from './factsAsPlainText'
 export { WireframePlaceholder } from './WireframePlaceholder'
