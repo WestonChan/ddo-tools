@@ -215,7 +215,7 @@ function AppNavBar({
         href={REPOSITORY_URL}
         target="_blank"
         rel="noopener noreferrer"
-        title="Source on GitHub · WestonChan/ddo-tools"
+        title="Source on GitHub: WestonChan/ddo-tools"
       >
         <GitHubMark size={16} />
         <span className="nav-bar-label">GitHub</span>

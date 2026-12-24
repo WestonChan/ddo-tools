@@ -154,7 +154,7 @@ describe.each([
     `socket-${slot.sortOrder}`,
     { kind: 'option', position: 0, option: slot.options[0], recipePosition: 0 },
   ]
-  const reasonSentence = `${titan.crafting_slots[0].name} · ${capturedOption.name}: ${capturedOption.no_recipe_reasons[0].no_recipe_reason}`
+  const reasonSentence = `${titan.crafting_slots[0].name}, ${capturedOption.name}: ${capturedOption.no_recipe_reasons[0].no_recipe_reason}`
 
   it('says why in place of “No cost listed”', () => {
     const { container } = render(
@@ -346,7 +346,7 @@ describe('every place that names a picked slot', () => {
         ?.getAttribute('aria-label')
         ?.match(/^Clear (.+): /)?.[1],
       costHeading: cost.querySelector('.section-label')?.textContent,
-      costNote: cost.querySelector('.resources-craft-cost-note')?.textContent.split(' · ')[0],
+      costNote: cost.querySelector('.resources-craft-cost-note')?.textContent.split(', ')[0],
       recipeButton: cost
         .querySelector('.resources-recipe-button')
         ?.getAttribute('aria-label')

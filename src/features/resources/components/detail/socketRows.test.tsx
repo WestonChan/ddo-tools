@@ -179,6 +179,31 @@ describe.each([
       }
     },
   )
+  it('lists several matching sets with commas', () => {
+    const itemMatch = toItemMatch(
+      apiFixture(materialMatch.items[0].matched) as unknown as ApiItemMatch,
+    )
+    const slot = itemMatch!.craftingSlots[0]
+    const [set] = slot.first.matched.sets
+    const { container } = render(
+      <Card
+        item={toItem(apiFixture(materialMatch.items[0]) as ApiItemDetail)}
+        itemMatch={{
+          ...itemMatch!,
+          craftingSlots: [
+            {
+              ...slot,
+              first: {
+                ...slot.first,
+                matched: { ...slot.first.matched, sets: [set, { ...set, name: 'Sheltering' }] },
+              },
+            },
+          ],
+        }}
+      />,
+    )
+    expect(container).toHaveTextContent(`can take ${slot.first.name} (${set.name}, Sheltering)`)
+  })
   it('marks only the empty sockets named by the served match and clears them with no match', () => {
     const item = capturedItems[0]
     const matched = toItemSummary(apiFixture(collectiveMatch.items[0]) as ApiItemRow).matched

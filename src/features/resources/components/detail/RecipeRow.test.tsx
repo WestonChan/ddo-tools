@@ -233,7 +233,7 @@ for (const [variant, Card] of [
         return `${socketArticles.get(socket.label)} ${name}${socket.kind === 'augment_socket' ? '' : ' socket'}`
       })
       const adds = row.querySelector('.resources-recipe-row__adds')
-      if (sockets.length) expect(adds?.textContent).toBe(`Adds ${sockets.join(' · ')}`)
+      if (sockets.length) expect(adds?.textContent).toBe(`Adds ${sockets.join(', ')}`)
       else expect(adds).toBeNull()
       if (makes && adds)
         expect(makes.compareDocumentPosition(adds) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

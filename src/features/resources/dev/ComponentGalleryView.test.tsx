@@ -634,7 +634,7 @@ describe('gallery specimens', () => {
                       ({ socket }) =>
                         `a ${slotName(socket)}${socket.kind === 'augment_socket' ? '' : ' socket'}`,
                     )
-                    .join(' · ')}`,
+                    .join(', ')}`,
                 ]
               : []
           }),

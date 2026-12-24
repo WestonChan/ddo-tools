@@ -424,7 +424,7 @@ describe('StatsPanel', () => {
       name: `${statWithoutBonuses.name} bonuses`,
     })
     expect(within(breakdown).getByRole('listitem')).toHaveTextContent(
-      'Breakdown by bonus type · wired in Phase 6',
+      'Breakdown by bonus type, wired in Phase 6',
     )
   })
 

@@ -24,7 +24,7 @@ export function GearView(): JSX.Element {
       </div>
 
       <p className="gear-view-tile-legend">
-        Tile tags: pinned stats covered / <span className="num">4</span> · +N unique bonus types
+        Tile tags: pinned stats covered / <span className="num">4</span>, +N unique bonus types
       </p>
 
       <ul className="gear-view-slots" aria-label="Gear slots">

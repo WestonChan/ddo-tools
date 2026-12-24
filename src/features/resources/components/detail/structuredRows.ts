@@ -110,7 +110,7 @@ export function effectDamageText(damage: EffectDamage): string {
       : damage.diceBonus > 0
         ? `+${damage.diceBonus}`
         : String(damage.diceBonus)
-  const scaling = damage.scale === 1 ? '' : ` · ×${damage.scale}`
+  const scaling = damage.scale === 1 ? '' : ` (×${damage.scale})`
   return `${damage.trigger}: ${dice}${bonus} ${damage.damageType}${scaling}`
 }
 
@@ -136,6 +136,5 @@ export function damageExpression(modifier: ResourceModifier): string | null {
   const damageType = modifier.damage ?? modifier.diceDamage
   if (damageType) expression = [expression, damageType].filter(Boolean).join(' ')
   if (!expression) return null
-  if (modifier.cap) expression = [expression, `cap ${modifier.cap}`].filter(Boolean).join(' · ')
-  return expression
+  return modifier.cap ? `${expression} (cap ${modifier.cap})` : expression
 }

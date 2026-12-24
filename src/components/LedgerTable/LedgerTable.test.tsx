@@ -50,6 +50,23 @@ const columns: LedgerColumn<(typeof rows)[number]>[] = [
 afterEach(cleanup)
 
 describe('LedgerTable', () => {
+  it('lists the keys of a header in its hint, without Enter where the column cannot be sorted', () => {
+    render(
+      <LedgerTable
+        columns={[columns[0], { ...columns[1], isSortable: false }]}
+        rowCount={rows.length}
+        rowAt={(index) => rows[index]}
+        rowKey={(row) => String(row.id)}
+        label="Items"
+        onRowActivate={() => {}}
+      />,
+    )
+    const hints = screen.getAllByRole('columnheader').map((header) => header.dataset.tip)
+    expect(hints).toEqual([
+      'Enter sorts, Shift+← → moves, M picks up to drag',
+      'Shift+← → moves, M picks up to drag',
+    ])
+  })
   it('rejects combining a universal row action with per-row disclosures', () => {
     const conflictingProps = {
       columns: [],
