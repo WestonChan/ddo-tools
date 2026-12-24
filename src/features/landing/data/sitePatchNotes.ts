@@ -5,6 +5,17 @@ export interface PatchNote {
 
 export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
+    date: '2026-12-24',
+    changes: [
+      'Separate facts with a thin line instead of a middle dot on every page',
+      'Show an applied bonus as Strength: Insight, and a whole stat as Doublestrike: Any type',
+      'List what a recipe makes one per line, with the rest behind a fold',
+      'Give a build’s race, classes and past lives their own lines on the landing page and in the side rail',
+      'Keep a life’s race and classes clear of its buttons on phones',
+      'Show the whole text of a cut-off buff detail when you point at it',
+    ],
+  },
+  {
     date: '2026-12-23',
     changes: [
       // eslint-disable-next-line local/no-middle-dot
