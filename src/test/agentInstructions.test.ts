@@ -19,6 +19,7 @@ interface AgentInstructionLayout {
 }
 
 const rootInstructionsPath = 'AGENTS.md'
+const generatedRootFolders = ['node_modules', 'dist', 'build']
 
 function isNamed(fileName: string, path: string): boolean {
   return path === fileName || path.endsWith(`/${fileName}`)
@@ -106,28 +107,39 @@ function invokeGit(repositoryFolder: string, arguments_: string[]): Buffer {
   })
 }
 
-function repositoryAgentInstructionProblems(repositoryFolder: string): string[] {
+function listedPaths(repositoryFolder: string, selection: string[]): string[] {
   const listing = invokeGit(repositoryFolder, [
     'ls-files',
     '-z',
-    '--cached',
-    '--others',
     '--exclude-standard',
-    '--deduplicate',
+    ...selection,
   ])
   if (!isUtf8(listing)) throw new Error('git ls-files returned paths that are not valid UTF-8')
-  const repoPaths = listing
-    .toString('utf8')
-    .split('\0')
-    .filter(Boolean)
-    .filter((path) => {
-      try {
-        lstatSync(join(repositoryFolder, path))
-        return true
-      } catch {
-        return false
-      }
-    })
+  return listing.toString('utf8').split('\0').filter(Boolean)
+}
+
+function ignoredClaudePaths(repositoryFolder: string): string[] {
+  return listedPaths(repositoryFolder, [
+    '--others',
+    '--ignored',
+    '--',
+    ':(glob)**/CLAUDE.md',
+    ...generatedRootFolders.map((folder) => `:(exclude)${folder}`),
+  ])
+}
+
+function repositoryAgentInstructionProblems(repositoryFolder: string): string[] {
+  const repoPaths = [
+    ...listedPaths(repositoryFolder, ['--cached', '--others', '--deduplicate']),
+    ...ignoredClaudePaths(repositoryFolder),
+  ].filter((path) => {
+    try {
+      lstatSync(join(repositoryFolder, path))
+      return true
+    } catch {
+      return false
+    }
+  })
   const rootInstructions = readFileSync(join(repositoryFolder, rootInstructionsPath), 'utf8')
   return agentInstructionProblems({ repoPaths, rootInstructions })
 }
@@ -208,6 +220,31 @@ it('reports a dangling CLAUDE.md symlink', () => {
   expect(repositoryAgentInstructionProblems(repositoryFolder)).toEqual([
     'docs/CLAUDE.md exists; with a CLAUDE.md present, Claude Code stops reading AGENTS.md',
   ])
+})
+
+it.each([
+  ['at the root', '/CLAUDE.md', 'CLAUDE.md'],
+  ['by its own name', 'CLAUDE.md', 'docs/CLAUDE.md'],
+  ['through its folder', '.claude/', '.claude/CLAUDE.md'],
+  ['in a source folder named like a build folder', 'CLAUDE.md', 'src/build/CLAUDE.md'],
+])('reports a CLAUDE.md ignored %s', (_, ignorePattern, claudePath) => {
+  const repositoryFolder = createRepository([
+    ['.gitignore', ignorePattern],
+    ['AGENTS.md', 'Root instructions'],
+    [claudePath, 'Ignored instructions'],
+  ])
+  expect(repositoryAgentInstructionProblems(repositoryFolder)).toEqual([
+    `${claudePath} exists; with a CLAUDE.md present, Claude Code stops reading AGENTS.md`,
+  ])
+})
+
+it.each(generatedRootFolders)('accepts a CLAUDE.md in the ignored %s folder', (generatedFolder) => {
+  const repositoryFolder = createRepository([
+    ['.gitignore', `/${generatedFolder}`],
+    ['AGENTS.md', 'Root instructions'],
+    [`${generatedFolder}/package/CLAUDE.md`, 'Instructions of a dependency'],
+  ])
+  expect(repositoryAgentInstructionProblems(repositoryFolder)).toEqual([])
 })
 
 it('has one AGENTS.md per instructed folder, each linked from the root, and no CLAUDE.md', () => {
