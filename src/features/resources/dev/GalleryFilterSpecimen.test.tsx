@@ -6,6 +6,7 @@ import { HoverCardProvider } from '../../../components'
 import { ITEM_LIST_FILTERS } from '../queries/itemList'
 import { GALLERY_SPECIMENS } from './gallerySpecimens'
 import { GalleryFilterSpecimen } from './GalleryFilterSpecimen'
+import { matchingFacts, namedByFacts } from '../../../test/matchingFacts'
 
 const FILTER_SPECIMENS = GALLERY_SPECIMENS.filter((specimen) => specimen.section === 'filters')
 
@@ -64,9 +65,9 @@ it('keeps applied labels and attack options through StrictMode replay without fe
     (specimen) => specimen.title === 'Applied with match modes',
   )!
   const { fetchSpy } = renderStrictFilterSpecimen(specimen)
-  await userEvent.click(screen.getByRole('button', { name: 'Show applied · 6' }))
-  expect(screen.getByText('Socket · all')).toBeInTheDocument()
-  expect(screen.getByText('Attack ability · any')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: namedByFacts('Show applied', '6') }))
+  expect(screen.getByText(matchingFacts('Socket', 'all'))).toBeInTheDocument()
+  expect(screen.getByText(matchingFacts('Attack ability', 'any'))).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Remove Raid: A gallery raid' })).toBeInTheDocument()
   expect(
     screen.getByRole('button', { name: 'Remove Crafting system: Thunder-Forged' }),

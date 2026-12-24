@@ -12,6 +12,9 @@ import { ChevronDown, X } from 'lucide-react'
 import {
   AnchoredMenu,
   Combobox,
+  factsAsPlainText,
+  HiddenComma,
+  SeparatedFacts,
   type AnchoredMenuCloseReason,
   type FilterOption,
 } from '../../../components'
@@ -279,7 +282,7 @@ function FilterChip({
         </button>
       )}
       {badgeCount > 0 && (
-        <span className="filter-chip-badge" aria-hidden>
+        <span className="filter-count-badge filter-chip-badge" aria-hidden>
           {badgeCount}
         </span>
       )}
@@ -373,15 +376,17 @@ export function FilterChipRow<Values extends { [Key in keyof Values]: FilterValu
   const appliedGroups = definitions.reduce<
     {
       label: string
+      facts: readonly string[]
       entries: { definition: FilterDefinition<Values>; value: AppliedFilterValue }[]
     }[]
   >((grouped, definition) => {
     const entries = appliedValues.filter((entry) => entry.key === definition.key)
     if (!entries.length) return grouped
-    const label = entries[0].groupLabel
+    const facts = entries[0].groupFacts
+    const label = factsAsPlainText(facts)
     let group = grouped.find((candidate) => candidate.label === label)
     if (!group) {
-      group = { label, entries: [] }
+      group = { label, facts, entries: [] }
       grouped.push(group)
     }
     group.entries.push(...entries.map((value) => ({ definition, value })))
@@ -535,7 +540,17 @@ export function FilterChipRow<Values extends { [Key in keyof Values]: FilterValu
               className="filter-applied-toggle focus-ring-proxy"
               onClick={() => setIsAppliedOpen(!isAppliedOpen)}
             >
-              {isAppliedOpen ? 'Hide applied' : 'Show applied · ' + appliedValues.length}
+              {isAppliedOpen ? (
+                'Hide applied'
+              ) : (
+                <>
+                  <span>
+                    Show applied
+                    <HiddenComma />
+                  </span>
+                  <span className="filter-count-badge">{appliedValues.length}</span>
+                </>
+              )}
               <ChevronDown
                 size={12}
                 className={isAppliedOpen ? 'filter-applied-chevron--open' : ''}
@@ -550,7 +565,9 @@ export function FilterChipRow<Values extends { [Key in keyof Values]: FilterValu
         <div className="filter-applied-values" role="region" aria-label="Applied filters">
           {appliedGroups.map((group) => (
             <div className="filter-applied-group" key={group.label}>
-              <span className="filter-applied-label">{group.label}</span>
+              <span className="filter-applied-label">
+                <SeparatedFacts facts={group.facts} />
+              </span>
               {group.entries.map(({ definition, value: entry }) => (
                 <button
                   type="button"

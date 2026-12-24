@@ -1,14 +1,17 @@
 import { useEffect, useId, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import type { Slug } from '../lib/api'
+import { setCutTextHint } from '../lib/cutTextHint'
 import { hoverPrefetchNeighbours } from '../lib/hoverPrefetchNeighbours'
 import { AnchoredMenu } from './AnchoredMenu'
+import { factsAsPlainText } from './factsAsPlainText'
 import {
   HINT_OPEN_DELAY_MS,
   NESTED_CARD_OPEN_DELAY_MS,
   positionedCardBeside,
   useHoverCardControl,
 } from './HoverCard'
+import { SeparatedFacts } from './SeparatedFacts'
 import './Combobox.css'
 
 export type FilterOption = {
@@ -21,7 +24,7 @@ export type FilterOption = {
   parentValue?: string
   detailSlug?: Slug
   matchedAlias?: string | null
-} & ({ caption?: string; itemCount?: never } | { itemCount: number; caption?: never })
+} & ({ caption?: readonly string[]; itemCount?: never } | { itemCount: number; caption?: never })
 
 interface ComboboxCommonProps {
   label: string
@@ -164,6 +167,7 @@ export function Combobox(props: ComboboxProps): JSX.Element {
   const availableOptions = errorContent ? [] : matchingOptions
   const activeIndex = Math.min(highlightedIndex, Math.max(0, availableOptions.length - 1))
   const activeOption = availableOptions[activeIndex]
+  const shownOptionCount = availableOptions.filter((option) => !option.isNested).length
   useEffect(() => {
     if (cardOptionIndex.current === null) return
     const currentOption = availableOptions[cardOptionIndex.current]
@@ -206,19 +210,9 @@ export function Combobox(props: ComboboxProps): JSX.Element {
     )
   }
 
-  function setCaptionHint(caption: HTMLElement): boolean {
-    const text = caption.querySelector<HTMLElement>('.combobox-option-caption-text')
-    let hint: string | null = null
-    if (text) {
-      const range = document.createRange()
-      range.selectNodeContents(text)
-      if (range.getBoundingClientRect().width > text.getBoundingClientRect().width) {
-        hint = text.textContent
-      }
-    }
-    if (hint) caption.dataset.tip = hint
-    else delete caption.dataset.tip
-    return Boolean(hint)
+  function setCaptionHint(caption: HTMLElement, option: FilterOption): boolean {
+    const text = caption.querySelector('.combobox-option-caption-text')?.firstElementChild
+    return Boolean(text && setCutTextHint(caption, text, factsAsPlainText(option.caption ?? [])))
   }
 
   function hideOptionCards(): void {
@@ -290,7 +284,7 @@ export function Combobox(props: ComboboxProps): JSX.Element {
     nextOption?.scrollIntoView?.({ block: 'nearest' })
     if (nextOption && openOptionCard(nextIndex, nextOption, 'focus')) return
     const caption = nextOption?.querySelector<HTMLElement>('.combobox-option-caption')
-    if (caption && setCaptionHint(caption)) {
+    if (caption && setCaptionHint(caption, availableOptions[nextIndex])) {
       keyboardCardAnchor.current = caption
       captionHintAnchor.current = caption
       captionHint.show(caption, { openedBy: 'focus' })
@@ -320,7 +314,10 @@ export function Combobox(props: ComboboxProps): JSX.Element {
       const index = optionRefs.current.findIndex((element) => element === row)
       if (!row || index < 0) return
       highlightPointerOption(index, row)
-      if (region?.matches('.combobox-option-caption') && setCaptionHint(region)) {
+      if (
+        region?.matches('.combobox-option-caption') &&
+        setCaptionHint(region, availableOptions[index])
+      ) {
         hideOptionCards()
         captionHintAnchor.current = region
         captionHint.show(region, { openedBy: 'pointer' })
@@ -439,6 +436,7 @@ export function Combobox(props: ComboboxProps): JSX.Element {
           {availableOptions.length ? (
             availableOptions.map((option, index) => {
               const isSelected = selectedValues.includes(option.value)
+              const isAliasShown = Boolean(option.matchedAlias) && !option.isNested
               return (
                 <div
                   key={option.key ?? option.value}
@@ -475,7 +473,7 @@ export function Combobox(props: ComboboxProps): JSX.Element {
                     {option.itemCount !== undefined && (
                       <span className="combobox-option-count">{option.itemCount}</span>
                     )}
-                    {option.caption && (
+                    {option.caption && option.caption.length > 0 && (
                       <span
                         className={`combobox-option-caption${option.children?.length ? ' combobox-option-caption--expandable' : ''}`}
                         onClick={
@@ -488,7 +486,13 @@ export function Combobox(props: ComboboxProps): JSX.Element {
                             : undefined
                         }
                       >
-                        <span className="combobox-option-caption-text">{option.caption}</span>
+                        <span className="combobox-option-caption-text">
+                          <SeparatedFacts
+                            facts={option.caption}
+                            isOneLine
+                            isContinued={isAliasShown}
+                          />
+                        </span>
                         {option.children?.length ? (
                           <ChevronDown
                             size={11}
@@ -499,6 +503,9 @@ export function Combobox(props: ComboboxProps): JSX.Element {
                           />
                         ) : null}
                       </span>
+                    )}
+                    {isAliasShown && (
+                      <span className="combobox-option-alias">also: {option.matchedAlias}</span>
                     )}
                   </div>
                 </div>
@@ -516,8 +523,12 @@ export function Combobox(props: ComboboxProps): JSX.Element {
       </div>
       <div className="combobox-footer">
         <span>
-          {availableOptions.filter((option) => !option.isNested).length.toLocaleString()} of{' '}
-          {(optionCount ?? options.length).toLocaleString()} · {selectedValues.length} selected
+          <SeparatedFacts
+            facts={[
+              `${shownOptionCount.toLocaleString()} of ${(optionCount ?? options.length).toLocaleString()}`,
+              selectedValues.length > 0 && `${selectedValues.length} selected`,
+            ]}
+          />
         </span>
         {selectedValues.length > 0 && (
           <button

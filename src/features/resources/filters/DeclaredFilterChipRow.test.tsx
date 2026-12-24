@@ -6,6 +6,7 @@ import { render } from '../../../test/renderWithQueryClient'
 import { API_HTTP_ERROR, ApiError } from '../../../lib/api'
 import { DeclaredFilterChipRow } from './DeclaredFilterChipRow'
 import { filterOptionSource, type DeclaredFilter } from './filterOptionSources'
+import { matchingFacts } from '../../../test/matchingFacts'
 
 interface Values {
   plain: string[]
@@ -161,7 +162,7 @@ it('debounces server search, keeps the unsearched total, and resets on clear and
   expect(fetchSearched).toHaveBeenCalledTimes(1)
   expect(await screen.findByRole('option', { name: 'Search result' })).toBeInTheDocument()
   expect(fetchSearched).toHaveBeenLastCalledWith('alpha')
-  expect(screen.getByText('1 of 200 · 0 selected')).toBeInTheDocument()
+  expect(screen.getByText(matchingFacts('1 of 200'))).toBeInTheDocument()
   await userEvent.clear(screen.getByRole('combobox', { name: 'Searched' }))
   expect(await screen.findByRole('option', { name: 'Beta' })).toBeInTheDocument()
   await userEvent.type(screen.getByRole('combobox', { name: 'Searched' }), 'other')

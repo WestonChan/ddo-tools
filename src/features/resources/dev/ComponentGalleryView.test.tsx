@@ -1164,7 +1164,7 @@ describe('gallery filters', () => {
     const specimen = within(screen.getByRole('heading', { name: 'Every chip' }).closest('article')!)
     fireEvent.click(specimen.getByRole('button', { name: 'Bonuses' }))
     const parent = await screen.findByRole('option', { name: /Strength.*Stat/ })
-    fireEvent.click(within(parent).getByText('Stat · Any type'))
+    fireEvent.click(within(parent).getByText(matchingFacts('Stat', 'Any type')))
     const option = screen.getByRole('option', { name: /Strength · Insightful/ })
     const itemCount = option.textContent!.match(/\d+$/)![0]
     fireEvent.mouseEnter(option)

@@ -119,7 +119,7 @@ for (const width of [1440, 375]) {
       if (picker.expandedValue) {
         await listbox
           .getByRole('option', { name: /Strength.*Stat/ })
-          .getByText('Stat · Any type')
+          .getByText('Stat, Any type')
           .click()
         await expect(listbox.getByRole('option', { name: /Strength · Insightful/ })).toBeVisible()
       }
@@ -1259,7 +1259,7 @@ test('every gallery section uses seeded data without requesting the API', async 
   const appliedSpecimen = page.locator('.component-gallery__specimen').filter({
     has: page.getByRole('heading', { name: 'Applied with match modes', exact: true }),
   })
-  await appliedSpecimen.getByRole('button', { name: 'Show applied · 6', exact: true }).click()
+  await appliedSpecimen.getByRole('button', { name: 'Show applied, 6', exact: true }).click()
   await expect(
     appliedSpecimen.getByRole('button', { name: 'Remove Raid: A gallery raid', exact: true }),
   ).toBeVisible()
@@ -1279,7 +1279,7 @@ test('every gallery section uses seeded data without requesting the API', async 
   ).toBeVisible()
   await rejectedSpecimen.getByRole('button', { name: 'Remove from Pack', exact: true }).click()
   await expect(rejectedSpecimen.getByRole('status')).toHaveCount(0)
-  await rejectedSpecimen.getByRole('button', { name: 'Show applied · 1', exact: true }).click()
+  await rejectedSpecimen.getByRole('button', { name: 'Show applied, 1', exact: true }).click()
   await expect(
     rejectedSpecimen.getByRole('button', { name: 'Remove Pack: Sharn', exact: true }),
   ).toBeVisible()

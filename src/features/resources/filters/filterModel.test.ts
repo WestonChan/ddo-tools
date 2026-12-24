@@ -72,10 +72,10 @@ describe('filter model', () => {
       isRaidOnly: true,
     }
     expect(
-      appliedFilterValues(definitions, values).map(({ groupLabel, text }) => [groupLabel, text]),
+      appliedFilterValues(definitions, values).map(({ groupFacts, text }) => [groupFacts, text]),
     ).toEqual([
-      ['ML', '≥ 20'],
-      ['Show', 'Raid only'],
+      [['ML'], '≥ 20'],
+      [['Show'], 'Raid only'],
     ])
     values.ml = { min: '', max: '32' }
     expect(appliedFilterValues(definitions, values)[0].text).toBe('≤ 32')
