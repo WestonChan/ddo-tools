@@ -543,6 +543,7 @@
 
 .resources-noted-label + .resources-effect-damage,
 .resources-noted-label + .resources-socket-description,
+.resources-effect-name:has(.resources-noted-label) + .ledger-stacked-cell,
 .resources-hover-effect-row:has(.resources-noted-label)
   > .detail-value-row
   + .resources-effect-damage {
