@@ -1,4 +1,5 @@
 import {
+  Columns2,
   Gem,
   Hammer,
   ListFilter,
@@ -15,6 +16,7 @@ import {
 
 export type ComponentGallerySectionId =
   | 'filters'
+  | 'facts'
   | 'header'
   | 'weapons'
   | 'armor'
@@ -34,6 +36,7 @@ export interface ComponentGallerySection {
 
 export const COMPONENT_GALLERY_SECTIONS: readonly ComponentGallerySection[] = [
   { id: 'filters', label: 'Item filters', Icon: ListFilter },
+  { id: 'facts', label: 'Separated facts', Icon: Columns2 },
   { id: 'header', label: 'Header and chips', Icon: Tag },
   { id: 'weapons', label: 'Weapons', Icon: Sword },
   { id: 'armor', label: 'Armor and shields', Icon: ShieldHalf },

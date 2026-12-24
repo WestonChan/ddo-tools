@@ -48,4 +48,5 @@ export {
   type LedgerSort,
 } from './LedgerTable'
 export { PageSection } from './PageSection'
+export { SeparatedFacts } from './SeparatedFacts'
 export { WireframePlaceholder } from './WireframePlaceholder'

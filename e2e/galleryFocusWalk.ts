@@ -5,6 +5,7 @@ import {
 } from '../src/features/resources/dev/componentGallerySections'
 
 const galleryWalkPartitionCounts: Partial<Record<ComponentGallerySectionId, number>> = {
+  facts: 1,
   enchantments: 8,
   augments: 16,
   sources: 12,

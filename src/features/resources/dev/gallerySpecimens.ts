@@ -12,6 +12,7 @@ import {
   GALLERY_SLOT_EXAMPLES,
   GALLERY_SETS,
 } from './galleryItems'
+import { GALLERY_FACTS_ROWS, type GalleryFactsRow } from './galleryFacts'
 import type { SocketPicks } from '../components/detail/socketPicks'
 import type { ComponentGallerySectionId } from './componentGallerySections'
 import type { CostLineTarget } from '../components/detail/costLineTargets'
@@ -20,7 +21,7 @@ import type { ItemDefinitionState } from '../components/detail/itemDefinitionSta
 export type GalleryItemState = 'loading' | 'unavailable' | 'item-error' | 'set-error'
 
 export interface GalleryItemSpecimen {
-  section: Exclude<ComponentGallerySectionId, 'filters' | 'source-cards'>
+  section: Exclude<ComponentGallerySectionId, 'filters' | 'facts' | 'source-cards'>
   title: string
   branch: string
   itemSlug: Slug | null
@@ -32,6 +33,7 @@ export interface GalleryItemSpecimen {
 
 export type GallerySpecimen =
   | GalleryItemSpecimen
+  | GalleryFactsRow
   | {
       section: 'status'
       kind: 'item-definition-status'
@@ -58,6 +60,7 @@ export type GallerySpecimen =
 
 export const GALLERY_SECTION_SUBTITLES: Record<ComponentGallerySectionId, string> = {
   filters: 'every chip, option vocabulary, match mode and applied value',
+  facts: 'facts in a row, a thin line between each pair, and no line where a row wraps',
   header: 'kicker, name, wiki link, chips, facts, description',
   weapons: 'dice, crit, modifiers, damage reduction bypasses',
   armor: 'armor, shield and other items',
@@ -110,6 +113,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     filters: { ...EMPTY_ITEM_FILTERS, pack: ['Renamed pack', 'Sharn'] },
     rejectedValue: { parameter: 'pack', value: 'Renamed pack' },
   },
+  ...GALLERY_FACTS_ROWS,
   {
     section: 'enchantments',
     title: 'Game-bug notes',

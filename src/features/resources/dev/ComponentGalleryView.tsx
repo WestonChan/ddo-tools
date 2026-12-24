@@ -26,6 +26,7 @@ import {
 } from './componentGallerySections'
 import { GALLERY_SETS, gallerySlug, galleryItemBySlug, gallerySourceDetail } from './galleryItems'
 import { GalleryQueryClient } from './GalleryQueryClient'
+import { GalleryFactsSpecimen } from './GalleryFactsSpecimen'
 import { GalleryFilterSpecimen } from './GalleryFilterSpecimen'
 import {
   GALLERY_SECTION_SUBTITLES,
@@ -192,6 +193,8 @@ export function GallerySections({
                     </header>
                     {specimen.section === 'filters' ? (
                       <GalleryFilterSpecimen specimen={specimen} />
+                    ) : specimen.section === 'facts' ? (
+                      <GalleryFactsSpecimen specimen={specimen} />
                     ) : specimen.section === 'source-cards' ? (
                       <SourceSpecimen specimen={specimen} />
                     ) : 'kind' in specimen ? (
@@ -219,9 +222,10 @@ export function ComponentGalleryView(): JSX.Element {
         <header className="component-gallery__header">
           <h1 className="component-gallery__title">Interface components</h1>
           <p className="component-gallery__note">
-            Development only. Cards show the detail pane and tooltip side by side, and filter
-            specimens use the Resources controls. Every specimen uses static data; nothing calls the
-            API. Add a specimen here whenever a component gains a branch.
+            Development only. Cards show the detail pane and tooltip side by side, filter specimens
+            use the Resources controls, and separated facts stand in frames of fixed widths. Every
+            specimen uses static data; nothing calls the API. Add a specimen here whenever a
+            component gains a branch.
           </p>
         </header>
         <GallerySections sections={COMPONENT_GALLERY_SECTIONS} />
