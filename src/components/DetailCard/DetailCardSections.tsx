@@ -13,7 +13,7 @@ export interface DetailCardWikiLink {
 }
 
 export interface DetailCardDefinition {
-  kicker: string
+  kicker: ReactNode
   name: ReactNode
   wikiLink?: DetailCardWikiLink
   titleId?: string

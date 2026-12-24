@@ -8,3 +8,9 @@ export function matchingFacts(...facts: string[]): MatcherFunction {
   }
   return Object.assign(isDrawnFacts, { toString: () => `separated facts "${plainText}"` })
 }
+
+export function namedByFacts(...facts: string[]): RegExp {
+  const commaTrimmedByTestingLibrary = ', ?'
+  const literalFacts = facts.map((fact) => fact.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  return new RegExp(`^${literalFacts.join(commaTrimmedByTestingLibrary)}$`)
+}

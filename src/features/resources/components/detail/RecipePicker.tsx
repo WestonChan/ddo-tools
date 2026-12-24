@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type JSX, type RefObject } from 'react'
-import { AnchoredMenu, FoldArrow, useClearHoverCards } from '../../../../components'
+import { AnchoredMenu, FoldArrow, SeparatedFacts, useClearHoverCards } from '../../../../components'
 import { recipeDifferences, type RecipeAlternative } from './recipeAlternatives'
 
 const RECIPE_LIST_WIDTH_PX = 360
@@ -78,7 +78,9 @@ export function RecipePicker({
                 }}
               >
                 <span className="resources-recipe-option__number">Recipe {position + 1}</span>{' '}
-                <span className="resources-recipe-option__difference">{differences[position]}</span>
+                <span className="resources-recipe-option__difference">
+                  <SeparatedFacts facts={differences[position]} />
+                </span>
               </button>
             ))}
           </div>

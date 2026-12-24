@@ -93,7 +93,7 @@ for (const [variant, Card] of [
           expect(row.querySelector('.resources-item-source-subline')).toHaveTextContent(
             'Crafted at',
           )
-          expect(row.querySelector('.resources-item-source-separator')).toBeNull()
+          expect(row.querySelector('.separated-facts__separator')).toBeNull()
         }
         if (source.recipes.length > 1) {
           expect(row.querySelectorAll('.cost-line-list')).toHaveLength(1)

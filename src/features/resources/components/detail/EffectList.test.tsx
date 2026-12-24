@@ -563,7 +563,7 @@ it('shows a tier step on hover with a served match', () => {
   const row = screen.getByRole('row', { name: /Spell Lore II/ })
   fireEvent.mouseEnter(row)
   act(() => vi.advanceTimersByTime(120))
-  expect(screen.getByRole('dialog')).toHaveTextContent('Spell Lore · Step 2')
+  expect(screen.getByRole('dialog')).toHaveTextContent('Spell Lore, Step 2')
 })
 
 it('explains rounded up and rounded down bonuses from explicit arithmetic inputs', () => {
@@ -601,7 +601,9 @@ it('explains rounded up and rounded down bonuses from explicit arithmetic inputs
   expect(card).toHaveTextContent('Riposte: half of 5, rounded down')
   expect(card).toHaveTextContent('+3')
   expect(card).toHaveTextContent('+2')
-  expect(within(card).getAllByText('Calculated')).toHaveLength(2)
+  expect(
+    [...card.querySelectorAll('.resources-effect-calculation')].map((line) => line.textContent),
+  ).toEqual([expect.stringMatching(/^Calculated, .+/), expect.stringMatching(/^Calculated, .+/)])
   cleanup()
   render(<EffectList effects={[effect]} variant="hover" />)
   expect(screen.getByText('Riposte').closest('.ledger-row')).toHaveTextContent('≈')

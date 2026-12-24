@@ -80,7 +80,7 @@ function recipeCosting(
   }
 }
 
-function differencesOf(...recipes: Recipe[]): string[] {
+function differencesOf(...recipes: Recipe[]): string[][] {
   return recipeDifferences(recipeAlternatives(recipes))
 }
 
@@ -98,7 +98,7 @@ it('says which focus each captured recipe of one augment uses', () => {
   )
   expect(new Set(focuses).size).toBe(6)
   expect(differencesOf(...toAugmentSummary(apiFixture(captured) as ApiAugment).recipes)).toEqual(
-    focuses.map((focus) => `uses ${focus}`),
+    focuses.map((focus) => [`uses ${focus}`]),
   )
 })
 
@@ -107,9 +107,10 @@ it('names the place first when a captured augment is made in two places', () => 
   const places = captured.crafting.map((recipe) => recipe.system)
   expect(new Set(places).size).toBe(2)
   expect(differencesOf(...toAugmentSummary(apiFixture(captured) as ApiAugment).recipes)).toEqual(
-    captured.crafting.map(
-      (recipe) => `${recipe.system} · uses ${recipe.cost.map((line) => line.name).join(', ')}`,
-    ),
+    captured.crafting.map((recipe) => [
+      recipe.system,
+      `uses ${recipe.cost.map((line) => line.name).join(', ')}`,
+    ]),
   )
 })
 
@@ -119,38 +120,41 @@ it('names the place before the whole cost when only the place differs', () => {
       recipeCosting({ Dust: 5 }, { place: 'Altar' }),
       recipeCosting({ Dust: 5 }, { place: 'Table' }),
     ),
-  ).toEqual(['Altar · uses 5 × Dust', 'Table · uses 5 × Dust'])
+  ).toEqual([
+    ['Altar', 'uses 5 × Dust'],
+    ['Table', 'uses 5 × Dust'],
+  ])
 })
 
 it.each([
   {
     difference: 'several ingredients',
     recipes: [recipeCosting({ A: 1, B: 1, C: 1, D: 1 }), recipeCosting({ D: 1, E: 1, F: 1 })],
-    rows: ['uses A, B and C', 'uses E and F'],
+    rows: [['uses A, B and C'], ['uses E and F']],
   },
   {
     difference: 'a quantity only',
     recipes: [recipeCosting({ Iron: 90, Coal: 5 }), recipeCosting({ Iron: 90, Coal: 4 })],
-    rows: ['uses 90 × Iron and 5 × Coal', 'uses 90 × Iron and 4 × Coal'],
+    rows: [['uses 90 × Iron and 5 × Coal'], ['uses 90 × Iron and 4 × Coal']],
   },
   {
     difference: 'an extra ingredient in one recipe',
     recipes: [recipeCosting({ Iron: 90, Coal: 5 }), recipeCosting({ Iron: 90, Coal: 5, Oak: 1 })],
-    rows: ['uses 90 × Iron and 5 × Coal', 'uses Oak'],
+    rows: [['uses 90 × Iron and 5 × Coal'], ['uses Oak']],
   },
   {
     difference: 'the items it consumes',
     recipes: [recipeCosting({ Iron: 90 }), recipeCosting({ Iron: 90 }, { consumedOutputs: 2 })],
-    rows: ['uses 90 × Iron', 'uses 90 × Iron and 2 × items this system makes'],
+    rows: [['uses 90 × Iron'], ['uses 90 × Iron and 2 × items this system makes']],
   },
   {
     difference: 'having no cost',
     recipes: [recipeCosting({ Iron: 90 }), recipeCosting({})],
-    rows: ['uses Iron', 'no cost listed'],
+    rows: [['uses Iron'], ['no cost listed']],
   },
 ])('tells recipes apart by $difference', ({ recipes, rows }) => {
   expect(differencesOf(...recipes)).toEqual(rows)
-  expect(new Set(rows).size).toBe(rows.length)
+  expect(new Set(rows.flat()).size).toBe(rows.length)
 })
 
 it('finds the differing ingredient wherever it is listed', () => {
@@ -159,6 +163,6 @@ it('finds the differing ingredient wherever it is listed', () => {
     ...recipe,
     costLines: [...recipe.costLines].reverse(),
   }))
-  expect(differencesOf(...recipes)).toEqual(['uses Oak', 'uses Coal'])
+  expect(differencesOf(...recipes)).toEqual([['uses Oak'], ['uses Coal']])
   expect(differencesOf(...reordered)).toEqual(differencesOf(...recipes))
 })

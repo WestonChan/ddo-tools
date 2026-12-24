@@ -1,7 +1,7 @@
 import { useQueries } from '@tanstack/react-query'
 import { socketChoicesQueryOptions } from '../../queries/useSocketChoices'
 import { socketChoiceKey, socketMatchRequests } from '../../queries/socketChoices'
-import { Fragment, useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react'
 import type { Slug, ApiQueryParameters } from '../../../../lib/api'
 import {
   StructuredDetailCard,
@@ -9,6 +9,7 @@ import {
   type DetailCardDefinition,
   type DetailCardFact,
   DetailStats,
+  SeparatedFacts,
   type DetailStat,
   type CostLineListEntry,
 } from '../../../../components'
@@ -449,16 +450,7 @@ function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): 
               ) : null
             }
             breadcrumb={breadcrumb || null}
-            details={
-              descriptors.length > 0
-                ? descriptors.map((descriptor, index) => (
-                    <Fragment key={index}>
-                      {index > 0 && <span className="resources-item-source-separator">·</span>}
-                      {descriptor}
-                    </Fragment>
-                  ))
-                : null
-            }
+            details={descriptors.length > 0 ? <SeparatedFacts facts={descriptors} /> : null}
             costLines={entry.costLines}
             noRecipeReason={entry.noRecipeReason}
           />
@@ -720,7 +712,14 @@ function useItemDetailDefinition({
       heading: 'Cost to craft',
       foldSummary: {
         open: pickSummary,
-        closed: `${pickSummary} · ${lines.length} ${lines.length === 1 ? 'ingredient' : 'ingredients'}`,
+        closed: (
+          <SeparatedFacts
+            facts={[
+              pickSummary,
+              `${lines.length} ${lines.length === 1 ? 'ingredient' : 'ingredients'}`,
+            ]}
+          />
+        ),
       },
       entries: picks.length ? [craftEntry] : [],
       FullView: CostToCraft,
@@ -783,7 +782,7 @@ function useItemDetailDefinition({
     </footer>
   )
   return {
-    kicker: item.type ? `${item.equipmentSlot} · ${item.type}` : item.category,
+    kicker: item.type ? <SeparatedFacts facts={[item.equipmentSlot, item.type]} /> : item.category,
     name: item.name,
     wikiLink: { href: item.wikiUrl, pageName: item.name },
     titleId: DETAIL_TITLE_ID,

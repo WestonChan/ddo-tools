@@ -1,6 +1,6 @@
 import { useId, type JSX, type RefObject } from 'react'
 import { Search } from 'lucide-react'
-import { AnchoredMenu, ApiErrorNotice } from '../../../../components'
+import { AnchoredMenu, ApiErrorNotice, SeparatedFacts } from '../../../../components'
 import type { SocketPicksInput } from './socketPicks'
 import type { AugmentSummary, SlotOption } from '../../queries/items'
 import { socketChoiceKey, type SocketChoice } from '../../queries/socketChoices'
@@ -130,13 +130,7 @@ function SocketChoiceContents({ choice }: { choice: AugmentSummary | SlotOption 
         <span className="resources-socket-choice__name">
           <span>{choice.name}</span>
           <span className="resources-socket-choice__details">
-            {effect?.type && (
-              <>
-                {effectLineCell(effect, 'type')}
-                {level ? ' · ' : null}
-              </>
-            )}
-            {level}
+            <SeparatedFacts facts={[effect?.type && effectLineCell(effect, 'type'), level]} />
           </span>
         </span>
         {effect && (

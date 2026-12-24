@@ -33,6 +33,7 @@ import capturedBracersResponse from '../../queries/fixtures/item-epic-ethereal-b
 import plagueWolfResponse from '../../queries/fixtures/feat-wild-shape-plague-wolf.json'
 import rampartResponse from '../../queries/fixtures/item-epic-deaths-rampart.json'
 import smallbladeResponse from '../../queries/fixtures/item-cutthroats-smallblade-level-8.json'
+import { matchingFacts } from '../../../../test/matchingFacts'
 import type { NoteKind } from '../../queries/notes'
 import {
   toItem,
@@ -447,6 +448,18 @@ describe('ItemDetailCard details', () => {
       'false',
     )
   })
+  it('names the gear slot and the item type above the name in both cards', () => {
+    const item = toCapturedItem(capturedWeapon)
+    for (const Card of [ItemDetailCard, ItemHoverCard]) {
+      const { container, unmount } = render(<Card item={item} />)
+      const kicker = container.querySelector<HTMLElement>('.detail-card__kicker-row')!
+      expect(item.type).toBeTruthy()
+      expect(
+        within(kicker).getByText(matchingFacts(item.equipmentSlot, item.type!)),
+      ).toBeInTheDocument()
+      unmount()
+    }
+  })
   it('shows only a toggle for a ring with an attribute row', async () => {
     const { container } = renderItemDetailCard(toCapturedItem(capturedRing))
     expect(container.querySelector('.detail-card__header .section-label')).toHaveTextContent(
@@ -763,7 +776,7 @@ describe('ItemDetailCard obtained-from layout', () => {
       row.querySelector('.resources-item-source-head .resources-item-source-name'),
     ).toHaveTextContent('Friends in Low Places')
     expect(row.querySelector('.resources-item-source-details')).toHaveTextContent(
-      /End chest\s*·\s*Raid\s*·\s*Rare/,
+      /End chest, Raid, Rare/,
     )
     expect(
       row.querySelector('.resources-item-source-right .resources-item-source-level'),
@@ -786,7 +799,7 @@ describe('ItemDetailCard obtained-from layout', () => {
     )!
     expect(
       packRow.querySelector('.resources-item-source-subline .resources-item-source-details'),
-    ).toHaveTextContent(/Anywhere in the pack\s*·\s*Any end chest/)
+    ).toHaveTextContent(/Anywhere in the pack, Any end chest/)
     expect(packRow.querySelector('.resources-item-source-right')).toBeNull()
   })
   it('places mapped quest-chain descriptors beneath their names', () => {
@@ -802,7 +815,7 @@ describe('ItemDetailCard obtained-from layout', () => {
     expect(chainRow.querySelector('.resources-item-source-right')).toBeNull()
     expect(container.querySelector('.resources-item-source-list .resources-chip')).toBeNull()
   })
-  it('separates each pack descriptor and Rare with the same faint dot', () => {
+  it('separates each pack descriptor and Rare with the shared line', () => {
     const apiItem = capturedWeapon as ApiItemDetail
     const { container } = renderItemDetailCard(
       toItem({
@@ -817,21 +830,13 @@ describe('ItemDetailCard obtained-from layout', () => {
       (row) =>
         row.querySelector('.resources-item-source-title')?.textContent === 'Magic of Myth Drannor',
     )!
-    const details = packRow.querySelector('.resources-item-source-details')!
-    expect(Array.from(details.children).map((part) => part.className)).toEqual([
-      'resources-item-source-descriptor',
-      'resources-item-source-separator',
-      'resources-item-source-descriptor',
-      'resources-item-source-separator',
-      'resources-item-source-rare',
-    ])
-    expect(Array.from(details.children).map((part) => part.textContent)).toEqual([
-      'Anywhere in the pack',
-      '·',
-      'Any end chest',
-      '·',
-      'Rare',
-    ])
+    expect(
+      within(packRow.querySelector<HTMLElement>('.resources-item-source-details')!).getByText(
+        matchingFacts('Anywhere in the pack', 'Any end chest', 'Rare'),
+      ),
+    ).toBeInTheDocument()
+    expect(packRow.querySelectorAll('.resources-item-source-descriptor')).toHaveLength(2)
+    expect(packRow.querySelector('.resources-item-source-rare')).toHaveTextContent('Rare')
   })
   it('shows an epic-only level and omits missing pack and patron details', () => {
     const apiItem = capturedNecklace as ApiItemDetail
@@ -931,7 +936,7 @@ describe('ItemDetailCard drop locations', () => {
       quests: [quest({ isRaid: true, isRareLoot: true })],
     })
     expect(container.querySelector('.resources-item-source-details')).toHaveTextContent(
-      /Raid\s*·\s*Rare/,
+      /Raid, Rare/,
     )
     expect(container.querySelector('.resources-item-source-list .resources-chip')).toBeNull()
   })
@@ -976,7 +981,7 @@ describe('ItemDetailCard drop locations', () => {
     expect(rows).toHaveLength(1)
     expect(rows[0].querySelector('.resources-item-source-chest')).toHaveTextContent('End chest')
     expect(rows[0].querySelector('.resources-item-source-details')).toHaveTextContent(
-      /End chest\s*·\s*End reward\s*·\s*Rare/,
+      /End chest, End reward, Rare/,
     )
     expect(rows[0].querySelector('.resources-item-source-level')).toHaveTextContent('Level 8')
     expect(consoleError).not.toHaveBeenCalled()
@@ -1169,7 +1174,7 @@ describe('ItemDetailCard sources beyond quests', () => {
     return Array.from(container.querySelectorAll('.resources-item-source-row')).map((row) =>
       Array.from(row.querySelectorAll('.resources-item-source-descriptor'))
         .map((descriptor) => descriptor.textContent)
-        .join(' · '),
+        .join(', '),
     )
   }
   it('lists a crafting system as Crafted at with a wiki link to its page', () => {
@@ -1218,7 +1223,7 @@ describe('ItemDetailCard sources beyond quests', () => {
         }),
       ],
     })
-    expect(rowDescriptorText(container)).toEqual(['Sold by · The Harbor'])
+    expect(rowDescriptorText(container)).toEqual(['Sold by, The Harbor'])
     expect(container.querySelector('.cost-line')).toHaveTextContent('50 × Token')
   })
   it('lists a vendor with no location or cost as Sold by alone', () => {
@@ -1666,8 +1671,9 @@ it.each(pricedItems)(
         details.textContent!.indexOf(firstLabel),
       )
       detailsByCard.push(
-        Array.from(details.querySelectorAll('.resources-item-source-details'), (row) =>
-          (row.textContent ?? '').replace(/\s*·\s*/g, ' · '),
+        Array.from(
+          details.querySelectorAll('.resources-item-source-details'),
+          (row) => row.textContent,
         ),
       )
       unmount()

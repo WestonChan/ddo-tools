@@ -7,6 +7,7 @@ import {
   type DetailCardDefinition,
   type DetailCardFact,
   DetailValueRow,
+  SeparatedFacts,
   WikiLinkIcon,
 } from '../../../../components'
 import {
@@ -83,7 +84,7 @@ function EffectBonusRows({
                 <span>{bonus.statName}</span>
                 {calculation && (
                   <span className="resources-effect-calculation">
-                    <span>Calculated</span> · {calculation}
+                    <SeparatedFacts facts={['Calculated', calculation]} />
                   </span>
                 )}
               </div>
@@ -112,7 +113,7 @@ function EffectBonusRows({
             )}
             {calculation && (
               <span className="resources-effect-calculation">
-                <span>Calculated</span> · {calculation}
+                <SeparatedFacts facts={['Calculated', calculation]} />
               </span>
             )}
           </div>
@@ -153,11 +154,8 @@ function useBonusDetailDefinition({
   const value = effect ? effectValue(effect) : (enhancement?.value ?? null)
   const defaultValue = detail?.default_value
   const displayedValue = value ?? (defaultValue == null ? null : numberWithPlusSign(defaultValue))
-  const tier = effect?.tier
-    ? `${effect.tier.group} · Step ${effect.tier.rank}${detail?.tier ? ` of ${detail.tier.steps.length}` : ''}`
-    : detail?.tier
-      ? `${detail.tier.group} · Step ${detail.tier.rank} of ${detail.tier.steps.length}`
-      : null
+  const tier = effect?.tier ?? detail?.tier
+  const stepCountLabel = detail?.tier ? ` of ${detail.tier.steps.length}` : ''
   const description = hoverCopy?.description ?? null
   const damageRows = [
     ...(effect?.damage.map(effectDamageText) ?? []),
@@ -169,7 +167,10 @@ function useBonusDetailDefinition({
   const facts: DetailCardFact[] = [
     { label: 'Type', value: effect?.bonusType ?? enhancement?.type ?? detail?.category },
     { label: 'Value', value: displayedValue },
-    { label: 'Tier', value: tier },
+    {
+      label: 'Tier',
+      value: tier && <SeparatedFacts facts={[tier.group, `Step ${tier.rank}${stepCountLabel}`]} />,
+    },
   ]
   const sections = [
     detailCardSection({
@@ -287,8 +288,9 @@ function BonusStatsView({ entries }: { entries: readonly BonusStatEntry[] }): JS
               key={`${bonus.target}-${bonusIndex}`}
               className="resources-hover-row hover-card-row"
             >
-              {bonus.target}
-              {bonus.bonus_type ? ` · ${bonus.bonus_type}` : ''}
+              <div>
+                <SeparatedFacts facts={[bonus.target, bonus.bonus_type]} />
+              </div>
             </div>
           ))
         ),
