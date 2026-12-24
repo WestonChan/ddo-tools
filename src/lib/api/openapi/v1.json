@@ -7175,7 +7175,7 @@
     }
   },
   "info": {
-    "description": "Dungeons & Dragons Online game data, parsed from Maetrim's DDOBuilderV2 data files and served read-only. Items, augments, set bonuses, filigrees, sentient gems, feats, stances, guild and optional buffs, races, classes, enhancement trees, spells and clickies, plus the reference vocabularies they share, and the quest facts, quest chains, sagas, vendors, events and crafting recipes read from ddowiki.\n\n**Caching.** The dataset is rebuilt only when DDOBuilderV2 changes, so a response changes only with a new deployment. Each successful response carries a strong `ETag`, an `X-Dataset-Version` header naming the DDOBuilderV2 commit and `Cache-Control: public, max-age=300, stale-while-revalidate=3600`: fresh for five minutes, then revalidated with `If-None-Match`, which answers 304 unless the dataset or the API build changed (the `ETag` hashes both), so a deploy is visible within minutes. `/v1/dump.sqlite` and the icons follow the same policy. Redirects carry the data cache policy and no `ETag`. `/v1/version` reports the current commit and carries `Cache-Control: no-cache`, so every use revalidates it. Error responses (every 4xx and 5xx, 429 included) carry `Cache-Control: no-store` and no `ETag`.\n\n**Shapes.** Entities are addressed by slugs unique within their kind. Effects, groups and stats share one slug space. Numeric ids remain accepted. Renamed slugs redirect with 308 for one year. Every list returns `{ total, limit, offset, <name>: [...] }`, and detail routes return an entity with its related collections. Booleans are JSON booleans, absent values are `null`, and unknown slugs or ids return 404.\n\n**Query parameters.** Different filters are AND-ed. On `/v1/items`, repeat `slot`, `category`, `pack`, `set`, `quest`, `quest_chain`, `saga`, `bonus`, `attack_ability`, `damage_ability`, `material`, `socket` or `crafting_system` for any matching value; comma-separated lists are never used. `pack_match`, `set_match`, `quest_match`, `quest_chain_match`, `saga_match`, `bonus_match`, `attack_ability_match`, `damage_ability_match`, `socket_match` and `crafting_system_match` accept `any` (default) or `all`; `slot_match`, `category_match` and `material_match` return 400 because an item has one slot, category and material. Filter vocabulary counts exclude legacy items and are independent of active item filters. `q` matches a case-insensitive name substring unless a route says otherwise. `limit` defaults to 100 and clamps to 1–10000, or 50 for full item, effect and set views; `offset` defaults to zero and clamps to nonnegative values; `total` counts before paging. Repeat `sort` keys in priority order and prefix `-` for descending; nulls sort last in either direction. Each route lists its sort fields, and invalid or unknown query keys return 400 naming the bad key and accepted keys. Unknown vocabulary filter values return 400 listing every accepted value; `bonus` and `item` errors name the rejected value without that list. On `/v1/items`, `/v1/effects` and `/v1/sets`, repeat `slug` to match any current or redirected slug or numeric id; unknown slugs contribute no row, blank values apply no filter, and results follow list sort order. These lists accept `view=full` for detail records; `summary` is the default. Effect full rows accept the same carrier limits, offsets and `include_legacy` as effect detail, applied to every row; summary rows ignore them. Carrier limits default to 100 and clamp to 0–10000; zero keeps totals and returns no carrier rows.\n\n**Effects and bonuses.** An effect is one line of equipment text; its owner link carries values and sometimes a bonus type, while its bonus rows derive zero or more typed bonuses from those amounts. Stats are effects identified by `is_stat`; direct stat links carry a value and type. Groups expand one level into member stats, with the group named on each derived bonus. Item, augment and set details render effect templates in owner order. Each line has a concise `name`, a displayed `verbose_name`, and a separate prose `description`; effect detail carriers include the same line under `line`. `/v1/effects` lists effects, groups and stats in one id space; each row's `kind` and `detail_path` identify the detail route. Its `q` also finds effects through aliases and granted stat names, never stats through effect names, and returns each effect once. Item `bonus` filters accept an effect, group, tier group or stat name, or an alias name or slug, and `stat:bonus type` narrows a stat to that type. Family and stat detail page items, augments and set tiers independently with their own limit and offset parameters; each owner is one row holding every one of its lines, so a `total` matches the vocabulary row's count. Effect lists and details include `aliases`. A line may choose alias wording while keeping its canonical effect slug and description. Alias slugs redirect to the canonical effect; member-stat aliases only change display wording. Effect lines and item, augment, set, feat and effect details add `notes` for game bugs and open verification questions. Notes appear on every affected line, or at the top level when no line is affected; game-bug notes come first.\n\n**Match evidence.** The same object appears on item rows, choice rows and each first choice. `effects` lists positions of own effects matching `bonus`. `sets` lists granted or member sets named by `set`, as id, slug and name references. With `include_set_bonuses=true`, `set_tiers` lists sets whose tier effects match `bonus`, with each set slug, tier and effect positions. Sets and set tiers are ordered by set name, then slug and tier; each set and each set-tier pair appears once, and a set can answer both filters. Item rows also carry their three slot collections.\n\n**Filter evidence.** Item list rows carry `matched` with own effect positions, member sets, matching set tiers and socket choice counts and first choices when `bonus` or `set` is present; otherwise it is null. Repeat `slug` on `/v1/items` to retrieve the same evidence independently of other filters or paging. `/v1/augments` lists fitting augment socket choices; `/v1/crafting-systems/{slug}/augments` and `/v1/crafting-systems/{slug}/options` list a system's crafting slot choices; `/v1/random-effects` lists rolled options. Use `slot` and, for options, `option_set` to address a slot. Without `bonus` or `set`, row evidence is null; with them each route returns only matching choices and their match evidence. Item evidence unions the contributors to each selected bonus and set; choice routes apply the request's match modes and require both filter groups. Query each selected bonus or set separately and union choice identities to reproduce an item's count and first choice. Use `sort=min_level` then `sort=name` for picker order, with nulls last and identity ties. Granted slots are not traversed for filter evidence.\n\n**Bulk.** Download `/v1/dump.sqlite` once instead of paging. Icons are at `/icons/{kind}/{icon}.png`, where `kind` is `items`, `augments`, `feats`, `enhancements`, `spells`, `classes`, `filigrees`, `sets`, `sentient-gems` or `ui` and `icon` is the row's `icon` field.\n\nRequests are rate limited per IP (5 per second, bursts of 100); a limited request gets 429 with `Retry-After` in seconds. CORS allows any origin for GET, on error responses too, and exposes `Retry-After`.",
+    "description": "Dungeons & Dragons Online game data, parsed from Maetrim's DDOBuilderV2 data files and served read-only. Items, augments, set bonuses, filigrees, sentient gems, feats, stances, guild and optional buffs, races, classes, enhancement trees, spells and clickies, plus the reference vocabularies they share, and the quest facts, quest chains, sagas, vendors, events and crafting recipes read from ddowiki.\n\n**Caching.** The dataset is rebuilt only when DDOBuilderV2 changes, so a response changes only with a new deployment. Each successful response carries a strong `ETag`, an `X-Dataset-Version` header naming the DDOBuilderV2 commit and `Cache-Control: public, max-age=0, must-revalidate`: revalidated on every use with `If-None-Match`, which answers 304 unless the dataset or the API build changed (the `ETag` hashes both). `Vercel-CDN-Cache-Control` and `Vercel-Cache-Tag` let Vercel's shared cache keep it for a day, then show it for up to seven more while it refreshes; every deploy clears that cache. `/v1/dump.sqlite` and the icons follow the same policy. Redirects carry the data cache policy and no `ETag`. `/v1/version` reports the current commit and carries `Cache-Control: no-cache`, so every use revalidates it. Error responses (every 4xx and 5xx, 429 included) carry `Cache-Control: no-store` and no `ETag`.\n\n**Shapes.** Entities are addressed by slugs unique within their kind. Effects, groups and stats share one slug space. Numeric ids remain accepted. Renamed slugs redirect with 308 for one year. Every list returns `{ total, limit, offset, <name>: [...] }`, and detail routes return an entity with its related collections. Booleans are JSON booleans, absent values are `null`, and unknown slugs or ids return 404.\n\n**Query parameters.** Different filters are AND-ed. On `/v1/items`, repeat `slot`, `category`, `pack`, `set`, `quest`, `quest_chain`, `saga`, `bonus`, `attack_ability`, `damage_ability`, `material`, `socket` or `crafting_system` for any matching value; comma-separated lists are never used. `pack_match`, `set_match`, `quest_match`, `quest_chain_match`, `saga_match`, `bonus_match`, `attack_ability_match`, `damage_ability_match`, `socket_match` and `crafting_system_match` accept `any` (default) or `all`; `slot_match`, `category_match` and `material_match` return 400 because an item has one slot, category and material. Filter vocabulary counts exclude legacy items and are independent of active item filters. `q` matches a case-insensitive name substring unless a route says otherwise. `limit` defaults to 100 and clamps to 1–10000, or 50 for full item, effect and set views; `offset` defaults to zero and clamps to nonnegative values; `total` counts before paging. Repeat `sort` keys in priority order and prefix `-` for descending; nulls sort last in either direction. Each route lists its sort fields, and invalid or unknown query keys return 400 naming the bad key and accepted keys. A repeatable key takes at most 100 values, blank and repeated ones included; more return 400 naming the key and the count. Unknown vocabulary filter values return 400 listing every accepted value; `bonus` and `item` errors name the rejected value without that list. On `/v1/items`, `/v1/effects` and `/v1/sets`, repeat `slug` to match any current or redirected slug or numeric id; unknown slugs contribute no row, blank values apply no filter, and results follow list sort order. These lists accept `view=full` for detail records; `summary` is the default. Effect full rows accept the same carrier limits, offsets and `include_legacy` as effect detail, applied to every row; summary rows ignore them. Carrier limits default to 100 and clamp to 0–10000; zero keeps totals and returns no carrier rows.\n\n**Effects and bonuses.** An effect is one line of equipment text; its owner link carries values and sometimes a bonus type, while its bonus rows derive zero or more typed bonuses from those amounts. Stats are effects identified by `is_stat`; direct stat links carry a value and type. Groups expand one level into member stats, with the group named on each derived bonus. Item, augment and set details render effect templates in owner order. Each line has a concise `name`, a displayed `verbose_name`, and a separate prose `description`; effect detail carriers include the same line under `line`. `/v1/effects` lists effects, groups and stats in one id space; each row's `kind` and `detail_path` identify the detail route. Its `q` also finds effects through aliases and granted stat names, never stats through effect names, and returns each effect once. Item `bonus` filters accept an effect, group, tier group or stat name, or an alias name or slug, and `stat:bonus type` narrows a stat to that type. Family and stat detail page items, augments and set tiers independently with their own limit and offset parameters; each owner is one row holding every one of its lines, so a `total` matches the vocabulary row's count. Effect lists and details include `aliases`. A line may choose alias wording while keeping its canonical effect slug and description. Alias slugs redirect to the canonical effect; member-stat aliases only change display wording. Effect lines and item, augment, set, feat and effect details add `notes` for game bugs and open verification questions. Notes appear on every affected line, or at the top level when no line is affected; game-bug notes come first.\n\n**Match evidence.** The same object appears on item rows, choice rows and each first choice. `effects` lists positions of own effects matching `bonus`. `sets` lists granted or member sets named by `set`, as id, slug and name references. With `include_set_bonuses=true`, `set_tiers` lists sets whose tier effects match `bonus`, with each set slug, tier and effect positions. Sets and set tiers are ordered by set name, then slug and tier; each set and each set-tier pair appears once, and a set can answer both filters. Item rows also carry their three slot collections.\n\n**Filter evidence.** Item list rows carry `matched` with own effect positions, member sets, matching set tiers and socket choice counts and first choices when `bonus` or `set` is present; otherwise it is null. Repeat `slug` on `/v1/items` to retrieve the same evidence independently of other filters or paging. `/v1/augments` lists fitting augment socket choices; `/v1/crafting-systems/{slug}/augments` and `/v1/crafting-systems/{slug}/options` list a system's crafting slot choices; `/v1/random-effects` lists rolled options. Use `slot` and, for options, `option_set` to address a slot. Without `bonus` or `set`, row evidence is null; with them each route returns only matching choices and their match evidence. Item evidence unions the contributors to each selected bonus and set; choice routes apply the request's match modes and require both filter groups. Query each selected bonus or set separately and union choice identities to reproduce an item's count and first choice. Use `sort=min_level` then `sort=name` for picker order, with nulls last and identity ties. Granted slots are not traversed for filter evidence.\n\n**Bulk.** Download `/v1/dump.sqlite` once instead of paging. Icons are at `/icons/{kind}/{icon}.png`, where `kind` is `items`, `augments`, `feats`, `enhancements`, `spells`, `classes`, `filigrees`, `sets`, `sentient-gems` or `ui` and `icon` is the row's `icon` field.\n\nRequests are rate limited per IP (5 per second, bursts of 100); a limited request gets 429 with `Retry-After` in seconds. A 503 with `Retry-After` means the API is busy: send the request again after that many seconds. A 503 whose `error` says the query was stopped carries no `Retry-After`: ask for less in one request. CORS allows any origin for GET, on error responses too, and exposes `Retry-After`.",
     "license": { "name": "MIT" },
     "title": "DDO Tools data API",
     "version": "v1 · dataset dfd96c44a44167655e46c278db1b7d3ed76b281b"
@@ -7214,7 +7214,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -7345,7 +7345,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           },
           {
@@ -7354,7 +7354,7 @@
             "in": "query",
             "name": "family",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -7702,7 +7702,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           },
           {
@@ -7711,7 +7711,7 @@
             "in": "query",
             "name": "bonus",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-effect-name": true
           },
@@ -7737,7 +7737,7 @@
             "in": "query",
             "name": "set",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -7753,7 +7753,7 @@
             "in": "query",
             "name": "crafting_system",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -7769,7 +7769,7 @@
             "in": "query",
             "name": "slot",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -8119,7 +8119,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -8200,7 +8200,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -8511,7 +8511,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -8601,7 +8601,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           },
           {
@@ -9044,7 +9044,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           },
           {
@@ -9053,7 +9053,7 @@
             "in": "query",
             "name": "bonus",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-effect-name": true
           },
@@ -9079,7 +9079,7 @@
             "in": "query",
             "name": "set",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -9095,7 +9095,7 @@
             "in": "query",
             "name": "slot",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -9356,7 +9356,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           },
           {
@@ -9365,7 +9365,7 @@
             "in": "query",
             "name": "bonus",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-effect-name": true
           },
@@ -9391,7 +9391,7 @@
             "in": "query",
             "name": "set",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -9407,7 +9407,7 @@
             "in": "query",
             "name": "slot",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -9423,7 +9423,7 @@
             "in": "query",
             "name": "item",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": { "lists_accepted_values": false, "name": "ItemSlugs" }
           },
@@ -9433,7 +9433,7 @@
             "in": "query",
             "name": "option_set",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -9628,7 +9628,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -9724,7 +9724,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           },
           {
@@ -9733,7 +9733,7 @@
             "in": "query",
             "name": "slug",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-unknown-values": "ignore",
             "x-vocabulary": {
@@ -10893,7 +10893,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -11366,7 +11366,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -11450,7 +11450,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -11601,7 +11601,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           },
           {
@@ -11872,7 +11872,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -12124,7 +12124,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -12364,7 +12364,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -12431,7 +12431,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           },
           {
@@ -12440,7 +12440,7 @@
             "in": "query",
             "name": "bonus",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-effect-name": true
           },
@@ -12557,7 +12557,7 @@
             "in": "query",
             "name": "set",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -12573,7 +12573,7 @@
             "in": "query",
             "name": "slug",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-unknown-values": "ignore",
             "x-vocabulary": { "lists_accepted_values": false, "name": "ItemSlugs" }
@@ -12584,7 +12584,7 @@
             "in": "query",
             "name": "slot",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -12600,7 +12600,7 @@
             "in": "query",
             "name": "category",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": { "lists_accepted_values": true, "name": "ItemCategories" }
           },
@@ -12610,7 +12610,7 @@
             "in": "query",
             "name": "attack_ability",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -12626,7 +12626,7 @@
             "in": "query",
             "name": "damage_ability",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -12642,7 +12642,7 @@
             "in": "query",
             "name": "material",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -12658,7 +12658,7 @@
             "in": "query",
             "name": "socket",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -12674,7 +12674,7 @@
             "in": "query",
             "name": "crafting_system",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -12691,7 +12691,7 @@
             "in": "query",
             "name": "pack",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -12707,7 +12707,7 @@
             "in": "query",
             "name": "quest",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -12723,7 +12723,7 @@
             "in": "query",
             "name": "quest_chain",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -12739,7 +12739,7 @@
             "in": "query",
             "name": "saga",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -13870,7 +13870,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -14129,7 +14129,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -14207,7 +14207,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -14386,7 +14386,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -14574,7 +14574,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -14762,7 +14762,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           },
           {
@@ -14771,7 +14771,7 @@
             "in": "query",
             "name": "bonus",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-effect-name": true
           },
@@ -14797,7 +14797,7 @@
             "in": "query",
             "name": "set",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -14813,7 +14813,7 @@
             "in": "query",
             "name": "slot",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -14829,7 +14829,7 @@
             "in": "query",
             "name": "item",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": { "lists_accepted_values": false, "name": "ItemSlugs" }
           },
@@ -14839,7 +14839,7 @@
             "in": "query",
             "name": "option_set",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": {
               "lists_accepted_values": true,
@@ -15056,7 +15056,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -15238,7 +15238,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -15322,7 +15322,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           },
           {
@@ -15331,7 +15331,7 @@
             "in": "query",
             "name": "slug",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-unknown-values": "ignore",
             "x-vocabulary": {
@@ -16064,7 +16064,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           },
           {
@@ -16148,7 +16148,7 @@
             "in": "query",
             "name": "item",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
             "x-vocabulary": { "lists_accepted_values": false, "name": "ItemSlugs" }
           }
@@ -16310,7 +16310,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           },
           {
@@ -16513,7 +16513,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -16650,7 +16650,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -16916,7 +16916,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
@@ -17003,7 +17003,7 @@
             "in": "query",
             "name": "sort",
             "required": false,
-            "schema": { "items": { "type": "string" }, "type": "array" },
+            "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
           }
         ],
