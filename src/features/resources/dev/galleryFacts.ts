@@ -1,4 +1,5 @@
-export type GalleryFact = string | { kind: 'link' | 'number'; label: string }
+export type GalleryFact =
+  string | { kind: 'link' | 'number' | 'box' | 'counted box'; label: string }
 
 export type GalleryFactsPlacement =
   'left' | 'center' | 'right' | 'centered flex row' | 'right-aligned inline flex' | 'flex column'
@@ -85,6 +86,22 @@ export const GALLERY_FACTS_ROWS: readonly GalleryFactsRow[] = [
       index % 2 === 0 ? { kind: 'link' as const, label } : label,
     ),
     frameWidthsPx: WRAPPING_FRAME_WIDTHS_PX,
+  },
+  {
+    section: 'facts',
+    kind: 'separated-facts',
+    title: 'Short facts after wide boxes',
+    branch:
+      'Names with an icon, too wide for the narrow frames, alone and after a count, each before a fact short enough to share the next row',
+    facts: [
+      { kind: 'box', label: 'Chaosmancer' },
+      { kind: 'box', label: 'Io' },
+      { kind: 'box', label: 'Stormreaver' },
+      '2',
+      { kind: 'counted box', label: '4×Quartermaster' },
+      '3',
+    ],
+    frameWidthsPx: [420, 90, 60],
   },
   {
     section: 'facts',

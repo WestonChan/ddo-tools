@@ -8,10 +8,10 @@ export interface SeparatorSweep {
 
 export async function sweepSeparators(
   frame: Locator,
-  widthsPx: { minimum: number; maximum: number },
+  widthsPx: { minimum: number; maximum: number; step?: number },
 ): Promise<SeparatorSweep> {
   await expect(frame.locator('.separated-facts').first()).toBeVisible()
-  return frame.evaluate((element, { minimum, maximum }) => {
+  return frame.evaluate((element, { minimum, maximum, step = 1 }) => {
     const frame = element as HTMLElement
     const sweep = { drawnCount: 0, wrappedCount: 0, strays: [] as string[] }
 
@@ -29,7 +29,7 @@ export async function sweepSeparators(
       return rects.filter((rect) => rect.width > 0)
     }
 
-    for (let widthPx = minimum; widthPx <= maximum; widthPx++) {
+    for (let widthPx = minimum; widthPx <= maximum; widthPx += step) {
       frame.style.width = `${widthPx}px`
       for (const facts of frame.querySelectorAll('.separated-facts')) {
         const factRects = factRectsOf(facts)

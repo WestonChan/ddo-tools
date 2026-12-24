@@ -6,6 +6,10 @@
   text-wrap-style: auto;
 }
 
+:where(.separated-facts:not(.separated-facts--one-line) :not(svg, svg *)) {
+  max-width: 100%;
+}
+
 .separated-facts__separator,
 .separated-facts--one-line .separated-facts__separator::after {
   background: linear-gradient(var(--border-strong), var(--border-strong)) center / 1px 11px
@@ -13,6 +17,7 @@
 }
 
 .separated-facts__separator {
+  margin-inline-start: calc(var(--space-px) / -16);
   word-spacing: var(--separator-width);
 }
 

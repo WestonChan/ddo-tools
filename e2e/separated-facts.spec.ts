@@ -80,6 +80,55 @@ for (const { title } of GALLERY_FACTS_ROWS.filter((specimen) => !specimen.isOneL
     expect(sweep.wrappedCount).toBeGreaterThan(0)
   })
 
+for (const { title } of GALLERY_FACTS_ROWS.filter((specimen) => /links|boxes/.test(specimen.title)))
+  test(`no line starts or ends a row whatever the length of the facts: ${title}`, async ({
+    page,
+  }) => {
+    await openGallery(page)
+    const frame = specimenRow(page, title)
+    const drawnCounts: number[] = []
+    for (const factLength of [1, 2, 3, 4, 5, 6, 8, 10, 13]) {
+      for (const shortenedParity of [0, 1]) {
+        await frame.evaluate(
+          (element, { factLength, shortenedParity }) => {
+            const holders = [...element.querySelectorAll<HTMLElement>('.separated-facts *')]
+              .filter((holder) => !holder.closest('.separated-facts__separator'))
+              .flatMap((holder) =>
+                holder.firstChild instanceof Text && holder.firstChild.data.trim() ? [holder] : [],
+              )
+            holders.forEach((holder, holderIndex) => {
+              const text = holder.firstChild as Text
+              holder.dataset.wholeText ??= text.data
+              text.data =
+                holderIndex % 2 === shortenedParity
+                  ? holder.dataset.wholeText.slice(0, factLength)
+                  : holder.dataset.wholeText
+            })
+          },
+          { factLength, shortenedParity },
+        )
+        const sweep = await sweepSeparators(frame, { minimum: 30, maximum: 260 })
+        expect.soft(sweep.strays, `${factLength} characters`).toEqual([])
+        drawnCounts.push(sweep.drawnCount)
+      }
+    }
+    expect(Math.min(...drawnCounts)).toBeGreaterThan(0)
+  })
+
+test('no line starts or ends a row that a boxed fact fits to a fraction of a pixel', async ({
+  page,
+}) => {
+  await openGallery(page)
+  const smallestLayoutUnitPx = 1 / 64
+  const sweep = await sweepSeparators(specimenRow(page, 'Wrapped links'), {
+    minimum: 150,
+    maximum: 200,
+    step: smallestLayoutUnitPx,
+  })
+  expect(sweep.strays).toEqual([])
+  expect(sweep.drawnCount).toBeGreaterThan(0)
+})
+
 test('no line is drawn through or after the ellipsis of a row cut short', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1200 })
   await openGallery(page)

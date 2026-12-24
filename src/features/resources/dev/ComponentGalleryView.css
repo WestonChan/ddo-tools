@@ -114,14 +114,21 @@
   flex-direction: column;
 }
 
-.component-gallery__fact-link {
+.component-gallery__fact-box {
   display: inline-flex;
   align-items: center;
   gap: var(--space-0-5);
+  line-height: var(--lh-dense);
+
+  & svg {
+    flex-shrink: 0;
+  }
+}
+
+.component-gallery__fact-link {
   padding: var(--space-0-5);
   margin: calc(-1 * var(--space-0-5));
   border-radius: var(--radius-xs);
-  line-height: var(--lh-dense);
 }
 
 @media (max-width: 480px) {
