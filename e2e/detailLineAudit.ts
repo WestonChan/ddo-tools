@@ -28,12 +28,14 @@ export function auditDetailLines(surfaces: (HTMLElement | SVGElement)[]): {
     '.resources-socket-picker',
   ].join()
   const betweenLinesSelector = '.ledger-start-gutter, .cost-line__quantity, .cost-line__separator'
+  const separatorSelector = '.separated-facts__separator'
   const columnSelector = '.ledger-row > *, .resources-effect-line > *'
   const valueRowSelector = '.ledger-row, .resources-socket-choice'
 
   interface Mark {
     text: string
     isArrow: boolean
+    isSeparator: boolean
     isBorderedControl: boolean
     owner: Element
     column: Element | null
@@ -73,11 +75,13 @@ export function auditDetailLines(surfaces: (HTMLElement | SVGElement)[]): {
       const { left, top, bottom } = rect
       const right = Math.min(rect.right, shortenedTextEnd(owner, surface))
       const isArrow = owner.matches('.fold-arrow')
+      const isSeparator = owner.matches(separatorSelector)
       const column = owner.closest(columnSelector)
       const isBorderedControl = owner.matches('button') && drawsOwnBorder(owner)
       marks.push({
         text: text.trim(),
         isArrow,
+        isSeparator,
         isBorderedControl,
         owner,
         column,
@@ -109,6 +113,8 @@ export function auditDetailLines(surfaces: (HTMLElement | SVGElement)[]): {
       }
       if (owner === node) {
         if (owner.matches('.fold-arrow')) addMark('▾', owner, glyphRect(owner as SVGSVGElement))
+        else if (owner.matches(separatorSelector))
+          addMark('|', owner, owner.getBoundingClientRect())
         else if (owner.matches('.ledger-start-gutter svg'))
           addMark('mark', owner, owner.getBoundingClientRect())
         else if (owner instanceof HTMLInputElement && owner.type === 'search')
@@ -169,6 +175,11 @@ export function auditDetailLines(surfaces: (HTMLElement | SVGElement)[]): {
         runEnd = Math.max(runEnd, next.right)
       }
       const run = runs.find((candidate) => candidate.includes(mark))!
+      if (mark.isSeparator) {
+        const facts = run.filter((other) => !other.isArrow)
+        if (facts[0] === mark || facts.at(-1) === mark) report(mark, 'has no fact on one side')
+        continue
+      }
       const spaceAfterRun = end - Math.max(...run.map((other) => other.right))
       const isRunAtEndLine = Math.abs(spaceAfterRun) <= tolerance
       const isRightAligned = getComputedStyle(mark.owner).textAlign === 'right'
@@ -179,7 +190,8 @@ export function auditDetailLines(surfaces: (HTMLElement | SVGElement)[]): {
         if (isRightAligned ? !isRunAtEndLine : Math.abs(startsAt - expectedStart) > tolerance)
           report(mark, `starts at ${startsAt.toFixed(2)} instead of ${expectedStart}`)
       }
-      const isLastText = line.filter((other) => !other.isArrow).at(-1) === mark
+      const isLastText =
+        line.filter((other) => !other.isArrow && !other.isSeparator).at(-1) === mark
       const isColumnHeading = !!mark.owner.closest('.ledger-header-row')
       if (run === runs[0] || isColumnHeading || !(mark.isArrow || isLastText)) continue
       const isRunAtValueLine = Math.abs(spaceAfterRun - valueEndGutter) <= tolerance

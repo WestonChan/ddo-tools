@@ -133,6 +133,11 @@ for (const { stray, css, surface } of [
     css: '.detail-card--pane .resources-recipe-button { margin-right: 6px }',
     surface: 'pane cost-to-craft',
   },
+  {
+    stray: 'a gap as wide as a separator with no line in it',
+    css: '.detail-card--pane .resources-item-source-rare { margin-left: 17px }',
+    surface: 'pane sources',
+  },
 ])
   test(`the shared line check reports ${stray}`, async ({ page }) => {
     const sections = await openGalleryCards(page, 375)

@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import { HoverCardProvider } from '../../../components'
+import { matchingFacts } from '../../../test/matchingFacts'
 import { render as renderWithQueryClient } from '../../../test/renderWithQueryClient'
 import { API_COST_LINE_KINDS, API_NETWORK_ERROR, ApiError, type Slug } from '../../../lib/api'
 import { RECIPE_ROW_PARTS } from '../components/detail/recipeRowParts'
@@ -40,6 +41,7 @@ import {
   gallerySlug,
 } from './galleryItems'
 import { seedGalleryQueries } from './gallerySeed'
+import { GALLERY_FACTS_ROWS } from './galleryFacts'
 import { GalleryQueryClient } from './GalleryQueryClient'
 import { GALLERY_SPECIMENS, type GalleryItemSpecimen } from './gallerySpecimens'
 import { StrictMode } from 'react'
@@ -831,6 +833,7 @@ describe('gallery specimens', () => {
       ).toBe(true)
     for (const specimen of GALLERY_SPECIMENS) {
       if (specimen.section === 'filters') expect(specimen.kind).toBe('item-filters')
+      else if (specimen.section === 'facts') expect(specimen.kind).toBe('separated-facts')
       else if (specimen.section === 'source-cards') expect(specimen.kind).toBe('source-card')
       else if ('kind' in specimen) expect(specimen.kind).toBe('item-definition-status')
       else if (specimen.itemSlug !== null)
@@ -1078,10 +1081,24 @@ describe('ComponentGalleryView', () => {
           (specimen) => specimen.title,
         ),
       )
-      if (section.id === 'filters') expect(container.querySelector('.detail-card')).toBeNull()
+      if (section.id === 'filters' || section.id === 'facts')
+        expect(container.querySelector('.detail-card')).toBeNull()
       expect(fetchSpy).not.toHaveBeenCalled()
     },
   )
+})
+describe('gallery separated facts', () => {
+  it('draws every row, once for each frame width', () => {
+    const section = COMPONENT_GALLERY_SECTIONS.find((section) => section.id === 'facts')!
+    renderWithQueryClient(<GallerySections sections={[section]} />)
+    for (const { title, facts, frameWidthsPx } of GALLERY_FACTS_ROWS) {
+      const article = screen.getByRole('heading', { name: title }).closest('article')!
+      const labels = facts.map((fact) => (typeof fact === 'string' ? fact : fact.label))
+      expect(within(article).getAllByText(matchingFacts(...labels)), title).toHaveLength(
+        frameWidthsPx?.length ?? 1,
+      )
+    }
+  })
 })
 describe('gallery filters', () => {
   it('seeds ready details for every declared filter hover option', () => {

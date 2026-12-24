@@ -1,0 +1,36 @@
+.separated-facts {
+  --separator-width: calc(var(--space-2) * 2 + var(--space-px));
+
+  display: block;
+  min-width: 0;
+  text-wrap-style: auto;
+}
+
+.separated-facts__separator,
+.separated-facts--one-line .separated-facts__separator::after {
+  background: linear-gradient(var(--border-strong), var(--border-strong)) center / 1px 11px
+    no-repeat;
+}
+
+.separated-facts__separator {
+  word-spacing: var(--separator-width);
+}
+
+.separated-facts--one-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  & .separated-facts__separator {
+    background: none;
+    word-spacing: normal;
+
+    &::after {
+      content: '';
+      display: inline-block;
+      width: var(--separator-width);
+      height: 1lh;
+      vertical-align: top;
+    }
+  }
+}
