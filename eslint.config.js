@@ -8,6 +8,7 @@ import { defineConfig, includeIgnoreFile } from 'eslint/config'
 import { noComments } from './eslint-rules/no-comments.js'
 import { noCaseCollidingModules } from './eslint-rules/no-case-colliding-modules.js'
 import { importsFirst } from './eslint-rules/imports-first.js'
+import { noMiddleDot } from './eslint-rules/no-middle-dot.js'
 import { capturedApiRejections } from './eslint-rules/captured-api-rejections.js'
 
 const FEATURE_NAMES = ['build', 'character', 'gear', 'landing', 'resources', 'settings']
@@ -358,12 +359,15 @@ export default defineConfig([
           'no-case-colliding-modules': noCaseCollidingModules,
           'imports-first': importsFirst,
           'captured-api-rejections': capturedApiRejections,
+          'no-middle-dot': noMiddleDot,
         },
       },
     },
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
     rules: {
       'no-duplicate-imports': ['error', { allowSeparateTypeImports: true }],
       'local/imports-first': 'error',
+      'local/no-middle-dot': 'error',
     },
   },
   {
