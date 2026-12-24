@@ -7,6 +7,7 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
     date: '2026-12-24',
     changes: [
+      'As a trial, start the side rail collapsed on Build overview, Build plan and Gear, and remember on each page if you open it',
       'Separate facts with a thin line instead of a middle dot on every page',
       'Show an applied bonus as Strength: Insight, and a whole stat as Doublestrike: Any type',
       'List what a recipe makes one per line, with the rest behind a fold',
