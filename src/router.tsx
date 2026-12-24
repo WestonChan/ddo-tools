@@ -37,7 +37,7 @@ const buildPlanRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'build-plan',
   component: BuildPlanView,
-  staticData: { shouldShowStatsPanel: true },
+  staticData: { shouldShowStatsPanel: true, shouldStartWithNavBarCollapsed: true },
 })
 
 const charactersRoute = createRoute({
@@ -56,14 +56,14 @@ const overviewRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'overview',
   component: BuildOverviewView,
-  staticData: { shouldShowStatsPanel: true },
+  staticData: { shouldShowStatsPanel: true, shouldStartWithNavBarCollapsed: true },
 })
 
 const gearRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'gear',
   component: GearView,
-  staticData: { shouldShowStatsPanel: true },
+  staticData: { shouldShowStatsPanel: true, shouldStartWithNavBarCollapsed: true },
 })
 
 const damageCalculatorRoute = createRoute({
@@ -139,5 +139,6 @@ declare module '@tanstack/react-router' {
   }
   interface StaticDataRouteOption {
     shouldShowStatsPanel?: boolean
+    shouldStartWithNavBarCollapsed?: boolean
   }
 }

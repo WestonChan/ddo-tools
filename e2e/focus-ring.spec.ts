@@ -85,8 +85,14 @@ for (const viewportWidth of viewportWidths) {
     }) => {
       if (route === '/dev/components') test.slow()
       await page.setViewportSize({ width: viewportWidth, height: 900 })
+      await page.addInitScript(() =>
+        localStorage.setItem('ddo-nav-bar-expanded:/build-plan', 'true'),
+      )
       await page.goto(route)
       await expect(page.locator('.app-nav-bar')).toBeVisible()
+      if (route === '/build-plan' && viewportWidth === 1440) {
+        await expect(page.locator('.nav-bar-row--section').first()).toBeVisible()
+      }
       if (
         route === '/resources/items' ||
         (route === '/resources/items/test-633' && viewportWidth === 1440)
