@@ -5,6 +5,8 @@ import type { SourceDetail } from '../queries/sources'
 import {
   gallerySlug,
   GALLERY_AUGMENTS,
+  GALLERY_CHOICE_SHAPES_ITEM,
+  GALLERY_CHOICE_SHAPES_PICKS,
   GALLERY_FILLED_SOCKET_PICKS,
   GALLERY_SEVERAL_RECIPES_ITEM,
   GALLERY_SEVERAL_RECIPES_PICKS,
@@ -249,15 +251,23 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     section: 'augments',
     title: 'Filled socket choices',
     branch:
-      'Choices, a granted socket, an empty option set and Cost to craft with a no-cost note; recipe alternatives have different lengths and a wrapped ingredient; Reset clears the preview in both cards',
+      'Choices, a granted socket, an empty option set and Cost to craft with a no-cost note; recipe alternatives have different lengths and a wrapped ingredient; the crafted gem’s name opens its card; Reset clears the preview in both cards',
     itemSlug: gallerySlug('filled-sockets'),
     socketPicks: GALLERY_FILLED_SOCKET_PICKS,
   },
   {
     section: 'augments',
+    title: 'Every choice shape',
+    branch:
+      'A choice with one line, several, a line with no type or value, a set bonus only, and none: each is drawn alike on the card and in the list its slot opens',
+    itemSlug: GALLERY_CHOICE_SHAPES_ITEM.slug,
+    socketPicks: GALLERY_CHOICE_SHAPES_PICKS,
+  },
+  {
+    section: 'augments',
     title: 'Several recipes on every pick',
     branch:
-      'Three picks with two recipes each: the lists tell recipes apart by an ingredient, by place and by quantity, only the first name opens a card, only the second says where it is made, and no recipe moves the rest of the card',
+      'Three picks with two recipes each: the lists tell recipes apart by an ingredient, by place and by quantity, no name opens a card, only the second says where it is made, and no recipe moves the rest of the card',
     itemSlug: GALLERY_SEVERAL_RECIPES_ITEM.slug,
     socketPicks: GALLERY_SEVERAL_RECIPES_PICKS,
   },

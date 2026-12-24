@@ -398,7 +398,7 @@ for (const width of [1440, 375]) {
     }
     const closed = await geometry()
     for (const toggle of await more.all()) await toggle.click()
-    await expect(pane.locator('.resources-craft-pick')).toHaveCount(2)
+    await expect(pane.locator('.resources-craft-pick')).toHaveCount(3)
     if (width === 375) {
       const longName = pane
         .locator('.resources-craft-recipe-cost[data-active="true"] .cost-line__name')
@@ -579,12 +579,16 @@ for (const width of [1440, 375]) {
     })
 
   test(`a pick’s name opens the card its enchantment row opens at ${width}px`, async ({ page }) => {
-    const specimen = await openSeveralRecipes(page, width)
-    await toggleBothTotals(specimen)
-    const pane = specimen.locator('.detail-card--pane')
-    const name = pane.locator('.resources-craft-pick-title .resources-hover-anchor')
-    await expect(name).toHaveCount(1)
-    const card = page.locator('.hover-card[data-kind="enchantment"]:not(.hover-card--preview)')
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/dev/components')
+    const pane = page
+      .locator('.component-gallery__specimen')
+      .filter({ has: page.getByRole('heading', { name: 'Filled socket choices', exact: true }) })
+      .locator('.detail-card--pane')
+    await pane.locator('.resources-craft-cost-more').click()
+    const name = pane.locator('.resources-craft-pick-title .resources-hover-anchor').first()
+    await expect(name).toHaveText('Blue Warding Gem')
+    const card = page.locator('.hover-card[data-kind="augment"]:not(.hover-card--preview)')
     const cardText = async (open: () => Promise<void>): Promise<string> => {
       await open()
       await expect(card).toBeVisible()
@@ -595,9 +599,9 @@ for (const width of [1440, 375]) {
       return text
     }
     const fromRow = await cardText(() =>
-      pane.locator('[data-row-key="socket-0"]').hover({ position: { x: 60, y: 10 } }),
+      pane.locator('[data-row-key="socket-6"]').hover({ position: { x: 60, y: 10 } }),
     )
-    expect(fromRow).toContain('Strength')
+    expect(fromRow).toContain('Blue Warding Gem')
     expect(await cardText(() => name.hover())).toBe(fromRow)
     await pane.locator('.resources-craft-cost-more').focus()
     expect(await cardText(() => page.keyboard.press('Tab'))).toBe(fromRow)

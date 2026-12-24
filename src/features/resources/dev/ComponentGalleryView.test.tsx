@@ -292,11 +292,8 @@ it.each(
     for (const [key, pick] of specimen.socketPicks ?? EMPTY_SOCKET_PICKS) {
       const choice = pick.kind === 'augment' ? pick.augment : pick.option
       if (pick.kind === 'augment') targets.set(key, { kind: 'augment', name: choice.name })
-      else if (choice.effects.length === 1)
-        targets.set(key, { kind: 'enchantment', name: choice.effects[0].name })
-      if (choice.effects.length > 1)
-        for (const [position, effect] of choice.effects.entries())
-          targets.set(`${key}/effect-${position}`, { kind: 'enchantment', name: effect.name })
+      for (const [position, effect] of choice.effects.entries())
+        targets.set(`${key}/effect-${position}`, { kind: 'enchantment', name: effect.name })
     }
     for (const rows of [variant === 'pane' ? paneRows : hoverRows])
       for (const row of rows) {

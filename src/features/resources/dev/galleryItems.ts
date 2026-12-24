@@ -617,6 +617,7 @@ const FILLED_SOCKET_ITEM = galleryItem('filled-sockets', 'Gallery Filled Sockets
 export const GALLERY_FILLED_SOCKET_PICKS: SocketPicks = new Map<string, SocketPick>([
   ['socket-0', { kind: 'augment', augment: GALLERY_AUGMENTS[1], recipePosition: 0 }],
   ['socket-1', { kind: 'augment', augment: SET_BONUS_AUGMENT, recipePosition: 0 }],
+  ['socket-6', { kind: 'augment', augment: GALLERY_AUGMENTS[2], recipePosition: 0 }],
   ...itemSlots(FILLED_SOCKET_ITEM)
     .filter((socket) => socket.options.length)
     .map(
@@ -685,6 +686,54 @@ export const GALLERY_SEVERAL_RECIPES_PICKS: SocketPicks = new Map(
     `socket-${index}`,
     { kind: 'option', position: 0, option, recipePosition: 0 },
   ]),
+)
+const CHOICE_SHAPES = [
+  {
+    shape: 'one line',
+    option: gallerySocketOption('Martial Constitution, Acid Blast', {
+      effects: [galleryEffect('shape-constitution', 'Constitution', 'Alchemical', 2, 0)],
+    }),
+  },
+  {
+    shape: 'several lines',
+    option: gallerySocketOption('Martial Dexterity, Doublestrike', {
+      effects: [
+        galleryEffect('shape-dexterity', 'Dexterity', 'Alchemical', 2, 0),
+        galleryEffect('shape-doublestrike', 'Doublestrike', 'Enhancement', 6, 1),
+      ],
+    }),
+  },
+  {
+    shape: 'a line with no type or value',
+    option: gallerySocketOption('Miserable Undead Bane', {
+      effects: [galleryEffect('shape-undead-bane', 'Undead Bane 7', null, null, 0)],
+    }),
+  },
+  {
+    shape: 'a set bonus only',
+    option: gallerySocketOption('Stormforged Upgrade', { setNames: [STORMFORGED_SET.name] }),
+  },
+  { shape: 'no lines', option: gallerySocketOption('Plain Upgrade') },
+]
+export const GALLERY_CHOICE_SHAPES_ITEM = galleryItem(
+  'choice-shapes',
+  'Gallery Trinket With Every Choice Shape',
+  itemSlotCollections(
+    CHOICE_SHAPES.map((_, index) =>
+      gallerySlot(index, `crafting: shape ${index + 1}`, 'crafting', {
+        optionSetSlug: gallerySlug(`choice-shapes-${index + 1}`),
+        options: CHOICE_SHAPES.map(({ option }) => option),
+      }),
+    ),
+  ),
+)
+export const GALLERY_CHOICE_SHAPES = CHOICE_SHAPES.map(({ shape, option }, position) => ({
+  shape,
+  socketKey: `socket-${position}`,
+  pick: { kind: 'option', position, option, recipePosition: 0 } satisfies SocketPick,
+}))
+export const GALLERY_CHOICE_SHAPES_PICKS: SocketPicks = new Map(
+  GALLERY_CHOICE_SHAPES.map(({ socketKey, pick }) => [socketKey, pick]),
 )
 export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch> = {
   bonus: {
@@ -937,6 +986,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
   ...GALLERY_SLOT_EXAMPLES.map((example) => example.item),
   FILLED_SOCKET_ITEM,
   GALLERY_SEVERAL_RECIPES_ITEM,
+  GALLERY_CHOICE_SHAPES_ITEM,
   GALLERY_LONG_COST_ITEM,
   galleryItem('noted-augment', 'Noted Gem Carrier', {
     ...itemSlotCollections([gallerySlot(0, 'blue', 'standard')]),

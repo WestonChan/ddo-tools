@@ -10,7 +10,11 @@ import { AUGMENT_SYMBOL_BY_SLOT, augmentSlotSymbol } from '../../../../lib/augme
 import type { SetDetail } from '../../queries/sets'
 
 import type { Socket } from '../../queries/sockets'
-import { socketChoiceAddress, type SocketChoiceAddress } from '../../queries/socketChoices'
+import {
+  socketChoiceAddress,
+  type SocketChoice,
+  type SocketChoiceAddress,
+} from '../../queries/socketChoices'
 import type { MatchEvidence } from '../../queries/matchEvidence'
 import type { Note } from '../../queries/notes'
 import { effectValue, itemEnhancementRow, type ItemEnhancementRow } from './structuredRows'
@@ -85,6 +89,23 @@ export const SLOT_ROW_DECLARATIONS = {
   }
 >
 
+export function socketChoiceRows(
+  choice: SocketChoice,
+  matched: MatchEvidence | null,
+): { nameRowType: string | null; lineRows: EffectRow[] } {
+  const { effects } = choice.kind === 'option' ? choice.option : choice.augment
+  const hasSetBonus =
+    choice.kind === 'option'
+      ? choice.option.setNames.length > 0
+      : choice.augment.setBonusName !== null
+  return {
+    nameRowType: effects.length === 0 && hasSetBonus ? 'Set bonus' : null,
+    lineRows: effects.map((effect, position) =>
+      toEffectRow(effect, Boolean(matched?.effects.includes(position))),
+    ),
+  }
+}
+
 export function itemSlotRows(
   item: Item,
   picks: SocketPicks = EMPTY_SOCKET_PICKS,
@@ -121,28 +142,17 @@ export function itemSlotRows(
         ? itemMatch?.[declaration.collection].find((match) => match.sortOrder === options.sortOrder)
         : undefined
     const choice = pick?.kind === 'option' ? pick.option : pick?.augment
-    const matched = pickedMatches.get(key)
+    const matched = pickedMatches.get(key) ?? null
+    const choiceRows = pick && socketChoiceRows(pick, matched)
     const matchedSetNames =
       matchedSlot?.first.matched.sets
         .filter((set) => set.name !== matchedSlot.first.name)
         .map((set) => set.name) ?? []
     const matchingSetLabel = matchedSetNames.length ? ` (${matchedSetNames.join(', ')})` : ''
-    const effects = choice?.effects ?? []
     const displayName = slotName(options ?? socket)
-    const setNames =
-      pick?.kind === 'option'
-        ? pick.option.setNames
-        : pick?.augment.setBonusName
-          ? [pick.augment.setBonusName]
-          : []
-    const effectRow =
-      effects.length === 1 ? toEffectRow(effects[0], Boolean(matched?.effects.includes(0))) : null
-    const isSetBonus = effects.length === 0 && setNames.length > 0
-    const matchKinds = matchEvidenceKinds(matched ?? null)
+    const matchKinds = matchEvidenceKinds(matched)
     const row: EffectRow = {
       ...baseRow,
-      ...effectRow,
-      itemName: item.name,
       key,
       socketKey: key,
       headingKind: null,
@@ -150,8 +160,7 @@ export function itemSlotRows(
       matchKinds,
       name:
         choice?.name ?? (socket.kind === 'augment_socket' ? `Empty ${displayName}` : displayName),
-      type: effectRow?.type ?? (isSetBonus ? 'Set bonus' : null),
-      value: effectRow?.value ?? (isSetBonus ? '—' : ''),
+      type: choiceRows?.nameRowType ?? null,
       socket: {
         matchParameters,
         definition: socket,
@@ -177,15 +186,13 @@ export function itemSlotRows(
     }
     return [
       row,
-      ...(effects.length > 1
-        ? effects.map((effect, position) => ({
-            ...toEffectRow(effect, Boolean(matched?.effects.includes(position))),
-            hasBonusFilter: true,
-            key: `${key}/effect-${position}`,
-            socketKey: key,
-            itemName: item.name,
-          }))
-        : []),
+      ...(choiceRows?.lineRows.map((lineRow, position) => ({
+        ...lineRow,
+        hasBonusFilter: true,
+        key: `${key}/effect-${position}`,
+        socketKey: key,
+        itemName: item.name,
+      })) ?? []),
       ...(choice?.grantedSockets.flatMap((grant, position) =>
         slotRows(grant, `${key}/grant-${position}`, groupHeading),
       ) ?? []),
@@ -209,7 +216,7 @@ export function itemSlotRows(
   })
 }
 
-export function toEffectRow(effect: Effect, isMatch: boolean, prefix = ''): EffectRow {
+function toEffectRow(effect: Effect, isMatch: boolean, prefix = ''): EffectRow {
   return {
     notes: effect.notes,
     key: `${prefix}effect-${effect.slug}-${effect.sortOrder}`,
