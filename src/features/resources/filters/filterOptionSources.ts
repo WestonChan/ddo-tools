@@ -1,12 +1,12 @@
 import type { UseQueryOptions } from '@tanstack/react-query'
 import type { FilterOption } from '../../../components'
 import type { ApiQueryParameters } from '../../../lib/api'
-import type { FilterDefinition, FilterValue } from './filterModel'
+import type { FilterDefinition, FilterValue, FilterValueLabel } from './filterModel'
 
 export interface FilterOptionSet {
   options: FilterOption[]
   optionCount?: number
-  selectedOptionLabels?: ReadonlyMap<string, string>
+  selectedOptionLabels?: ReadonlyMap<string, FilterValueLabel>
 }
 
 export interface FilterOptionRequest {
@@ -17,6 +17,7 @@ export interface FilterOptionRequest {
 export interface FilterOptionSource<Values, Vocabulary = unknown> {
   readonly request: FilterOptionRequest
   restoredLabelSource: 'value' | 'vocabulary'
+  isVocabularyNeededToLabel?: (value: string) => boolean
   queryOptions: (searchQuery: string) => UseQueryOptions<Vocabulary>
   isServerSearched?: boolean
   toOptionSet: (input: {

@@ -48,7 +48,11 @@ describe('filter model', () => {
       isRaidOnly: true,
     }
     expect(
-      appliedFilterValues(definitions, values).map(({ key, value, text }) => [key, value, text]),
+      appliedFilterValues(definitions, values).map(({ key, value, label }) => [
+        key,
+        value,
+        label.name,
+      ]),
     ).toEqual([
       ['ml', null, '20–32'],
       ['slot', 'Back', 'Back'],
@@ -72,13 +76,13 @@ describe('filter model', () => {
       isRaidOnly: true,
     }
     expect(
-      appliedFilterValues(definitions, values).map(({ groupFacts, text }) => [groupFacts, text]),
+      appliedFilterValues(definitions, values).map(({ groupFacts, label }) => [groupFacts, label]),
     ).toEqual([
-      [['ML'], '≥ 20'],
-      [['Show'], 'Raid only'],
+      [['ML'], { name: '≥ 20' }],
+      [['Show'], { name: 'Raid only' }],
     ])
     values.ml = { min: '', max: '32' }
-    expect(appliedFilterValues(definitions, values)[0].text).toBe('≤ 32')
+    expect(appliedFilterValues(definitions, values)[0].label).toEqual({ name: '≤ 32' })
   })
 
   it('keeps single and multi chip labels while hints expose the selected values', () => {

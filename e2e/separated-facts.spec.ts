@@ -19,15 +19,20 @@ async function openGallery(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready)
 }
 
-async function spokenTextOf(row: Locator): Promise<string> {
-  const session = await row.page().context().newCDPSession(row.page())
-  await row.evaluate((element) => element.setAttribute('data-spoken-row', ''))
-  const { result } = await session.send('Runtime.evaluate', {
-    expression: "document.querySelector('[data-spoken-row]')",
-  })
-  const { node } = await session.send('DOM.describeNode', { objectId: result.objectId })
+async function spokenTextsOf(rows: Locator[]): Promise<string[]> {
+  const page = rows[0].page()
+  const session = await page.context().newCDPSession(page)
+  const backendNodeIds: number[] = []
+  for (const row of rows) {
+    await row.evaluate((element) => element.setAttribute('data-spoken-row', ''))
+    const { result } = await session.send('Runtime.evaluate', {
+      expression: "document.querySelector('[data-spoken-row]')",
+    })
+    const { node } = await session.send('DOM.describeNode', { objectId: result.objectId })
+    backendNodeIds.push(node.backendNodeId)
+    await row.evaluate((element) => element.removeAttribute('data-spoken-row'))
+  }
   const { nodes } = await session.send('Accessibility.getFullAXTree')
-  await row.evaluate((element) => element.removeAttribute('data-spoken-row'))
   await session.detach()
   const nodesById = new Map(nodes.map((axNode) => [axNode.nodeId, axNode]))
   function spokenText(nodeId: string): string {
@@ -35,7 +40,9 @@ async function spokenTextOf(row: Locator): Promise<string> {
     if (axNode.role?.value === 'StaticText') return axNode.name!.value
     return (axNode.childIds ?? []).map(spokenText).join('')
   }
-  return spokenText(nodes.find((axNode) => axNode.backendDOMNodeId === node.backendNodeId)!.nodeId)
+  return backendNodeIds.map((backendNodeId) =>
+    spokenText(nodes.find((axNode) => axNode.backendDOMNodeId === backendNodeId)!.nodeId),
+  )
 }
 
 test('a line is drawn 1px by 11px with 8px on either side', async ({ page }) => {
@@ -138,16 +145,22 @@ test('copied text and the accessibility tree have a comma and a space between fa
   page,
 }) => {
   await openGallery(page)
-  for (const { title, facts } of GALLERY_FACTS_ROWS) {
-    const plainText = facts.map((fact) => (typeof fact === 'string' ? fact : fact.label)).join(', ')
-    const row = specimenRow(page, title).locator('.separated-facts')
-    const copiedText = await row.evaluate((element) => {
-      getSelection()!.selectAllChildren(element)
-      return getSelection()!.toString()
-    })
-    expect(copiedText, title).toBe(plainText)
-    expect(await spokenTextOf(row), title).toBe(plainText)
-  }
+  const rows = GALLERY_FACTS_ROWS.map(({ title }) =>
+    specimenRow(page, title).locator('.separated-facts'),
+  )
+  const plainTexts = GALLERY_FACTS_ROWS.map(({ facts }) =>
+    facts.map((fact) => (typeof fact === 'string' ? fact : fact.label)).join(', '),
+  )
+  const copiedTexts: string[] = []
+  for (const row of rows)
+    copiedTexts.push(
+      await row.evaluate((element) => {
+        getSelection()!.selectAllChildren(element)
+        return getSelection()!.toString()
+      }),
+    )
+  expect(copiedTexts).toEqual(plainTexts)
+  expect(await spokenTextsOf(rows)).toEqual(plainTexts)
 })
 
 test('a control named by separated facts has a comma and a space in its name', async ({ page }) => {
@@ -160,7 +173,7 @@ test('a control named by separated facts has a comma and a space in its name', a
     .locator('.detail-card--pane .detail-card__section-toggle')
   await heading.click()
   await expect(heading).toHaveAttribute('aria-expanded', 'false')
-  expect(await spokenTextOf(heading)).toMatch(/^cost to craft ?3 picks, \d+ ingredients$/i)
+  expect((await spokenTextsOf([heading]))[0]).toMatch(/^cost to craft ?3 picks, \d+ ingredients$/i)
   await expect(heading).toHaveAccessibleName(/^Cost to craft 3 picks, \d+ ingredients$/)
 })
 
@@ -182,6 +195,51 @@ test('what facts and folds draw follows the theme and accent picked in Settings 
     await expect(outputFold).toHaveCSS('color', await tokenColor(page, '--text-faint'))
   }
   expect(lineColors.size).toBe(2)
+})
+
+async function openAppliedBonuses(page: Page): Promise<Locator> {
+  const specimen = page
+    .locator('.component-gallery__specimen')
+    .filter({ has: page.getByRole('heading', { name: 'Applied bonus filters', exact: true }) })
+  await specimen.getByRole('button', { name: 'Show applied, 4', exact: true }).click()
+  return specimen.getByRole('region', { name: 'Applied filters', exact: true })
+}
+
+test('an applied bonus filter follows the theme and accent picked in Settings while the page stays open', async ({
+  page,
+}) => {
+  await openGallery(page)
+  const nameColors = new Set<string>()
+  for (const appearance of COMPARED_APPEARANCES) {
+    await chooseAppearance(page, appearance)
+    const [name, qualifier] = [
+      await tokenColor(page, '--text-accent'),
+      await tokenColor(page, '--text-muted'),
+    ]
+    nameColors.add(name)
+    const badge = page.locator('.filter-applied-toggle .filter-count-badge').first()
+    await expect(badge).toHaveCSS('background-color', await tokenColor(page, '--accent-fill'))
+    await expect(badge).toHaveCSS('color', await tokenColor(page, '--text-inverse'))
+    const value = (await openAppliedBonuses(page)).getByRole('button', {
+      name: 'Remove Bonuses: Strength (Any type)',
+      exact: true,
+    })
+    await expect(value.locator('.filter-applied-value-text')).toHaveCSS('color', name)
+    await expect(value.locator('.filter-applied-qualifier')).toHaveCSS('color', qualifier)
+  }
+  expect(nameColors.size).toBe(COMPARED_APPEARANCES.length)
+})
+
+test('the longest applied bonus stays inside a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 })
+  await openGallery(page)
+  const appliedRow = await openAppliedBonuses(page)
+  const row = (await appliedRow.boundingBox())!
+  for (const value of await appliedRow.getByRole('button').all()) {
+    const box = (await value.boundingBox())!
+    expect(box.x + box.width).toBeLessThanOrEqual(row.x + row.width)
+    expect(await value.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
+  }
 })
 
 for (const { place, path, rowSelector } of [

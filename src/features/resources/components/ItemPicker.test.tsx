@@ -553,7 +553,7 @@ describe('ItemPicker server-backed filters', () => {
         matchingFacts('Stat', 'Any type'),
       ),
     )
-    await user.click(screen.getByRole('option', { name: /Charisma · Insightful/ }))
+    await user.click(screen.getByRole('option', { name: /Charisma \(Insightful\)/ }))
     expect(latestFilters().bonuses).toEqual(['Charisma:Insightful'])
     expect(itemListParameters(latestFilters(), '', DEFAULT_ITEM_MATCH_SOURCES).bonus).toEqual([
       'Charisma:Insightful',
@@ -644,11 +644,11 @@ describe('ItemPicker server-backed filters', () => {
     const constitutionRow = screen.getByRole('option', { name: /Constitution.*Stat/ })
     await user.hover(constitutionRow)
     await user.click(within(constitutionRow).getByText(matchingFacts('Stat', 'Any type')))
-    expect(screen.getByRole('option', { name: /Constitution · Insight/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Constitution \(Insight\)/ })).toBeInTheDocument()
     await user.click(within(constitutionRow).getByText(matchingFacts('Stat', 'Any type')))
-    expect(screen.queryByRole('option', { name: /Constitution · Insight/ })).toBeNull()
+    expect(screen.queryByRole('option', { name: /Constitution \(Insight\)/ })).toBeNull()
     await user.click(within(constitutionRow).getByText(matchingFacts('Stat', 'Any type')))
-    await user.click(screen.getByRole('option', { name: /Constitution · Insight/ }))
+    await user.click(screen.getByRole('option', { name: /Constitution \(Insight\)/ }))
     expect(itemListParameters(latestFilters(), '', DEFAULT_ITEM_MATCH_SOURCES).bonus).toEqual([
       'Constitution:Insight',
     ])
@@ -664,17 +664,17 @@ describe('ItemPicker server-backed filters', () => {
         matchingFacts('Stat', 'Any type'),
       ),
     )
-    await user.click(screen.getByRole('option', { name: /Charisma · Insightful/ }))
+    await user.click(screen.getByRole('option', { name: /Charisma \(Insightful\)/ }))
     await user.type(screen.getByRole('combobox', { name: 'Bonuses' }), 'vorpal')
     await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1))
     expect(screen.getByRole('button', { name: 'Bonuses' })).toHaveAttribute(
       'data-tip',
-      'Bonuses: Charisma · Insightful',
+      'Bonuses: Charisma (Insightful)',
     )
     expect(document.querySelector('.combobox-footer')).toHaveTextContent('1 of 2,162')
     await user.click(screen.getByRole('button', { name: namedByFacts('Show applied', '1') }))
     expect(
-      screen.getByRole('button', { name: 'Remove Bonuses: Charisma · Insightful' }),
+      screen.getByRole('button', { name: 'Remove Bonuses: Charisma (Insightful)' }),
     ).toBeInTheDocument()
   })
 
@@ -698,9 +698,9 @@ describe('ItemPicker server-backed filters', () => {
         matchingFacts('Stat', 'Any type'),
       ),
     )
-    await user.click(screen.getByRole('option', { name: /Charisma · Insightful/ }))
+    await user.click(screen.getByRole('option', { name: /Charisma \(Insightful\)/ }))
     expect(screen.getByRole('option', { name: /Charisma.*Stat.*Insightful/ })).toBeInTheDocument()
-    await user.click(screen.getByRole('option', { name: /Charisma · Quality/ }))
+    await user.click(screen.getByRole('option', { name: /Charisma \(Quality\)/ }))
     expect(latestFilters().bonuses).toEqual(['Charisma:Insightful', 'Charisma:Quality'])
     expect(screen.getByRole('option', { name: /Charisma.*Stat.*2 types/ })).toBeInTheDocument()
   })
@@ -1083,7 +1083,9 @@ describe('every declared filter control', () => {
       ).getAllByRole('button')
       expect(appliedButtons).toHaveLength(2)
       const rejectedSelections = [stale, kept].map((value, index) => {
-        const label = appliedButtons[index].textContent
+        const label = appliedButtons[index]
+          .getAttribute('aria-label')!
+          .slice(`Remove ${entry.label}: `.length)
         expect(label).toBeTruthy()
         if (entry.optionSource.restoredLabelSource === 'vocabulary') {
           expect(label).not.toBe(value)
@@ -1169,7 +1171,7 @@ describe('every declared filter control', () => {
         matchingFacts('Stat', 'Any type'),
       ),
     )
-    await userEvent.click(screen.getByRole('option', { name: /Charisma · Insightful/ }))
+    await userEvent.click(screen.getByRole('option', { name: /Charisma \(Insightful\)/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Bonuses' }))
     pageState = {
       ...pageState,

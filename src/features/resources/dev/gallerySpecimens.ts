@@ -108,6 +108,17 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
   {
     section: 'filters',
     kind: 'item-filters',
+    title: 'Applied bonus filters',
+    branch:
+      'Expand applied values: the longest stat with its type, a whole stat that has types, one that has none, and a named effect',
+    filters: {
+      ...EMPTY_ITEM_FILTERS,
+      bonuses: ['Hireling Physical Resistance Rating:Stacking', 'Strength', 'Dexterity', 'Vorpal'],
+    },
+  },
+  {
+    section: 'filters',
+    kind: 'item-filters',
     title: 'Rejected saved value',
     branch: 'Remove the renamed pack from the saved filter while keeping Sharn selected',
     filters: { ...EMPTY_ITEM_FILTERS, pack: ['Renamed pack', 'Sharn'] },

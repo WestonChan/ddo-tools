@@ -121,7 +121,7 @@ for (const width of [1440, 375]) {
           .getByRole('option', { name: /Strength.*Stat/ })
           .getByText('Stat, Any type')
           .click()
-        await expect(listbox.getByRole('option', { name: /Strength · Insightful/ })).toBeVisible()
+        await expect(listbox.getByRole('option', { name: /Strength \(Insightful\)/ })).toBeVisible()
       }
       const options = listbox.getByRole('option')
       expect(picker.options.length, width + 'px ' + picker.name).toBeGreaterThan(0)

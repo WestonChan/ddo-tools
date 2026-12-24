@@ -52,7 +52,7 @@ for (const width of [1440, 375]) {
         .click()
       await page
         .getByRole('option', {
-          name: `${effect.name} · ${bonusType} ${effect.bonus_types.find((type) => type.name === bonusType)!.item_count}`,
+          name: `${effect.name} (${bonusType}) ${effect.bonus_types.find((type) => type.name === bonusType)!.item_count}`,
           exact: true,
         })
         .click()

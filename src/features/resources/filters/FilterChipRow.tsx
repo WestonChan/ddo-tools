@@ -27,10 +27,12 @@ import {
   filterChipHint,
   filterChipText,
   isFilterSet,
+  plainFilterValueLabel,
   type AnyFilterDefinition,
   type AppliedFilterValue,
   type FilterDefinition,
   type FilterValue,
+  type FilterValueLabel,
   type NumericRange,
 } from './filterModel'
 import './FilterChipRow.css'
@@ -346,6 +348,25 @@ function FilterChip({
   )
 }
 
+function AppliedFilterValueText({ label }: { label: FilterValueLabel }): JSX.Element {
+  const [heldQualifier] = useState(label.pendingQualifier)
+  const qualifier = label.qualifier ?? heldQualifier
+  const isHeld = label.qualifier === undefined
+  return (
+    <span className="filter-applied-value-text">
+      {label.name}
+      {qualifier !== undefined && (
+        <span
+          className={isHeld ? 'filter-applied-qualification--held' : undefined}
+          aria-hidden={isHeld || undefined}
+        >
+          : <span className="filter-applied-qualifier">{qualifier}</span>
+        </span>
+      )}
+    </span>
+  )
+}
+
 export function FilterChipRow<Values extends { [Key in keyof Values]: FilterValue }>({
   definitions,
   values,
@@ -573,10 +594,10 @@ export function FilterChipRow<Values extends { [Key in keyof Values]: FilterValu
                   type="button"
                   key={definition.key + String(entry.value)}
                   className="filter-applied-value"
-                  aria-label={'Remove ' + definition.label + ': ' + entry.text}
+                  aria-label={`Remove ${definition.label}: ${plainFilterValueLabel(entry.label)}`}
                   onClick={(event) => removeAppliedValue(event, definition, entry.value)}
                 >
-                  {entry.text}
+                  <AppliedFilterValueText label={entry.label} />
                   <span className="filter-applied-value-remove" data-tip="Remove" aria-hidden>
                     <X size={11} />
                   </span>

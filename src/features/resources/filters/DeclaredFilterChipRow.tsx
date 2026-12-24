@@ -50,11 +50,14 @@ export function DeclaredFilterChipRow<Values extends { [Key in keyof Values]: Fi
       const source = declaration.optionSource
       const isOpened = openedKeys.has(declaration.key)
       const selectedValues = values[declaration.key]
-      const hasSelectedValues = Array.isArray(selectedValues) && selectedValues.length > 0
-      const unsearchedHash = registerQuery(
-        source.queryOptions(''),
-        isOpened || (source.restoredLabelSource === 'vocabulary' && hasSelectedValues),
-      )
+      const shouldLoadForLabels =
+        Array.isArray(selectedValues) &&
+        selectedValues.some(
+          (value) =>
+            source.restoredLabelSource === 'vocabulary' ||
+            source.isVocabularyNeededToLabel?.(value),
+        )
+      const unsearchedHash = registerQuery(source.queryOptions(''), isOpened || shouldLoadForLabels)
       const search =
         source.isServerSearched && searchQueryByKey[declaration.key]?.trim()
           ? (debouncedSearchQueryByKey[declaration.key]?.trim() ?? '')

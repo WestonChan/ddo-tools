@@ -1165,7 +1165,7 @@ describe('gallery filters', () => {
     fireEvent.click(specimen.getByRole('button', { name: 'Bonuses' }))
     const parent = await screen.findByRole('option', { name: /Strength.*Stat/ })
     fireEvent.click(within(parent).getByText(matchingFacts('Stat', 'Any type')))
-    const option = screen.getByRole('option', { name: /Strength · Insightful/ })
+    const option = screen.getByRole('option', { name: /Strength \(Insightful\)/ })
     const itemCount = option.textContent!.match(/\d+$/)![0]
     fireEvent.mouseEnter(option)
     const card = await screen.findByRole('dialog')

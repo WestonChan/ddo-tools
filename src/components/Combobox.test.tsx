@@ -141,7 +141,7 @@ function HoverPicker({
       value: 'Strength',
       label: 'Strength',
       detailSlug: slugFromPathSegment('strength')!,
-      children: [{ value: 'Strength:Insight', label: 'Strength · Insight' }],
+      children: [{ value: 'Strength:Insight', label: 'Strength (Insight)' }],
     },
   ],
   prefetchHoverCard,
@@ -207,7 +207,7 @@ it('draws a nested bonus type while searching and naming its full label', () => 
           children: [
             {
               value: 'Strength:Insight',
-              label: 'Strength · Insight',
+              label: 'Strength (Insight)',
               nestedLabel: 'Insight',
               itemCount: 2,
             },
@@ -219,13 +219,13 @@ it('draws a nested bonus type while searching and naming its full label', () => 
   const search = screen.getByRole('combobox')
   fireEvent.change(search, { target: { value: 'strength' } })
   fireEvent.click(screen.getByText(matchingFacts('Stat', 'Any type')))
-  const option = screen.getByRole('option', { name: /Strength · Insight/ })
+  const option = screen.getByRole('option', { name: /Strength \(Insight\)/ })
   expect(within(option).getByText('Insight', { exact: true })).toBeVisible()
-  expect(option).toHaveAccessibleName('Strength · Insight 2')
+  expect(option).toHaveAccessibleName('Strength (Insight) 2')
   expect(option.querySelector('mark')).toBeNull()
   fireEvent.change(search, { target: { value: 'ins' } })
   expect(option.querySelector('mark')).toHaveTextContent('Ins')
-  expect(option).toHaveAccessibleName('Strength · Insight 2')
+  expect(option).toHaveAccessibleName('Strength (Insight) 2')
   fireEvent.click(option)
   expect(screen.getByRole('status')).toHaveTextContent('Strength:Insight')
 })
@@ -327,7 +327,7 @@ it('expands a stat found by its alias to the same bonus types as one found by it
     matchedAlias,
     children: ['Competence', 'Insight'].map((bonusType) => ({
       value: `Spellcraft:${bonusType}`,
-      label: `Spellcraft · ${bonusType}`,
+      label: `Spellcraft (${bonusType})`,
       nestedLabel: bonusType,
       itemCount: 2,
       matchedAlias,
@@ -407,9 +407,9 @@ describe('Combobox', () => {
       expect(screen.queryByRole('combobox', { name: 'Bonuses' })).toBeNull()
       await user.click(screen.getByRole('button', { name: 'Bonuses' }))
       await user.keyboard('{ArrowRight}')
-      expect(screen.getByRole('option', { name: 'Strength · Insight' })).toBeInTheDocument()
+      expect(screen.getByRole('option', { name: 'Strength (Insight)' })).toBeInTheDocument()
       await user.keyboard('{ArrowLeft}')
-      expect(screen.queryByRole('option', { name: 'Strength · Insight' })).toBeNull()
+      expect(screen.queryByRole('option', { name: 'Strength (Insight)' })).toBeNull()
       await user.click(screen.getByRole('button', { name: 'All' }))
       for (
         let index = 0;
@@ -609,7 +609,7 @@ describe('Combobox', () => {
     await act(() => vi.advanceTimersByTimeAsync(NESTED_CARD_OPEN_DELAY_MS))
     expect(screen.getByRole('dialog')).toHaveTextContent('Strength detail')
     fireEvent.keyDown(search, { key: 'ArrowRight' })
-    expect(screen.getByRole('option', { name: 'Strength · Insight' })).toBeVisible()
+    expect(screen.getByRole('option', { name: 'Strength (Insight)' })).toBeVisible()
     fireEvent.keyDown(search, { key: 'ArrowDown' })
     await act(() => vi.runAllTimersAsync())
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -694,7 +694,7 @@ describe('Combobox', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     await user.keyboard('{ArrowRight}')
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('option', { name: 'Strength · Insight' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Strength (Insight)' })).toBeInTheDocument()
   })
 
   it.each(['mouse', 'keyboard'])(
@@ -777,7 +777,7 @@ describe('Combobox', () => {
               value: 'Strength',
               label: 'Strength',
               caption: ['Stat', 'Any type'],
-              children: [{ value: 'Strength:Insight', label: 'Strength · Insight', itemCount: 2 }],
+              children: [{ value: 'Strength:Insight', label: 'Strength (Insight)', itemCount: 2 }],
             },
           ]}
         />
@@ -789,12 +789,12 @@ describe('Combobox', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Stat, Any type')
     await user.click(caption)
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
-    const child = screen.getByRole('option', { name: /Strength · Insight/ })
+    const child = screen.getByRole('option', { name: /Strength \(Insight\)/ })
     await user.click(child)
     expect(screen.getByRole('status')).toHaveTextContent('Strength:Insight')
     expect(screen.getByRole('combobox')).toHaveFocus()
     await user.click(caption)
-    expect(screen.queryByRole('option', { name: /Strength · Insight/ })).toBeNull()
+    expect(screen.queryByRole('option', { name: /Strength \(Insight\)/ })).toBeNull()
     expect(screen.getByRole('status')).toHaveTextContent('Strength:Insight')
   })
 
@@ -924,7 +924,7 @@ describe('Combobox', () => {
           {
             value: 'Constitution',
             label: 'Constitution',
-            children: [{ value: 'Constitution:Insight', label: 'Constitution · Insight' }],
+            children: [{ value: 'Constitution:Insight', label: 'Constitution (Insight)' }],
           },
           { value: 'Vorpal', label: 'Vorpal' },
         ]}
@@ -932,7 +932,7 @@ describe('Combobox', () => {
     )
     expect(screen.getAllByRole('option')[0]).toHaveTextContent('Constitution')
     expect(
-      screen.getByRole('option', { name: 'Constitution · Insight' }).parentElement,
+      screen.getByRole('option', { name: 'Constitution (Insight)' }).parentElement,
     ).toHaveClass('combobox-option-wrap--divider')
     await user.keyboard('{Escape}')
     await user.click(screen.getByRole('button', { name: 'Bonuses' }))
