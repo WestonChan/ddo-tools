@@ -2,13 +2,11 @@ import { useId, type JSX, type RefObject } from 'react'
 import { Search } from 'lucide-react'
 import { AnchoredMenu, ApiErrorNotice, SeparatedFacts } from '../../../../components'
 import type { SocketPicksInput } from './socketPicks'
-import type { AugmentSummary, SlotOption } from '../../queries/items'
 import { socketChoiceKey, type SocketChoice } from '../../queries/socketChoices'
 import { MatchLegend } from './MatchLegend'
 import { matchEvidenceKinds } from './matchKinds'
-import { toEffectRow } from './effectRows'
+import { socketChoiceRows } from './effectRows'
 import { EffectLine } from './EffectLine'
-import { effectLineCell } from './effectLineColumns'
 
 export type SocketPickerState =
   | { kind: 'loading' }
@@ -44,7 +42,7 @@ export function SocketPicker({
     state.kind === 'ready'
       ? state.choices.map((pick) => {
           const choice = pick.kind === 'option' ? pick.option : pick.augment
-          return { pick, choice, matches: matchEvidenceKinds(choice.matched) }
+          return { pick, matches: matchEvidenceKinds(choice.matched) }
         })
       : []
   function closeAndFocusSocket(): void {
@@ -95,7 +93,7 @@ export function SocketPicker({
                 {searchQuery ? 'Nothing matches that filter.' : 'No choices served'}
               </p>
             )}
-            {rows.map(({ pick, choice, matches }) => {
+            {rows.map(({ pick, matches }) => {
               const isSelected =
                 selected !== undefined && socketChoiceKey(selected) === socketChoiceKey(pick)
               return (
@@ -110,7 +108,7 @@ export function SocketPicker({
                     closeAndFocusSocket()
                   }}
                 >
-                  <SocketChoiceContents choice={choice} />
+                  <SocketChoiceContents choice={pick} />
                 </button>
               )
             })}
@@ -121,26 +119,21 @@ export function SocketPicker({
   )
 }
 
-function SocketChoiceContents({ choice }: { choice: AugmentSummary | SlotOption }): JSX.Element {
-  const effect = choice.effects.length === 1 ? toEffectRow(choice.effects[0], false) : null
-  const level = choice.minimumLevel === null ? null : `ML ${choice.minimumLevel}`
+function SocketChoiceContents({ choice }: { choice: SocketChoice }): JSX.Element {
+  const { name, minimumLevel } = choice.kind === 'option' ? choice.option : choice.augment
+  const { nameRowType, lineRows } = socketChoiceRows(choice, null)
+  const level = minimumLevel === null ? null : `ML ${minimumLevel}`
   return (
     <>
-      <span className="resources-socket-choice__heading">
-        <span className="resources-socket-choice__name">
-          <span>{choice.name}</span>
-          <span className="resources-socket-choice__details">
-            <SeparatedFacts facts={[effect?.type && effectLineCell(effect, 'type'), level]} />
-          </span>
+      <span className="resources-socket-choice__name">
+        <span>{name}</span>
+        <span className="resources-socket-choice__details">
+          <SeparatedFacts facts={[nameRowType, level]} />
         </span>
-        {effect && (
-          <span className="resources-socket-choice__value">{effectLineCell(effect, 'value')}</span>
-        )}
       </span>
-      {choice.effects.length > 1 &&
-        choice.effects.map((effect, position) => (
-          <EffectLine row={toEffectRow(effect, false)} key={position} />
-        ))}
+      {lineRows.map((lineRow) => (
+        <EffectLine row={lineRow} key={lineRow.key} />
+      ))}
     </>
   )
 }

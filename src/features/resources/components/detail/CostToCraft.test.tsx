@@ -18,6 +18,7 @@ import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
 import type { SocketPicks, SocketPick } from './socketPicks'
 import { createCostLine } from '../../../../lib/costLine'
 import {
+  GALLERY_AUGMENTS,
   GALLERY_FILLED_SOCKET_PICKS,
   GALLERY_SEVERAL_RECIPES_ITEM,
   GALLERY_SEVERAL_RECIPES_PICKS,
@@ -457,7 +458,8 @@ it('opens a card from a pick’s name exactly when its enchantment row opens one
     }
     unmount()
   }
-  expect(hasCardByName.get('Forged Blade')).toBe(true)
+  expect(hasCardByName.get(GALLERY_AUGMENTS[2].name)).toBe(true)
+  expect(hasCardByName.get('Forged Blade')).toBe(false)
   expect(hasCardByName.get('Tempered Core')).toBe(false)
 })
 

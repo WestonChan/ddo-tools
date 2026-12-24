@@ -1,4 +1,4 @@
-import type { JSX, ReactNode } from 'react'
+import type { JSX } from 'react'
 import { FoldArrow, type LedgerColumn } from '../../../../components'
 import type { EffectRow } from './effectRows'
 import { EffectRowLabel } from './EffectRowLabel'
@@ -89,9 +89,7 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
     stacked: { render: effectType },
     sortValue: (row) => (row.socketKey ? null : (row.type ?? '')),
     render: (row) =>
-      row.headingKind || (row.socket && !row.effect && !row.type)
-        ? null
-        : (effectType(row) ?? emptyBonusCell()),
+      row.headingKind || (row.socket && !row.type) ? null : (effectType(row) ?? emptyBonusCell()),
   },
   {
     key: 'value',
@@ -107,7 +105,7 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
         ? null
         : (row.enhancement?.amount ?? row.effect?.value ?? Number.NEGATIVE_INFINITY),
     render: (row) =>
-      row.headingKind || (row.socket && !row.effect && !row.type) ? null : !row.value ? (
+      row.headingKind || (row.socket && !row.type) ? null : !row.value ? (
         emptyBonusCell()
       ) : (
         <span className="resources-effect-value num">
@@ -117,7 +115,3 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
       ),
   },
 ]
-
-export function effectLineCell(row: EffectRow, part: 'name' | 'type' | 'value'): ReactNode {
-  return EFFECT_LINE_COLUMNS.find((column) => column.key === part)!.render(row)
-}

@@ -1096,7 +1096,6 @@ button.resources-hover-row {
 
 .resources-socket-choice__name {
   display: flex;
-  flex: 1;
   flex-direction: column;
   min-width: 0;
 }
@@ -1110,12 +1109,6 @@ button.resources-hover-row {
   padding-left: calc(var(--detail-name-start) - var(--space-px));
   padding-right: calc(var(--detail-end-gutter) + var(--space-1) - var(--space-px));
   overflow-wrap: anywhere;
-}
-
-.resources-socket-choice__heading {
-  display: flex;
-  align-items: start;
-  gap: var(--space-2);
 }
 
 .resources-effect-line {
@@ -1151,10 +1144,6 @@ button.resources-hover-row {
 .resources-socket-choice__details {
   color: var(--text-muted);
   font-size: var(--fs-label);
-}
-
-.resources-socket-choice__value {
-  color: var(--text-numeric);
 }
 
 .resources-effect-value {

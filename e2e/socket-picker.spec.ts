@@ -201,6 +201,11 @@ for (const width of [1440, 375]) {
       await search.fill('Gem')
       await expect(picker.locator('.resources-socket-choice').first()).toBeVisible()
       expect((await search.boundingBox())!.x - bounds.x).toBeCloseTo(48, 1)
+      const pickedValue = specimen.locator(
+        '.detail-card--pane [data-row-key="socket-0/effect-0"] .resources-effect-value',
+      )
+      await expect(pickedValue).toHaveCount(1)
+      expect(await picker.locator('.resources-effect-value').count()).toBeGreaterThan(0)
       for (const shouldForceScrollbar of [false, true]) {
         if (shouldForceScrollbar)
           await picker.locator('.resources-socket-options').evaluate((element) => {
@@ -224,11 +229,13 @@ for (const width of [1440, 375]) {
                 return range.getClientRects().length
               }),
             ).toBeGreaterThan(1)
-          const value = choice.locator('.resources-socket-choice__value')
-          if (await value.count()) {
+          for (const value of await choice.locator('.resources-effect-value').all()) {
             const valueBox = (await value.boundingBox())!
-            const rowValue = (await row.locator('.resources-effect-value').boundingBox())!
-            expect(valueBox.x + valueBox.width).toBeCloseTo(rowValue.x + rowValue.width, 1)
+            const pickedValueBox = (await pickedValue.boundingBox())!
+            expect(valueBox.x + valueBox.width).toBeCloseTo(
+              pickedValueBox.x + pickedValueBox.width,
+              1,
+            )
           }
         }
       }
