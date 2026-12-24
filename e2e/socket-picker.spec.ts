@@ -205,7 +205,14 @@ for (const width of [1440, 375]) {
         '.detail-card--pane [data-row-key="socket-0/effect-0"] .resources-effect-value',
       )
       await expect(pickedValue).toHaveCount(1)
-      expect(await picker.locator('.resources-effect-value').count()).toBeGreaterThan(0)
+      const valueAppearance = (value: Locator): Promise<string[]> =>
+        value.evaluate((element) => {
+          const { color, fontFamily, fontSize } = getComputedStyle(element)
+          return [color, fontFamily, fontSize]
+        })
+      expect(await valueAppearance(picker.locator('.resources-effect-value').first())).toEqual(
+        await valueAppearance(pickedValue),
+      )
       for (const shouldForceScrollbar of [false, true]) {
         if (shouldForceScrollbar)
           await picker.locator('.resources-socket-options').evaluate((element) => {

@@ -12,7 +12,11 @@ import {
   type ApiAugment,
 } from '../../../../lib/api'
 
-import { GALLERY_CHOICE_SHAPES, GALLERY_CHOICE_SHAPES_ITEM } from '../../dev/galleryItems'
+import {
+  GALLERY_AUGMENTS,
+  GALLERY_CHOICE_SHAPES,
+  GALLERY_CHOICE_SHAPES_ITEM,
+} from '../../dev/galleryItems'
 import { ItemDetailCard } from './ItemDetailCard'
 import { EFFECT_LINE_COLUMNS } from './effectLineColumns'
 import collectiveResponse from '../../queries/fixtures/item-legendary-collective-sight.json'
@@ -115,6 +119,20 @@ it('lists a choice’s minimum level beside its name, and its bonus type only on
     ),
   )
   expect(details.some((text) => text !== '')).toBe(true)
+})
+it('shows a line’s note in the list without a second tab stop inside the choice', () => {
+  const augment = GALLERY_AUGMENTS[0]
+  expect(augment.effects[0].notes).toHaveLength(1)
+  render(
+    <Picker
+      {...pickerProps()}
+      choiceKind="augment"
+      state={{ kind: 'ready', choices: [{ kind: 'augment', augment }], total: 1 }}
+    />,
+  )
+  const choice = document.querySelector('.resources-socket-choice')!
+  expect(choice.querySelector('.resources-note-marker')).toHaveTextContent('Bug')
+  expect(choice.querySelector('[tabindex]')).toBeNull()
 })
 it('uses the served evidence for picker tints and the legend together', () => {
   const choices = sonic.options.map((row) => ({
