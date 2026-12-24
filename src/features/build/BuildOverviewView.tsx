@@ -21,7 +21,7 @@ export function BuildOverviewView(): JSX.Element {
       </PageSection>
       <PageSection title="Buffs & stances" subtitle="toggles feed the stats panel">
         <WireframePlaceholder
-          label="Buff toggles · stances · external buffs"
+          label="Buff toggles, stances, external buffs"
           hint="Toggling recomputes the stats panel on the right"
           minHeightPx={90}
         />

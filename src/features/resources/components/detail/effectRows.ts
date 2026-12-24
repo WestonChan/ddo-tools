@@ -126,7 +126,7 @@ export function itemSlotRows(
       matchedSlot?.first.matched.sets
         .filter((set) => set.name !== matchedSlot.first.name)
         .map((set) => set.name) ?? []
-    const matchingSetLabel = matchedSetNames.length ? ` (${matchedSetNames.join(' · ')})` : ''
+    const matchingSetLabel = matchedSetNames.length ? ` (${matchedSetNames.join(', ')})` : ''
     const effects = choice?.effects ?? []
     const displayName = slotName(options ?? socket)
     const setNames =

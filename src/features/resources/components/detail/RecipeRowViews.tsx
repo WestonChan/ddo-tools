@@ -64,7 +64,7 @@ export function RecipeAdds({ recipe }: RecipeRowProps): JSX.Element | null {
           const slot = socket.kind === 'augment_socket' ? name : `${name} socket`
           return `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${slot}`
         })
-        .join(' · ')}
+        .join(', ')}
     </div>
   )
 }

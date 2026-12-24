@@ -13,7 +13,7 @@ interface SectionScaffold {
 
 const SCAFFOLD_BY_SECTION_ID: Record<BuildPlanSectionId, SectionScaffold> = {
   levels: {
-    subtitle: '1–20 · click a level → level-up modal',
+    subtitle: '1–20, click a level → level-up modal',
     placeholderLabel: 'Level track — 20 rows: class taken, feats, ability raises',
     placeholderMinHeightPx: 160,
   },
@@ -28,8 +28,8 @@ const SCAFFOLD_BY_SECTION_ID: Record<BuildPlanSectionId, SectionScaffold> = {
   },
   enhancements: {
     subtitle: <span className="num">62 / 80 AP</span>,
-    placeholderLabel: 'Up to 7 tree tabs · tree canvas with nodes and tiers',
-    placeholderHint: 'Tier 5 in one tree only · racial tree separate AP',
+    placeholderLabel: 'Up to 7 tree tabs, tree canvas with nodes and tiers',
+    placeholderHint: 'Tier 5 in one tree only, racial tree separate AP',
     placeholderMinHeightPx: 200,
   },
   destinies: {
@@ -56,7 +56,7 @@ export function BuildPlanView(): JSX.Element {
       <div className="build-plan-view-sections">
         <PageSection title="Build header">
           <WireframePlaceholder
-            label="Race · point buy · class split (Sorcerer 20) · tomes"
+            label="Race, point buy, class split (Sorcerer 20), tomes"
             minHeightPx={70}
           />
         </PageSection>

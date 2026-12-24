@@ -11,6 +11,7 @@ import {
   effectHoverCopy,
   effectValue,
   damageExpression,
+  effectDamageText,
   itemEnhancementRow,
 } from './structuredRows'
 
@@ -68,6 +69,20 @@ it('carries the same API modifier shape through the item mapper', () => {
   expect(damageExpression(item.modifiers[0])).toBe('1d6 Electric')
 })
 
+it('puts a scaled damage line’s factor in parentheses', () => {
+  const damage = {
+    trigger: 'On hit',
+    damageType: 'Fire',
+    diceNumber: 1,
+    diceSides: 6,
+    diceBonus: 0,
+    amountFrom: 0,
+    scale: 1,
+  }
+  expect(effectDamageText(damage)).toBe('On hit: 1d6 Fire')
+  expect(effectDamageText({ ...damage, scale: 0.5 })).toBe('On hit: 1d6 Fire (×0.5)')
+})
+
 it('formats percent, bonus and cap fields without reading description text', () => {
   const modifier = toAugmentDetail({
     ...(capturedAugment as unknown as ApiAugmentDetail),
@@ -83,7 +98,7 @@ it('formats percent, bonus and cap fields without reading description text', () 
       diceDamage: null,
       cap: '20',
     }),
-  ).toBe('2d6 + 3 Fire · cap 20')
+  ).toBe('2d6 + 3 Fire (cap 20)')
   expect(
     damageExpression({
       ...modifier,

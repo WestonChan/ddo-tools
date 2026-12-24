@@ -398,8 +398,8 @@ export function PastLifeStacks({
         })}
         <div className="stacks-hint">
           {isViewingPlannedBuild
-            ? 'Tap to add desired · long-press to remove'
-            : 'Tap to add · long-press to remove'}
+            ? 'Tap to add desired, long-press to remove'
+            : 'Tap to add, long-press to remove'}
         </div>
         {!isViewingPlannedBuild && (
           <div className="total-past-lives">
