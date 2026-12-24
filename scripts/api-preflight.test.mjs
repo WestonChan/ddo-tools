@@ -23,3 +23,14 @@ test('accepts a compatible API and reports its identity; rejects old, malformed 
   status = 503
   await assert.rejects(checkApi(origin, 51), /503/)
 })
+
+test('names the address that answered with a page instead of JSON', async (context) => {
+  context.mock.method(
+    globalThis,
+    'fetch',
+    async () => new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } }),
+  )
+  await assert.rejects(checkApi('http://example.test', 51), {
+    message: 'http://example.test/v1/version did not answer with JSON',
+  })
+})
