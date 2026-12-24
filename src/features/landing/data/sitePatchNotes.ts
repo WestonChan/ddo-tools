@@ -7,6 +7,8 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
     date: '2026-12-24',
     changes: [
+      'Show a crafting or augment pick’s only stat on its own row, on the item card and in its list of choices',
+      'In a list of choices, name an effect that has no type or value, and say which choices give only a set bonus',
       'As a trial, start the side rail collapsed on Build overview, Build plan and Gear, and remember on each page if you open it',
       'Separate facts with a thin line instead of a middle dot on every page',
       'Show an applied bonus as Strength: Insight, and a whole stat as Doublestrike: Any type',
