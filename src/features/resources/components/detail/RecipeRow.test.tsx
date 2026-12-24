@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, expect, it, vi } from 'vitest'
 import { HoverCardProvider } from '../../../../components'
@@ -108,6 +108,18 @@ const recipeCases = [
     ),
   },
   {
+    variant: 'seven choices of one item',
+    system: mikromSum,
+    index: mikromSum.recipes.findIndex(
+      (recipe) => recipe.upgrades_items.length === 1 && recipe.set_options.length === 7,
+    ),
+  },
+  {
+    variant: 'twenty augments',
+    system: slaveLords,
+    index: slaveLords.recipes.findIndex((recipe) => recipe.augments.length === 20),
+  },
+  {
     variant: 'one choice of two items',
     system: alchemical,
     index: alchemical.recipes.findIndex(
@@ -188,8 +200,8 @@ for (const [variant, Card] of [
         <Card source={toCraftingSystem(system as ApiCraftingSystemDetail)} />,
       )
       const section = container.querySelector('[data-section-key="recipes"]')!
-      const more = section.querySelector('button')
-      if (more) fireEvent.click(more)
+      const moreRecipes = section.querySelector(':scope > div > .detail-card__more')
+      if (moreRecipes) fireEvent.click(moreRecipes)
       const rows = section.querySelectorAll('.resources-recipe-row')
       const row = rows[index]
       expect(row).toBeDefined()
@@ -211,22 +223,38 @@ for (const [variant, Card] of [
           expect(tierWords, `${captured.option}: ${heading}`).toHaveLength(1)
         } else expect(heading).toBe(captured.recipe_group ?? '')
       })
-      const choices = [...new Set(recipe.set_options.map((option) => option.name))].join(' · ')
+      const choices = [...new Set(recipe.set_options.map((option) => option.name))]
       const outputs = [
         ...recipe.items.map((item) => item.name),
         ...recipe.augments.map((augment) => augment.name),
-        ...(choices
-          ? [
-              recipe.upgrades_items.length === 1
-                ? `${recipe.upgrades_items[0].name}: ${choices}`
-                : `${choices}${doesVaryByItem ? ' (varies by item)' : ''}`,
-            ]
-          : []),
+        ...choices,
         ...(recipe.yields_ingredient ? [recipe.yields_ingredient] : []),
       ]
-      const makes = row.querySelector('.resources-recipe-row__makes')
-      if (outputs.length) expect(makes?.textContent).toBe(`Makes ${outputs.join(' · ')}`)
-      else expect(makes).toBeNull()
+      const makes = row.querySelector<HTMLElement>('.resources-recipe-row__makes')
+      if (makes) {
+        const shownOutputs = (): (string | null)[] =>
+          [...makes.querySelectorAll('li')].map((output) => output.textContent)
+        expect(makes.firstElementChild).toHaveTextContent('Makes')
+        expect(
+          makes.querySelector('.resources-recipe-row__choices-heading')?.textContent ?? null,
+        ).toBe(
+          choices.length === 0
+            ? null
+            : recipe.upgrades_items.length === 1
+              ? recipe.upgrades_items[0].name
+              : doesVaryByItem
+                ? '(varies by item)'
+                : null,
+        )
+        expect(shownOutputs()).toEqual(outputs.slice(0, 3))
+        const moreOutputs = within(makes).queryByRole('button')
+        if (outputs.length <= 3) expect(moreOutputs).toBeNull()
+        else {
+          expect(moreOutputs).toHaveTextContent(`+${outputs.length - 3} more`)
+          fireEvent.click(moreOutputs!)
+          expect(shownOutputs()).toEqual(outputs)
+        }
+      } else expect(outputs).toEqual([])
       const sockets = recipe.grants_sockets.map((socket) => {
         expect(socketArticles.has(socket.label), socket.label).toBe(true)
         const name = slotName(socket as Pick<Socket, 'kind' | 'label'>)

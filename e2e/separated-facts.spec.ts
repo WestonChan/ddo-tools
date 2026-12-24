@@ -213,11 +213,12 @@ test('a control named by separated facts has a comma and a space in its name', a
   await expect(heading).toHaveAccessibleName(/^Cost to craft 3 picks, \d+ ingredients$/)
 })
 
-test('the line follows the theme picked in Settings while the page stays open', async ({
+test('what facts and folds draw follows the theme and accent picked in Settings while the page stays open', async ({
   page,
 }) => {
   await openGallery(page)
   const separator = specimenRow(page, 'Two facts').locator('.separated-facts__separator')
+  const outputFold = page.locator('.resources-recipe-row__makes .detail-card__more').first()
   const lineColors = new Set<string>()
   for (const appearance of COMPARED_APPEARANCES) {
     await chooseAppearance(page, appearance)
@@ -227,6 +228,7 @@ test('the line follows the theme picked in Settings while the page stays open', 
       'background-image',
       `linear-gradient(${lineColor}, ${lineColor})`,
     )
+    await expect(outputFold).toHaveCSS('color', await tokenColor(page, '--text-faint'))
   }
   expect(lineColors.size).toBe(2)
 })

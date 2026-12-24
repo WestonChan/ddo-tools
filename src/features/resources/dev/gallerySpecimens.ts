@@ -432,7 +432,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     kind: 'source-card',
     title: 'Recipe outputs and costs',
     branch:
-      'Quantities 1, 10, 400 and 2500 with wrapped names, linked names with and without descenders, every heading, Makes, Adds and cost variant, every cost kind, and rules with one condition, alternatives or acceptance of any item; expand the tooltip for consumed outputs and the unrestricted rule',
+      'Quantities 1, 10, 400 and 2500 with wrapped names, linked names with and without descenders, every heading, Makes, Adds and cost variant, five outputs and seven choices of one item behind a fold, every cost kind, and rules with one condition, alternatives or acceptance of any item; expand the tooltip for consumed outputs and the unrestricted rule',
     source: { kind: 'craftingSystem', slug: gallerySlug('gallery-forge'), name: 'Gallery Forge' },
   },
   {

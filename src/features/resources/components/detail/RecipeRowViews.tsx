@@ -2,7 +2,7 @@ import type { JSX } from 'react'
 import type { Recipe, RecipeOutput } from '../../queries/recipes'
 import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
 import type { OpenItem } from './useOpenItemFromCard'
-import { CostLineList, SeparatedFacts } from '../../../../components'
+import { CostLineList, DetailMore, SeparatedFacts } from '../../../../components'
 import { recipeCostLines } from './recipeCostLines'
 import { recipeHeading } from './recipeHeading'
 import { slotName } from './slotName'
@@ -33,26 +33,59 @@ export function RecipeSystem({ recipe }: RecipeRowProps): JSX.Element | null {
   )
 }
 
-function recipeOutputLabel(output: Exclude<RecipeOutput, { kind: 'socket' }>): string {
-  switch (output.kind) {
-    case 'item':
-    case 'augment':
-    case 'ingredient':
-      return output.name
-    case 'setOption': {
-      const choices = output.choiceNames.join(' · ')
-      if (output.itemName !== null) return `${output.itemName}: ${choices}`
-      return output.doesVaryByItem ? `${choices} (varies by item)` : choices
-    }
-  }
+const VISIBLE_OUTPUT_COUNT = 3
+
+interface RecipeOutputGroup {
+  heading: string | null
+  names: readonly string[]
+}
+
+function recipeOutputGroups(outputs: readonly RecipeOutput[]): RecipeOutputGroup[] {
+  const names = outputs.flatMap((output) =>
+    output.kind === 'setOption' || output.kind === 'socket' ? [] : [output.name],
+  )
+  const choices = outputs.flatMap((output): RecipeOutputGroup[] =>
+    output.kind === 'setOption'
+      ? [
+          {
+            heading: output.itemName ?? (output.doesVaryByItem ? '(varies by item)' : null),
+            names: output.choiceNames,
+          },
+        ]
+      : [],
+  )
+  return [...(names.length > 0 ? [{ heading: null, names }] : []), ...choices]
+}
+
+function RecipeOutputNames({ entries }: { entries: readonly string[] }): JSX.Element {
+  return (
+    <ul>
+      {entries.map((name, index) => (
+        <li key={index}>{name}</li>
+      ))}
+    </ul>
+  )
 }
 
 export function RecipeMakes({ recipe }: RecipeRowProps): JSX.Element | null {
-  const outputs = recipe.outputs.filter((output) => output.kind !== 'socket')
-  return outputs.length === 0 ? null : (
+  const groups = recipeOutputGroups(recipe.outputs)
+  return groups.length === 0 ? null : (
     <div className="resources-recipe-row__makes">
       <span>Makes </span>
-      {outputs.map(recipeOutputLabel).join(' · ')}
+      <div className="resources-recipe-row__outputs">
+        {groups.map(({ heading, names }, index) => (
+          <div key={index}>
+            {heading !== null && (
+              <div className="resources-recipe-row__choices-heading">{heading}</div>
+            )}
+            <DetailMore
+              entries={names}
+              visibleCount={VISIBLE_OUTPUT_COUNT}
+              View={RecipeOutputNames}
+            />
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
