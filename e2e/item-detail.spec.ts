@@ -138,6 +138,12 @@ for (const { stray, css, surface } of [
     css: '.detail-card--pane .resources-item-source-rare { margin-left: 17px }',
     surface: 'pane sources',
   },
+  {
+    stray: 'a separator left at the end of a row',
+    css: `.detail-card--pane .resources-item-source-details { width: 130px }
+      .detail-card--pane .separated-facts__separator { white-space: pre-wrap }`,
+    surface: 'pane sources: "|"',
+  },
 ])
   test(`the shared line check reports ${stray}`, async ({ page }) => {
     const sections = await openGalleryCards(page, 375)

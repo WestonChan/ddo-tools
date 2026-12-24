@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, expectTypeOf, it } from 'vitest'
 import type { JSX } from 'react'
+import { namedByFacts } from '../../test/matchingFacts'
+import { SeparatedFacts } from '../SeparatedFacts'
 import { StructuredDetailCard } from './DetailCard'
 import { detailCardSection, type DetailCardSectionDefinition } from './DetailCardSections'
 
@@ -52,7 +54,7 @@ it('opens foldable headings by default and keeps their state when entries and su
           heading: 'Cost to craft',
           foldSummary: {
             open: `${entries.length} picks`,
-            closed: `${entries.length} picks · 6 ingredients`,
+            closed: <SeparatedFacts facts={[`${entries.length} picks`, '6 ingredients']} />,
           },
           entries,
           FullView: TextRows,
@@ -66,12 +68,12 @@ it('opens foldable headings by default and keeps their state when entries and su
   expect(screen.getByText('First, Second')).toBeVisible()
   expect(toggle.closest('h3')).not.toBeNull()
   fireEvent.click(toggle)
-  expect(toggle).toHaveAccessibleName('Cost to craft 2 picks · 6 ingredients')
+  expect(toggle).toHaveAccessibleName(namedByFacts('Cost to craft 2 picks', '6 ingredients'))
   expect(toggle).toHaveAttribute('aria-expanded', 'false')
   expect(screen.queryByText('First, Second')).toBeNull()
   rerender(card(['Replacement']))
   expect(toggle).toHaveAttribute('aria-expanded', 'false')
-  expect(toggle).toHaveAccessibleName('Cost to craft 1 picks · 6 ingredients')
+  expect(toggle).toHaveAccessibleName(namedByFacts('Cost to craft 1 picks', '6 ingredients'))
   fireEvent.click(toggle)
   expect(screen.getByText('Replacement')).toBeVisible()
   expect(toggle).toHaveAccessibleName('Cost to craft 1 picks')

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from '../../../../test/renderWithQueryClient'
 import { apiFixture } from '../../../../test/apiFixture'
+import { namedByFacts } from '../../../../test/matchingFacts'
 import type { ApiItemDetail, ApiAugment } from '../../../../lib/api'
 import { toItem, toAugmentSummary } from '../../queries/items'
 import chime from '../../queries/fixtures/item-epic-blasting-chime.json'
@@ -256,7 +257,7 @@ for (const pickCount of [1, 2, 3]) {
       expect(section.querySelectorAll('.resources-craft-pick')).toHaveLength(0)
       fireEvent.click(heading)
       expect(heading).toHaveAccessibleName(
-        `Cost to craft ${pickCount} picks · ${ingredientCount} ingredients`,
+        namedByFacts(`Cost to craft ${pickCount} picks`, `${ingredientCount} ingredients`),
       )
     },
   )
@@ -507,6 +508,8 @@ it('names the place of the chosen recipe when recipes are made in two places', a
     picks[1].querySelector('[data-active="true"] .resources-craft-recipe-place')!.textContent
   expect(shownPlace()).toBe('Gallery Forge')
   await userEvent.click(within(picks[1]).getByRole('button'))
-  await userEvent.click(screen.getByRole('button', { name: 'Recipe 2 Gallery Altar · uses Pearl' }))
+  await userEvent.click(
+    screen.getByRole('button', { name: namedByFacts('Recipe 2 Gallery Altar', 'uses Pearl') }),
+  )
   expect(shownPlace()).toBe('Gallery Altar')
 })

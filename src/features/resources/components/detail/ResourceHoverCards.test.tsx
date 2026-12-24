@@ -1204,6 +1204,24 @@ it.each(['pane', 'hover'] as const)(
 )
 
 it.each(['pane', 'hover'] as const)(
+  'lists the level and chest of a pack’s item beside its name in the %s card',
+  (variant) => {
+    const source = toAdventurePack(adventurePack)
+    const { container } = render(
+      cardForVariant(
+        variant,
+        <SourceDetailCard source={source} />,
+        <SourceHoverCard source={source} />,
+      ),
+    )
+    const [item] = adventurePack.items
+    expect(container.querySelector('.resources-source-item-details')?.textContent).toBe(
+      `ML ${item.minimum_level}, ${item.chest}${item.is_rare ? ', Rare' : ''}`,
+    )
+  },
+)
+
+it.each(['pane', 'hover'] as const)(
   'renders every captured vendor price in the %s card',
   (variant) => {
     const source = toVendor(vendor as ApiVendorDetail)

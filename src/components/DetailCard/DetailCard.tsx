@@ -104,7 +104,7 @@ function DetailCardHeader({
   actions,
   facts,
 }: {
-  kicker: string
+  kicker: ReactNode
   name: ReactNode
   wikiLink?: DetailCardWikiLink
   titleId?: string

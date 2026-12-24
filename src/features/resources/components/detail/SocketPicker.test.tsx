@@ -16,6 +16,7 @@ import scepterResponse from '../../queries/fixtures/item-magistrates-scepter-lev
 import { ItemDetailCard } from './ItemDetailCard'
 import { EFFECT_LINE_COLUMNS } from './effectLineColumns'
 import collectiveResponse from '../../queries/fixtures/item-legendary-collective-sight.json'
+import strengthResponse from '../../queries/fixtures/augments-picker-blue-strength.json'
 import augmentResponse from '../../queries/fixtures/augments-page-blue-defense.json'
 import { SocketPicker, type SocketPickerProps } from './SocketPicker'
 import type { SocketChoice } from '../../queries/socketChoices'
@@ -34,6 +35,10 @@ const fixedChoices: SocketChoice[] = fixedSocket.options.map((option, position) 
   kind: 'option',
   position,
   option,
+}))
+const strengthChoices: SocketChoice[] = strengthResponse.augments.map((augment) => ({
+  kind: 'augment',
+  augment: toAugmentSummary(apiFixture(augment) as ApiAugment),
 }))
 const augmentChoices: SocketChoice[] = augmentResponse.augments.map((augment) => ({
   kind: 'augment',
@@ -93,6 +98,29 @@ it('chooses through the input and shows only returned picks as pressed without m
   expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
 })
 
+it('lists a choice’s bonus type and minimum level, whichever of them it has', () => {
+  render(
+    <Picker
+      {...pickerProps()}
+      choiceKind="augment"
+      state={{ kind: 'ready', choices: strengthChoices, total: strengthChoices.length }}
+    />,
+  )
+  const details = [...document.querySelectorAll('.resources-socket-choice__details')].map(
+    (element) => element.textContent,
+  )
+  expect(details).toEqual(
+    strengthResponse.augments.map((augment) =>
+      [
+        augment.effects.length === 1 ? augment.effects[0].bonus_type : null,
+        augment.min_level === null ? null : `ML ${augment.min_level}`,
+      ]
+        .filter(Boolean)
+        .join(', '),
+    ),
+  )
+  expect(details.some((text) => text?.includes(', '))).toBe(true)
+})
 it('uses the served evidence for picker tints and the legend together', () => {
   const choices = sonic.options.map((row) => ({
     kind: 'option' as const,

@@ -4,12 +4,13 @@ import { sentenceCased } from './sentenceCased'
 
 export function recipeHeading(recipe: Recipe): {
   shape: (typeof RECIPE_ROW_PARTS.heading.variants)[number]
-  text: string
+  facts: string[]
 } {
   const tier = recipe.tier === 'any' ? '' : sentenceCased(recipe.tier)
-  if (!recipe.recipeGroup) return { shape: tier ? 'tier' : 'none', text: tier }
-  if (!tier) return { shape: 'group', text: recipe.recipeGroup }
+  if (!recipe.recipeGroup)
+    return tier ? { shape: 'tier', facts: [tier] } : { shape: 'none', facts: [] }
+  if (!tier) return { shape: 'group', facts: [recipe.recipeGroup] }
   if (recipe.recipeGroup.toLowerCase().split(/\W+/).includes(recipe.tier))
-    return { shape: 'groupNamesTier', text: recipe.recipeGroup }
-  return { shape: 'tierAndGroup', text: `${tier} · ${recipe.recipeGroup}` }
+    return { shape: 'groupNamesTier', facts: [recipe.recipeGroup] }
+  return { shape: 'tierAndGroup', facts: [tier, recipe.recipeGroup] }
 }

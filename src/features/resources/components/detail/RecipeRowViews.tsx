@@ -2,7 +2,7 @@ import type { JSX } from 'react'
 import type { Recipe, RecipeOutput } from '../../queries/recipes'
 import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
 import type { OpenItem } from './useOpenItemFromCard'
-import { CostLineList } from '../../../../components'
+import { CostLineList, SeparatedFacts } from '../../../../components'
 import { recipeCostLines } from './recipeCostLines'
 import { recipeHeading } from './recipeHeading'
 import { slotName } from './slotName'
@@ -14,11 +14,15 @@ export interface RecipeRowProps {
 }
 
 export function RecipeHeading({ recipe }: RecipeRowProps): JSX.Element {
-  const { text } = recipeHeading(recipe)
+  const { facts } = recipeHeading(recipe)
   return (
     <div className="resources-recipe-row__heading">
       <span className="resources-recipe-row__name">{recipe.name}</span>
-      {text && <span className="resources-recipe-row__tier-group">{text}</span>}
+      {facts.length > 0 && (
+        <span className="resources-recipe-row__tier-group">
+          <SeparatedFacts facts={facts} />
+        </span>
+      )}
     </div>
   )
 }

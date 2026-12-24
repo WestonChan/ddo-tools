@@ -39,7 +39,7 @@ function wholeCost(recipe: Recipe): string[] {
   ]
 }
 
-export function recipeDifferences(alternatives: readonly RecipeAlternative[]): string[] {
+export function recipeDifferences(alternatives: readonly RecipeAlternative[]): string[][] {
   const recipes = alternatives.map((alternative) => alternative.recipes[0])
   const hasSeveralPlaces = new Set(recipes.map((recipe) => recipe.systemName)).size > 1
   return recipes.map((recipe) => {
@@ -47,6 +47,6 @@ export function recipeDifferences(alternatives: readonly RecipeAlternative[]): s
     const ownIngredients = ingredientsOnlyIn(recipe, others)
     const cost = ownIngredients.length ? ownIngredients : wholeCost(recipe)
     const uses = cost.length ? `uses ${WORDED_LIST.format(cost)}` : 'no cost listed'
-    return hasSeveralPlaces && recipe.systemName ? `${recipe.systemName} · ${uses}` : uses
+    return hasSeveralPlaces && recipe.systemName ? [recipe.systemName, uses] : [uses]
   })
 }

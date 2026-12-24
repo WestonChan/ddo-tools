@@ -150,6 +150,20 @@ test('copied text and the accessibility tree have a comma and a space between fa
   }
 })
 
+test('a control named by separated facts has a comma and a space in its name', async ({ page }) => {
+  await openGallery(page)
+  const heading = page
+    .locator('.component-gallery__specimen')
+    .filter({
+      has: page.getByRole('heading', { name: 'Several recipes on every pick', exact: true }),
+    })
+    .locator('.detail-card--pane .detail-card__section-toggle')
+  await heading.click()
+  await expect(heading).toHaveAttribute('aria-expanded', 'false')
+  expect(await spokenTextOf(heading)).toMatch(/^cost to craft ?3 picks, \d+ ingredients$/i)
+  await expect(heading).toHaveAccessibleName(/^Cost to craft 3 picks, \d+ ingredients$/)
+})
+
 test('the line follows the theme picked in Settings while the page stays open', async ({
   page,
 }) => {
@@ -171,6 +185,11 @@ test('the line follows the theme picked in Settings while the page stays open', 
 for (const { place, path, rowSelector } of [
   { place: 'landing footer', path: '/', rowSelector: '.landing-footer' },
   { place: 'character list', path: '/characters', rowSelector: '.roster-list' },
+  {
+    place: 'item sources',
+    path: '/dev/components',
+    rowSelector: 'article:has(h3:text-is("Quests")) .detail-card--pane .resources-item-source-list',
+  },
 ])
   test(`no line starts or ends a row of the ${place} on a phone`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 })

@@ -164,15 +164,15 @@ afterEach(() => {
 })
 
 it.each([
-  ['Heroic', 'Heroic'],
-  ['Upgrade (HEROIC)', 'Upgrade (HEROIC)'],
-  ['Legendary upgrade', 'Heroic · Legendary upgrade'],
-  ['Preheroic upgrade', 'Heroic · Preheroic upgrade'],
+  ['Heroic', ['Heroic']],
+  ['Upgrade (HEROIC)', ['Upgrade (HEROIC)']],
+  ['Legendary upgrade', ['Heroic', 'Legendary upgrade']],
+  ['Preheroic upgrade', ['Heroic', 'Preheroic upgrade']],
 ])(
   'preserves the recipe group %s and suppresses only its own whole tier word',
-  (recipeGroup, text) => {
+  (recipeGroup, facts) => {
     const recipe = toCraftingSystem(slaveLords as ApiCraftingSystemDetail).recipes[0]
-    expect(recipeHeading({ ...recipe, tier: 'heroic', recipeGroup }).text).toBe(text)
+    expect(recipeHeading({ ...recipe, tier: 'heroic', recipeGroup }).facts).toEqual(facts)
   },
 )
 

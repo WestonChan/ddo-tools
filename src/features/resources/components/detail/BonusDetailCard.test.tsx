@@ -38,6 +38,30 @@ it('names the matched alias once in the pane and in the hover card', () => {
   for (const section of sections) expect(section).toHaveTextContent(`Also called${matchedAlias}`)
 })
 
+it('lists each stat of a group with its bonus type in the pane and in the hover card', () => {
+  const [firstBonus] = groupDetail.bonuses
+  const typedDetail = {
+    ...groupDetail,
+    bonuses: [{ ...firstBonus, bonus_type: 'Insight' }, ...groupDetail.bonuses.slice(1)],
+  }
+  for (const Card of [BonusDetailCard, BonusHoverCard]) {
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+    client.setQueryData(effectDetailQueryOptions(typedDetail.slug).queryKey, typedDetail)
+    const { container, unmount } = render(
+      <QueryClientProvider client={client}>
+        <Card detailSlug={typedDetail.slug} />
+      </QueryClientProvider>,
+    )
+    const rows = [...container.querySelectorAll('[data-section-key="stats"] .resources-hover-row')]
+    expect(rows.map((row) => row.textContent)).toEqual([
+      `${firstBonus.target}, Insight`,
+      ...groupDetail.bonuses.slice(1).map((bonus) => bonus.target),
+    ])
+    expect(rows[0].querySelectorAll('.separated-facts__separator')).toHaveLength(1)
+    unmount()
+  }
+})
+
 it.each([undefined, null])('adds nothing when the matched alias is %s', (absentAlias) => {
   renderWithGroupDetail(<BonusHoverCard detailSlug={groupDetail.slug} matchedAlias={absentAlias} />)
   expect(screen.getByText(groupDetail.name)).toBeInTheDocument()

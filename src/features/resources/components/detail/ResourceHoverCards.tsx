@@ -16,6 +16,7 @@ import {
   type DetailCardDefinition,
   type DetailCardFact,
   DetailValueRow,
+  SeparatedFacts,
   WikiLinkIcon,
   useHoverCard,
   NESTED_CARD_OPEN_DELAY_MS,
@@ -342,6 +343,13 @@ function LinkedItemRow({
     isReady: () => isItemCardReady(queryClient, slug),
     render: () => <ItemHoverContent itemSlug={slug} onOpenItem={onOpenItem} />,
   })
+  const itemFacts = [
+    minimumLevel != null && `ML ${minimumLevel}`,
+    chest,
+    isRareLoot && 'Rare',
+    tier,
+    pack,
+  ]
   return (
     <button
       type="button"
@@ -351,21 +359,9 @@ function LinkedItemRow({
     >
       <span>{name}</span>
       {slot && <span>{slot}</span>}
-      {((minimumLevel !== undefined && minimumLevel !== null) ||
-        isRareLoot ||
-        chest ||
-        tier ||
-        pack) && (
+      {itemFacts.some(Boolean) && (
         <span className="resources-source-item-details">
-          {[
-            minimumLevel !== undefined && minimumLevel !== null ? `ML ${minimumLevel}` : null,
-            chest,
-            isRareLoot ? 'Rare' : null,
-            tier,
-            pack,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          <SeparatedFacts facts={itemFacts} />
         </span>
       )}
       <CostLineList

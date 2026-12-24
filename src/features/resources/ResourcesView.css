@@ -1226,15 +1226,10 @@ button.resources-hover-row {
 
 .resources-item-source-details {
   color: var(--text-muted);
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: calc(var(--space-1) + var(--space-px));
   font-size: var(--fs-label);
 }
 
 .resources-item-source-price {
-  display: block;
   margin-top: var(--linked-name-row-gap);
 }
 
@@ -1412,10 +1407,6 @@ button.resources-hover-row {
 
 .resources-item-source-descriptor {
   color: var(--text-muted);
-}
-
-.resources-item-source-separator {
-  color: var(--text-faint);
 }
 
 .resources-item-source-raid,
