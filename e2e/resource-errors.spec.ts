@@ -48,7 +48,7 @@ for (const width of [1440, 375]) {
       await page
         .getByRole('option')
         .filter({ hasText: effect.name })
-        .getByText('Stat · Any type')
+        .getByText('Stat, Any type')
         .click()
       await page
         .getByRole('option', {

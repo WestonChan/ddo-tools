@@ -273,10 +273,10 @@ export const ITEM_LIST_FILTERS = {
               matchedAlias: row.matchedAlias,
               value: row.name,
               label: row.name,
-              caption: [
-                row.kind === 'stat' ? `Stat · ${typeLabel}` : effectKindLabel(row.kind),
-                ...(row.matchedAlias !== null ? [`also: ${row.matchedAlias}`] : []),
-              ].join(' · '),
+              caption:
+                row.kind === 'stat'
+                  ? [effectKindLabel(row.kind), typeLabel]
+                  : [effectKindLabel(row.kind)],
               children:
                 row.kind === 'stat'
                   ? row.bonus_types.map((bonusType) => ({

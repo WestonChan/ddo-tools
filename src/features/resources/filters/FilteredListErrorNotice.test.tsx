@@ -15,6 +15,7 @@ import { API_HTTP_ERROR, ApiError } from '../../../lib/api'
 import { DeclaredFilterChipRow } from './DeclaredFilterChipRow'
 import { filterOptionSource, type DeclaredFilter } from './filterOptionSources'
 import { FilteredListErrorNotice } from './FilteredListErrorNotice'
+import { namedByFacts } from '../../../test/matchingFacts'
 
 interface Values {
   tags: string[]
@@ -217,7 +218,7 @@ it.each(
         </QueryClientProvider>
       </StrictMode>,
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Show applied · 2' }))
+    await userEvent.click(screen.getByRole('button', { name: namedByFacts('Show applied', '2') }))
     const expectedLabel =
       key === 'bonuses'
         ? isPadded

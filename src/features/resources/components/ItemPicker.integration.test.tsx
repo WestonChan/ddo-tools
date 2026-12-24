@@ -21,6 +21,7 @@ import socketsResponse from '../queries/fixtures/augment-slot-types-filter-famil
 import craftingResponse from '../queries/fixtures/crafting-systems.json'
 import packsResponse from '../../../lib/api/fixtures/adventure-packs.json'
 import raidsResponse from '../queries/fixtures/quests-page-raid-and-quest.json'
+import { matchingFacts, namedByFacts } from '../../../test/matchingFacts'
 
 const capturedNullIconSetPage = apiFixture(capturedNullIconSetPageResponse)
 const effectPage = apiFixture(effectPageResponse)
@@ -404,7 +405,9 @@ describe('ItemPicker page errors', () => {
     expect(screen.queryByRole('link', { name: 'Report a bug' })).toBeNull()
     expect(screen.getByRole('searchbox', { name: 'Search items' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Bonuses' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Show applied · 1' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: namedByFacts('Show applied', '1') }),
+    ).toBeInTheDocument()
     expect(screen.getByRole('columnheader', { name: /Name/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
     expect(resourceResultCount()).toBeEmptyDOMElement()
@@ -476,7 +479,7 @@ describe('ItemPicker page errors', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove from Set' }))
     await waitFor(() => expect(resourceResultCount()).toHaveTextContent(/^1 result$/))
     expect(screen.queryByText(/no longer in the game data/)).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Show applied · 1' }))
+    await userEvent.click(screen.getByRole('button', { name: namedByFacts('Show applied', '1') }))
     expect(screen.getByRole('button', { name: 'Remove Pack: Vault of Night' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Remove Set:/ })).not.toBeInTheDocument()
     expect(
@@ -798,7 +801,9 @@ describe('declared item filter options', () => {
             <ItemPickerHarness />
           </QueryClientProvider>,
         )
-        await userEvent.click(await screen.findByRole('button', { name: 'Show applied · 1' }))
+        await userEvent.click(
+          await screen.findByRole('button', { name: namedByFacts('Show applied', '1') }),
+        )
         const appliedValue = screen.getByRole('button', {
           name: `Remove ${declaration.label}: ${storedValue}`,
         })
@@ -926,7 +931,7 @@ describe('declared item filter options', () => {
     const statOption = await screen.findByRole('option', {
       name: (name) => name.startsWith(stat.name),
     })
-    await userEvent.click(within(statOption).getByText('Stat · Any type'))
+    await userEvent.click(within(statOption).getByText(matchingFacts('Stat', 'Any type')))
     await userEvent.click(screen.getByRole('option', { name: (name) => name.startsWith(label) }))
     await waitFor(() =>
       expect(
@@ -946,7 +951,9 @@ describe('declared item filter options', () => {
         <ItemPickerHarness />
       </QueryClientProvider>,
     )
-    await userEvent.click(await screen.findByRole('button', { name: 'Show applied · 1' }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: namedByFacts('Show applied', '1') }),
+    )
     expect(
       fetchMock.mock.calls.some(([request]) => new URL(String(request)).pathname === '/v1/effects'),
     ).toBe(false)

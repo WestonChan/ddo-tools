@@ -149,7 +149,7 @@ for (const width of [1440, 375]) {
       expect(groupIndex).toBeGreaterThanOrEqual(0)
       const group = capturedGroupPage.effects[groupIndex]
       const option = page.getByRole('option', { name: `${group.name} Group`, exact: true })
-      const caption = option.locator('.combobox-option-caption-text')
+      const caption = option.locator('.combobox-option-caption .separated-facts')
       await expect(caption).toHaveText('Group')
       expect(
         await caption.evaluate((element) => {
@@ -183,10 +183,9 @@ for (const width of [1440, 375]) {
     {
       picker: 'Bonuses',
       path: '/v1/effects',
-      response: mightyResponse,
-      query: 'mighty',
-      name: mightyResponse.effects[0].name,
-      caption: `Group · also: ${mightyResponse.effects[0].matched_alias}`,
+      bonus: effectPage.effects.find((effect) => effect.name === 'Alignment Absorption')!,
+      query: 'alignment',
+      caption: 'Stat, Any type',
     },
   ]) {
     for (const interaction of ['mouse', 'keyboard']) {
@@ -195,7 +194,7 @@ for (const width of [1440, 375]) {
       }) => {
         await page.addInitScript(() => localStorage.clear())
         await page.setViewportSize({ width, height: 900 })
-        const bonus = mightyResponse.effects[0]
+        const { bonus } = captionCase
         const bonusDetail: ApiEffectDetail = {
           ...capturedGroupDetail,
           ...bonus,
@@ -217,7 +216,7 @@ for (const width of [1440, 375]) {
               json:
                 new URL(route.request().url()).searchParams.get('view') === 'full'
                   ? listPage('effects', [bonusDetail])
-                  : captionCase.response,
+                  : listPage('effects', [bonus]),
             }),
         )
         await page.goto('/resources/items')
@@ -237,18 +236,18 @@ for (const width of [1440, 375]) {
             element.style.width = '200px'
           })
         const option = page.getByRole('option', {
-          name: `${captionCase.name} ${captionCase.caption}`,
+          name: `${bonus.name} ${captionCase.caption}`,
           exact: true,
         })
         const label = option.locator('.combobox-option-label')
-        await expect(label).toHaveText(captionCase.name)
+        await expect(label).toHaveText(bonus.name)
         expect(await label.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(
           true,
         )
         const caption = option.locator('.combobox-option-caption')
         await expect(caption).toHaveText(captionCase.caption)
         expect(
-          await caption.locator('.combobox-option-caption-text').evaluate((element) => {
+          await caption.locator('.separated-facts').evaluate((element) => {
             const range = document.createRange()
             range.selectNodeContents(element)
             return range.getBoundingClientRect().width - element.getBoundingClientRect().width
@@ -263,19 +262,24 @@ for (const width of [1440, 375]) {
           await caption.hover()
           await expect(hint).toHaveText(captionCase.caption)
           await caption.click()
-          await expect(option).toHaveAttribute('aria-selected', 'true')
+          await expect(page.getByRole('option')).toHaveCount(1 + bonus.bonus_types.length)
+          await expect(option).toHaveAttribute('aria-selected', 'false')
           await expect(search).toBeFocused()
+          await caption.click()
+          await expect(page.getByRole('option')).toHaveCount(1)
+          await label.click()
+          await expect(option).toHaveAttribute('aria-selected', 'true')
           await label.click()
           await expect(option).toHaveAttribute('aria-selected', 'false')
           if (width === 1440) {
             await page.mouse.move(0, 0)
             await expect(hint).toHaveCount(0)
             await label.hover()
-            await expect(page.getByRole('dialog')).toContainText(bonus.matched_alias)
+            await expect(page.getByRole('dialog')).toContainText(bonus.name)
           }
         } else {
           const popup = width === 1440 ? page.getByRole('dialog') : hint
-          const popupText = width === 1440 ? bonus.matched_alias : captionCase.caption
+          const popupText = width === 1440 ? bonus.name : captionCase.caption
           await page.mouse.move(0, 0)
           await search.press('ArrowUp')
           await expect(search).toHaveAttribute(
@@ -302,6 +306,32 @@ for (const width of [1440, 375]) {
     }
   }
 }
+
+for (const width of [1440, 375])
+  test(`the alias a group was found by stands whole on a line under its name at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const [group] = mightyResponse.effects
+    await page.route('**/v1/effects?*', (route) => route.fulfill({ json: mightyResponse }))
+    await page.goto('/resources/items')
+    await page.getByRole('button', { name: 'Bonuses', exact: true }).click()
+    const option = page.getByRole('option', { name: new RegExp(`^${group.name} Group`) })
+    const alias = option.locator('.combobox-option-alias')
+    await expect(alias).toContainText(`also: ${group.matched_alias}`)
+    for (const listWidth of ['', '120px']) {
+      await page.getByRole('listbox', { name: 'Bonuses', exact: true }).evaluate((list, width) => {
+        list.style.width = width
+      }, listWidth)
+      const [labelBox, aliasBox, optionBox] = await Promise.all(
+        [option.locator('.combobox-option-label'), alias, option].map((part) => part.boundingBox()),
+      )
+      expect(aliasBox!.y).toBeGreaterThanOrEqual(labelBox!.y + labelBox!.height - 0.5)
+      expect(aliasBox!.x).toBeCloseTo(labelBox!.x)
+      expect(aliasBox!.y + aliasBox!.height).toBeLessThanOrEqual(optionBox!.y + optionBox!.height)
+      expect(await alias.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0)
+    }
+  })
 
 test('Raid rows show only the name and cache the quest card after two hovers at 1440px', async ({
   page,
@@ -620,7 +650,7 @@ test('shows loot status in its columns and keeps the count on the applied line',
   )
   await page.getByRole('button', { name: 'Rare only', exact: true }).click()
   await expect(
-    appliedLine.getByRole('button', { name: 'Show applied · 1', exact: true }),
+    appliedLine.getByRole('button', { name: 'Show applied, 1', exact: true }),
   ).toBeVisible()
   await expect(resultCount).toHaveText('1 result')
   await expect.poll(countRightGap).toBe(0)
@@ -698,7 +728,7 @@ test('selected picker options move to the top only when reopened and show a foot
   await slotChip.click()
   const picker = page.getByRole('group', { name: 'Gear slot picker', exact: true })
   const optionLabels = (): Promise<string[]> => picker.getByRole('option').allTextContents()
-  await expect(picker.locator('.combobox-footer')).toContainText('3 of 3 · 0 selected')
+  await expect(picker.locator('.combobox-footer')).toContainText('3 of 3')
   await expect(picker.locator('.combobox-option-wrap--divider')).toHaveCount(0)
   expect(await optionLabels()).toEqual(['Back', 'Ring', 'Trinket'])
   await picker.getByRole('option', { name: 'Ring', exact: true }).click()
@@ -1025,7 +1055,7 @@ test('sends all active filters in one item request and removes cleared parameter
   expect(
     itemRequests.filter((url) => Object.fromEntries(url.searchParams).q === 'torc'),
   ).toHaveLength(1)
-  await page.getByRole('button', { name: 'Show applied · 10', exact: true }).click()
+  await page.getByRole('button', { name: 'Show applied, 10', exact: true }).click()
   await page.getByRole('button', { name: 'Remove Gear slot: Back', exact: true }).click()
   await expect.poll(() => itemRequests.at(-1)?.searchParams.getAll('slot')).toEqual(['Ring'])
   expect(itemRequests.at(-1)?.searchParams.getAll('bonus')).toEqual([

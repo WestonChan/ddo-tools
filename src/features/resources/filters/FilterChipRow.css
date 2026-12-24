@@ -105,6 +105,11 @@
   position: absolute;
   top: -7px;
   right: -7px;
+  box-shadow: 0 0 0 2px var(--bg-panel);
+  pointer-events: none;
+}
+
+.filter-count-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -113,12 +118,10 @@
   padding: 0 calc(var(--space-1) - var(--space-px));
   background: var(--accent-fill);
   border-radius: var(--radius-xs);
-  box-shadow: 0 0 0 2px var(--bg-panel);
   color: var(--text-inverse);
   font-family: var(--font-mono);
   font-size: var(--fs-micro);
   font-weight: var(--fw-bold);
-  pointer-events: none;
 }
 
 .filter-chip-clear-all {

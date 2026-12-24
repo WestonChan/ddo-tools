@@ -5,6 +5,7 @@ import { useRef, useState, type JSX, type ComponentProps } from 'react'
 import { slugFromPathSegment } from '../lib/api'
 import { Combobox, type FilterOption } from './Combobox'
 import { HINT_OPEN_DELAY_MS, NESTED_CARD_OPEN_DELAY_MS, HoverCardProvider } from './HoverCard'
+import { matchingFacts } from '../test/matchingFacts'
 
 const options = [
   { value: 'back', label: 'Back' },
@@ -202,7 +203,7 @@ it('draws a nested bonus type while searching and naming its full label', () => 
         {
           value: 'Strength',
           label: 'Strength',
-          caption: 'Stat · Any type',
+          caption: ['Stat', 'Any type'],
           children: [
             {
               value: 'Strength:Insight',
@@ -217,7 +218,7 @@ it('draws a nested bonus type while searching and naming its full label', () => 
   )
   const search = screen.getByRole('combobox')
   fireEvent.change(search, { target: { value: 'strength' } })
-  fireEvent.click(screen.getByText('Stat · Any type'))
+  fireEvent.click(screen.getByText(matchingFacts('Stat', 'Any type')))
   const option = screen.getByRole('option', { name: /Strength · Insight/ })
   expect(within(option).getByText('Insight', { exact: true })).toBeVisible()
   expect(option).toHaveAccessibleName('Strength · Insight 2')
@@ -227,6 +228,40 @@ it('draws a nested bonus type while searching and naming its full label', () => 
   expect(option).toHaveAccessibleName('Strength · Insight 2')
   fireEvent.click(option)
   expect(screen.getByRole('status')).toHaveTextContent('Strength:Insight')
+})
+
+it('names the alias a stat was found by under the stat, and not under its bonus types', async () => {
+  render(
+    <MultiPicker
+      initialValues={['Spellcraft:Insight']}
+      pickerOptions={[
+        {
+          value: 'Spellcraft',
+          label: 'Spellcraft',
+          caption: ['Stat', 'Insight'],
+          matchedAlias: 'Arcane Lore',
+          children: [
+            {
+              value: 'Spellcraft:Insight',
+              label: 'Spellcraft (Insight)',
+              nestedLabel: 'Insight',
+              itemCount: 2,
+              matchedAlias: 'Arcane Lore',
+            },
+          ],
+        },
+        { value: 'Charisma', label: 'Charisma', caption: ['Stat', 'Any type'], matchedAlias: null },
+      ]}
+    />,
+  )
+  const [stat, bonusType, otherStat] = screen.getAllByRole('option')
+  expect(stat.querySelector('.combobox-option-caption')).toHaveTextContent(/^Stat, Insight,$/)
+  expect(stat.querySelector('.combobox-option-alias')?.textContent).toBe('also: Arcane Lore')
+  expect(stat.querySelector('.combobox-option-label')).toHaveTextContent(/^Spellcraft$/)
+  expect(stat).toHaveTextContent(/, also: Arcane Lore$/)
+  expect(bonusType).not.toHaveTextContent('also:')
+  expect(otherStat).not.toHaveTextContent('also:')
+  expect(within(otherStat).getByText(matchingFacts('Stat', 'Any type'))).toBeVisible()
 })
 
 it.each([0, 12345])('shows an item count of %i', (itemCount) => {
@@ -288,7 +323,7 @@ it('expands a stat found by its alias to the same bonus types as one found by it
   const statFoundBy = (matchedAlias: string | null): FilterOption => ({
     value: 'Spellcraft',
     label: 'Spellcraft',
-    caption: 'Stat · Any type',
+    caption: ['Stat', 'Any type'],
     matchedAlias,
     children: ['Competence', 'Insight'].map((bonusType) => ({
       value: `Spellcraft:${bonusType}`,
@@ -310,7 +345,10 @@ it('expands a stat found by its alias to the same bonus types as one found by it
   const rowsFoundByName = expandedRowLabels('spellcraft', null)
 
   expect(rowsFoundByName).toHaveLength(3)
-  expect(expandedRowLabels('spellsight', 'Spellsight')).toEqual(rowsFoundByName)
+  expect(expandedRowLabels('spellsight', 'Spellsight')).toEqual([
+    `${rowsFoundByName[0]}, also: Spellsight`,
+    ...rowsFoundByName.slice(1),
+  ])
 })
 
 describe('Combobox', () => {
@@ -491,14 +529,14 @@ describe('Combobox', () => {
             {
               value: 'dodge',
               label: 'Dodge',
-              caption: 'A clipped caption',
+              caption: ['A clipped caption'],
               detailSlug: slugFromPathSegment('dodge')!,
             },
           ]}
         />,
       )
       const [first, second] = screen.getAllByRole('option')
-      const caption = within(second!).getByText('A clipped caption').parentElement!
+      const caption = second!.querySelector('.combobox-option-caption')!
       setCaptionWidths(within(second!).getByText('A clipped caption'), 200, 20)
       if (hasHint) {
         fireEvent.mouseEnter(caption, { clientX: 40, clientY: 40 })
@@ -624,16 +662,16 @@ describe('Combobox', () => {
               value: 'Strength',
               label: 'Strength',
               detailSlug: slugFromPathSegment('strength')!,
-              caption: 'Stat · also: Mighty',
+              caption: ['Stat', 'Any type'],
             },
           ]}
         />,
       )
-      setCaptionWidths(screen.getByText('Stat · also: Mighty'), 180, 50)
+      setCaptionWidths(screen.getByText(matchingFacts('Stat', 'Any type')), 180, 50)
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
         this: HTMLElement,
       ) {
-        return this.matches('.combobox-option-caption-text')
+        return this.matches('.combobox-option-caption .separated-facts')
           ? new DOMRect(0, 0, 50, 12)
           : new DOMRect(left, 32, 268, 320)
       })
@@ -643,7 +681,7 @@ describe('Combobox', () => {
         expect(screen.getByRole('dialog')).toHaveTextContent('Strength detail')
         expect(screen.queryByRole('tooltip')).toBeNull()
       } else {
-        expect(screen.getByRole('tooltip')).toHaveTextContent('Stat · also: Mighty')
+        expect(screen.getByRole('tooltip')).toHaveTextContent('Stat, Any type')
         expect(screen.queryByRole('dialog')).toBeNull()
       }
     },
@@ -665,7 +703,7 @@ describe('Combobox', () => {
       const user = userEvent.setup()
       render(
         <HoverCardProvider>
-          <MultiPicker pickerOptions={[{ value: 'group', label: 'Bonus', caption: 'Group' }]} />
+          <MultiPicker pickerOptions={[{ value: 'group', label: 'Bonus', caption: ['Group'] }]} />
         </HoverCardProvider>,
       )
       const caption = screen.getByText('Group')
@@ -699,10 +737,10 @@ describe('Combobox', () => {
         <MultiPicker
           initialValues={['first']}
           pickerOptions={[
-            { value: 'first', label: 'First', caption: 'First caption' },
-            { value: 'second', label: 'Second', caption: 'Second caption' },
+            { value: 'first', label: 'First', caption: ['First caption'] },
+            { value: 'second', label: 'Second', caption: ['Second caption'] },
             { value: 'plain', label: 'Plain' },
-            { value: 'empty', label: 'Empty', caption: '' },
+            { value: 'empty', label: 'Empty', caption: [] },
           ]}
         />
       </HoverCardProvider>,
@@ -738,17 +776,17 @@ describe('Combobox', () => {
             {
               value: 'Strength',
               label: 'Strength',
-              caption: 'Stat · Any type',
+              caption: ['Stat', 'Any type'],
               children: [{ value: 'Strength:Insight', label: 'Strength · Insight', itemCount: 2 }],
             },
           ]}
         />
       </HoverCardProvider>,
     )
-    const caption = screen.getByText('Stat · Any type')
+    const caption = screen.getByText(matchingFacts('Stat', 'Any type'))
     setCaptionWidths(caption, 120, 60)
     await user.hover(caption)
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Stat · Any type')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Stat, Any type')
     await user.click(caption)
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
     const child = screen.getByRole('option', { name: /Strength · Insight/ })
@@ -789,16 +827,19 @@ describe('Combobox', () => {
     const search = screen.getByRole('combobox', { name: 'Bonuses' })
     await userEvent.type(search, 'Be')
     expect(screen.getAllByRole('option')).toHaveLength(1)
-    expect(document.querySelector('.combobox-footer')).toHaveTextContent('1 of 3 · 0 selected')
+    expect(document.querySelector('.combobox-footer')).toHaveTextContent(/^1 of 3$/)
     await userEvent.keyboard('{Enter}')
     expect(screen.getByRole('status')).toHaveTextContent('belt')
     expect(screen.getByRole('combobox')).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Belt' })).toHaveAttribute('aria-selected', 'true')
+    expect(
+      screen.getByText(matchingFacts('1 of 3', '1 selected')).closest('.combobox-footer'),
+    ).not.toBeNull()
     await userEvent.clear(search)
     expect(screen.queryByRole('button', { name: 'Clear Bonuses' })).toBeNull()
     await userEvent.click(screen.getByRole('option', { name: 'Belt' }))
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
-    expect(document.querySelector('.combobox-footer')).toHaveTextContent('3 of 3 · 0 selected')
+    expect(document.querySelector('.combobox-footer')).toHaveTextContent(/^3 of 3$/)
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('combobox')).toBeNull()
     expect(screen.getByRole('button', { name: 'Bonuses' })).toHaveFocus()

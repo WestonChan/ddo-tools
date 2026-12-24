@@ -81,7 +81,7 @@ export type FilterDefinition<Values extends { [Key in keyof Values]: FilterValue
 
 export interface AppliedFilterValue {
   key: string
-  groupLabel: string
+  groupFacts: string[]
   value: string | boolean | null
   text: string
 }
@@ -107,20 +107,20 @@ export function appliedFilterValues<Values extends { [Key in keyof Values]: Filt
 ): AppliedFilterValue[] {
   return definitions.flatMap<AppliedFilterValue>((definition) => {
     const selectedValue = values[definition.key]
-    const groupLabel =
-      definition.appliedGroupLabel ??
-      (definition.kind === 'multi' &&
-      definition.matchKey &&
-      Array.isArray(selectedValue) &&
-      selectedValue.length > 1
-        ? `${definition.label} · ${String(values[definition.matchKey])}`
-        : (definition.shortLabel ?? definition.label))
+    const matchKey =
+      definition.kind === 'multi' && Array.isArray(selectedValue) && selectedValue.length > 1
+        ? definition.matchKey
+        : undefined
+    const groupFacts =
+      definition.appliedGroupLabel === undefined && matchKey
+        ? [definition.label, String(values[matchKey])]
+        : [definition.appliedGroupLabel ?? definition.shortLabel ?? definition.label]
     if (definition.kind === 'range') {
       if (!isNumericRange(selectedValue) || !isFilterSet(definition, selectedValue)) return []
       return [
         {
           key: definition.key,
-          groupLabel,
+          groupFacts,
           value: null,
           text: filterChipText(definition, selectedValue),
         },
@@ -130,7 +130,7 @@ export function appliedFilterValues<Values extends { [Key in keyof Values]: Filt
       if (!Array.isArray(selectedValue)) return []
       return selectedValue.map((selected) => ({
         key: definition.key,
-        groupLabel,
+        groupFacts,
         value: selected,
         text: filterOptionLabel(definition, selected),
       }))
@@ -140,7 +140,7 @@ export function appliedFilterValues<Values extends { [Key in keyof Values]: Filt
     return [
       {
         key: definition.key,
-        groupLabel,
+        groupFacts,
         value: selectedValue,
         text:
           definition.kind === 'toggle'

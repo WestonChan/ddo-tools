@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { useRef, useState } from 'react'
 import { FilterChipRow } from './FilterChipRow'
 import type { FilterDefinition, NumericRange } from './filterModel'
+import { matchingFacts, namedByFacts } from '../../../test/matchingFacts'
 
 interface TestFilterValues {
   ml: NumericRange
@@ -103,12 +104,10 @@ describe('FilterChipRow', () => {
     expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(screen.getByRole('option', { name: 'Strength' }))
     await userEvent.click(screen.getByRole('option', { name: 'Constitution' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Show applied · 2' }))
-    expect(screen.getByText('Enchantments · all')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: namedByFacts('Show applied', '2') }))
+    expect(screen.getByText(matchingFacts('Enchantments', 'all'))).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Remove Enchantments: Strength' }))
-    expect(
-      screen.getByText('Enchantments', { selector: '.filter-applied-label' }),
-    ).toBeInTheDocument()
+    expect(screen.getByText(matchingFacts('Enchantments'))).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Clear Enchantments' }))
     await userEvent.click(screen.getByRole('button', { name: 'Enchantments' }))
     expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
@@ -152,7 +151,7 @@ describe('FilterChipRow', () => {
       slotChip.closest('.filter-chip-wrap')?.querySelector('.filter-chip-badge'),
     ).toHaveTextContent('1')
     await userEvent.click(screen.getByRole('button', { name: /Rare only/ }))
-    await userEvent.click(screen.getByRole('button', { name: /Show applied · 2/ }))
+    await userEvent.click(screen.getByRole('button', { name: namedByFacts('Show applied', '2') }))
     await userEvent.click(screen.getByRole('button', { name: 'Remove Gear slot: Back' }))
     expect(screen.getByRole('button', { name: 'Gear slot' })).not.toHaveClass(
       'filter-chip--selected',
@@ -210,7 +209,7 @@ describe('FilterChipRow', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Gear slot' }))
     await userEvent.click(screen.getByRole('option', { name: 'Back' }))
     await userEvent.click(screen.getByRole('button', { name: 'Rare only' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Show applied · 2' }))
+    await userEvent.click(screen.getByRole('button', { name: namedByFacts('Show applied', '2') }))
     await userEvent.click(screen.getByRole('button', { name: 'Remove Gear slot: Back' }))
     expect(screen.getByRole('button', { name: 'Remove Rare only: Rare only' })).toHaveFocus()
     await userEvent.click(screen.getByRole('button', { name: 'Remove Rare only: Rare only' }))
@@ -230,8 +229,11 @@ describe('FilterChipRow', () => {
     expect(
       chip.closest('.filter-chip-wrap')?.querySelector('.filter-chip-badge'),
     ).toHaveTextContent('2')
-    expect(chip).not.toHaveTextContent('· 2')
-    await userEvent.click(screen.getByRole('button', { name: 'Show applied · 2' }))
+    expect(chip).not.toHaveTextContent('2')
+    const appliedToggle = screen.getByRole('button', { name: namedByFacts('Show applied', '2') })
+    expect(appliedToggle).toHaveTextContent('Show applied, 2')
+    expect(appliedToggle.querySelector('.filter-count-badge')).toHaveTextContent(/^2$/)
+    await userEvent.click(appliedToggle)
     const pill = screen.getByRole('button', { name: 'Remove Enchantments: Strength' })
     expect(pill).toHaveClass('filter-applied-value')
     expect(pill.querySelector('.filter-applied-value-remove')).toBeInTheDocument()
@@ -244,7 +246,7 @@ describe('FilterChipRow', () => {
     await userEvent.type(screen.getByRole('spinbutton', { name: 'Max ML' }), '32{Enter}')
     await userEvent.click(screen.getByRole('button', { name: 'Rare only' }))
     await userEvent.click(screen.getByRole('button', { name: 'Raid only' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Show applied · 3' }))
+    await userEvent.click(screen.getByRole('button', { name: namedByFacts('Show applied', '3') }))
     const groups = document.querySelectorAll('.filter-applied-group')
     expect(groups).toHaveLength(2)
     expect(groups[0].querySelector('.filter-applied-label')).toHaveTextContent('ML')

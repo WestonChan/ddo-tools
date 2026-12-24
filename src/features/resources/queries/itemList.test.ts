@@ -296,7 +296,7 @@ describe('ITEM_LIST_FILTERS and declaredItemFilters', () => {
         ...(option.children ?? []),
       ])) {
         expect(
-          option.caption?.split(' · ').some((part) => /^\d+$/.test(part)),
+          option.caption?.some((part) => /^\d+$/.test(part)),
           key,
         ).not.toBe(true)
         if (key === 'socket' || key === 'raid') expect(option.caption).toBeUndefined()
@@ -343,6 +343,13 @@ describe('ITEM_LIST_FILTERS and declaredItemFilters', () => {
                   nestedLabel: bonus.name,
                 }))
               : undefined,
+          ),
+        )
+        expect(optionSet.options.map((option) => option.caption)).toEqual(
+          effects.effects.map((row) =>
+            row.kind === 'stat'
+              ? ['Stat', 'Any type']
+              : [row.kind === 'group' ? 'Group' : 'Enchantment'],
           ),
         )
         for (const { effects: rows } of [effects, mightyEffects, strengthEffects]) {

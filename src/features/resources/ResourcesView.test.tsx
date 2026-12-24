@@ -30,6 +30,7 @@ import * as resourceQueries from './queries/useItems'
 
 import type { SetDetail } from './queries/sets'
 import { setResourceListState, useResourceListState } from './resourceListState'
+import { namedByFacts } from '../../test/matchingFacts'
 function render(
   ...[component, options]: Parameters<typeof renderComponent>
 ): ReturnType<typeof renderComponent> {
@@ -245,7 +246,9 @@ describe('resource list sessions', () => {
       'aria-sort',
       'ascending',
     )
-    expect(screen.getByRole('button', { name: 'Show applied · 1' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: namedByFacts('Show applied', '1') }),
+    ).toBeInTheDocument()
     expect(restoredView.container.querySelector('.ledger-body')).toHaveProperty('scrollTop', 48)
     await user.click(screen.getByRole('button', { name: 'Bonuses' }))
     expect(screen.getByRole('checkbox', { name: 'Include set bonuses' })).toBeChecked()
@@ -254,7 +257,7 @@ describe('resource list sessions', () => {
     act(() => setResourceListState('feats', { searchQuery: 'wild' }))
     await user.click(screen.getByRole('button', { name: 'Clear filters' }))
     expect(screen.getByRole('searchbox', { name: 'Search items' })).toHaveValue('stone')
-    expect(screen.queryByRole('button', { name: 'Show applied · 1' })).toBeNull()
+    expect(screen.queryByRole('button', { name: namedByFacts('Show applied', '1') })).toBeNull()
     expect(itemPageRequests.mock.lastCall?.[0]).toMatchObject({ bonuses: [] })
     expect(itemPageRequests.mock.lastCall?.[1]).toBe('stone')
     expect(renderHook(() => useResourceListState('feats')).result.current.searchQuery).toBe('wild')
@@ -264,7 +267,7 @@ describe('resource list sessions', () => {
     resetPersistedStateForTests()
     render(<ResourcesView />)
     expect(screen.getByRole('searchbox', { name: 'Search items' })).toHaveValue('stone')
-    expect(screen.queryByRole('button', { name: 'Show applied · 1' })).toBeNull()
+    expect(screen.queryByRole('button', { name: namedByFacts('Show applied', '1') })).toBeNull()
   })
 })
 const STACK_ITEMS = [
