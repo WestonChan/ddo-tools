@@ -8,7 +8,7 @@ each fitting a different shape of "state":
    considerations.
 2. **Persisted user preferences** (`src/lib/persistedState.ts`, read with
    `usePersistedState`) — values the user should see again after a reload or
-   on the next visit (theme, accent, the nav bar's expanded flag, each
+   on the next visit (theme, accent, the nav bar's expanded flags, each
    resource list's filters, sort and columns, and the characters until
    Phase 5 moves them to `user.db`). The primitive owns every `localStorage`
    and `sessionStorage` access; `no-restricted-globals` and
@@ -18,7 +18,7 @@ each fitting a different shape of "state":
    key, storage area, codec (`text` for the raw strings the `index.html`
    pre-paint script reads, `json` otherwise), default and validator, lives
    at module scope in the file that owns the state, and ends in `Store`
-   (`themePreferenceStore`, `navBarExpandedStore`). Reads and saves pass
+   (`themePreferenceStore`, `sharedNavBarExpandedStore`). Reads and saves pass
    the same validator, so a save holds exactly what a reload would read: a
    bad stored value falls back to its default, field by field, and a save
    that fails validation is rejected (`save` returns `false`, nothing

@@ -47,6 +47,7 @@ describe('App', () => {
 
     it('scrolls to the section header and marks its rail sub-item current', async () => {
       const skillsSection = BUILD_PLAN_SECTIONS.find((section) => section.id === 'skills')!
+      localStorage.setItem('ddo-nav-bar-expanded:/build-plan', 'true')
       renderApp(`/build-plan#${skillsSection.id}`)
 
       await waitFor(() =>

@@ -123,9 +123,41 @@ test.describe('responsive breakpoints', () => {
     await page.goto('/')
     await expect(page.locator('.app-nav-bar')).toHaveClass(/expanded/)
 
-    await page.getByRole('link', { name: 'Gear', exact: true }).click()
+    await page.getByRole('link', { name: 'Characters & builds', exact: true }).click()
+    await expect(page).toHaveURL(/\/characters$/)
 
     await expect(page.locator('.app-nav-bar')).toHaveClass(/expanded/)
+  })
+})
+
+test.describe('build pages', () => {
+  test('start with the rail collapsed, and a rail opened by hand stays open on that page', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const rail = page.locator('.app-nav-bar')
+    const content = page.locator('.app-content')
+
+    for (const path of ['/overview', '/build-plan', '/gear']) {
+      await page.goto(path)
+      await expect(rail).not.toHaveClass(/expanded/)
+      await expect.poll(async () => (await content.boundingBox())!.width).toBe(1084)
+    }
+
+    await page.getByRole('button', { name: 'Expand', exact: true }).click()
+    await expect(rail).toHaveClass(/expanded/)
+    await expect.poll(async () => (await content.boundingBox())!.width).toBe(904)
+
+    await page.reload()
+    await expect(rail).toHaveClass(/expanded/)
+
+    await page.getByRole('link', { name: 'Build plan', exact: true }).click()
+    await expect(page).toHaveURL(/\/build-plan/)
+    await expect(rail).not.toHaveClass(/expanded/)
+
+    await page.getByRole('link', { name: 'Settings', exact: true }).click()
+    await expect(page).toHaveURL(/\/settings$/)
+    await expect(rail).toHaveClass(/expanded/)
   })
 })
 
@@ -221,6 +253,10 @@ test.describe('navigation', () => {
 })
 
 test.describe('build plan sections', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('ddo-nav-bar-expanded:/build-plan', 'true'))
+  })
+
   test('appear only on /build-plan, and the picked section is marked active', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 })
     await page.goto('/')

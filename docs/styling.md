@@ -237,7 +237,7 @@ The rail is always in the grid flow (never fixed-position) except at `<600px` wh
 
 | Width         | Rail default                      | Expanded behavior                                     | Notes                                                                     |
 | ------------- | --------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------- |
-| **>=900px**   | Stored preference (localStorage)  | Inline, pushes content (236px)                        | Desktop layout                                                            |
+| **>=900px**   | Stored choice (see below)         | Inline, pushes content (236px)                        | Desktop layout                                                            |
 | **600–899px** | Auto-collapsed (icons only, 56px) | Inline, pushes content (236px)                        | Re-expands when resizing back above 900px                                 |
 | **<600px**    | Auto-collapsed (icons only, 56px) | **Full-screen overlay** (`position: fixed; inset: 0`) | Behaves as a modal: closes on navigate or Escape, background goes `inert` |
 
@@ -246,4 +246,5 @@ Key rules:
 - **No media queries in App.css** — grid columns are controlled by JS-toggled classes.
 - **One media query in AppNavBar.css** — `@media (max-width: 599px)` makes `.app-nav-bar.expanded` full-viewport. `AppLayout` mirrors the same query in JS (`useMediaQuery('(max-width: 599px)')`); the two must move together.
 - **One media query in Modal.css** — `@media (max-width: 899px)` makes the `drawer-right` variant full-screen and hides its backdrop.
-- Auto-collapse/restore is handled by a resize listener in `AppLayout.tsx` that tracks the 900px threshold crossing.
+- **The rail's open or collapsed state lives in `app/navBarExpansion.ts`.** At 900px and wider it is the stored choice. Routes whose `staticData.shouldStartWithNavBarCollapsed` is true (`/overview`, `/build-plan`, `/gear`) start collapsed and each keeps its own choice; every other page starts open and shares one. This is a trial (ddo-tools#190): remove the flags in `router.tsx` to end it.
+- Below 900px every page starts collapsed whatever is stored. A rail opened there closes again on going to a page with its own choice, or from one, and when the window crosses 900px.
