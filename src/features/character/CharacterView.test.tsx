@@ -1,9 +1,11 @@
 import type { JSX } from 'react'
-import { screen, within } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { matchingFacts } from '../../test/matchingFacts'
 import { renderWithRouter } from '../../test/renderWithRouter'
+import { STUB_CHARACTERS } from './data/stubCharacters'
+import { LifeHistory } from './components/LifeHistory'
 import { CharacterProvider } from './contexts/CharacterProvider'
 import { useCharacters } from './hooks/useCharacters'
 import CharacterView from './CharacterView'
@@ -112,6 +114,38 @@ describe('CharacterView character rows', () => {
     expect(
       within(await pageSection('Characters')).getAllByRole('button', { name: /^Export / }),
     ).toHaveLength(2)
+  })
+})
+
+describe('LifeHistory', () => {
+  it('puts the reincarnation of a completed life on its own line, and no line where none is recorded', () => {
+    const thordak = STUB_CHARACTERS[0]
+    const unrecordedLife = { ...thordak.lives[0], id: 'unrecorded', reincarnation: undefined }
+    render(
+      <LifeHistory
+        character={{ ...thordak, lives: [unrecordedLife, ...thordak.lives] }}
+        lifeNumbersByLifeId={new Map()}
+        viewedLifeId="3b"
+        isReincarnationPanelOpen={false}
+        onToggleReincarnationPanel={() => {}}
+        onCancelReincarnation={() => {}}
+        onConfirmReincarnation={() => {}}
+        onViewLife={() => {}}
+        onCopyLifeToPlannedBuilds={() => {}}
+        onRenameLife={() => {}}
+      />,
+    )
+    const summaries = [...document.querySelectorAll('.life-summary')]
+    expect(summaries.map((summary) => summary.textContent)).toEqual([
+      'Eladrin Chaosmancer, 12 Favored Soul / 6 Artificer / 2 Alchemist',
+      'Human, 18 Paladin / 2 Rogue, Epic TR: Doublestrike',
+      ...thordak.lives
+        .slice(0, 5)
+        .reverse()
+        .map(() => expect.stringMatching(/, (Epic TR: .+|Heroic TR|Racial TR)$/)),
+      expect.not.stringContaining(' TR'),
+    ])
+    expect(summaries.map((summary) => summary.childElementCount)).toEqual([1, 2, 2, 2, 2, 2, 2, 1])
   })
 })
 

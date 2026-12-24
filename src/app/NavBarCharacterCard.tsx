@@ -5,34 +5,40 @@ import {
   lifeNumbersOf,
   owningCharacterOf,
   plannedBuildLabelOf,
-  raceAndClassLabelOf,
+  raceAndClassFactsOf,
   useCharacters,
   type Character,
   type Life,
 } from '../features/character'
+import { factsAsPlainText } from '../components'
 import { BuildPickerMenu } from './BuildPickerMenu'
 import './NavBarCharacterCard.css'
 
 interface BuildIdentity {
   name: string
-  detail: string
+  race: string
+  classes: string
+  lifeLabel: string | null
 }
 
 type CharacterCardMenu = 'switcher' | 'comparePicker'
 
 function buildIdentityOf(build: Life, characters: Character[]): BuildIdentity {
-  const raceAndClassSplit = raceAndClassLabelOf(build)
+  const [race, classes] = raceAndClassFactsOf(build)
   const owningCharacter = owningCharacterOf(characters, build.id)
-  if (!owningCharacter) {
-    return { name: plannedBuildLabelOf(build), detail: `${raceAndClassSplit} · planned` }
-  }
+  if (!owningCharacter)
+    return { name: plannedBuildLabelOf(build), race, classes, lifeLabel: 'planned' }
   const isCurrentLife = owningCharacter.lives[owningCharacter.currentLifeIndex]?.id === build.id
   return {
     name: owningCharacter.name,
-    detail: isCurrentLife
-      ? raceAndClassSplit
-      : `${raceAndClassSplit} · ${lifeLabelOf(build, lifeNumbersOf(owningCharacter))}`,
+    race,
+    classes,
+    lifeLabel: isCurrentLife ? null : lifeLabelOf(build, lifeNumbersOf(owningCharacter)),
   }
+}
+
+function plainTextOf({ name, race, classes, lifeLabel }: BuildIdentity): string {
+  return factsAsPlainText([name, race, classes, lifeLabel])
 }
 
 function initialOf(name: string): string {
@@ -43,7 +49,13 @@ function BuildIdentityText({ identity }: { identity: BuildIdentity }): JSX.Eleme
   return (
     <span className="nav-bar-build-button-text">
       <span className="nav-bar-build-button-name">{identity.name}</span>
-      <span className="nav-bar-build-button-detail">{identity.detail}</span>
+      <span className="nav-bar-build-button-race-line">
+        <span className="nav-bar-build-button-race">{identity.race}</span>
+        {identity.lifeLabel !== null && (
+          <span className="nav-bar-build-button-life">{identity.lifeLabel}</span>
+        )}
+      </span>
+      <span className="nav-bar-build-button-classes">{identity.classes}</span>
     </span>
   )
 }
@@ -97,7 +109,7 @@ export function NavBarCharacterCard({ isExpanded }: { isExpanded: boolean }): JS
           ref={viewedBuildButtonRef}
           type="button"
           className="nav-bar-build-button focus-ring-proxy"
-          aria-label={`Viewed build: ${viewedIdentity.name} · ${viewedIdentity.detail}`}
+          aria-label={`Viewed build: ${plainTextOf(viewedIdentity)}`}
           aria-expanded={openCardMenu === 'switcher'}
           aria-controls={openCardMenu === 'switcher' ? switcherId : undefined}
           title={isExpanded ? undefined : viewedIdentity.name}
@@ -122,9 +134,7 @@ export function NavBarCharacterCard({ isExpanded }: { isExpanded: boolean }): JS
           type="button"
           className="nav-bar-build-button nav-bar-build-button--comparison focus-ring-proxy"
           aria-label={
-            comparisonIdentity
-              ? `Compared build: ${comparisonIdentity.name} · ${comparisonIdentity.detail}`
-              : 'Compare…'
+            comparisonIdentity ? `Compared build: ${plainTextOf(comparisonIdentity)}` : 'Compare…'
           }
           aria-expanded={openCardMenu === 'comparePicker'}
           aria-controls={openCardMenu === 'comparePicker' ? comparePickerId : undefined}

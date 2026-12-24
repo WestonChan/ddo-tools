@@ -1,7 +1,7 @@
 import { useState, type JSX, type ReactNode } from 'react'
 import type { Character, Life, ReincarnationType } from '../types'
 import { PAST_LIFE_DEFINITIONS } from '../data/pastLifeDefinitions'
-import { capitalized, EPIC_SPHERES, raceAndClassFactsOf, raceAndClassLabelOf } from '../utils'
+import { capitalized, EPIC_SPHERES, raceAndClassFactsOf } from '../utils'
 import { EditableText, SeparatedFacts } from '../../../components'
 import { Star } from 'lucide-react'
 
@@ -135,32 +135,38 @@ function LifeRow({
       {lifeNumberLabel != null && <span className="life-number">{lifeNumberLabel}</span>}
     </>
   )
+  const summary = <span className="life-summary">{buildSummary}</span>
   return (
     <div className={`life-entry hoverable${isViewed ? ' selected' : ''}`}>
       {isViewed ? (
-        <>
-          <button type="button" className="life-entry-select" aria-current="true" onClick={onView}>
-            {lifeLabel}
-          </button>
-          <EditableText
-            text={name}
-            placeholder="Name..."
-            className="life-name"
-            onCommit={onRename}
-          />
-          <span className="life-summary">{buildSummary}</span>
-        </>
-      ) : (
-        <button
-          type="button"
-          className="life-entry-select life-entry-select--whole-row"
-          onClick={onView}
-        >
-          {lifeLabel}
-          <span className="life-name">
-            {name || <span className="editable-text-placeholder">Name...</span>}
+        <div className="life-entry-main">
+          <span className="life-heading">
+            <button
+              type="button"
+              className="life-entry-select life-label"
+              aria-current="true"
+              onClick={onView}
+            >
+              {lifeLabel}
+            </button>
+            <EditableText
+              text={name}
+              placeholder="Name..."
+              className="life-name"
+              onCommit={onRename}
+            />
           </span>
-          <span className="life-summary">{buildSummary}</span>
+          {summary}
+        </div>
+      ) : (
+        <button type="button" className="life-entry-select life-entry-main" onClick={onView}>
+          <span className="life-heading">
+            <span className="life-label">{lifeLabel}</span>
+            <span className="life-name">
+              {name || <span className="editable-text-placeholder">Name...</span>}
+            </span>
+          </span>
+          {summary}
         </button>
       )}
       <div className="life-actions">{children}</div>
@@ -193,8 +199,8 @@ export function LifeHistory({
 }): JSX.Element {
   const completedLives = character.lives.filter((l) => l.status === 'completed')
   const currentLives = character.lives.filter((l) => l.status === 'current')
-  const reincarnationLabel = (life: Life): string => {
-    if (!life.reincarnation) return ''
+  const reincarnationLabel = (life: Life): string | null => {
+    if (!life.reincarnation) return null
     const r = life.reincarnation
     if (r.type === 'epic') {
       const epicPastLife = PAST_LIFE_DEFINITIONS.find((d) => d.id === r.epicFeatId)
@@ -247,6 +253,7 @@ export function LifeHistory({
         {completedLives.length > 0 && <div className="section-label">Completed</div>}
         {[...completedLives].reverse().map((life) => {
           const lifeNumber = lifeNumbersByLifeId.get(life.id)
+          const reincarnation = reincarnationLabel(life)
           return (
             <LifeRow
               key={life.id}
@@ -259,7 +266,17 @@ export function LifeHistory({
                 ) : undefined
               }
               name={life.name}
-              buildSummary={`${reincarnationLabel(life)} · ${raceAndClassLabelOf(life)}`}
+              buildSummary={
+                <>
+                  <SeparatedFacts
+                    facts={raceAndClassFactsOf(life)}
+                    isContinued={reincarnation !== null}
+                  />
+                  {reincarnation !== null && (
+                    <span className="life-reincarnation">{reincarnation}</span>
+                  )}
+                </>
+              }
               onView={() => onViewLife(life.id)}
               onRename={(name) => onRenameLife(life.id, name)}
             >

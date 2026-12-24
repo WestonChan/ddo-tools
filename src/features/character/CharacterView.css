@@ -363,8 +363,9 @@
 
 .life-entry {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  column-gap: var(--space-2);
   min-height: 30px;
   padding: 0 var(--space-1-5);
   border-bottom: 1px solid var(--border-hairline);
@@ -394,21 +395,64 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+
+    &:not(.editable-text-input) {
+      min-width: 2rem;
+      padding: 0 var(--space-0-5) var(--space-px);
+    }
+
+    & > .editable-text-display {
+      min-width: 0;
+      margin-bottom: calc(-1 * var(--space-px));
+      padding: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
 
   & .life-summary {
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
     color: var(--text-body);
   }
+
+  & .life-reincarnation {
+    display: block;
+    color: var(--text-muted);
+  }
 }
 
-.life-entry-select {
+.life-entry-main {
+  display: flex;
+  flex: 1 1 7rem;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  align-self: stretch;
+  column-gap: var(--space-2);
+  min-width: 0;
+
+  &:has(.editable-text-input) {
+    flex-basis: 11rem;
+  }
+}
+
+.life-heading {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  align-self: stretch;
   min-width: 0;
+}
+
+.life-label {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--space-2);
+}
+
+.life-entry-select {
   padding: 0;
   background: none;
   border: none;
@@ -418,15 +462,12 @@
   cursor: inherit;
 }
 
-.life-entry-select--whole-row {
-  flex: 1;
-}
-
 .life-actions {
   flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: var(--space-0-5);
+  margin-left: auto;
 }
 
 .reincarnate-panel {
