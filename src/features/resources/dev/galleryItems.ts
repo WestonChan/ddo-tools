@@ -893,6 +893,46 @@ export const GALLERY_SLOT_EXAMPLES = (
     example.pick ? [[`socket-${example.slot.sortOrder}`, example.pick]] : [],
   ),
 }))
+const LONGEST_CHEST_TEXT =
+  'staff quarters chests, or turn in 25 legendary bleak alternators, conductors, insulators, resistors and mementos at wicked viktranium experiment crafting in ludendorf wax museum or the opening room of'
+const GALLERY_CHEST_TEXT_ITEMS: readonly Item[] = [
+  {
+    slugText: 'long-name-longest-chest',
+    name: 'Legendary Cataclysmic Repeating Heavy Crossbow',
+    chest: LONGEST_CHEST_TEXT,
+    isRareLoot: true,
+  },
+  {
+    slugText: 'short-name-longest-chest',
+    name: 'Gallery Bow',
+    chest: LONGEST_CHEST_TEXT,
+    isRareLoot: false,
+  },
+  {
+    slugText: 'long-name-short-chest',
+    name: 'Legendary Ferrocrystal Repeating Heavy Crossbow',
+    chest: 'any chest',
+    isRareLoot: true,
+  },
+  {
+    slugText: 'short-name-short-chest',
+    name: 'Gallery Sling',
+    chest: 'any chest',
+    isRareLoot: false,
+  },
+  { slugText: 'no-chest', name: 'Gallery Dart', chest: null, isRareLoot: false },
+].map(({ slugText, name, chest, isRareLoot }) =>
+  galleryItem(slugText, name, {
+    equipmentSlot: 'Main Hand',
+    minimumLevel: 34,
+    adventurePackDrops: [
+      itemSource('adventurePack', 'gallery-chest-pack', 'Gallery Chest Pack', {
+        chest,
+        isRareLoot,
+      }),
+    ],
+  }),
+)
 export const GALLERY_ITEMS: readonly Item[] = [
   ...GALLERY_SLOT_EXAMPLES.map((example) => example.item),
   FILLED_SOCKET_ITEM,
@@ -1149,6 +1189,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
       }),
     ],
   }),
+  ...GALLERY_CHEST_TEXT_ITEMS,
   galleryItem('vendor-and-crafted', 'Gallery Vendor And Crafted', {
     sourcesBeyondQuests: [
       itemSource('vendor', 'gallery-merchant', 'Raam Lukress', {
@@ -1535,8 +1576,8 @@ export function gallerySourceDetail(
       name: item.name,
       slot: item.equipmentSlot,
       minimumLevel: item.minimumLevel,
-      isRareLoot: false,
-      chest: null,
+      isRareLoot: source.isRareLoot,
+      chest: source.chest,
       price: source.price,
       tier: null,
       pack: null,

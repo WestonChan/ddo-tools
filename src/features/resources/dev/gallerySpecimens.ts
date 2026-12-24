@@ -447,6 +447,18 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     source: { kind: 'craftingSystem', slug: gallerySlug('gallery-forge'), name: 'Gallery Forge' },
   },
   {
+    section: 'source-cards',
+    kind: 'source-card',
+    title: 'Items with chest text',
+    branch:
+      'The longest real chest text under a long and a short item name, a short one beside a name or under it, and an item with none; no name is cut',
+    source: {
+      kind: 'adventurePack',
+      slug: gallerySlug('gallery-chest-pack'),
+      name: 'Gallery Chest Pack',
+    },
+  },
+  {
     section: 'clickies',
     title: 'Clickies',
     branch: 'Multi-line description, a one-line description, no description',
