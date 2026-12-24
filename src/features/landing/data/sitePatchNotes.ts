@@ -14,6 +14,7 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
       'Give a build’s race, classes and past lives their own lines on the landing page and in the side rail',
       'Keep a life’s race and classes clear of its buttons on phones',
       'Show the whole text of a cut-off buff detail when you point at it',
+      'Show item names in full on a pack, quest or vendor card, with long chest text on its own line below',
     ],
   },
   {
