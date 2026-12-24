@@ -96,6 +96,25 @@ const hoverLayoutRule = stylelint.createPlugin(HOVER_LAYOUT_RULE, () => (root, r
   })
 })
 
+const MIDDLE_DOT_RULE = 'ddo/no-middle-dot'
+const MIDDLE_DOT = String.fromCodePoint(0xb7)
+const WRITTEN_MIDDLE_DOT = new RegExp(
+  String.raw`${MIDDLE_DOT}|(?<!\\)(?:\\\\)*\\(?:0000[bB]7|0{0,3}[bB]7(?![0-9a-fA-F]))`,
+  'g',
+)
+
+const middleDotRule = stylelint.createPlugin(MIDDLE_DOT_RULE, () => (root, result) => {
+  for (const { index, 0: text } of root.source.input.css.matchAll(WRITTEN_MIDDLE_DOT))
+    stylelint.utils.report({
+      result,
+      ruleName: MIDDLE_DOT_RULE,
+      node: root,
+      index,
+      endIndex: index + text.length,
+      message: 'No middle dot: draw facts with SeparatedFacts (docs/styling.md).',
+    })
+})
+
 const RAW_COLOR_PATTERNS = [
   '/#[0-9a-fA-F]{3,8}\\b/',
   '/\\b(rgb|rgba|hsl|hsla)\\((?!\\s*from\\s+var\\()/',
@@ -229,9 +248,10 @@ const ALLOWED_PROPERTY_VALUES = {
 }
 
 export default {
-  plugins: [focusRingSelectorRule, hoverLayoutRule],
+  plugins: [focusRingSelectorRule, hoverLayoutRule, middleDotRule],
   rules: {
     [HOVER_LAYOUT_RULE]: true,
+    [MIDDLE_DOT_RULE]: true,
     'comment-pattern': [
       STYLELINT_DIRECTIVE_PATTERN,
       { message: 'No comments in CSS: names and tokens carry the meaning (CLAUDE.md)' },
