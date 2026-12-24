@@ -1,6 +1,7 @@
 import { useId, type JSX, type RefObject } from 'react'
 import { Search } from 'lucide-react'
 import { AnchoredMenu, ApiErrorNotice, SeparatedFacts } from '../../../../components'
+import { NoteFocusContext } from '../../contexts/NoteFocusContext'
 import type { SocketPicksInput } from './socketPicks'
 import { socketChoiceKey, type SocketChoice } from '../../queries/socketChoices'
 import { MatchLegend } from './MatchLegend'
@@ -131,9 +132,11 @@ function SocketChoiceContents({ choice }: { choice: SocketChoice }): JSX.Element
           <SeparatedFacts facts={[nameRowType, level]} />
         </span>
       </span>
-      {lineRows.map((lineRow) => (
-        <EffectLine row={lineRow} key={lineRow.key} />
-      ))}
+      <NoteFocusContext value="insideButton">
+        {lineRows.map((lineRow) => (
+          <EffectLine row={lineRow} key={lineRow.key} />
+        ))}
+      </NoteFocusContext>
     </>
   )
 }

@@ -554,7 +554,7 @@
   font-size: var(--fs-label);
 }
 
-.resources-effect-ledger .resources-effect-value {
+:is(.resources-effect-ledger, .resources-effect-line) .resources-effect-value {
   color: var(--text-numeric);
   font-size: var(--fs-body);
   font-family: var(--font-mono);
