@@ -1,11 +1,8 @@
 import type { ApiPage, ApiQueryParameters } from './types'
 
-const PUBLIC_API_URL = 'https://ddo-data.fly.dev'
-
-export const API_BASE_URL: string = (import.meta.env.VITE_API_URL || PUBLIC_API_URL).replace(
-  /\/$/,
-  '',
-)
+export const API_BASE_URL: string = (
+  import.meta.env.VITE_API_URL || window.location.origin
+).replace(/\/$/, '')
 
 const API_TIMEOUT_MS = 30_000
 const HTTP_ERROR_BODY_MAX_LENGTH = 300

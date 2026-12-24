@@ -16,6 +16,8 @@ import { githubIssueUrls } from '../githubIssue'
 
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
 })
 
 describe('apiUrl', () => {
@@ -38,10 +40,21 @@ describe('apiUrl', () => {
     expect(url.searchParams.getAll('sort')).toEqual(['-name', 'minimum_level'])
     expect(apiUrl('/v1/items', { bonus: [], sort: [''] })).toBe(`${API_BASE_URL}/v1/items`)
   })
+})
 
-  it('always has an origin, so an unset VITE_API_URL still reaches the public API', () => {
-    expect(API_BASE_URL).toMatch(/^https?:\/\//)
-    expect(API_BASE_URL.endsWith('/')).toBe(false)
+describe('API_BASE_URL', () => {
+  it.each([
+    { configuredUrl: '', expected: 'https://site.example' },
+    { configuredUrl: undefined, expected: 'https://site.example' },
+    { configuredUrl: 'http://localhost:8089', expected: 'http://localhost:8089' },
+    { configuredUrl: 'http://localhost:8089/', expected: 'http://localhost:8089' },
+  ])('is $expected when VITE_API_URL is "$configuredUrl"', async ({ configuredUrl, expected }) => {
+    vi.stubEnv('VITE_API_URL', configuredUrl)
+    vi.stubGlobal('location', new URL('https://site.example/resources/items?q=ring#top'))
+    vi.resetModules()
+    const client = await import('./client')
+    expect(client.API_BASE_URL).toBe(expected)
+    expect(client.apiUrl('/v1/version')).toBe(`${expected}/v1/version`)
   })
 })
 

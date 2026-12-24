@@ -28,8 +28,10 @@ if (values.help) {
   if (values.api) process.env.VITE_API_URL = values.api
   if (!values.test) {
     const environment = loadEnv('development', process.cwd(), 'VITE_')
-    const origin =
-      process.env.VITE_API_URL || environment.VITE_API_URL || 'https://ddo-data.fly.dev'
+    const { homepage } = JSON.parse(
+      await readFile(new URL('../package.json', import.meta.url), 'utf8'),
+    )
+    const origin = process.env.VITE_API_URL || environment.VITE_API_URL || new URL(homepage).origin
     const specification = JSON.parse(
       await readFile(new URL('../src/lib/api/openapi/v1.json', import.meta.url), 'utf8'),
     )
