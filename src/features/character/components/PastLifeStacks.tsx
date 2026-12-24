@@ -2,7 +2,7 @@ import { useCallback, useState, type JSX } from 'react'
 import type { Character, Life, PastLifeCounts } from '../types'
 import { PAST_LIFE_DEFINITIONS, type PastLifeDefinition } from '../data/pastLifeDefinitions'
 import { stackCountsEarnedBy, EPIC_SPHERES, plannedBuildLabelOf, summedBonusText } from '../utils'
-import { HintAnchor } from '../../../components'
+import { HintAnchor, SeparatedFacts } from '../../../components'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useAddRemoveGestures } from '../../../hooks'
 
@@ -369,9 +369,14 @@ export function PastLifeStacks({
   return (
     <section className="card">
       <div className="card-header section-label">
-        {viewedPlannedBuild
-          ? `Past life stacks · ${plannedBuildLabelOf(viewedPlannedBuild)} × ${character.name}`
-          : `Past life stacks · ${character.name}`}
+        <SeparatedFacts
+          facts={[
+            'Past life stacks',
+            viewedPlannedBuild
+              ? `${plannedBuildLabelOf(viewedPlannedBuild)} × ${character.name}`
+              : character.name,
+          ]}
+        />
       </div>
       <div className="character-card-body">
         {PAST_LIFE_SECTIONS.map(({ category, label, includesPastLife }) => {

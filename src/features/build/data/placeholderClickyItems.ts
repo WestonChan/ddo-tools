@@ -92,7 +92,7 @@ export function toAddedClickyAbility(item: PlaceholderClickyItem): PlaceholderAb
     name: item.name,
     shortCode: item.shortCode,
     damageType: 'none',
-    kind: `${item.slot} · added — swap to use`,
+    kindFacts: [item.slot, 'added — swap to use'],
     cooldown: item.uses,
     save: '—',
     damage: item.clickyName,

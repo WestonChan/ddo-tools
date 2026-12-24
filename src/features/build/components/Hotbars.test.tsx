@@ -380,7 +380,7 @@ describe('Hotbars', () => {
     const addedChip = within(poolGroup('Item clickies')).getByRole('button', {
       name: 'Legendary Cloak of the Mists',
     })
-    expect(addedChip).toHaveTextContent('Cloak · added — swap to use')
+    expect(addedChip).toHaveTextContent('Cloak, added — swap to use')
     const addedRow = within(picker).getByRole('row', { name: /Legendary Cloak of the Mists/ })
     expect(within(addedRow).getByRole('img', { name: 'Added' })).toBeInTheDocument()
     expect(picker).toHaveTextContent('1 added under Item clickies — drag them onto a bar.')

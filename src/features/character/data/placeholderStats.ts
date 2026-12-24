@@ -34,7 +34,7 @@ export interface PlaceholderBuffEffect {
 
 export interface PlaceholderBuff {
   name: string
-  duration: string
+  durationFacts: readonly string[]
   effects: readonly PlaceholderBuffEffect[]
 }
 
@@ -128,7 +128,7 @@ export const PLACEHOLDER_BUFF_GROUPS: readonly PlaceholderBuffGroup[] = [
     buffs: [
       {
         name: 'Fire Savant stance',
-        duration: 'Toggle · no duration',
+        durationFacts: ['Toggle', 'no duration'],
         effects: [
           { bonusType: 'Stance', stat: 'Fire spell power', value: '+10%' },
           { bonusType: 'Stance', stat: 'Cold spell power', value: '-10%' },
@@ -137,7 +137,7 @@ export const PLACEHOLDER_BUFF_GROUPS: readonly PlaceholderBuffGroup[] = [
       },
       {
         name: 'Draconic Incarnation mantle',
-        duration: 'Toggle · destiny',
+        durationFacts: ['Toggle', 'destiny'],
         effects: [
           { bonusType: 'Mantle', stat: 'Fire spell crit', value: '+10%' },
           { bonusType: 'Mantle', stat: 'Fire spell power', value: '+25' },
@@ -150,7 +150,7 @@ export const PLACEHOLDER_BUFF_GROUPS: readonly PlaceholderBuffGroup[] = [
     buffs: [
       {
         name: 'Displacement',
-        duration: '1 min / caster level',
+        durationFacts: ['1 min / caster level'],
         effects: [
           {
             bonusType: 'Enhancement',
@@ -162,7 +162,7 @@ export const PLACEHOLDER_BUFF_GROUPS: readonly PlaceholderBuffGroup[] = [
       },
       {
         name: 'Haste',
-        duration: '1 min / caster level',
+        durationFacts: ['1 min / caster level'],
         effects: [
           { bonusType: 'Enhancement', stat: 'Movement speed', value: '+30%' },
           { bonusType: 'Enhancement', stat: 'Attack speed', value: '+15%' },
@@ -171,7 +171,7 @@ export const PLACEHOLDER_BUFF_GROUPS: readonly PlaceholderBuffGroup[] = [
       },
       {
         name: 'Ship buffs',
-        duration: '3 hours',
+        durationFacts: ['3 hours'],
         effects: [
           { bonusType: 'Ship', stat: 'Spell power', value: '+15' },
           { bonusType: 'Ship', stat: 'All abilities', value: '+2' },
@@ -186,12 +186,12 @@ export const PLACEHOLDER_BUFF_GROUPS: readonly PlaceholderBuffGroup[] = [
     buffs: [
       {
         name: 'Bard Inspire Excellence',
-        duration: '5 min',
+        durationFacts: ['5 min'],
         effects: [{ bonusType: 'Inspiration', stat: 'All abilities', value: '+2' }],
       },
       {
         name: 'Yugoloth potion',
-        duration: '1 hour',
+        durationFacts: ['1 hour'],
         effects: [
           { bonusType: 'Yugoloth', stat: 'CHA', value: '+2' },
           {
@@ -204,7 +204,7 @@ export const PLACEHOLDER_BUFF_GROUPS: readonly PlaceholderBuffGroup[] = [
       },
       {
         name: 'Reaper debuff',
-        duration: 'While in reaper',
+        durationFacts: ['While in reaper'],
         effects: [
           { bonusType: 'Reaper', stat: 'Saves', value: '-4' },
           { bonusType: 'Reaper', stat: 'Healing amp', value: '-40%' },

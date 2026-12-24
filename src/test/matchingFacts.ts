@@ -3,6 +3,8 @@ import { factsAsPlainText } from '../components/factsAsPlainText'
 
 export function matchingFacts(...facts: string[]): MatcherFunction {
   const plainText = factsAsPlainText(facts)
-  return (_, element) =>
-    element?.matches('.separated-facts') === true && element.textContent === plainText
+  function isDrawnFacts(_: string, element: Element | null): boolean {
+    return element?.matches('.separated-facts') === true && element.textContent === plainText
+  }
+  return Object.assign(isDrawnFacts, { toString: () => `separated facts "${plainText}"` })
 }

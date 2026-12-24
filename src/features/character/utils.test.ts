@@ -13,6 +13,7 @@ import {
   withStackCount,
   owningCharacterOf,
   lifeLabelOf,
+  raceAndClassFactsOf,
   raceAndClassLabelOf,
 } from './utils'
 import type { Character, Life, PastLifeCounts } from './types'
@@ -355,6 +356,19 @@ describe('lifeLabelOf', () => {
 
   it('shows a question mark for a life missing from the numbering', () => {
     expect(lifeLabelOf(createTestLife({ id: 'other' }), lifeNumbersByLifeId)).toBe('Life ?')
+  })
+})
+
+describe('raceAndClassFactsOf', () => {
+  it('gives the race, then the class split', () => {
+    const build = createTestLife({
+      race: 'half-elf',
+      classes: [
+        { classId: 'paladin', levels: 18 },
+        { classId: 'rogue', levels: 2 },
+      ],
+    })
+    expect(raceAndClassFactsOf(build)).toEqual(['Half Elf', '18 Paladin / 2 Rogue'])
   })
 })
 

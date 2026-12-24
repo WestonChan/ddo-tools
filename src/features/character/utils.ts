@@ -162,6 +162,10 @@ export function plannedBuildLabelOf(plannedBuild: Life): string {
   return plannedBuild.name.trim() || 'Unnamed build'
 }
 
+export function raceAndClassFactsOf(build: Life): [race: string, classes: string] {
+  return [raceLabelOf(build.race), classSplitLabel(build)]
+}
+
 export function raceAndClassLabelOf(build: Life): string {
   return `${raceLabelOf(build.race)} · ${classSplitLabel(build)}`
 }

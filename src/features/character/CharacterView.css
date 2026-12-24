@@ -108,11 +108,6 @@
 
 .roster-row-fact {
   white-space: nowrap;
-
-  & + &::before {
-    content: ' · ';
-    white-space: normal;
-  }
 }
 
 .roster-row-status {

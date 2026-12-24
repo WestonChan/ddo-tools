@@ -1,5 +1,7 @@
 import { useId, type JSX } from 'react'
 import { ChevronRight, TriangleAlert } from 'lucide-react'
+import { factsAsPlainText, SeparatedFacts } from '../../../components'
+import { setCutTextHint } from '../../../lib/cutTextHint'
 import {
   PLACEHOLDER_BUFF_GROUPS,
   type PlaceholderBuff,
@@ -10,7 +12,7 @@ type BonusStanding = 'applied' | 'overriding' | 'overridden'
 
 interface BuffEffectLedgerRow {
   bonusType: string
-  detail: string
+  detailFacts: string[]
   value: string
   standing: BonusStanding
 }
@@ -20,13 +22,13 @@ function ledgerRowsOf(effect: PlaceholderBuffEffect): BuffEffectLedgerRow[] {
     return [
       {
         bonusType: effect.bonusType,
-        detail: `${effect.stat} · ${effect.overriddenBy.source}`,
+        detailFacts: [effect.stat, effect.overriddenBy.source],
         value: effect.overriddenBy.value,
         standing: 'overriding',
       },
       {
         bonusType: effect.bonusType,
-        detail: `${effect.stat} · this buff`,
+        detailFacts: [effect.stat, 'this buff'],
         value: effect.value,
         standing: 'overridden',
       },
@@ -34,7 +36,7 @@ function ledgerRowsOf(effect: PlaceholderBuffEffect): BuffEffectLedgerRow[] {
   }
   const appliedRow: BuffEffectLedgerRow = {
     bonusType: effect.bonusType,
-    detail: effect.stat,
+    detailFacts: [effect.stat],
     value: effect.value,
     standing: 'applied',
   }
@@ -43,7 +45,7 @@ function ledgerRowsOf(effect: PlaceholderBuffEffect): BuffEffectLedgerRow[] {
     appliedRow,
     {
       bonusType: effect.bonusType,
-      detail: `${effect.stat} · ${effect.overrides.source}`,
+      detailFacts: [effect.stat, effect.overrides.source],
       value: effect.overrides.value,
       standing: 'overridden',
     },
@@ -125,12 +127,25 @@ function BuffRow({
                 <span className="stats-panel-ledger-type">
                   {row.standing === 'overridden' ? `↳ ${row.bonusType}` : row.bonusType}
                 </span>
-                <span className="stats-panel-ledger-detail">{row.detail}</span>
+                <span
+                  className="stats-panel-ledger-detail"
+                  onMouseOver={({ currentTarget }) =>
+                    setCutTextHint(
+                      currentTarget,
+                      currentTarget.firstElementChild!,
+                      factsAsPlainText(row.detailFacts),
+                    )
+                  }
+                >
+                  <SeparatedFacts facts={row.detailFacts} isOneLine />
+                </span>
                 <span className="stats-panel-ledger-value num">{row.value}</span>
               </li>
             ))}
           </ul>
-          <p className="stats-panel-buff-duration">{buff.duration}</p>
+          <p className="stats-panel-buff-duration">
+            <SeparatedFacts facts={buff.durationFacts} />
+          </p>
         </div>
       )}
     </li>

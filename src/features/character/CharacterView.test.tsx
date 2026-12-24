@@ -2,6 +2,7 @@ import type { JSX } from 'react'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { matchingFacts } from '../../test/matchingFacts'
 import { renderWithRouter } from '../../test/renderWithRouter'
 import { CharacterProvider } from './contexts/CharacterProvider'
 import { useCharacters } from './hooks/useCharacters'
@@ -59,14 +60,47 @@ describe('CharacterView character rows', () => {
     expect(within(await rowIn('Characters', /^Thordak/)).queryByText('active')).toBeNull()
   })
 
-  it('labels the viewed character "active · comparing" when it also owns the comparison build', async () => {
+  it('labels the viewed character active and comparing when it also owns the comparison build', async () => {
     renderCharacterView()
     await userEvent.click(
       await screen.findByRole('button', { name: 'Compare an earlier Thordak life' }),
     )
 
     expect(
-      within(await rowIn('Characters', /^Thordak/)).getByText('active · comparing'),
+      within(await rowIn('Characters', /^Thordak/)).getByText(matchingFacts('active', 'comparing')),
+    ).toBeInTheDocument()
+  })
+
+  it('lists the facts of each character and of each planned life that has them', async () => {
+    renderCharacterView()
+    expect(
+      within(await rowIn('Characters', /^Thordak/)).getByText(
+        matchingFacts(
+          'Thrane',
+          '12 Favored Soul / 6 Artificer / 2 Alchemist',
+          'Eladrin Chaosmancer',
+          'life 14',
+          '13 past lives',
+        ),
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(await rowIn('Planned lives', /^Unnamed build/)).getByText(
+        matchingFacts('20 Rogue', 'Halfling'),
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('names the viewed character, or the planned build and the character, above the past life stacks', async () => {
+    renderCharacterView()
+    expect(
+      await screen.findByText(matchingFacts('Past life stacks', 'Thordak')),
+    ).toBeInTheDocument()
+
+    await userEvent.click(await rowIn('Planned lives', /^Dwarf Tank/))
+
+    expect(
+      screen.getByText(matchingFacts('Past life stacks', 'Dwarf Tank × Thordak')),
     ).toBeInTheDocument()
   })
 
@@ -99,6 +133,13 @@ describe('CharacterView planned lives', () => {
       within(await rowIn('Planned lives', /^Unnamed build/)).getByText('active'),
     ).toBeInTheDocument()
     expect(within(await rowIn('Characters', /^Thordak/)).queryByText('active')).toBeNull()
+  })
+
+  it('names the race and classes that applying a planned build writes', async () => {
+    renderCharacterView()
+    await userEvent.click(await screen.findByRole('button', { name: 'Apply Dwarf Tank' }))
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('with "Dwarf, 20 Barbarian".')
   })
 
   it('renames a planned build through its rename control', async () => {

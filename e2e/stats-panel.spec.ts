@@ -75,3 +75,33 @@ test('dragging a pinned stat out of the pinned groups unpins it', async ({ page 
   ])
   expect(await statNamesIn(allStats)).toContain('Spell crit')
 })
+
+for (const { effect, isCut, detail } of [
+  { effect: '↳ Enhancement', isCut: true, detail: 'Spell power, this buff' },
+  { effect: 'Enhancement', isCut: true, detail: 'Spell power, Crown of Fire' },
+  { effect: 'Yugoloth', isCut: false, detail: 'CHA' },
+])
+  test(`a buff effect ${isCut ? 'cut short names its whole detail in' : 'that fits opens no'} hint: ${detail}`, async ({
+    page,
+  }) => {
+    await page.getByRole('tab', { name: /^Buffs/ }).click()
+    await page.getByRole('button', { name: /^Yugoloth potion/ }).click()
+    const row = page
+      .getByRole('list', { name: 'Yugoloth potion effects', exact: true })
+      .getByRole('listitem')
+      .filter({ has: page.getByText(effect, { exact: true }) })
+    const text = row.locator('.stats-panel-ledger-detail')
+    await expect(text).toHaveText(detail)
+    expect(
+      await text.evaluate(
+        (element) =>
+          element.firstElementChild!.scrollWidth > element.firstElementChild!.clientWidth,
+      ),
+    ).toBe(isCut)
+    await text.hover()
+    const hint = page.getByRole('tooltip')
+    if (isCut) await expect(hint).toHaveText(detail)
+    else await expect(text).not.toHaveAttribute('data-tip', /./)
+    await page.mouse.move(0, 0)
+    await expect(hint).toHaveCount(0)
+  })

@@ -166,13 +166,10 @@
 }
 
 .landing-footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: var(--space-2);
+  text-align: center;
   color: var(--text-faint);
   font-size: var(--fs-label);
+  line-height: 2.4;
 }
 
 .landing-footer-link {
@@ -183,6 +180,7 @@
   margin: calc(-1 * var(--space-0-5));
   border-radius: var(--radius-xs);
   color: var(--text-faint);
+  line-height: var(--lh-dense);
 
   &:hover {
     color: var(--text-accent);

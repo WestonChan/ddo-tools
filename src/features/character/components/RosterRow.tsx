@@ -1,11 +1,5 @@
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
-
-function rosterStatusLabel(isActive: boolean, isComparing: boolean): string {
-  if (isActive && isComparing) return 'active · comparing'
-  if (isActive) return 'active'
-  if (isComparing) return 'comparing'
-  return ''
-}
+import { SeparatedFacts } from '../../../components'
 
 function rosterRowClassName(isActive: boolean, isComparing: boolean): string {
   if (isActive) return 'roster-row roster-row--active'
@@ -37,13 +31,15 @@ function RosterRowButton({
     >
       <span className="roster-row-name">{name}</span>
       <span className="roster-row-facts">
-        {facts.filter(Boolean).map((fact, factIndex) => (
-          <span key={factIndex} className="roster-row-fact">
-            {fact}
-          </span>
-        ))}
+        <SeparatedFacts
+          facts={facts.filter(Boolean).map((fact) => (
+            <span className="roster-row-fact">{fact}</span>
+          ))}
+        />
       </span>
-      <span className="roster-row-status">{rosterStatusLabel(isActive, isComparing)}</span>
+      <span className="roster-row-status">
+        <SeparatedFacts facts={[isActive && 'active', isComparing && 'comparing']} />
+      </span>
     </button>
   )
 }
