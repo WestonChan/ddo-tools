@@ -19,7 +19,7 @@ A toolkit for [Dungeons & Dragons Online](https://www.ddo.com/) — plan charact
 ## Tech Stack
 
 - **Frontend:** React + TypeScript + Vite, with TanStack Query for data fetching
-- **Hosting:** Vercel (static SPA)
+- **Hosting:** Vercel, as a static SPA that also passes `/v1/` on to the API and keeps its answers in a shared cache
 - **Game data:** [`ddo-data`](https://github.com/WestonChan/ddo-data) — a Rust ETL over DDOBuilderV2's XML plus an axum read-only API on Fly.io. This repo only reads that API.
 
 ## Configuration
@@ -30,8 +30,8 @@ Copy `.env.example` to `.env`:
 cp .env.example .env
 ```
 
-`VITE_API_URL` points the frontend at an API deployment. Leave it unset to use the public API, or set
-it to a local `ddo-api` (see the `ddo-data` README) while working on both sides.
+The frontend asks its own address for game data, and the dev server passes `/v1/` on to ddo-tools.com.
+Leave `VITE_API_URL` unset for that, or set it to a local `ddo-api` (see the `ddo-data` README) while working on both sides.
 
 Production builds report uncaught errors to Sentry when configured. Setup is optional — see [docs/sentry.md](docs/sentry.md).
 

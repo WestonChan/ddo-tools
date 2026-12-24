@@ -1977,7 +1977,7 @@ Added 2026-10-17. First half of making the site an installable PWA whose builds 
 
 **What already works offline, and what does not.** Phase 5 makes `user.db` the working copy, persisted to IndexedDB, so a build's edits never need the network. Two things do: the app shell (nothing caches it since V6 removed the service worker) and the game data, because the frontend holds none and reads `ddo-api` through TanStack Query. The API is immutable per deployment, which is what makes caching it safe.
 
-- **App shell.** Web app manifest (name, icons, theme from the design-system tokens, `display: standalone`) and a service worker that precaches the built assets and serves `index.html` for every route, matching `vercel.json`'s SPA rewrite. A new deploy shows an "update ready" prompt rather than swapping assets under an open build. Tooling is an open decision: `vite-plugin-pwa` (Workbox) or a hand-written worker; research it per the package-comparison rule before adding a dependency.
+- **App shell.** Web app manifest (name, icons, theme from the design-system tokens, `display: standalone`) and a service worker that precaches the built assets and serves `index.html` for every route, matching `vercel.json`'s SPA rewrite, which leaves `/v1/` and `/assets/` alone. A new deploy shows an "update ready" prompt rather than swapping assets under an open build. Tooling is an open decision: `vite-plugin-pwa` (Workbox) or a hand-written worker; research it per the package-comparison rule before adding a dependency.
 - **Game data offline.** Cache `/v1` reads stale-while-revalidate, keyed by the dataset version so a redeploy never mixes two datasets; icons cache-first. Open question: lazily cache what the player has opened, or fetch the bulk dumps (`/v1/dump.sqlite` and the JSON dumps V4 ships) once on install so the whole Resources browser and the stats engine work offline. The stats engine (Phase 6) needs every item, feat and enhancement a build touches, so the bulk dump is the likely answer. Show an offline indicator; `ApiGate` and the query error states must treat "offline with a cached dataset" as a working state, not an error.
 - **Install and platform notes.** `beforeinstallprompt` is Chromium-only; iOS Safari installs through Share > Add to Home Screen with no prompt, so the install affordance lives in Settings (Phase 13) as a short how-to, not a popup. iOS evicts site storage after about seven days without a visit unless the app is installed, so call `navigator.storage.persist()` and keep Phase 5's export (the raw `user.db` download) visible as the safety net.
 - **Tests.** Playwright with the context set offline: load the site online, go offline, reload, and assert the shell and a previously cached resource render and the offline indicator shows; a redeploy simulated by changing the dataset version shows the update prompt and drops the old data cache.
@@ -2267,7 +2267,8 @@ A single-machine deploy means a few seconds of downtime; accepted.
   (`apiGet`, `ApiError`, `describeApiError`) and **hand-written** response types. Deviation from the
   plan: `openapi-typescript` was dropped because the API's OpenAPI bodies are generic `Value`
   schemas, which would have generated `unknown` for every field. Revisit if V4 gains typed
-  `ToSchema` bodies. `VITE_API_URL` selects the deployment; unset means `https://ddo-data.fly.dev`.
+  `ToSchema` bodies. `VITE_API_URL` selects the deployment; unset meant
+  `https://ddo-data.fly.dev` until the shared cache below, and means the site's own address since.
 - `features/resources/queries/items.ts` is fetchers + pure mappers; `useItems.ts` is the hook layer
   (`useItemRows` fetches the whole list once, search and row filters stay client-side; stat/pack
   id-sets and slot candidates are lazy `useQueries`). `<ApiGate>` replaces `DatabaseGate`.
@@ -2281,6 +2282,21 @@ A single-machine deploy means a few seconds of downtime; accepted.
   2026-09-27; the site is at https://ddo-tools.com. The Python `scripts/` package, its
   rules, and its docs (`dat-format`, `binary-reverse-engineering`, `db-guidelines`,
   `etl-invariants`) were deleted the same day; `git log` before that date has them.
+
+#### Shared cache in front of the API (2026-12-23)
+
+[ddo-tools#182](https://github.com/WestonChan/ddo-tools/issues/182). The API is one 256 MB machine, and it ran out of memory on 2026-12-23. The site now asks `ddo-tools.com/v1/…`, which a rewrite in `vercel.json` passes on to `ddo-data.fly.dev/v1/…`, and Vercel keeps the answers near the visitor. While an answer is stored, the next visitor in the same region gets it without a request to the API. Vercel stores per region and promises no minimum time: it may drop a rarely requested answer early.
+
+- **The API decides what may be stored** (`cache_policy.rs` in `ddo-data`). Every successful answer but `/v1/version` carries `Vercel-CDN-Cache-Control: public, max-age=86400, stale-while-revalidate=604800` and the tag `game-data`. Errors and the version are never stored. A rule in `vercel.json` would have stored those too.
+- **Lifetime.** One day fresh, then up to seven days of showing the old copy while a new one loads. The long second part is what keeps pages up when the API is down: tried on a copy with a hanging API, `stale-if-error` alone answered 503 after 35 seconds, while an old copy answered in a quarter of a second. An address that is not stored in the visitor's region still fails then, with the usual notice.
+- **Browsers check every time** (`max-age=0, must-revalidate`), and Vercel answers the check itself. A browser that kept its own copy could show old data after a deploy. A tab already open keeps what it loaded until it is reloaded.
+- **Clearing.** The last job of `ddo-data`'s deploy deletes everything under the tag, but only when the live API answers, since the stored answers are what the site shows while it does not. Deleting, and not Vercel's gentler invalidating, which shows each old answer once more. If a clear fails, the deploy is red; until one succeeds a busy page is corrected after about a day, a rarely opened one within eight.
+- **Each site deploy starts with an empty cache**, because Vercel stores per deployment. So does every data deploy. While the site ships many times a day, the cache helps less, and a page can survive an outage only if someone in the region opened it since the last deploy.
+- **The path is `/v1`, the API's own.** Its redirects for renamed entities answer with `/v1/…`, and the tests and tools ask for `/v1/…`; behind `/api` a redirect would have opened the site's page instead of the data.
+- **Two addresses are not passed on,** and are a 404 on the site. `/v1/dump.sqlite` is larger than the 10 MB Vercel stores. `/v1/docs` runs a third-party script, which on the site's own origin could read a visitor's saved characters. Both stay on the API's own address.
+- **The dev server and the browser tests pass `/v1/` on to ddo-tools.com**, so our own requests use the stored copies too. `VITE_API_URL` still points at a local API.
+- **Passed over:** a cache machine on Fly, which has no built-in one: another server to run, near one region only. Memory inside the API: it dies with the process it should cover for. A dataset version in the address: every page load would first need `/v1/version`, which is never stored.
+- **Cost.** Every request Vercel answers counts toward the plan's million a month (Hobby), stored answers included.
 
 #### V7 — Wiki gap-fill: quest loot and crafting (done 2026-09-29)
 

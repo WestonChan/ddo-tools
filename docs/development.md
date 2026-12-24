@@ -9,7 +9,7 @@ npm run dev:ready
 npm run dev:ready -- --api http://127.0.0.1:8089
 ```
 
-The command selects the Node major in `.nvmrc` through npm's cached Node package when the shell uses another major. On the first use, npm may need network access to obtain that runtime. It checks `/v1/version` against the schema in the captured OpenAPI document, reports the API commit and dataset, warms the frontend entry modules and starts Vite on an unused loopback port. `--port 5173` requests a specific port and fails if it is occupied. `--api-commit SHA` also requires a particular API build. Stop the server with Ctrl-C.
+The command selects the Node major in `.nvmrc` through npm's cached Node package when the shell uses another major. On the first use, npm may need network access to obtain that runtime. It checks `/v1/version`, at ddo-tools.com unless `--api` or `VITE_API_URL` names another API, against the schema in the captured OpenAPI document, reports the API commit and dataset, warms the frontend entry modules and starts Vite on an unused loopback port. `--port 5173` requests a specific port and fails if it is occupied. `--api-commit SHA` also requires a particular API build. Stop the server with Ctrl-C.
 
 For a local API that rebuilds authored data after saves, run `cargo xtask dev --port 8089` from the `ddo-data` checkout. Reload the frontend after the API reports a new generation to fetch the changed data. The backend's `docs/development.md` describes its watcher and verification command. Ordinary `npm run dev` remains available for the usual Vite workflow.
 

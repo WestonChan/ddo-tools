@@ -13,7 +13,7 @@ Before editing a file, read every `AGENTS.md` between the repo root and that fil
 
 ```bash
 # Frontend
-npm run dev          # Dev server at http://localhost:5173/ (needs VITE_API_URL in .env, or the public API)
+npm run dev          # Dev server at http://localhost:5173/ (game data comes through ddo-tools.com unless VITE_API_URL is set)
 npm run dev:ready    # Select Node, check the API and warm imports on an unused port
 npm run verify -- --browser  # Lint, unit tests, build and browser tests with logs and a JSON report
 npm run build        # Production build
@@ -35,7 +35,7 @@ Two repos, side by side under `~/Documents/Personal Projects/`:
 | Deploy       | Vercel GitHub integration on every push to `main` | GitHub Action `deploy.yml`: every push to `main` that changes more than Markdown, or manual dispatch; builds the DB and icons from the checked-in `data/` files (Maetrim's DDOBuilderV2 enters only through `ddo-etl import-ddobuilder`, see ddo-data's `docs/update-from-maetrim.md`), then `flyctl deploy`. Never `fly deploy` by hand |
 | Instructions | this file                                         | `ddo-data/AGENTS.md` and the folder files it lists (`data/`, `crates/ddo-etl/`, `crates/ddo-api/`, `xtask/`)                                                                                                                                                                                                                             |
 
-**Data flow.** DDOBuilderV2 XML → `ddo-etl` → SQLite (`ddo.db`, ~14 MB) → `ddo-api` (axum, read-only, immutable per deployment) → this app via `src/lib/api/` + TanStack Query. The frontend holds no game data and has no pipeline; the old Python `scripts/` package and `public/data/ddo.db` were removed in September 2026. `VITE_API_URL` picks the API origin; unset means the public Fly deployment.
+**Data flow.** DDOBuilderV2 XML → `ddo-etl` → SQLite (`ddo.db`, ~14 MB) → `ddo-api` (axum, read-only, immutable per deployment) → this app via `src/lib/api/` + TanStack Query. The frontend holds no game data and has no pipeline; the old Python `scripts/` package and `public/data/ddo.db` were removed in September 2026. The app asks its own address, `ddo-tools.com/v1/…`, which Vercel passes on to the API and answers from its shared cache; `VITE_API_URL` points it at another API. How long an answer is stored and what clears it is in `docs/architecture.md`, under "Shared cache in front of the API".
 
 **Changing game data.** It lives in `ddo-data`'s files. A fact about one entity is a hand edit to its file. A change across a group of files goes through the pipeline: the import (`effect_map.toml`, the XML writer, `import-ddobuilder`) or a built database written back with `ddo-etl export --db`, never hand edits or TOML-writing scripts. After either, check the file diff and `diff-db --by-slug` against what you expected before committing. The full rule is in `ddo-data/data/AGENTS.md`, under "Changing data". Briefs for data work repeat it.
 
@@ -43,11 +43,11 @@ Two repos, side by side under `~/Documents/Personal Projects/`:
 
 **Running locally, end to end.**
 
-1. On the Node major in `.nvmrc` (`fnm use` or `nvm use`), `npm install && npm run dev` — the site on http://localhost:5173/, reading the public API. That is enough for most frontend work. When another Node major is the one installed, prefix a script with `npx -y -p node@$(cat .nvmrc) --` (for example `npx -y -p node@$(cat .nvmrc) -- npm run lint`), or `npm install` prints `EBADENGINE` and tests run on an unsupported Node.
+1. On the Node major in `.nvmrc` (`fnm use` or `nvm use`), `npm install && npm run dev` — the site on http://localhost:5173/, with `/v1/` passed on to ddo-tools.com. That is enough for most frontend work. When another Node major is the one installed, prefix a script with `npx -y -p node@$(cat .nvmrc) --` (for example `npx -y -p node@$(cat .nvmrc) -- npm run lint`), or `npm install` prints `EBADENGINE` and tests run on an unsupported Node.
 2. To run against a local API (schema changes, new endpoints): in `ddo-data`, `export PATH="/opt/homebrew/opt/rustup/bin:$PATH"` and run `cargo xtask dev --port 8089`. It builds the authored `data/` tree and icons, watches data edits and keeps the previous API available if a rebuild fails. In this repo, run `npm run dev:ready -- --api http://127.0.0.1:8089`; it selects Node, checks API compatibility and prints the warmed frontend URL. See [`docs/development.md`](docs/development.md) for startup, verification reports, failure traces and captured-response fixtures. Docker is not installed on the maintainer's Mac; the image is CI-only.
 3. `.env` is gitignored; `.env.example` lists every variable (`VITE_API_URL`, Sentry's `SENTRY_*`).
 
-**Try limits and answer whole-data questions locally, never against the live API.** Both the site and a worktree read the live API by default. One small request to see a response's shape is fine; trying a limit, or asking about every item or every recipe, goes to a local API or database build. The rule and its reasons are in `ddo-data/AGENTS.md`, under "Try limits and read in bulk against a local API". Put it in the brief of every subagent that may query the API.
+**Try limits and answer whole-data questions locally, never against the live API.** Both the site and a worktree read the live API by default, through ddo-tools.com, and any address Vercel has not stored reaches the API's one small machine. One small request to see a response's shape is fine; trying a limit, or asking about every item or every recipe, goes to a local API or database build. The rule and its reasons are in `ddo-data/AGENTS.md`, under "Try limits and read in bulk against a local API". Put it in the brief of every subagent that may query the API.
 
 **Where things are.**
 
@@ -67,7 +67,7 @@ git worktree add -b <branch> /tmp/ddo-tools-<branch> main
 ln -s "$(pwd)/node_modules" /tmp/ddo-tools-<branch>/node_modules   # run from the main checkout
 ```
 
-The symlinked `node_modules` is enough for `npm run lint`, `npx vitest run`, `npm run build` and `npm run dev` (Vite picks the next free port when 5173 is taken). `.env` is not copied, so a worktree reads the public API; copy it in if you need a local one. When done: commit on the branch, fast-forward `main` from the main checkout (`git merge --ff-only <branch>`), push, then `git worktree remove /tmp/ddo-tools-<branch>` and delete the branch. Never run a bare `git stash`; the stash is shared across worktrees. `ddo-data` has the same rule with `DDO_UPSTREAM` in place of `node_modules`; see its `AGENTS.md`.
+The symlinked `node_modules` is enough for `npm run lint`, `npx vitest run`, `npm run build` and `npm run dev` (Vite picks the next free port when 5173 is taken). `.env` is not copied, so a worktree reads game data through ddo-tools.com; copy it in if yours names a local API. When done: commit on the branch, fast-forward `main` from the main checkout (`git merge --ff-only <branch>`), push, then `git worktree remove /tmp/ddo-tools-<branch>` and delete the branch. Never run a bare `git stash`; the stash is shared across worktrees. `ddo-data` has the same rule with `DDO_UPSTREAM` in place of `node_modules`; see its `AGENTS.md`.
 
 **Sandboxed implementers (Codex through `/wstack:orchestrate`)** use a shared clone instead of a worktree, because Codex's sandbox never writes a path named `.git` and so cannot commit in a worktree: `git clone --shared --separate-git-dir ~/.cache/ddo-tools-gitdirs/<branch> -b main "$(pwd)" /tmp/ddo-tools-<branch>` then `git -C /tmp/ddo-tools-<branch> checkout -b <branch>`, with the same `node_modules` symlink. The private git directory is the only git path the sandbox may write, so the main repository's refs and stash stay out of reach. Landing fetches the branch back into this checkout (`git fetch /tmp/ddo-tools-<branch> <branch>:<branch>`), fast-forwards `main`, pushes, then removes the clone and its git directory. Playwright inside that sandbox needs a browser outside it: start `npx playwright run-server --host 127.0.0.1 --port <port>` and set `PLAYWRIGHT_WS_ENDPOINT=ws://127.0.0.1:<port>/`, which `playwright.config.ts` honours.
 
@@ -75,8 +75,8 @@ The symlinked `node_modules` is enough for `npm run lint`, `npx vitest run`, `np
 
 - **Stack** — React 19 + TypeScript + Vite + TanStack Query. `.nvmrc` is the one place the Node major is chosen: every CI job reads it, `engines.node` and `@types/node` follow it, and `src/test/nodeMajorAgreement.test.ts` fails when they disagree. The router basename comes from Vite's `BASE_URL` (`/` on Vercel).
 - **App shell, features and shared code** — `src/app/` holds only what appears on every page, each domain feature owns a folder under `src/features/`, and imports flow downward only: `app/` → `features/` → shared. The details are in [`src/AGENTS.md`](src/AGENTS.md).
-- **Data flow** — the sibling `ddo-data` repo parses DDOBuilderV2's data files into SQLite and serves it as a read-only HTTP API (`ddo-api`, on Fly.io). The React app reads that API through `src/lib/api/` + TanStack Query; `VITE_API_URL` selects the deployment.
-- **Hosting** — Vercel (static SPA, `vercel.json` rewrite). Every push to `main` deploys via Vercel's GitHub integration; CI on GitHub Actions only lints, tests, and builds.
+- **Data flow** — the sibling `ddo-data` repo parses DDOBuilderV2's data files into SQLite and serves it as a read-only HTTP API (`ddo-api`, on Fly.io). The React app reads that API through `src/lib/api/` + TanStack Query; it asks the site's own address, and `VITE_API_URL` selects another API.
+- **Hosting** — Vercel: a static SPA, and `/v1/` passed on to the API with its answers kept in Vercel's shared cache (the two rewrites in `vercel.json`). A site route can never start with `v1`; `src/test/siteRewrites.test.ts` fails on one. Every push to `main` deploys via Vercel's GitHub integration; CI on GitHub Actions only lints, tests, and builds.
 
 ## Planning
 

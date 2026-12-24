@@ -66,7 +66,7 @@ Every hover card, picker and filter query must resolve inside the gallery’s se
 After building or changing a frontend feature, look at it in a browser. In Claude Code, use the built-in browser:
 
 1. Open the preview with `preview_start` (`name: "dev"` in `.claude/launch.json`), which attaches to the dev server on port 5173; if none is running, `name: "dev-start"` launches `npm run dev`.
-2. Navigate to the page (base URL `http://localhost:5173/`). The view reads from `VITE_API_URL`: run a local `ddo-api` or use the public one.
+2. Navigate to the page (base URL `http://localhost:5173/`). The view reads game data through the dev server's `/v1/`, which passes it on to ddo-tools.com; set `VITE_API_URL` to read a local `ddo-api` instead.
 3. Take a screenshot to inspect the rendered page, read the accessibility tree to check structure and find controls, and read the console for runtime errors. The Browser pane may draw no frames until a screenshot asks for one, so a screenshot can catch a colour transition part-way: take a second one before calling a colour wrong.
 4. Check the layout, that the accent color is applied consistently (the accent color and light or dark mode are both user settings, so assume no particular hue or background), that nothing fails to render, and that the feature works.
 
