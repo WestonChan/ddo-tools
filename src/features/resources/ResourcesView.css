@@ -858,6 +858,26 @@
   color: var(--text-muted);
 }
 
+.resources-recipe-row__makes {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.resources-recipe-row__outputs {
+  flex: 1;
+  min-width: 0;
+
+  & ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & .resources-recipe-row__choices-heading ~ * {
+    margin-left: var(--space-3);
+  }
+}
+
 .resources-recipe-row__costs {
   margin-top: var(--linked-name-row-gap);
   margin-bottom: calc(var(--space-0-5) + var(--space-px));

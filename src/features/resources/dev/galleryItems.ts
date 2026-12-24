@@ -1463,6 +1463,38 @@ const GALLERY_RECIPES: Recipe[] = [
     ],
     costLines: [createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 6)],
   },
+  {
+    ...GALLERY_RECIPE_BASE,
+    name: 'Gallery Five Outputs Recipe',
+    outputs: ['Balance', 'Bluff', 'Concentration', 'Diplomacy', 'Disable Device'].map((skill) => ({
+      kind: 'augment',
+      name: `Gallery ${skill} +10`,
+    })),
+    costLines: [createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 8)],
+  },
+  {
+    ...GALLERY_RECIPE_BASE,
+    name: 'Gallery Seven Choices Recipe',
+    outputs: [
+      {
+        kind: 'setOption',
+        itemName: 'Gallery Crafted Item, a Quarterstaff with a Name Long Enough to Wrap',
+        choiceNames: [
+          'Combustion +120',
+          'Corrosion +120',
+          'Glaciation +120',
+          'Impulse +120',
+          'Magnetism +120',
+          'Radiance +120',
+          'Resonance +120',
+        ],
+        doesVaryByItem: false,
+      },
+    ],
+    costLines: [
+      createCostLine('item_rule', GALLERY_ITEM_RULES[0].slug, GALLERY_ITEM_RULES[0].name, 1),
+    ],
+  },
   { ...GALLERY_RECIPE_BASE, name: 'Gallery Reset Recipe' },
   { ...GALLERY_RECIPE_BASE, name: 'Gallery Combined Outputs Recipe', consumedOutputs: 2 },
   {

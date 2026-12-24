@@ -1004,10 +1004,24 @@ for (const width of [1440, 375]) {
     })
     await expect(specimen).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
-    const moreRecipes = specimen.locator(
-      '[data-section-key="recipes"] .detail-card__more[aria-expanded="false"]',
-    )
+    const moreRecipes = specimen.locator('[data-section-key="recipes"] > div > .detail-card__more')
     for (const button of await moreRecipes.all()) await button.click()
+    const foldedOutputs = specimen.locator(
+      '.resources-recipe-row__makes .detail-card__more[aria-expanded="false"]',
+    )
+    expect(await foldedOutputs.count()).toBe(4)
+    while (await foldedOutputs.count()) await foldedOutputs.first().click()
+    const choiceIndents = await specimen
+      .locator('.resources-recipe-row__choices-heading')
+      .evaluateAll((headings) =>
+        headings.flatMap((heading) =>
+          [...heading.parentElement!.querySelectorAll('li, .detail-card__more')].map(
+            (choice) => choice.getBoundingClientRect().left - heading.getBoundingClientRect().left,
+          ),
+        ),
+      )
+    expect(choiceIndents.length).toBeGreaterThan(2)
+    expect(Math.min(...choiceIndents)).toBeGreaterThanOrEqual(8)
     for (const variant of ['pane', 'hover']) {
       const spacing = await specimen.locator(`.detail-card--${variant}`).evaluate((card) => {
         const rows = [...card.querySelectorAll('.resources-recipe-row')]

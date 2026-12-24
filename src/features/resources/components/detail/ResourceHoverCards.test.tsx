@@ -446,7 +446,7 @@ it.each([
   ],
   ['questChain', 'Quest chain', 1, 'The Lost Seekers', "Acrobat's Ring"],
   ['saga', 'Saga', 1, 'The Haunting of Saltmarsh', 'Black Pearl Ring'],
-  ['craftingSystem', 'Crafting system', 1, 'Slave Lords Crafting', 'Strength +5'],
+  ['craftingSystem', 'Crafting system', 1, 'Slave Lords Crafting', 'Charisma +5'],
   ['vendor', 'Vendor', 1, 'Morten Edgewright', 'Epic Ethereal Bastard Sword'],
   ['event', 'Event', 1, 'Treasure of Crystal Cove', "Admiral's Tricorne"],
 ] as const)('shows a %s source card with its yields', (kind, label, slug, name, yieldName) => {
@@ -958,7 +958,7 @@ const sectionEntryFields: Record<string, Record<string, string[]>> = {
     quests: ['Back to Basics', 'Level 3'],
     items: ['Black Pearl Ring', 'Ring', 'ML 29', 'epic'],
   },
-  craftingSystem: { recipes: ['Attributes +5', 'Strength +5', 'Intelligence +5', 'Dexterity +5'] },
+  craftingSystem: { recipes: ['Attributes +5', 'Charisma +5', 'Dexterity +5', '+3 more'] },
   vendor: {
     items: ['Epic Ethereal Bastard Sword', 'Main Hand', 'ML 20', '1 × Epic Ethereal Ingot'],
   },

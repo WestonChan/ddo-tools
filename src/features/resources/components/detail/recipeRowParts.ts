@@ -42,6 +42,7 @@ export const RECIPE_ROW_PARTS = {
       'sharedSetOption',
       'varyingSetOption',
       'ingredient',
+      'folded',
       'none',
     ],
     View: RecipeMakes,

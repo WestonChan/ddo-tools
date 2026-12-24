@@ -452,14 +452,22 @@ describe('gallery specimens', () => {
     const makes = new Set(
       source.recipes.flatMap((recipe) => {
         const outputs = recipe.outputs.filter((output) => output.kind !== 'socket')
+        const outputCount = outputs.reduce(
+          (count, output) => count + (output.kind === 'setOption' ? output.choiceNames.length : 1),
+          0,
+        )
+        const foldedVariants = outputCount > 3 ? ['folded'] : []
         return outputs.length
-          ? outputs.map((output) =>
-              output.kind === 'setOption' && output.itemName === null
-                ? output.doesVaryByItem
-                  ? 'varyingSetOption'
-                  : 'sharedSetOption'
-                : output.kind,
-            )
+          ? [
+              ...foldedVariants,
+              ...outputs.map((output) =>
+                output.kind === 'setOption' && output.itemName === null
+                  ? output.doesVaryByItem
+                    ? 'varyingSetOption'
+                    : 'sharedSetOption'
+                  : output.kind,
+              ),
+            ]
           : ['none']
       }),
     )
@@ -617,8 +625,10 @@ describe('gallery specimens', () => {
       for (const variant of ['pane', 'hover']) {
         const card = specimen!.querySelector(`.detail-card--${variant}`)!
         expect(card.querySelector('.detail-card__name')).toHaveTextContent(source.name)
-        const more = card.querySelector('[data-section-key="recipes"] button')
-        if (more) fireEvent.click(more)
+        const moreRecipes = card.querySelector(
+          '[data-section-key="recipes"] > div > .detail-card__more',
+        )
+        if (moreRecipes) fireEvent.click(moreRecipes)
         expect(
           [...card.querySelectorAll('.resources-recipe-row__name')].map((row) => row.textContent),
         ).toEqual(source.recipes.map((recipe) => recipe.name))
