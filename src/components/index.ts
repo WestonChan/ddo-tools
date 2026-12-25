@@ -2,6 +2,7 @@ export type { HoverCardAnchor, HoverCardOptions } from './HoverCard'
 export { ConfirmModal } from './ConfirmModal'
 export { CostLineList, type CostLineListEntry } from './CostLineList'
 export { EditableText } from './EditableText'
+export { Fold, foldedCountLabel } from './Fold'
 export { FoldArrow } from './FoldArrow'
 export {
   HoverCardProvider,

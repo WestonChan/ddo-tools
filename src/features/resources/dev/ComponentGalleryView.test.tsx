@@ -42,6 +42,7 @@ import {
 } from './galleryItems'
 import { seedGalleryQueries } from './gallerySeed'
 import { GALLERY_FACTS_ROWS } from './galleryFacts'
+import { GALLERY_FOLD_SPECIMENS } from './galleryFolds'
 import { GalleryQueryClient } from './GalleryQueryClient'
 import { GALLERY_SPECIMENS, type GalleryItemSpecimen } from './gallerySpecimens'
 import { StrictMode } from 'react'
@@ -846,7 +847,10 @@ describe('gallery specimens', () => {
       if (specimen.section === 'filters') expect(specimen.kind).toBe('item-filters')
       else if (specimen.section === 'facts') expect(specimen.kind).toBe('separated-facts')
       else if (specimen.section === 'source-cards') expect(specimen.kind).toBe('source-card')
-      else if ('kind' in specimen) expect(specimen.kind).toBe('item-definition-status')
+      else if ('kind' in specimen)
+        expect(specimen.section === 'folds' ? ['fold'] : ['item-definition-status']).toContain(
+          specimen.kind,
+        )
       else if (specimen.itemSlug !== null)
         expect(() => galleryItemBySlug(specimen.itemSlug!)).not.toThrow()
     }
@@ -1108,6 +1112,28 @@ describe('gallery separated facts', () => {
       expect(within(article).getAllByText(matchingFacts(...labels)), title).toHaveLength(
         frameWidthsPx?.length ?? 1,
       )
+    }
+  })
+})
+describe('gallery folds', () => {
+  it('draws every fold closed and open, and one with nothing folded without a control', () => {
+    const section = COMPONENT_GALLERY_SECTIONS.find((section) => section.id === 'folds')!
+    renderWithQueryClient(<GallerySections sections={[section]} />)
+    for (const { title, fold } of GALLERY_FOLD_SPECIMENS) {
+      const article = screen.getByRole('heading', { name: title }).closest('article')!
+      const folds = [fold, ...(fold.foldInside ? [fold.foldInside] : [])].filter(
+        ({ closedLabel }) => closedLabel !== null,
+      )
+      expect(
+        [...article.querySelectorAll('button')].map((button) =>
+          button.getAttribute('aria-expanded'),
+        ),
+        title,
+      ).toEqual([...folds.map(() => 'false'), ...folds.map(() => 'true')])
+      for (const { closedLabel } of folds)
+        expect(within(article).getByText(closedLabel!), title).toBeInTheDocument()
+      for (const row of fold.restRows)
+        expect(within(article).getByText(row), title).toBeInTheDocument()
     }
   })
 })

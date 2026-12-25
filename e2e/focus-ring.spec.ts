@@ -766,6 +766,37 @@ test('source title rings centre on the lettering band whether or not the name de
   }
 })
 
+test('a scroll margin of its own holds while something has focus', async ({ page }) => {
+  await page.goto('/dev/components')
+  await expect(page.locator('.component-gallery__specimen').last()).toBeVisible()
+  await page.keyboard.press('Tab')
+  const { checked, replaced } = await page.evaluate(() => {
+    const checked: string[] = []
+    const replaced: string[] = []
+    const rules = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules])
+    for (const rule of rules) {
+      if (!(rule instanceof CSSStyleRule) || rule.selectorText.includes(':focus-visible')) continue
+      const sides = [...rule.style].filter((property) => property.startsWith('scroll-margin'))
+      if (sides.length === 0) continue
+      for (const element of document.querySelectorAll<HTMLElement>(rule.selectorText)) {
+        const style = getComputedStyle(element)
+        const marginsOf = (): string =>
+          sides.map((side) => `${side} ${style.getPropertyValue(side)}`).join(', ')
+        const atRest = marginsOf()
+        element.focus()
+        if (!element.matches(':focus-visible')) continue
+        checked.push(rule.selectorText)
+        if (marginsOf() !== atRest)
+          replaced.push(`${rule.selectorText}: ${marginsOf()} instead of ${atRest}`)
+      }
+    }
+    return { checked: [...new Set(checked)], replaced: [...new Set(replaced)] }
+  })
+  expect(checked).toContain('.fold__control')
+  expect(checked).toContain('.ledger-header-cell')
+  expect(replaced).toEqual([])
+})
+
 test('a source title focused at a scroll edge shows its whole ring', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/dev/components')

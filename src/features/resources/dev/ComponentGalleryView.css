@@ -131,6 +131,28 @@
   border-radius: var(--radius-xs);
 }
 
+.component-gallery__fold-frame {
+  padding: var(--space-3);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-body);
+  font-size: var(--fs-label);
+}
+
+.component-gallery__scrolled-card {
+  max-width: 100%;
+}
+
+.component-gallery__scrolled-card > .hover-card {
+  max-height: 240px;
+}
+
+.component-gallery__fold-rows {
+  margin: 0;
+  padding: 0 0 var(--space-0-5);
+  list-style: none;
+  line-height: var(--lh-body);
+}
+
 @media (max-width: 480px) {
   .component-gallery__figure--tooltip {
     margin-inline: calc(-1 * var(--space-6));
