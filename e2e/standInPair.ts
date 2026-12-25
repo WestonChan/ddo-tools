@@ -72,9 +72,8 @@ export async function openGameDataApi(description, databaseFile) {
 
 export const UNOPENABLE_API_MODULE = `
 export async function openGameDataApi() {
-  throw new RuntimeError('The stand-in copy does not open')
+  throw new Error('The stand-in copy does not open')
 }
-class RuntimeError extends Error {}
 `
 
 function publishedFile(kind: string, contents: Buffer, unpackedBytes: number): PublishedFile {

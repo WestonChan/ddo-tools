@@ -49,7 +49,7 @@ function reportServerAnswers(error: unknown): void {
   reportAnswerer({
     kind: 'server',
     problem: error instanceof CopyError ? error.problem : 'worker-stopped',
-    detail: error instanceof CopyError ? error.message : errorText(error),
+    detail: errorText(error),
   })
 }
 

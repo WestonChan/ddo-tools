@@ -1,3 +1,4 @@
+import { currentAnswererText } from './browserCopy/copyReport'
 import type { SentryEventReference } from './sentry'
 
 export const REPOSITORY_URL = 'https://github.com/WestonChan/ddo-tools'
@@ -126,6 +127,8 @@ function issueBody(
       bodySections.push(`**Browser:** ${window.navigator.userAgent}`)
     }
   }
+
+  bodySections.push(`**Game data:** ${currentAnswererText()}`)
 
   if (sentryEventReference?.eventId) {
     bodySections.push(`**Sentry event:** \`${sentryEventReference.eventId}\``)
