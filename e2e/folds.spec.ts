@@ -1127,4 +1127,40 @@ test.describe('on a touch screen', () => {
     await row.locator('.resources-bonus-empty').first().tap()
     await expect(rows).toHaveCount(5)
   })
+
+  test('a tooltip that a tap has opened outlives what the browser says of a mouse that did not move', async ({
+    page,
+  }) => {
+    await openGallery(page)
+    const card = largestCard(page, 'hover')
+    const tooltips = page.locator('.hover-card:not(.hover-card--preview)')
+    for (const name of [
+      enchantmentRow(card.locator('.resources-effect-ledger').first(), 'Flame Strike').getByText(
+        'Flame Strike',
+      ),
+      card.locator('.resources-note-marker').first(),
+    ]) {
+      for (const isOpen of [true, false, true]) {
+        await name.tap()
+        await expect(tooltips).toHaveCount(isOpen ? 1 : 0)
+        await name.evaluate((name) => {
+          const underMouse = document.elementFromPoint(0, 0)!
+          const atRest = { bubbles: true, clientX: 0, clientY: 0 }
+          name.dispatchEvent(new MouseEvent('mouseout', { ...atRest, relatedTarget: underMouse }))
+          underMouse.dispatchEvent(new MouseEvent('mouseover', { ...atRest, relatedTarget: name }))
+        })
+        await page.evaluate(
+          () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
+        )
+        await expect(tooltips).toHaveCount(isOpen ? 1 : 0)
+      }
+      await name.hover()
+      await page.mouse.move(0, 0)
+      await expect(tooltips).toHaveCount(0)
+      await name.tap()
+      await expect(tooltips).toHaveCount(1)
+      await card.getByText('Crit range').tap()
+      await expect(tooltips).toHaveCount(0)
+    }
+  })
 })

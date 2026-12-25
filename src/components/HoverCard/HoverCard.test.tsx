@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -2647,6 +2647,141 @@ it.each([
   expect(openPicker).not.toHaveBeenCalled()
   clickWithMouse(badge.parentElement!)
   expect(openPicker).toHaveBeenCalledOnce()
+})
+
+function tapWith(pointerType: 'touch' | 'pen', element: Element, beforeClick = () => {}): void {
+  const pointer = { pointerType }
+  fireEvent.pointerOver(element, pointer)
+  fireEvent.pointerDown(element, pointer)
+  fireEvent.pointerUp(element, pointer)
+  fireEvent.pointerOut(element, pointer)
+  fireEvent.mouseOver(element)
+  beforeClick()
+  fireEvent.mouseDown(element)
+  fireEvent.mouseUp(element)
+  fireEvent.click(element, { detail: 1 })
+}
+
+function reportUnmovedMouse(from: Element, to: Element): void {
+  fireEvent.mouseOut(from, { relatedTarget: to })
+  fireEvent.mouseOver(to, { relatedTarget: from })
+  act(() => vi.runAllTimers())
+}
+
+function moveMouse(from: Element, to: Element): void {
+  const mouse = { pointerType: 'mouse' }
+  fireEvent.pointerOut(from, { ...mouse, relatedTarget: to })
+  fireEvent.pointerOver(to, { ...mouse, relatedTarget: from })
+  reportUnmovedMouse(from, to)
+}
+
+function ActingRow({ children }: { children?: ReactNode }): React.JSX.Element {
+  const { actingProps } = useHoverCard({ kind: 'item', delayMs: 260, render: () => 'Row card' })
+  return <div {...actingProps}>Row {children}</div>
+}
+
+function renderNamesInRow(options: Partial<HoverCardOptions> = {}): Record<string, HTMLElement> {
+  vi.useFakeTimers()
+  render(
+    <HoverCardProvider>
+      <p>Elsewhere</p>
+      <p data-tip="A hint">Hinted</p>
+      <NameAnchor name="Other" />
+      <ActingRow>
+        <NameAnchor {...options} />
+      </ActingRow>
+    </HoverCardProvider>,
+  )
+  const name = screen.getByText('Quest name')
+  return {
+    name,
+    row: name.parentElement!,
+    other: screen.getByText('Other'),
+    elsewhere: screen.getByText('Elsewhere'),
+    hinted: screen.getByText('Hinted'),
+  }
+}
+
+describe.each(['touch', 'pen'] as const)('a tap with a %s', (pointerType) => {
+  it.each([
+    { kind: 'quest', opens: 'at once', beforeClick: () => {} },
+    { kind: 'hint', opens: 'at once', beforeClick: () => {} },
+    {
+      kind: 'quest',
+      opens: 'after the hover delay has opened it',
+      beforeClick: () => act(() => vi.advanceTimersByTime(300)),
+    },
+  ])(
+    'opens the $kind card of a name $opens, and the next tap closes it, whatever is said of a mouse that did not move',
+    ({ kind, beforeClick }) => {
+      const { name, row, other, elsewhere, hinted } = renderNamesInRow({ kind })
+      for (const texts of [['Quest name details'], [], ['Quest name details']]) {
+        tapWith(pointerType, name, beforeClick)
+        expect(cardTexts()).toEqual(texts)
+        if (texts.length === 0) continue
+        for (const place of [elsewhere, other, hinted, row]) {
+          reportUnmovedMouse(name, place)
+          expect(cardTexts(), place.textContent!).toEqual(texts)
+        }
+      }
+    },
+  )
+
+  it('closes the card of a name that is tapped open when it lands elsewhere', () => {
+    const { name, other, elsewhere } = renderNamesInRow()
+    tapWith(pointerType, name)
+    tapWith(pointerType, other)
+    expect(cardTexts()).toEqual(['Other details'])
+    tapWith(pointerType, elsewhere)
+    expect(cardTexts()).toEqual([])
+  })
+
+  it('leaves the card open while the page is scrolled, and to the mouse once that moves', () => {
+    const { name, elsewhere, other } = renderNamesInRow()
+    tapWith(pointerType, name)
+    fireEvent.pointerDown(elsewhere, { pointerType })
+    fireEvent.pointerCancel(elsewhere, { pointerType })
+    expect(cardTexts()).toEqual(['Quest name details'])
+    moveMouse(elsewhere, other)
+    expect(cardTexts()).toEqual(['Other details'])
+    moveMouse(other, elsewhere)
+    expect(cardTexts()).toEqual([])
+    tapWith(pointerType, name)
+    moveMouse(name, elsewhere)
+    expect(cardTexts()).toEqual([])
+  })
+
+  it('opens the card of a row that acts by hovering, which leaving closes', () => {
+    const { row, elsewhere } = renderNamesInRow()
+    tapWith(pointerType, row)
+    expect(cardTexts()).toEqual([])
+    act(() => vi.advanceTimersByTime(260))
+    expect(cardTexts()).toEqual(['Row card'])
+    reportUnmovedMouse(row, elsewhere)
+    expect(cardTexts()).toEqual([])
+  })
+
+  it('pins a card that is tapped open with Alt, and a tap elsewhere closes it', () => {
+    const { name, elsewhere } = renderNamesInRow()
+    tapWith(pointerType, name)
+    tapPinKey(document)
+    expect(document.querySelector('.hover-card')).toHaveClass('hover-card--pinned')
+    reportUnmovedMouse(name, elsewhere)
+    expect(cardTexts()).toEqual(['Quest name details'])
+    tapWith(pointerType, elsewhere)
+    expect(cardTexts()).toEqual([])
+  })
+})
+
+it('keeps a card in its loading state when an unmoved mouse is said to leave a tapped name', async () => {
+  let finishPrefetch!: () => void
+  const { name, elsewhere } = renderNamesInRow({
+    prefetch: () => new Promise<void>((resolve) => (finishPrefetch = resolve)),
+  })
+  tapWith('touch', name)
+  reportUnmovedMouse(name, elsewhere)
+  await act(async () => finishPrefetch())
+  expect(cardTexts()).toEqual(['Quest name details'])
 })
 
 it('points with the hand exactly where a click opens and closes a card', () => {
