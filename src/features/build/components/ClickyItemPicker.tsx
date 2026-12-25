@@ -165,7 +165,6 @@ export function ClickyItemPicker({
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null)
   const shownItems = itemsToShow(isOwnedOnly, searchQuery)
-  const hiddenItemCount = ITEMS_WITH_ACTIVE_ABILITY_COUNT - shownItems.length
 
   function clearSearchOrClose(event: KeyboardEvent<HTMLInputElement>): void {
     if (event.key !== 'Escape') return
@@ -238,7 +237,6 @@ export function ClickyItemPicker({
             ))}
           </tbody>
         </table>
-        <div className="clicky-picker-more num">↓ {formattedCount(hiddenItemCount)} more</div>
       </div>
 
       <div className="clicky-picker-footer">

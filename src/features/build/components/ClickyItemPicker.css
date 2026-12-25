@@ -122,6 +122,10 @@
   }
 }
 
+.clicky-picker-row:last-child {
+  border-bottom: 0;
+}
+
 .clicky-picker-row--selected {
   background: var(--surface-selected);
 
@@ -161,15 +165,6 @@
   display: inline-flex;
   flex: 0 0 auto;
   color: var(--arcane-300);
-}
-
-.clicky-picker-more {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 30px;
-  color: var(--text-faint);
-  font-size: var(--fs-label);
 }
 
 .clicky-picker-footer {
