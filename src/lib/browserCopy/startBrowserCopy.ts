@@ -4,6 +4,7 @@ import type { CopyVersion, MessageFromCopy } from './copyMessages'
 import { CopyError, errorText } from './copyProblems'
 import { reportAnswerer } from './copyReport'
 import { startCopyWorker } from './copyWorker'
+import { markCopyAsRunning, takeClosedPageMark } from './runningMark'
 
 const OPENING_SILENCE_LIMIT_MS = 30_000
 
@@ -26,13 +27,14 @@ export async function startBrowserCopy({
 }): Promise<AnswerSource> {
   reportAnswerer({ kind: 'opening-copy', download: null })
   try {
+    refuseAfterClosedPage()
     requireBrowserFeatures()
-    const { worker, version } = await openedCopy()
+    const { worker, version, stop } = await openedCopy()
     reportAnswerer({ kind: 'copy', version })
     return answersFromCopy(worker, {
       answerWithoutCopy,
       onFailure: (error) => {
-        worker.terminate()
+        stop()
         reportServerAnswers(error)
         onCopyLost()
       },
@@ -51,6 +53,12 @@ function reportServerAnswers(error: unknown): void {
   })
 }
 
+function refuseAfterClosedPage(): void {
+  if (takeClosedPageMark()) {
+    throw new CopyError('page-was-closed', 'The next visit tries the copy again')
+  }
+}
+
 function requireBrowserFeatures(): void {
   const missingFeatures = Object.entries(NEEDED_BROWSER_FEATURES)
     .filter(([, feature]) => !feature())
@@ -60,8 +68,19 @@ function requireBrowserFeatures(): void {
   }
 }
 
-async function openedCopy(): Promise<{ worker: Worker; version: CopyVersion }> {
+interface OpenedCopy {
+  worker: Worker
+  version: CopyVersion
+  stop: () => void
+}
+
+async function openedCopy(): Promise<OpenedCopy> {
   const worker = startCopyWorker()
+  let stopMarking = (): void => {}
+  const stop = (): void => {
+    worker.terminate()
+    stopMarking()
+  }
   const openingListeners = new AbortController()
   let silenceTimer: ReturnType<typeof setTimeout> | undefined
   try {
@@ -82,8 +101,12 @@ async function openedCopy(): Promise<{ worker: Worker; version: CopyVersion }> {
             const { receivedBytes, totalBytes } = data
             reportAnswerer({ kind: 'opening-copy', download: { receivedBytes, totalBytes } })
           }
-          if (data.kind === 'opening') reportAnswerer({ kind: 'opening-copy', download: null })
-          if (data.kind === 'opened') resolve({ worker, version: data.version })
+          if (data.kind === 'opening') {
+            stopMarking()
+            stopMarking = markCopyAsRunning()
+            reportAnswerer({ kind: 'opening-copy', download: null })
+          }
+          if (data.kind === 'opened') resolve({ worker, version: data.version, stop })
           if (data.kind === 'not-opened') reject(new CopyError(data.problem, data.detail))
         },
         { signal: openingListeners.signal },
@@ -98,7 +121,7 @@ async function openedCopy(): Promise<{ worker: Worker; version: CopyVersion }> {
       )
     })
   } catch (error) {
-    worker.terminate()
+    stop()
     throw error
   } finally {
     clearTimeout(silenceTimer)

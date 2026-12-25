@@ -4,6 +4,7 @@ import type { MessageFromCopy, QuestionForCopy } from '../src/lib/browserCopy/co
 import type * as copyWorkerModule from '../src/lib/browserCopy/copyWorker'
 import {
   answersFromCaptures,
+  expectUpdateCheckToEnd,
   PublishedSite,
   standInPair,
   UNOPENABLE_API_MODULE,
@@ -115,18 +116,6 @@ async function commitAnsweredBy(page: Page): Promise<unknown> {
   })
 }
 
-async function expectUpdateCheckToEnd(page: Page, site: PublishedSite): Promise<void> {
-  await expect.poll(() => site.requestCount('latest.json')).toBeGreaterThan(0)
-  await expect
-    .poll(() =>
-      page.evaluate(async () => {
-        const { held = [], pending = [] } = await navigator.locks.query()
-        return [...held, ...pending].map(({ name }) => name)
-      }),
-    )
-    .toEqual([])
-}
-
 async function storedFiles(page: Page): Promise<string[]> {
   return page.evaluate(async () => {
     const files: string[] = []
@@ -157,6 +146,19 @@ async function changeStoredFile(page: Page, file: string, contents: string | nul
     [file, contents] as const,
   )
 }
+
+test('a site with an API address of its own asks that API, and never for the copy', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, firstPair)
+  const apiRequest = page.waitForRequest('**/v1/items?*')
+  await page.goto('/resources/items')
+  await apiRequest
+  await page.evaluate(() => document.fonts.ready)
+  await page.waitForLoadState('networkidle')
+  expect(site.requestedFiles).toEqual([])
+})
 
 test('a first visit downloads the pair with its progress, stores it and answers', async ({
   page,

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { AnswerSource } from '../api/answerSource'
+import { resetPersistedStateForTests } from '../persistedState'
 import { StandInCopyWorker } from '../../test/standInCopyWorker'
 import type { CopyProblem } from './copyProblems'
 import { currentAnswerer, reportAnswerer, subscribeToAnswerer } from './copyReport'
@@ -196,4 +197,49 @@ it('hands over to the server when an open copy fails, and says that the copy was
     problem: 'worker-stopped',
     detail: 'out of memory',
   })
+})
+
+it('leaves one visit to the server after the browser closed a page whose copy was opening', async () => {
+  void start()
+  startedWorkers[0].tellPage({ kind: 'opening' })
+  resetPersistedStateForTests()
+  startedWorkers = []
+  await expectServerToAnswer(start(), 'page-was-closed', 'The next visit tries the copy again')
+  expect(startedWorkers).toEqual([])
+
+  resetPersistedStateForTests()
+  const source = start()
+  startedWorkers[0].tellPage({ kind: 'opened', version })
+  expect(await source).not.toBe(answerWithoutCopy)
+})
+
+it.each<{
+  name: string
+  fail: (worker: StandInCopyWorker, source: Promise<AnswerSource>) => Promise<unknown>
+}>([
+  {
+    name: 'does not open',
+    fail: (worker, source) => {
+      worker.tellPage({ kind: 'not-opened', problem: 'would-not-open', detail: 'RuntimeError' })
+      return source
+    },
+  },
+  {
+    name: 'fails after it opened',
+    fail: async (worker, source) => {
+      worker.tellPage({ kind: 'opened', version })
+      await source
+      worker.stop('out of memory')
+    },
+  },
+])('tries the copy again on the visit after one whose copy $name', async ({ fail }) => {
+  const source = start()
+  const [worker] = startedWorkers
+  worker.tellPage({ kind: 'opening' })
+  await fail(worker, source)
+  expect(worker.isTerminated).toBe(true)
+  resetPersistedStateForTests()
+  startedWorkers = []
+  void start()
+  expect(startedWorkers).toHaveLength(1)
 })

@@ -40,6 +40,20 @@ function validateChecks(checks) {
   }
 }
 
+export function selectedChecks({ hasBrowserSuites }) {
+  return [
+    { name: 'lint', command: ['npm', 'run', 'lint'] },
+    { name: 'unit', command: ['npm', 'run', 'test'] },
+    { name: 'build', command: ['npm', 'run', 'build'] },
+    ...(hasBrowserSuites
+      ? [
+          { name: 'browser', command: ['npm', 'run', 'test:e2e'], dependsOn: ['build'] },
+          { name: 'browser-copy', command: ['npm', 'run', 'test:e2e:copy'], dependsOn: ['build'] },
+        ]
+      : []),
+  ]
+}
+
 async function writeReport(out, report) {
   const destination = join(out, 'report.json')
   await writeFile(`${destination}.tmp`, `${JSON.stringify(report, null, 2)}\n`)

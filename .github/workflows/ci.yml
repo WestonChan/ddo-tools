@@ -108,6 +108,39 @@ jobs:
           overwrite: true
           retention-days: 30
 
+  browser-copy:
+    name: Browser Copy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+      - name: Cache Dependencies
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: node-modules-${{ hashFiles('package-lock.json', '.nvmrc') }}
+      - name: Install Dependencies
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: npm ci
+      - name: Install Playwright Browsers
+        run: npx playwright install --with-deps chromium
+      - name: Open the Built Site with a Stand-In Copy
+        run: npm run test:e2e:copy
+      - name: Keep Browser Failure Evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-copy-failures-attempt-${{ github.run_attempt }}
+          path: test-results/**
+          if-no-files-found: ignore
+          retention-days: 14
+
   e2e:
     name: E2E Tests
     needs: e2e-shards

@@ -13,6 +13,12 @@ export {
   assertApiResponseFields,
   isApiError,
 } from './client'
+export {
+  answerFromServer,
+  chooseAnswerSource,
+  startAnswerSource,
+  type AnswerSource,
+} from './answerSource'
 export { shouldRetryQuery } from './retry'
 export { rejectedFilterValue } from './rejectedFilterValue'
 export { responseErrorMessage } from './responseErrorMessage'
