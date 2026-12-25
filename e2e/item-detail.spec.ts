@@ -1,4 +1,4 @@
-import { pinnedItemFixtures } from './itemFixtures'
+import { listedItem, pinnedItemFixtures } from './itemFixtures'
 import { recordConsoleErrors } from './consoleErrors'
 import {
   auditDetailLines,
@@ -2461,6 +2461,17 @@ test("Legendary Bracers of the Demon's Consort keeps its set in the folded encha
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
+  await page.route('**/v1/items?*', (route) => {
+    const isBatch = new URL(route.request().url()).searchParams.get('view') === 'full'
+    return route.fulfill({
+      json: {
+        total: 1,
+        limit: 200,
+        offset: 0,
+        items: [isBatch ? capturedLegacyItem : listedItem(capturedLegacyItem)],
+      },
+    })
+  })
   await page.goto('/resources/items/legendary-bracers-of-the-demons-consort')
   const pane = page.getByRole('region', { name: 'Item details', exact: true })
   await expect(
