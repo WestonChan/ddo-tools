@@ -2,7 +2,7 @@ import type { JSX } from 'react'
 import type { Recipe, RecipeOutput } from '../../queries/recipes'
 import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
 import type { OpenItem } from './useOpenItemFromCard'
-import { CostLineList, DetailMore, SeparatedFacts } from '../../../../components'
+import { CostLineList, Fold, foldedCountLabel, SeparatedFacts } from '../../../../components'
 import { recipeCostLines } from './recipeCostLines'
 import { recipeHeading } from './recipeHeading'
 import { slotName } from './slotName'
@@ -57,10 +57,10 @@ function recipeOutputGroups(outputs: readonly RecipeOutput[]): RecipeOutputGroup
   return [...(names.length > 0 ? [{ heading: null, names }] : []), ...choices]
 }
 
-function RecipeOutputNames({ entries }: { entries: readonly string[] }): JSX.Element {
+function RecipeOutputNames({ names }: { names: readonly string[] }): JSX.Element {
   return (
     <ul>
-      {entries.map((name, index) => (
+      {names.map((name, index) => (
         <li key={index}>{name}</li>
       ))}
     </ul>
@@ -74,16 +74,23 @@ export function RecipeMakes({ recipe }: RecipeRowProps): JSX.Element | null {
       <span>Makes </span>
       <div className="resources-recipe-row__outputs">
         {groups.map(({ heading, names }, index) => (
-          <div key={index}>
-            {heading !== null && (
-              <div className="resources-recipe-row__choices-heading">{heading}</div>
-            )}
-            <DetailMore
-              entries={names}
-              visibleCount={VISIBLE_OUTPUT_COUNT}
-              View={RecipeOutputNames}
-            />
-          </div>
+          <Fold
+            key={index}
+            closedLabel={foldedCountLabel(names.length - VISIBLE_OUTPUT_COUNT)}
+            first={
+              <>
+                {heading !== null && (
+                  <div className="resources-recipe-row__choices-heading">{heading}</div>
+                )}
+                <RecipeOutputNames names={names.slice(0, VISIBLE_OUTPUT_COUNT)} />
+              </>
+            }
+            rest={
+              names.length > VISIBLE_OUTPUT_COUNT && (
+                <RecipeOutputNames names={names.slice(VISIBLE_OUTPUT_COUNT)} />
+              )
+            }
+          />
         ))}
       </div>
     </div>

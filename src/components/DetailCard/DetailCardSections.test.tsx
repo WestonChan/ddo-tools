@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { expect, expectTypeOf, it } from 'vitest'
+import { expect, expectTypeOf, it, vi } from 'vitest'
 import type { JSX } from 'react'
 import { namedByFacts } from '../../test/matchingFacts'
 import { SeparatedFacts } from '../SeparatedFacts'
@@ -14,6 +14,12 @@ it('requires a heading for a foldable section', () => {
   expectTypeOf<
     Extract<DetailCardSectionDefinition<string>, { foldSummary: object }>['heading']
   >().toEqualTypeOf<string>()
+})
+
+it('keeps a heading that folds its section apart from a cut list', () => {
+  expectTypeOf<
+    Extract<DetailCardSectionDefinition<string>, { foldSummary: object }>['briefEntryLimit']
+  >().toEqualTypeOf<undefined>()
 })
 
 it('omits empty sections and keeps unheaded sections in the card order', () => {
@@ -78,3 +84,94 @@ it('opens foldable headings by default and keeps their state when entries and su
   expect(screen.getByText('Replacement')).toBeVisible()
   expect(toggle).toHaveAccessibleName('Cost to craft 1 picks')
 })
+
+it('gives the full view every entry, and the brief view the first ones and then the rest', () => {
+  const entries = [
+    { name: 'Accuracy', type: 'Competence', value: '+11' },
+    { name: 'Armor Class', type: 'Natural Armor', value: '+9' },
+    { name: 'Saving Throws', type: 'Resistance', value: '+9' },
+  ]
+  const fullView = vi.fn((props: { entries: readonly (typeof entries)[number][] }) => (
+    <span>{props.entries.length}</span>
+  ))
+  const briefView = vi.fn((props: { entries: readonly (typeof entries)[number][] }) => (
+    <span>{props.entries.length}</span>
+  ))
+  const section = detailCardSection({
+    key: 'entries',
+    heading: 'Enchantments',
+    entries,
+    FullView: fullView,
+    BriefView: briefView,
+    briefEntryLimit: 2,
+  })
+  const pane = render(
+    <StructuredDetailCard
+      variant="pane"
+      kicker="Item"
+      name="Item"
+      facts={[]}
+      sections={[section]}
+    />,
+  )
+  expect(fullView.mock.calls[0][0].entries).toBe(entries)
+  pane.unmount()
+  render(
+    <StructuredDetailCard
+      variant="hover"
+      kicker="Item"
+      name="Item"
+      facts={[]}
+      sections={[section]}
+    />,
+  )
+  expect(briefView.mock.calls[0][0].entries).toEqual(entries.slice(0, 2))
+  fireEvent.click(screen.getByRole('button', { name: '+1 more' }))
+  expect(briefView.mock.calls.map(([props]) => props.entries.length)).not.toContain(entries.length)
+  expect(briefView.mock.lastCall?.[0].entries).toEqual(entries.slice(2))
+})
+
+it.each([
+  { heading: 'Pieces', entryCount: 4, isFolded: true },
+  { heading: undefined, entryCount: 4, isFolded: true },
+  { heading: 'Pieces', entryCount: 3, isFolded: false },
+])(
+  'folds a hover section of $entryCount entries under $heading: $isFolded',
+  ({ heading, entryCount, isFolded }) => {
+    const entries = ['Helm', 'Cloak', 'Boots', 'Ring'].slice(0, entryCount)
+    const { container } = render(
+      <StructuredDetailCard
+        variant="hover"
+        kicker="Set"
+        name="Set"
+        facts={[]}
+        sections={[
+          detailCardSection({
+            key: 'pieces',
+            heading,
+            entries,
+            FullView: ({ entries }) => (
+              <ul>
+                {entries.map((entry) => (
+                  <li key={entry}>{entry}</li>
+                ))}
+              </ul>
+            ),
+            briefEntryLimit: 3,
+          }),
+        ]}
+      />,
+    )
+    const section = container.querySelector('[data-section-key="pieces"]')!
+    expect(section.tagName).toBe(heading ? 'SECTION' : 'DIV')
+    const shownEntries = (): (string | null)[] =>
+      [...section.querySelectorAll('li')].map((entry) => entry.textContent)
+    expect(shownEntries()).toEqual(entries.slice(0, 3))
+    expect(screen.queryAllByRole('button')).toHaveLength(isFolded ? 1 : 0)
+    if (!isFolded) return
+    fireEvent.click(screen.getByRole('button', { name: '+1 more' }))
+    expect(shownEntries()).toEqual(entries)
+    fireEvent.click(screen.getByRole('button', { name: 'Show less' }))
+    expect(shownEntries()).toEqual(entries.slice(0, 3))
+  },
+)

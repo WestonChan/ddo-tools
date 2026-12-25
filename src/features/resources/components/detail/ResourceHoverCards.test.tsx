@@ -1080,7 +1080,7 @@ it.each([
       )
       expect(section, `${kind} ${variant} ${sectionKey}`).toBeDefined()
       for (const control of section?.querySelectorAll(
-        '.detail-stats > .fold__line .fold__control, :scope > div > .detail-card__more',
+        ':scope > .fold__line .fold__control, .detail-stats > .fold__line .fold__control, :scope > div > .detail-card__more',
       ) ?? [])
         fireEvent.click(control)
       for (const field of fields)

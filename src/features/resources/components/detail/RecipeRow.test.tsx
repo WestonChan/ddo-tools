@@ -25,6 +25,7 @@ import { SourceDetailCard, SourceHoverCard } from './ResourceHoverCards'
 import { RecipeRow } from './RecipeRow'
 import type { Socket } from '../../queries/sockets'
 import { slotName } from './slotName'
+import { gallerySlug, gallerySourceDetail } from '../../dev/galleryItems'
 import { recipeHeading } from './recipeHeading'
 import { RECIPE_ROW_PARTS, RECIPE_UNSHOWN_KEYS } from './recipeRowParts'
 
@@ -200,7 +201,7 @@ for (const [variant, Card] of [
         <Card source={toCraftingSystem(system as ApiCraftingSystemDetail)} />,
       )
       const section = container.querySelector('[data-section-key="recipes"]')!
-      const moreRecipes = section.querySelector(':scope > div > .detail-card__more')
+      const moreRecipes = section.querySelector(':scope > .fold__line .fold__control')
       if (moreRecipes) fireEvent.click(moreRecipes)
       const rows = section.querySelectorAll('.resources-recipe-row')
       const row = rows[index]
@@ -282,6 +283,25 @@ for (const [variant, Card] of [
     },
   )
 }
+
+it('opens what a recipe makes and the recipes each from its own line', () => {
+  const { container } = render(
+    <SourceHoverCard
+      source={gallerySourceDetail('craftingSystem', gallerySlug('gallery-forge'), 'Gallery Forge')}
+    />,
+  )
+  const section = container.querySelector('[data-section-key="recipes"]')!
+  const recipes = section.querySelector(':scope > .fold__line .fold__control')!
+  fireEvent.click(recipes)
+  expect(recipes).toHaveAttribute('aria-expanded', 'true')
+  const makes = section.querySelector('.resources-recipe-row__makes .fold__control')!
+  fireEvent.click(makes)
+  expect(makes).toHaveAttribute('aria-expanded', 'true')
+  expect(recipes).toHaveAttribute('aria-expanded', 'true')
+  fireEvent.click(recipes)
+  expect(recipes).toHaveAttribute('aria-expanded', 'false')
+  expect(makes).toHaveAttribute('aria-expanded', 'true')
+})
 
 it('shows the augment entry name and system separately without inferred makes', () => {
   const entry = augment.crafting[0]

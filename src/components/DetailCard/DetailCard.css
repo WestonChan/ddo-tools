@@ -118,6 +118,10 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 
+.detail-card__section > .fold__line {
+  margin-block: calc(-1 * var(--space-1));
+}
+
 .detail-card__section-toggle {
   --focus-ring-proxy-top: calc(var(--space-px) * -2.375);
   --focus-ring-proxy-bottom: calc(var(--space-px) * 0.375);
