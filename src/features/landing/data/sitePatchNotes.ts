@@ -7,7 +7,7 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
     date: '2026-12-25',
     changes: [
-      'Keep the game data in your browser after one download of about 7 MB, so lists, searches and item cards keep answering if your connection drops while the site is open',
+      'Download the game data on your first visit, about 7 MB, so lists, searches and item cards still work if your connection drops while the site is open',
     ],
   },
   {
