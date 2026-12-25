@@ -9,6 +9,8 @@ DDO Tools uses [Sentry](https://sentry.io) for automatic error capture in produc
 - **Source-map symbolication** — uploaded by `@sentry/vite-plugin` during CI builds; production stacks resolve to the original TypeScript source.
 - **GitHub-issue correlation** — clicks on the rail's "Report a bug" row include the most-recent Sentry event ID + replay ID in the issue body, so you can pivot from a user report into the Sentry dashboard.
 
+- **Who answered for game data** — every event has the tag `game_data_from` (`copy`, `server`, or `opening-copy` while the copy is not ready), and a copy that failed sends one warning tagged `copy_problem` ([browser-copy.md](browser-copy.md#when-the-server-answers-instead)).
+
 ## One-time setup
 
 ### 1. Create a Sentry project
