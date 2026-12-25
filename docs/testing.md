@@ -11,7 +11,7 @@ The directory and the filename suffix together identify which runner picks up a 
 
 ## Frontend (vitest + @testing-library/react)
 
-- **Run tests:** `npx vitest run` before committing. Setup file: `src/test/setup.ts`.
+- **Run tests:** `npx vitest run <test files>` for the part you changed, and all of them with `npm run verify` before the final push. The rule is under Testing in [AGENTS.md](../AGENTS.md). Setup file: `src/test/setup.ts`.
 - **Test location:** Co-locate test files next to source: `useRouter.test.ts` next to `useRouter.ts`, `AppNavBar.test.tsx` next to `AppNavBar.tsx`.
 - **Type-checked by lint, not by Vitest.** Vitest strips types without checking them and `tsconfig.app.json` excludes tests, so `npm run lint:types` (part of `npm run lint`) checks `src`, `e2e` and `eslint-rules` through `tsconfig.test.json`. A type error in a test fails lint and CI.
 - **File naming:** `*.test.ts` for plain TypeScript (hooks, utils, parsers); `*.test.tsx` for components. Vitest's `include` pattern in [vite.config.ts](../vite.config.ts) only matches `.test.{ts,tsx}` — `.spec.*` is reserved for Playwright (see below).
