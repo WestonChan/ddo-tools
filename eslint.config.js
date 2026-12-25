@@ -125,14 +125,23 @@ const STORAGE_RESTRICTIONS = restrictionsOf(
   'Persisted values go through src/lib/persistedState.ts, which validates what it reads and never lets a blocked store throw.',
 )
 
+const NEWER_THAN_BUILD_TARGETS_PROPERTIES = [
+  {
+    object: 'Response',
+    property: 'json',
+    message:
+      'Firefox 114 and Safari 16.4, which the build targets, lack it: use new Response(JSON.stringify(...)).',
+  },
+]
+
 const REQUEST_RESTRICTIONS = restrictionsOf(
   ['fetch', 'XMLHttpRequest'],
-  'Ask for game data with fetchApiJson or fetchApiPage from src/lib/api; src/lib/api/answerSource.ts alone decides who answers.',
+  'Ask for game data with fetchApiJson or fetchApiPage from src/lib/api; src/lib/api/answerSource.ts alone decides who answers, and src/lib/browserCopy/publishedPair.ts alone downloads the copy.',
 )
 
 const SOURCE_FILES = ['src/**/*.{ts,tsx}']
 const TEST_FILES = ['**/*.test.{ts,tsx}']
-const REQUESTING_FILES = ['src/lib/api/answerSource.ts']
+const REQUESTING_FILES = ['src/lib/api/answerSource.ts', 'src/lib/browserCopy/publishedPair.ts']
 
 function browserAccessRestriction(files, restrictions, additionalProperties = []) {
   return {
@@ -142,6 +151,7 @@ function browserAccessRestriction(files, restrictions, additionalProperties = []
       'no-restricted-globals': ['error', ...restrictions.flatMap(({ globals }) => globals)],
       'no-restricted-properties': [
         'error',
+        ...NEWER_THAN_BUILD_TARGETS_PROPERTIES,
         ...additionalProperties,
         ...restrictions.flatMap(({ properties }) => properties),
       ],

@@ -18,6 +18,7 @@ tester.run('no-comments', noComments as Rule.RuleModule, {
     '// eslint-disable-next-line no-console\nconsole.log(1)\n',
     '// @ts-expect-error missing types\nconst a = b\n',
     '/* global window */\n',
+    'const module = import(/* @vite-ignore */ address)\n',
   ],
   invalid: [
     {
