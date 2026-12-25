@@ -56,11 +56,13 @@
 }
 
 .resources-detail-pane {
+  --surface-behind: var(--surface-card);
+
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  background: var(--surface-card);
+  background: var(--surface-behind);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -225,6 +227,9 @@
 }
 
 .resources-detail-pane-bar {
+  position: relative;
+  z-index: var(--z-local);
+  background: var(--surface-behind);
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -236,6 +241,8 @@
 
 .resources-detail-pane-body {
   flex: 1;
+  margin-top: calc(-1 * var(--space-px));
+  border-top: 1px solid transparent;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);

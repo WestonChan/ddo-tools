@@ -15,6 +15,7 @@ import {
   GALLERY_SETS,
 } from './galleryItems'
 import { GALLERY_FACTS_ROWS, type GalleryFactsRow } from './galleryFacts'
+import { GALLERY_FOLD_SPECIMENS, type GalleryFoldSpecimenDefinition } from './galleryFolds'
 import type { SocketPicks } from '../components/detail/socketPicks'
 import type { ComponentGallerySectionId } from './componentGallerySections'
 import type { CostLineTarget } from '../components/detail/costLineTargets'
@@ -36,6 +37,7 @@ export interface GalleryItemSpecimen {
 export type GallerySpecimen =
   | GalleryItemSpecimen
   | GalleryFactsRow
+  | GalleryFoldSpecimenDefinition
   | {
       section: 'status'
       kind: 'item-definition-status'
@@ -63,6 +65,7 @@ export type GallerySpecimen =
 export const GALLERY_SECTION_SUBTITLES: Record<ComponentGallerySectionId, string> = {
   filters: 'every chip, option vocabulary, match mode and applied value',
   facts: 'facts in a row, a thin line between each pair, and no line where a row wraps',
+  folds: 'the line of a cut list opens and closes it, keeps its place, and stays in view',
   header: 'kicker, name, wiki link, chips, facts, description',
   weapons: 'dice, crit, modifiers, damage reduction bypasses',
   armor: 'armor, shield and other items',
@@ -127,6 +130,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     rejectedValue: { parameter: 'pack', value: 'Renamed pack' },
   },
   ...GALLERY_FACTS_ROWS,
+  ...GALLERY_FOLD_SPECIMENS,
   {
     section: 'enchantments',
     title: 'Game-bug notes',

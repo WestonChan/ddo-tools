@@ -183,6 +183,8 @@ const focusRingSelectorRule = stylelint.createPlugin(
   },
 )
 
+const SELECTOR_WITH_WEIGHT_PATTERN = '/^(?!:where\\([^()]*\\)$)/'
+
 const RADIUS_VALUE_PATTERN = '/^(?:(?:var\\(--radius-[a-z0-9-]+\\)|0)(?:\\s+|$))+$/'
 
 function disallowedValueMessage(property, value) {
@@ -329,7 +331,13 @@ export default {
       rules: {
         [FOCUS_RING_SELECTOR_RULE]: true,
         'property-disallowed-list': null,
-        'rule-selector-property-disallowed-list': null,
+        'rule-selector-property-disallowed-list': [
+          { [SELECTOR_WITH_WEIGHT_PATTERN]: ['/^scroll-margin/'] },
+          {
+            message: (selector, property) =>
+              `"${property}" on "${selector}" can replace a margin that a component sets for itself. Give the selector no weight: ":where(${selector})".`,
+          },
+        ],
         'declaration-property-value-disallowed-list': [
           DISALLOWED_PROPERTY_VALUES,
           { message: disallowedValueMessage },

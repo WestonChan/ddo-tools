@@ -1,4 +1,6 @@
 .anchored-menu {
+  --fold-lines-height: 0px;
+
   position: fixed;
   z-index: var(--z-modal);
   display: flex;

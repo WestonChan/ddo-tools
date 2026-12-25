@@ -979,7 +979,9 @@ it('moves focus from an unrelated link into a pinned card and back to its anchor
   expect(anchor).toHaveAttribute('data-hover-card-pinned')
   expect(pinnedCard).toHaveAttribute('tabindex', '-1')
   expect(pinnedCard).toHaveFocus()
-  expect(readFileSync('src/index.css', 'utf8')).toContain(':focus-visible {')
+  expect(readFileSync('src/index.css', 'utf8')).toContain(
+    ':focus-visible,\n[data-hover-card-pinned] {\n  outline: ',
+  )
   expect(readFileSync('src/components/HoverCard/HoverCard.css', 'utf8')).toContain(
     '.hover-card--pinned:focus {\n  outline: 2px solid transparent;',
   )

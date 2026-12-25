@@ -21,7 +21,11 @@ export function captureRestGeometry(): void {
   for (const element of focusableElements) {
     const bounds = element.getBoundingClientRect()
     const style = getComputedStyle(element)
-    const nextElement = element.nextElementSibling
+    const nextSibling = element.nextElementSibling
+    const nextElement =
+      nextSibling && getComputedStyle(nextSibling).display === 'contents'
+        ? nextSibling.firstElementChild
+        : nextSibling
     const isParentSibling =
       !nextElement || nextElement.classList.contains('focus-ring-proxy--sibling')
     const parent = element.parentElement
@@ -460,6 +464,16 @@ export function auditFocusedRing(clearanceMeasurementTolerance: number): {
           : []
       })
     }
+    const stayingLine = focusedElement.matches('.fold__line--stays .fold__control')
+      ? focusedElement
+      : null
+    const isLineScrolledPast =
+      stayingLine !== null &&
+      bounds.top - stayingLine.closest('.fold__line')!.getBoundingClientRect().top > 0.5
+    const doesPassUnderLine = (element: Element): boolean =>
+      isLineScrolledPast &&
+      stayingLine.closest('.fold')!.contains(element) &&
+      Boolean(stayingLine.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)
     const nearbyInk: { bounds: DOMRect; text: string; element: HTMLElement }[] = []
     const focusedInkBounds: TextInkBounds[] = []
     const allTextNodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
@@ -480,7 +494,7 @@ export function auditFocusedRing(clearanceMeasurementTolerance: number): {
         )
         if (isFocusedText) {
           focusedInkBounds.push(...wordInkBounds)
-        } else if (!isSameControlText) {
+        } else if (!isSameControlText && !doesPassUnderLine(textElement)) {
           nearbyInk.push(
             ...wordInkBounds.map((bounds) => ({ bounds, text: word[0], element: textElement })),
           )

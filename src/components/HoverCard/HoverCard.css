@@ -1,5 +1,7 @@
 .hover-card {
   --hover-card-pin-color: var(--text-faint);
+  --surface-behind: var(--surface-raised);
+  --sticky-edge-top: calc(-1 * var(--space-3));
 
   position: fixed;
   display: flex;
@@ -8,7 +10,7 @@
   max-height: 70vh;
   overflow: auto;
   padding: var(--space-3);
-  background: var(--surface-raised);
+  background: var(--surface-behind);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-popover);
@@ -16,6 +18,8 @@
 }
 
 .hover-card__content {
+  opacity: var(--one-surface-opacity);
+  will-change: transform;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;

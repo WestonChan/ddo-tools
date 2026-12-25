@@ -212,6 +212,12 @@
     background var(--dur-fast) var(--ease-standard),
     border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
 
+  --one-surface-opacity: 0.9999;
+  --surface-behind: var(--bg-app);
+  --sticky-edge-top: 0px;
+  --fold-line-height: 26px;
+  --fold-lines-height: 0px;
+
   --z-local: 1;
   --z-panel: 10;
   --z-nav: 20;
@@ -412,8 +418,9 @@ kbd,
   pointer-events: none;
 }
 
-:focus-visible {
-  scroll-margin: var(--focus-ring-clearance);
+:where(:focus-visible) {
+  scroll-margin: var(--focus-ring-vertical-reach) var(--focus-ring-clearance);
+  scroll-margin-top: calc(var(--focus-ring-vertical-reach) + var(--fold-lines-height));
 }
 
 :is(
