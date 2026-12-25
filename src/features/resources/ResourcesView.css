@@ -674,6 +674,14 @@
   --card-name-underline: var(--text-link);
 }
 
+button.resources-hover-anchor {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .resources-hover-anchor--inline {
   --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px)));
   --focus-ring-proxy-right: calc(-1 * var(--space-1-5));
@@ -695,6 +703,11 @@
 .detail-card--hover .resources-accepted-items .resources-hover-anchor--inline {
   --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px) / 2));
   --focus-ring-proxy-bottom: calc(-1 * (var(--space-0-5) + var(--space-px) * 1.5));
+}
+
+.resources-linked-items .resources-hover-anchor--inline {
+  --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px) / 4));
+  --focus-ring-proxy-bottom: calc(-1 * (var(--space-1) - var(--space-px) / 4));
 }
 
 .resources-item-source-title .resources-hover-anchor {
@@ -770,11 +783,6 @@
 }
 
 .resources-hover-row {
-  --focus-ring-proxy-top: calc(-1 * var(--space-1));
-  --focus-ring-proxy-right: calc(-1 * var(--space-1));
-  --focus-ring-proxy-bottom: calc(-1 * var(--space-1));
-  --focus-ring-proxy-left: calc(-1 * var(--space-1));
-
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -809,18 +817,20 @@
 }
 
 .resources-linked-items {
+  --hover-card-row-font-size: var(--fs-body-sm);
+
   row-gap: var(--linked-name-row-gap);
 }
 
 .resources-source-item-row {
-  --focus-ring-proxy-right: calc(-1 * var(--space-1-5));
-  --focus-ring-proxy-left: calc(-1 * var(--space-1-5));
   --item-name-minimum-width: 8rem;
 
   flex-wrap: wrap;
   align-items: start;
-  column-gap: var(--hover-card-row-gap, var(--space-1-5));
+  column-gap: var(--hover-card-row-gap, var(--space-2-5));
   row-gap: var(--linked-name-row-gap);
+  color: var(--text-muted);
+  line-height: normal;
 
   & > span {
     min-width: 0;
@@ -831,10 +841,6 @@
     flex: 9999 1 var(--item-name-minimum-width);
   }
 
-  & > span:last-child:not(:first-child) {
-    color: var(--text-muted);
-  }
-
   & > .cost-line-list {
     flex-basis: 100%;
   }
@@ -842,7 +848,6 @@
 
 .resources-source-item-details {
   flex: 1 1 auto;
-  color: var(--text-muted);
 }
 
 .resources-item-rule-alternative {
@@ -915,17 +920,6 @@
 .resources-recipe-row__costs {
   margin-top: var(--linked-name-row-gap);
   margin-bottom: calc(var(--space-0-5) + var(--space-px));
-}
-
-button.resources-hover-row {
-  width: 100%;
-  border: 0;
-  border-bottom: var(--hover-card-row-border, 0);
-  font-size: var(--hover-card-row-font-size, revert);
-  background: transparent;
-  font-family: var(--font-ui);
-  text-align: left;
-  cursor: pointer;
 }
 
 .resources-set-tier {

@@ -5,15 +5,22 @@ export function ResourceHoverAnchor({
   card,
   children,
   hasInlineText,
+  onOpen,
 }: {
   card: HoverCardOptions
   children: ReactNode
   hasInlineText: boolean
+  onOpen?: () => void
 }): JSX.Element {
-  const { isOpen, nameProps, keyboardProps } = useHoverCard(card)
-  return (
+  const { isOpen, actingProps, nameProps, keyboardProps } = useHoverCard(card)
+  const className = `resources-hover-anchor${hasInlineText ? ' resources-hover-anchor--inline focus-ring-proxy' : ''}`
+  return onOpen ? (
+    <button type="button" className={className} {...actingProps} onClick={onOpen}>
+      {children}
+    </button>
+  ) : (
     <span
-      className={`resources-hover-anchor${hasInlineText ? ' resources-hover-anchor--inline focus-ring-proxy' : ''}`}
+      className={className}
       role="button"
       tabIndex={0}
       aria-expanded={isOpen}

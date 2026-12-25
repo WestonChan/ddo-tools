@@ -23,8 +23,8 @@ const FOLDED_OBJECTS = {
 
 const THINGS_THAT_ACT = {
   wikiIcon: '.wiki-link-icon',
-  cardName: '.resources-hover-anchor',
-  itemRow: 'button.resources-hover-row',
+  cardName: '.resources-hover-anchor[data-toggles-card]',
+  itemName: 'button.resources-hover-anchor',
   noteBadge: '.resources-note-marker',
   calculatedHint: '.resources-effect-calculated',
   levelHint: '.resources-item-source-level[data-toggles-card]',
@@ -131,7 +131,7 @@ it('moves each of the seven folds of a card from its line, and from nothing else
       [...actingThingsByObject].map(([object, names]) => [object, [...names].sort()]),
     ),
   ).toEqual({
-    section: ['cardName', 'itemRow', 'levelHint', 'wikiIcon'],
+    section: ['cardName', 'itemName', 'levelHint', 'wikiIcon'],
     description: [],
     stats: [],
     enchantments: ['calculatedHint', 'cardName', 'noteBadge'],
@@ -181,6 +181,8 @@ it.each(COMPONENT_GALLERY_SECTIONS)(
         )
         .map(describe),
     ).toEqual([])
-    expect(cardParts('.resources-hover-anchor:not([data-toggles-card])').map(describe)).toEqual([])
+    expect(
+      cardParts('.resources-hover-anchor:not([data-toggles-card], button)').map(describe),
+    ).toEqual([])
   },
 )

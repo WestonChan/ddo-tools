@@ -33,6 +33,8 @@ import {
   SourceHoverCard,
 } from './ResourceHoverCards'
 import { BonusDetailCard, BonusHoverCard } from './BonusDetailCard'
+import { ItemListDetailCard, ItemListHoverCard } from './ItemAcceptanceCards'
+import type { OpenItem } from './useOpenItemFromCard'
 import { EffectListFullView } from './EffectList'
 import { setEffectRows } from './effectRows'
 import capturedItemResponse from '../../queries/fixtures/item-stolen-necklace-level-25.json'
@@ -1130,6 +1132,101 @@ it('opens one bonus card contract from an item table and an augment row', () => 
   expect(augmentBonusCard.querySelector('.detail-card__body')?.textContent).toContain('Charisma')
 })
 
+const [acceptedItems] = toVendor(stepsVendor as ApiVendorDetail).itemLists
+const ITEM_LISTS: { place: string; heading: string; cards: CardPair }[] = [
+  {
+    place: 'a quest',
+    heading: 'Drops here',
+    cards: {
+      pane: (onOpenItem) => (
+        <QuestDetailCard questSlug={capturedSet.slug} onOpenItem={onOpenItem} />
+      ),
+      hover: (onOpenItem) => (
+        <QuestHoverCard questSlug={capturedSet.slug} onOpenItem={onOpenItem} />
+      ),
+    },
+  },
+  ...[
+    { place: 'a pack', heading: 'Items', source: toAdventurePack(adventurePack) },
+    { place: 'a vendor', heading: 'Items', source: toVendor(stepsVendor as ApiVendorDetail) },
+    { place: 'an event', heading: 'Items', source: toEvent(event) },
+    { place: 'a quest chain', heading: 'Rewards', source: toQuestChain(questChain) },
+    { place: 'a saga', heading: 'Rewards', source: toSaga(saga) },
+  ].map(({ source, ...list }) => ({
+    ...list,
+    cards: {
+      pane: (onOpenItem: OpenItem) => <SourceDetailCard source={source} onOpenItem={onOpenItem} />,
+      hover: (onOpenItem: OpenItem) => <SourceHoverCard source={source} onOpenItem={onOpenItem} />,
+    },
+  })),
+  {
+    place: 'a set',
+    heading: 'Pieces',
+    cards: {
+      pane: (onOpenItem) => <SetDetailCard setSlug={capturedSet.slug} onOpenItem={onOpenItem} />,
+      hover: (onOpenItem) => <SetHoverCard setSlug={capturedSet.slug} onOpenItem={onOpenItem} />,
+    },
+  },
+  {
+    place: 'an item list',
+    heading: 'Any of these items',
+    cards: {
+      pane: (onOpenItem) => <ItemListDetailCard list={acceptedItems} onOpenItem={onOpenItem} />,
+      hover: (onOpenItem) => <ItemListHoverCard list={acceptedItems} onOpenItem={onOpenItem} />,
+    },
+  },
+]
+type CardPair = Record<'pane' | 'hover', (onOpenItem: OpenItem) => JSX.Element>
+
+it.each(
+  ITEM_LISTS.flatMap((list) =>
+    (['pane', 'hover'] as const).map((variant) => ({ ...list, variant })),
+  ),
+)(
+  'opens an item, and its tooltip, only from its name in $heading of $place in the $variant card',
+  ({ heading, cards, variant }) => {
+    vi.useFakeTimers()
+    const onOpenItem = vi.fn()
+    render(<HoverCardProvider>{cards[variant](onOpenItem)}</HoverCardProvider>)
+    const section = screen.getByRole('heading', { name: heading }).closest('section')!
+    const rows = [...section.querySelectorAll('.resources-source-item-row')]
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) {
+      const name = cardNameIn(row)
+      expect(name.tagName).toBe('BUTTON')
+      expect([...row.querySelectorAll('a, button, [tabindex]')]).toEqual([name])
+      expect(row.matches('button, [tabindex], .focus-ring-row')).toBe(false)
+    }
+    const openCard = (): HTMLElement | null =>
+      document.querySelector('.hover-card[data-kind="item"]')
+    const isCardOpenOver = (element: Element): boolean => {
+      fireEvent.mouseEnter(element)
+      act(() => vi.advanceTimersByTime(260))
+      const isOpen = openCard() !== null
+      fireEvent.mouseLeave(element)
+      return isOpen
+    }
+    for (const row of rows.slice(0, 5)) {
+      const name = cardNameIn(row)
+      const besideName = [row, ...row.querySelectorAll('*')].filter((part) => !name.contains(part))
+      for (const part of besideName) {
+        expect(isCardOpenOver(part), part.outerHTML).toBe(false)
+        fireEvent.click(part)
+      }
+      expect(onOpenItem).not.toHaveBeenCalled()
+      expect(isCardOpenOver(name)).toBe(true)
+      fireEvent.mouseEnter(name)
+      act(() => vi.advanceTimersByTime(260))
+      fireEvent.click(name)
+      expect(onOpenItem.mock.calls).toEqual([[expect.any(String), name.textContent]])
+      expect(openCard()).toBeNull()
+      onOpenItem.mockClear()
+      act(() => vi.runAllTimers())
+      fireEvent.mouseLeave(name)
+    }
+  },
+)
+
 it.each(['pane', 'hover'] as const)(
   'opens each accepted list once outside the item buttons in the %s vendor card',
   (variant) => {
@@ -1189,7 +1286,7 @@ it.each(['pane', 'hover'] as const)(
     )
     const moreItems = screen.queryByRole('button', { name: /\+\d+ more/ })
     if (moreItems) fireEvent.click(moreItems)
-    const rows = container.querySelectorAll('[data-section-key="items"] button.resources-hover-row')
+    const rows = container.querySelectorAll('[data-section-key="items"] .resources-source-item-row')
     expect(rows).toHaveLength(stepsVendor.items.length)
     rows.forEach((row, index) => {
       const price = row.querySelector('.cost-line-list')
