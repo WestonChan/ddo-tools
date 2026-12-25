@@ -1259,42 +1259,11 @@ button.resources-hover-row {
   margin-top: var(--linked-name-row-gap);
 }
 
-.resources-fold-line {
-  --focus-ring-proxy-top: calc(var(--space-px) * -1.25);
-  --focus-ring-proxy-bottom: calc(var(--space-px) * 1.25);
-
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: calc(100% + var(--detail-surface-bleed) * 2);
-  min-height: 24px;
-  margin-inline: calc(var(--detail-surface-bleed) * -1);
-  padding: var(--space-1) var(--detail-surface-bleed);
-  border: 0;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+.resources-item-source-row:has(> .fold__line--stays) {
+  padding-bottom: calc(var(--space-1-5) + var(--space-2));
 }
 
-.resources-fold-line > span:last-child {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  color: var(--text-link);
-}
-
-.resources-fold-line .fold-arrow {
-  color: inherit;
-}
-
-.resources-fold-line__action {
-  margin-left: auto;
-}
-
-.resources-item-source-cost-toggle + .cost-line-list {
+.resources-item-source-row > .fold__line {
   margin-top: var(--linked-name-row-gap);
 }
 
@@ -1328,9 +1297,12 @@ button.resources-hover-row {
   color: var(--text-muted);
 }
 
-.resources-craft-cost
-  > :is(.resources-craft-total, .resources-craft-pick, .resources-craft-cost-note)
-  + :is(.resources-craft-pick, .resources-craft-cost-note) {
+.resources-craft-total .resources-craft-picks {
+  margin-top: calc(-1 * (var(--space-1) + var(--space-px)));
+}
+
+.resources-craft-total .resources-craft-picks > :first-child,
+.resources-craft-picks > :not(:first-child) {
   margin-top: var(--space-2-5);
   padding-top: var(--space-2-5);
   border-top: 1px solid var(--border-hairline);
@@ -1350,9 +1322,8 @@ button.resources-hover-row {
   color: var(--text-heading);
 }
 
-.resources-craft-cost-more {
+.resources-craft-total > .fold__line {
   margin-block: calc(-1 * var(--space-1));
-  color: var(--text-link);
 }
 
 .resources-craft-pick-line {

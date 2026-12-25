@@ -707,7 +707,9 @@ describe('gallery specimens', () => {
     ])
     for (const Card of [ItemDetailCard, ItemHoverCard]) {
       const { container, unmount } = renderWithQueryClient(<Card item={item} />)
-      const toggles = container.querySelectorAll('.resources-item-source-cost-toggle')
+      const toggles = container.querySelectorAll(
+        '.resources-item-source-row > .fold__line .fold__control',
+      )
       expect(toggles).toHaveLength(
         recipes.filter(
           (recipe) => recipe.costLines.length + Number(Boolean(recipe.consumedOutputs)) > 2,
@@ -780,7 +782,9 @@ describe('gallery specimens', () => {
           <HoverCardProvider>{card}</HoverCardProvider>
         </QueryClientProvider>,
       )
-      for (const toggle of container.querySelectorAll('.resources-item-source-cost-toggle'))
+      for (const toggle of container.querySelectorAll(
+        '.resources-item-source-row > .fold__line .fold__control',
+      ))
         fireEvent.click(toggle)
       expect
         .soft(Array.from(container.querySelectorAll('.cost-line'), (line) => line.textContent))

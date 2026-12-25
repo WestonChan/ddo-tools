@@ -575,6 +575,7 @@ function useItemDetailDefinition({
   onOpenItem,
   status,
 }: ItemDetailCardProps): DetailCardDefinition {
+  const totalExpansion = useState(false)
   const pickedRows = item
     ? itemSlotRows(item, socketPicks.picks).filter((row) => {
         const address = row.socket?.choiceAddress
@@ -707,7 +708,7 @@ function useItemDetailDefinition({
   const lines = craftingCostTotals(
     picks.map((pick) => pick.alternatives[pick.index]?.recipes[0].costLines ?? []),
   )
-  const craftEntry = { picks, lines, input: socketPicks, onOpenItem }
+  const craftEntry = { picks, lines, input: socketPicks, totalExpansion, onOpenItem }
   const pickSummary = `${picks.length} ${picks.length === 1 ? 'pick' : 'picks'}`
   sections.push(
     itemDetailSection({

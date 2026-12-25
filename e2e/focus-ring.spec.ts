@@ -900,7 +900,9 @@ for (const viewportWidth of viewportWidths) {
       await page.goto('/dev/components')
       await expect(page.locator('.cost-line').first()).toBeVisible()
       await page.evaluate(() => document.fonts.ready)
-      for (const toggle of await page.locator('.resources-item-source-cost-toggle').all())
+      for (const toggle of await page
+        .locator('.resources-item-source-row > .fold__line .fold__control')
+        .all())
         await toggle.click()
       const anchors = page.locator(
         `.component-gallery__figure .detail-card--${variant} .${blockClass} .resources-hover-anchor`,

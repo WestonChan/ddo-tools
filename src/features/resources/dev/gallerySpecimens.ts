@@ -393,7 +393,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
   {
     section: 'sources',
     title: 'Folded three-line price',
-    branch: 'Three ingredients stay folded until Show; Hide folds them again',
+    branch: 'Three ingredients stay folded until Show; Show less folds them again',
     itemSlug: gallerySlug('three-line-price'),
   },
   {

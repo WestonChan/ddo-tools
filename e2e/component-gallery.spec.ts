@@ -249,7 +249,7 @@ interface ElementGeometry {
 function craftingGeometry(specimen: Locator): Promise<ElementGeometry[]> {
   return specimen
     .locator(
-      '.resources-craft-total, .resources-craft-cost-more, .resources-craft-pick > *, .resources-craft-pick-title, .resources-recipe-button, .resources-recipe-count, .resources-craft-cost-note, .resources-detail-actions',
+      '.resources-craft-total, .resources-craft-total > .fold__line .fold__control, .resources-craft-pick > *, .resources-craft-pick-title, .resources-recipe-button, .resources-recipe-count, .resources-craft-cost-note, .resources-detail-actions',
     )
     .evaluateAll((elements) =>
       elements.map((element) => {
@@ -276,7 +276,7 @@ function costTextSpacing(total: Element): {
     return [...range.getClientRects()].map((rect) => rect.top)
   }
   const names = [...total.querySelectorAll('.cost-line__name')].map(textTops)
-  const moreTop = textTops(total.querySelector('.resources-craft-cost-more > span')!)[0]
+  const moreTop = textTops(total.querySelector('.fold__control > span')!)[0]
   const unwrappedPair = names.findIndex(
     (tops, index) => new Set(tops).size === 1 && index + 1 < names.length,
   )
@@ -295,15 +295,19 @@ async function openSeveralRecipes(page: Page, width: number): Promise<Locator> {
   const specimen = page.locator('.component-gallery__specimen').filter({
     has: page.getByRole('heading', { name: 'Several recipes on every pick', exact: true }),
   })
-  await expect(specimen.locator('.resources-craft-cost-more')).toHaveCount(2)
+  await expect(specimen.locator('.resources-craft-total > .fold__line .fold__control')).toHaveCount(
+    2,
+  )
   await page.evaluate(() => document.fonts.ready)
   return specimen
 }
 
 function toggleBothTotals(specimen: Locator): Promise<void> {
-  return specimen.locator('.resources-craft-cost-more').evaluateAll((toggles) => {
-    for (const toggle of toggles) (toggle as HTMLElement).click()
-  })
+  return specimen
+    .locator('.resources-craft-total > .fold__line .fold__control')
+    .evaluateAll((toggles) => {
+      for (const toggle of toggles) (toggle as HTMLElement).click()
+    })
 }
 
 async function chooseRecipe(pick: Locator, position: number): Promise<void> {
@@ -360,7 +364,7 @@ test('clicking an enchantment row after scrolling away from a recipe list opens 
 
 test('fold arrows take the colour of the word beside them', async ({ page }) => {
   await page.goto('/dev/components')
-  for (const place of ['.resources-set-toggle', '.resources-fold-line__action']) {
+  for (const place of ['.resources-set-toggle', '.fold__action']) {
     const words = page.locator(place)
     await expect(words.first()).toBeAttached()
     const mismatches = await words.evaluateAll((elements) =>
@@ -386,10 +390,10 @@ for (const width of [1440, 375]) {
       .filter({ has: page.getByRole('heading', { name: 'Filled socket choices', exact: true }) })
     const pane = specimen.locator('.detail-card--pane')
     const hover = specimen.locator('.detail-card--hover')
-    const more = specimen.locator('.resources-craft-cost-more')
+    const more = specimen.locator('.resources-craft-total > .fold__line .fold__control')
     const geometry = (): Promise<ElementGeometry[]> => craftingGeometry(specimen)
     await expect(more).toHaveCount(2)
-    await expect(pane.locator('.resources-craft-total .cost-line')).toHaveCount(5)
+    await expect(pane.locator('.resources-craft-total-lines .cost-line')).toHaveCount(5)
     const totals = await specimen.locator('.resources-craft-total').all()
     for (const total of totals) {
       const spacing = await total.evaluate(costTextSpacing)
@@ -442,7 +446,7 @@ for (const width of [1440, 375]) {
     const blockSamples: { kept: number; needed: number }[][] = []
     await visitEveryRecipeChoice(specimen, async () => {
       const blocks = await specimen
-        .locator('.resources-craft-total .cost-line-list')
+        .locator('.resources-craft-total-lines .cost-line-list')
         .evaluateAll((lists) =>
           lists.map((list) => ({
             kept: list.parentElement!.getBoundingClientRect().height,
@@ -523,10 +527,12 @@ for (const width of [1440, 375]) {
         }
         const total = cost.querySelector('.resources-craft-total')!
         const picks = [...cost.querySelectorAll('.resources-craft-pick')]
-        const more = cost.querySelector('.resources-craft-cost-more')!
+        const more = cost.querySelector('.resources-craft-total > .fold__line .fold__control')!
+        const totalLines = cost.querySelectorAll('.resources-craft-total-lines')
         return {
+          isLineRuledOff: hasRule(more, 'Bottom'),
           pickRules: picks.map((pick) => hasRule(pick, 'Top')),
-          unruled: [total, more, more.previousElementSibling!, more.nextElementSibling!].some(
+          unruled: [total, ...totalLines].some(
             (element) => hasRule(element, 'Top') || hasRule(element, 'Bottom'),
           ),
           titleSizes: [...cost.querySelectorAll('.resources-craft-pick-title')].map((title) =>
@@ -539,6 +545,7 @@ for (const width of [1440, 375]) {
         }
       })
       expect(drawn).toMatchObject({
+        isLineRuledOff: true,
         pickRules: [true, true, true],
         unruled: false,
         labels: ['Crafting: Tier 1', 'Crafting: Tier 2', 'Crafting: Tier 3'],
@@ -585,7 +592,7 @@ for (const width of [1440, 375]) {
       .locator('.component-gallery__specimen')
       .filter({ has: page.getByRole('heading', { name: 'Filled socket choices', exact: true }) })
       .locator('.detail-card--pane')
-    await pane.locator('.resources-craft-cost-more').click()
+    await pane.locator('.resources-craft-total > .fold__line .fold__control').click()
     const name = pane.locator('.resources-craft-pick-title .resources-hover-anchor').first()
     await expect(name).toHaveText('Blue Warding Gem')
     const card = page.locator('.hover-card[data-kind="augment"]:not(.hover-card--preview)')
@@ -603,7 +610,7 @@ for (const width of [1440, 375]) {
     )
     expect(fromRow).toContain('Blue Warding Gem')
     expect(await cardText(() => name.hover())).toBe(fromRow)
-    await pane.locator('.resources-craft-cost-more').focus()
+    await pane.locator('.resources-craft-total > .fold__line .fold__control').focus()
     expect(await cardText(() => page.keyboard.press('Tab'))).toBe(fromRow)
   })
 
@@ -615,7 +622,7 @@ for (const width of [1440, 375]) {
       .filter({ has: page.getByRole('heading', { name: 'Filled socket choices', exact: true }) })
       .locator('.detail-card--pane')
     const heading = card.getByRole('button', { name: /Cost to craft/ })
-    const more = card.locator('.resources-craft-cost-more')
+    const more = card.locator('.resources-craft-total > .fold__line .fold__control')
     for (const control of [heading, more]) {
       await control.scrollIntoViewIfNeeded()
       await page.evaluate(captureRestGeometry)
@@ -666,11 +673,11 @@ for (const width of [1440, 375]) {
     })
     for (const variant of ['pane', 'hover']) {
       const card = specimen.locator(`.detail-card--${variant}`)
-      const toggle = card.locator('.resources-item-source-cost-toggle')
+      const toggle = card.locator('.resources-item-source-row > .fold__line .fold__control')
       await expect(toggle).toHaveText('3 ingredients Show')
       const arrowMatchesWord = (): Promise<boolean> =>
         toggle.evaluate((line) => {
-          const word = line.querySelector('.resources-fold-line__action')!
+          const word = line.querySelector('.fold__action')!
           const arrow = word.querySelector('.fold-arrow')!
           return getComputedStyle(arrow).color === getComputedStyle(word).color
         })
@@ -713,17 +720,21 @@ for (const width of [1440, 375]) {
     await page.goto('/dev/components')
     await expect(page.locator('.cost-line').first()).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
-    for (const toggle of await page.locator('.resources-item-source-cost-toggle').all())
+    for (const toggle of await page
+      .locator('.resources-item-source-row > .fold__line .fold__control')
+      .all())
       await toggle.click()
     for (const variant of ['pane', 'hover']) {
       const priceGaps = await page
         .locator(`.detail-card--${variant} .resources-item-source-price`)
         .evaluateAll((prices) =>
-          prices.map(
-            (price) =>
+          prices.map((price) => {
+            const line = price.closest('.fold__rest')?.previousElementSibling
+            return (
               price.getBoundingClientRect().top -
-              price.previousElementSibling!.getBoundingClientRect().bottom,
-          ),
+              (line ?? price.previousElementSibling!).getBoundingClientRect().bottom
+            )
+          }),
         )
       expect(priceGaps.length).toBeGreaterThan(0)
       for (const gap of priceGaps) expect.soft(gap, `${variant} price block`).toBeCloseTo(5)
@@ -849,7 +860,9 @@ for (const width of [1440, 375]) {
 test('every gallery cost line uses the shared cost list', async ({ page }) => {
   await page.goto('/dev/components')
   await expect(page.locator('.cost-line').first()).toBeVisible()
-  for (const toggle of await page.locator('.resources-item-source-cost-toggle').all())
+  for (const toggle of await page
+    .locator('.resources-item-source-row > .fold__line .fold__control')
+    .all())
     await toggle.click()
   const bypasses = await page.locator('.component-gallery__figure *').evaluateAll((elements) =>
     elements

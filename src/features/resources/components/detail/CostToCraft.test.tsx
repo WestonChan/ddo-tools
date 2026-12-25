@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from '../../../../test/renderWithQueryClient'
@@ -77,7 +77,7 @@ it.each([ItemDetailCard, ItemHoverCard])(
         })
       }
     expect(
-      [...section.querySelectorAll('.resources-craft-total .cost-line')].map(
+      [...section.querySelectorAll('.resources-craft-total-lines .cost-line')].map(
         (line) => line.textContent,
       ),
     ).toEqual(
@@ -142,7 +142,7 @@ it('notes an unlinked fixed option even before another pick has a cost', () => {
   )
   expect(container.querySelectorAll('.resources-craft-cost .resources-craft-pick')).toHaveLength(1)
   expect(container.querySelector('.resources-craft-total')).toBeNull()
-  expect(container.querySelector('.resources-craft-cost-more')).toBeNull()
+  expect(container.querySelector('.resources-craft-cost .fold__control')).toBeNull()
 })
 
 describe.each([
@@ -235,11 +235,11 @@ for (const pickCount of [1, 2, 3]) {
       })
       if (pickCount === 1) {
         expect(section.querySelector('.resources-craft-total')).toBeNull()
-        expect(section.querySelector('.resources-craft-cost-more')).toBeNull()
+        expect(section.querySelector('.fold__control')).toBeNull()
         expect(section.querySelectorAll('.cost-line')).toHaveLength(ingredientCount)
         return
       }
-      expect(section.querySelectorAll('.resources-craft-total .cost-line')).toHaveLength(5)
+      expect(section.querySelectorAll('.resources-craft-total-lines .cost-line')).toHaveLength(5)
       expect(section.querySelectorAll('.resources-craft-pick')).toHaveLength(0)
       const more = within(section as HTMLElement).getByRole('button', {
         name:
@@ -250,7 +250,7 @@ for (const pickCount of [1, 2, 3]) {
       fireEvent.click(more)
       expect(more).toHaveAccessibleName('Show less')
       expect(more).toHaveAttribute('aria-expanded', 'true')
-      expect(section.querySelectorAll('.resources-craft-total .cost-line')).toHaveLength(
+      expect(section.querySelectorAll('.resources-craft-total-lines .cost-line')).toHaveLength(
         ingredientCount,
       )
       expect(section.querySelectorAll('.resources-craft-pick')).toHaveLength(pickCount)
@@ -263,6 +263,41 @@ for (const pickCount of [1, 2, 3]) {
     },
   )
 }
+
+it('keeps the Total open through any change of picks, until the reader closes it', () => {
+  const item = toItem(apiFixture(chime) as ApiItemDetail)
+  const picks = item.craftingSlots.map(
+    (slot) =>
+      [
+        `socket-${slot.sortOrder}`,
+        { kind: 'option', position: 0, option: slot.options[0], recipePosition: 0 },
+      ] as const,
+  )
+  let input!: ReturnType<typeof useSocketPreview>
+  function Preview(): JSX.Element {
+    input = useSocketPreview(new Map(picks))
+    return <ItemDetailCard item={item} socketPicks={input} />
+  }
+  const { container } = render(<Preview />)
+  const total = (): Element | null => container.querySelector('.resources-craft-total')
+  const line = (): HTMLElement => total()!.querySelector<HTMLElement>('.fold__control')!
+  const [firstKey] = picks[0]
+  const changesThatHideTheTotal = [
+    () => input.clear(firstKey),
+    () => input.clearAll(),
+    () => picks.forEach(([key]) => input.clear(key)),
+  ]
+  fireEvent.click(line())
+  for (const isExpanded of ['true', 'false']) {
+    for (const hideTotal of changesThatHideTheTotal) {
+      act(hideTotal)
+      expect(total()).toBeNull()
+      act(() => picks.forEach(([key, pick]) => input.choose(key, pick)))
+      expect(line()).toHaveAttribute('aria-expanded', isExpanded)
+    }
+    fireEvent.click(line())
+  }
+})
 
 function renderSixRecipes(kind: 'preview' | 'readonly'): {
   pick: HTMLElement
