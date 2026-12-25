@@ -26,7 +26,7 @@
     "format": "prettier --write \"{src,e2e,eslint-rules}/**/*.{ts,tsx,js,css}\" \"*.{js,mjs,ts}\" \"src/lib/api/openapi/*.json\" \"scripts/**/*.mjs\" \"**/AGENTS.md\"",
     "format:check": "prettier --check \"{src,e2e,eslint-rules}/**/*.{ts,tsx,js,css}\" \"*.{js,mjs,ts}\" \"src/lib/api/openapi/*.json\" \"scripts/**/*.mjs\" \"**/AGENTS.md\"",
     "test:e2e": "node scripts/browser-tests.mjs",
-    "test:e2e:copy": "playwright test --config playwright.browser-copy.config.ts",
+    "test:e2e:copy": "playwright test --config playwright.browser-copy.config.ts --project=stand-in",
     "verify": "node scripts/verify.mjs",
     "dev:ready": "node scripts/develop.mjs",
     "test:tooling": "node --test scripts/*.test.mjs"
