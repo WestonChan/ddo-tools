@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { FoldArrow, type LedgerColumn } from '../../../../components'
+import { FoldArrow, type LedgerCell, type LedgerColumn } from '../../../../components'
 import type { EffectRow } from './effectRows'
 import { DetailHintMark } from './DetailHintMark'
 import { EffectRowLabel } from './EffectRowLabel'
@@ -21,11 +21,11 @@ function calculatedMarker(): JSX.Element {
   )
 }
 
-function effectName({ row }: { row: EffectRow }): JSX.Element {
+function effectName(row: EffectRow, nameProps: LedgerCell['nameProps']): JSX.Element {
   const socket = row.socket
   const label = (
     <>
-      <EffectRowLabel name={row.name} notes={row.notes} />
+      <EffectRowLabel name={row.name} notes={row.notes} nameProps={nameProps} />
       {row.effect?.damage.map((damage, index) => (
         <span key={index} className="resources-effect-damage">
           {effectDamageText(damage)}
@@ -62,23 +62,23 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
     compact: { minWidth: 120 },
     stacked: { minWidth: 96 },
     sortValue: (row) => (row.socketKey ? null : row.name),
-    render: (row, heading) =>
+    render: (row, cell) =>
       row.headingKind === 'set' ? (
         <span className="resources-set-heading">
           <span className="resources-set-name">{row.name}</span>
           <span className="resources-set-eyebrow">Set</span>
           <span className="resources-set-spacer" />
           <span className="resources-set-toggle">
-            {heading?.isExpanded
+            {cell?.isExpanded
               ? 'Hide'
               : `${row.bonusCount} ${row.bonusCount === 1 ? 'bonus' : 'bonuses'}`}
-            <FoldArrow isExpanded={heading?.isExpanded ?? false} />
+            <FoldArrow isExpanded={cell?.isExpanded ?? false} />
           </span>
         </span>
       ) : row.headingKind ? (
         <span className="resources-set-tier-heading">{row.name}</span>
       ) : (
-        effectName({ row })
+        effectName(row, cell?.nameProps)
       ),
   },
   {

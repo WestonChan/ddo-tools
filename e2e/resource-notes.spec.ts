@@ -76,3 +76,35 @@ test('note marker kinds receive their token colours from CSS', async ({ page }) 
     expect(await markers.count()).toBeGreaterThan(0)
   }
 })
+
+for (const { kind, specimen } of [
+  { kind: 'set', specimen: 'Set tier notes' },
+  { kind: 'augment', specimen: 'Augment notes' },
+])
+  test(`Tab from a bonus of the ${kind} card to its note shows the note`, async ({ page }) => {
+    const pane = page
+      .locator('.component-gallery__specimen')
+      .filter({ has: page.getByRole('heading', { name: specimen, exact: true }) })
+      .locator('.detail-card--pane')
+    await pane.locator(`.ledger-row[data-hover-card-kind="${kind}"]`).first().hover()
+    const card = page.locator(`.hover-card[data-kind="${kind}"]`)
+    await expect(card).toBeVisible()
+    await page.keyboard.press('Alt')
+    await expect(card).toBeFocused()
+    const bonus = card.locator('.resources-hover-effect-row:has(.resources-note-marker)')
+    const note = bonus.locator('.resources-note-marker')
+    const hint = page.getByRole('tooltip')
+    const bonusCard = page.locator('.hover-card[data-kind="enchantment"]')
+    await bonus.focus()
+    for (let visit = 0; visit < 2; visit++) {
+      await page.keyboard.press('Tab')
+      await expect(note).toBeFocused()
+      await expect(hint).toContainText(/Intended:|Assumed:/)
+      await expect(bonusCard).toHaveCount(0)
+      await page.keyboard.press('Shift+Tab')
+      await expect(bonus).toBeFocused()
+      await expect(bonusCard).toBeVisible()
+      await expect(hint).toHaveCount(0)
+    }
+    await expect(card).toHaveClass(/hover-card--pinned/)
+  })

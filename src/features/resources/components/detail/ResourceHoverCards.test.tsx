@@ -15,6 +15,7 @@ import {
   type ApiSetDetail,
 } from '../../../../lib/api'
 import { apiFixture } from '../../../../test/apiFixture'
+import { cardNameIn } from '../../../../test/cardNameIn'
 import capturedNullIconSetResponse from '../../queries/fixtures/set-conduit-of-the-titans.json'
 import { render } from '../../../../test/renderWithQueryClient'
 import { HoverCardProvider } from '../../../../components'
@@ -377,9 +378,11 @@ it('shows an augment effect verbose name before its stat rows on nested hover', 
       <AugmentHoverCard augmentSlug={slugFromPathSegment('test-77')!} />
     </HoverCardProvider>,
   )
-  fireEvent.mouseEnter(
-    screen.getByText('Physical Resistance Rating').closest('.resources-hover-effect-row')!,
-  )
+  const row = screen.getByText('Physical Resistance Rating').closest('.resources-hover-effect-row')!
+  fireEvent.mouseEnter(row)
+  act(() => vi.runAllTimers())
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.mouseEnter(cardNameIn(row))
   act(() => vi.advanceTimersByTime(120))
   const card = screen.getByRole('dialog')
   const verboseName = within(card).getByText('Artifact Physical Resistance Rating +10')
@@ -395,9 +398,11 @@ it('shows a captured set effect verbose name before its stat rows on nested hove
       <SetHoverCard setSlug={slugFromPathSegment('test-6')!} />
     </HoverCardProvider>,
   )
-  fireEvent.mouseEnter(
-    screen.getByText('Positive Spell Power').closest('.resources-hover-effect-row')!,
-  )
+  const row = screen.getByText('Positive Spell Power').closest('.resources-hover-effect-row')!
+  fireEvent.mouseEnter(row)
+  act(() => vi.runAllTimers())
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.mouseEnter(cardNameIn(row))
   act(() => vi.advanceTimersByTime(120))
   const card = screen.getByRole('dialog')
   const verboseName = within(card).getByText('+36 Equipment Bonus to Positive Spell Power')
@@ -1094,7 +1099,7 @@ it('opens one bonus card contract from an item table and an augment row', () => 
     </HoverCardProvider>,
   )
   const itemRow = screen.getByRole('row', { name: /Charisma Enhancement \+8/ })
-  fireEvent.mouseEnter(itemRow)
+  fireEvent.mouseEnter(cardNameIn(itemRow))
   act(() => vi.advanceTimersByTime(120))
   const itemBonusCard = screen.getByRole('dialog').querySelector('.detail-card')!
   const itemFacts = [...itemBonusCard.querySelectorAll('.detail-card__fact')].map(
@@ -1111,7 +1116,7 @@ it('opens one bonus card contract from an item table and an augment row', () => 
     </HoverCardProvider>,
   )
   const augmentRow = screen.getByText('Charisma').closest('.resources-hover-effect-row')!
-  fireEvent.mouseEnter(augmentRow)
+  fireEvent.mouseEnter(cardNameIn(augmentRow))
   act(() => vi.advanceTimersByTime(120))
   const augmentBonusCard = screen.getByRole('dialog').querySelector('.detail-card')!
   expect(

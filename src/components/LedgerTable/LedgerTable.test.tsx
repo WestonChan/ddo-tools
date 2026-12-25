@@ -47,7 +47,10 @@ const columns: LedgerColumn<(typeof rows)[number]>[] = [
   },
 ]
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 describe('LedgerTable', () => {
   it('lists the keys of a header in its hint, without Enter where the column cannot be sorted', () => {
@@ -416,6 +419,146 @@ describe('LedgerTable', () => {
     search.focus()
     await userEvent.keyboard('{ArrowDown}')
     expect(screen.getByRole('row', { name: /Belt/ })).toHaveFocus()
+  })
+
+  it('gives a row’s card to the whole row when the row acts, and to its name when it does not', () => {
+    vi.useFakeTimers()
+    const names = ['Opens a picker', 'Only has a card', 'Has nothing', 'Folds a set']
+    const nameColumns: LedgerColumn<string>[] = [
+      {
+        key: 'name',
+        label: 'Name',
+        isPrimary: true,
+        minWidth: 120,
+        sortValue: (name) => name,
+        render: (name, cell) => (
+          <span data-testid="name" {...cell?.nameProps}>
+            {name}
+          </span>
+        ),
+      },
+      {
+        key: 'type',
+        label: 'Type',
+        minWidth: 80,
+        sortValue: (name) => name,
+        render: () => <span data-testid="type">Type</span>,
+      },
+    ]
+    render(
+      <HoverCardProvider>
+        <LedgerTable
+          columns={nameColumns}
+          rowCount={names.length}
+          rowAt={(index) => names[index]}
+          rowKey={(name) => name}
+          rowKind={(name) => (name === 'Folds a set' ? 'collapsibleHeading' : 'row')}
+          rowDisclosure={(name) =>
+            name === 'Opens a picker'
+              ? { isExpanded: false, description: 'Opens choices', onToggle: () => {} }
+              : null
+          }
+          hoverCard={(name) =>
+            name === 'Has nothing'
+              ? null
+              : { kind: 'enchantment', delayMs: 0, render: () => `${name} card` }
+          }
+          isVirtualized={false}
+          hasColumnHeaders={false}
+        />
+      </HoverCardProvider>,
+    )
+    const cardOver = (element: Element | null): string | null => {
+      if (!element) return null
+      fireEvent.mouseEnter(element)
+      act(() => vi.runAllTimers())
+      const card = screen.queryByRole('dialog')?.querySelector('.hover-card__content')
+      const text = card?.textContent ?? null
+      fireEvent.mouseLeave(element)
+      act(() => vi.runAllTimers())
+      return text
+    }
+    expect(
+      names.map((name) => {
+        const row = screen.getByText(name).closest('.ledger-row')!
+        const nameElement = row.querySelector('[data-testid="name"]')!
+        return {
+          name,
+          overRow: cardOver(row),
+          overType: cardOver(row.querySelector('[data-testid="type"]')),
+          overName: cardOver(nameElement),
+          isNameMarked: nameElement.hasAttribute('data-toggles-card'),
+          isRowInert: row.classList.contains('focus-ring-row--inert'),
+        }
+      }),
+    ).toEqual([
+      {
+        name: 'Opens a picker',
+        overRow: 'Opens a picker card',
+        overType: 'Opens a picker card',
+        overName: 'Opens a picker card',
+        isNameMarked: false,
+        isRowInert: false,
+      },
+      {
+        name: 'Only has a card',
+        overRow: null,
+        overType: null,
+        overName: 'Only has a card card',
+        isNameMarked: true,
+        isRowInert: true,
+      },
+      {
+        name: 'Has nothing',
+        overRow: null,
+        overType: null,
+        overName: null,
+        isNameMarked: false,
+        isRowInert: true,
+      },
+      {
+        name: 'Folds a set',
+        overRow: 'Folds a set card',
+        overType: null,
+        overName: 'Folds a set card',
+        isNameMarked: false,
+        isRowInert: false,
+      },
+    ])
+  })
+
+  it('opens and closes the card of a focused row that does not act with Enter or Space', async () => {
+    render(
+      <HoverCardProvider>
+        <LedgerTable
+          columns={columns}
+          rowCount={rows.length}
+          rowAt={(index) => rows[index]}
+          rowKey={(row) => row.id}
+          rowDisclosure={() => null}
+          hoverCard={(row) => ({
+            kind: 'enchantment',
+            delayMs: 100_000,
+            render: () => `${row.name} card`,
+          })}
+          isVirtualized={false}
+          hasColumnHeaders={false}
+        />
+      </HoverCardProvider>,
+    )
+    await userEvent.tab()
+    const row = screen.getByRole('row', { name: /Belt/ })
+    expect(row).toHaveFocus()
+    expect(row).not.toHaveAttribute('aria-expanded')
+    for (const key of ['{Enter}', ' ']) {
+      await userEvent.keyboard(key)
+      expect(screen.getByRole('dialog')).toHaveTextContent('Belt card')
+      await userEvent.keyboard(key)
+      expect(screen.queryByRole('dialog')).toBeNull()
+    }
+    await userEvent.keyboard('{Enter}{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(row).toHaveFocus()
   })
 
   it('tabs to the selected row and keeps it focused on Escape', async () => {

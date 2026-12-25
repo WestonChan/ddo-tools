@@ -651,15 +651,20 @@
 }
 
 .resources-hover-anchor {
+  --card-name-underline: rgb(from var(--text-link) r g b / 0.35);
+
   color: var(--text-link);
-  text-decoration: underline solid rgb(from var(--text-link) r g b / 0.35);
-  text-underline-offset: 0.2em;
   border-radius: var(--radius-xs);
 }
 
-.resources-hover-anchor:hover,
-.resources-hover-anchor[data-hover-card-pinned] {
-  text-decoration-color: var(--text-link);
+.resources-hover-anchor,
+.resources-hover-anchor .resources-noted-label__last-word > :first-child {
+  text-decoration: underline solid var(--card-name-underline);
+  text-underline-offset: 0.2em;
+}
+
+.resources-hover-anchor:is(:hover:not(:has([data-toggles-card]:hover)), [data-hover-card-pinned]) {
+  --card-name-underline: var(--text-link);
 }
 
 .resources-hover-anchor--inline {

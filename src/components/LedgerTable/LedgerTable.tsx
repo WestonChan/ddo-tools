@@ -169,10 +169,11 @@ function LedgerRow<Row>({
 }): JSX.Element | null {
   const row = rows[index]
   const hoverOptions = row ? hoverCard?.(row) : null
-  const { actingProps: hoverAnchor } = useHoverCard({
+  const { actingProps, nameProps, keyboardProps } = useHoverCard({
     ...(hoverOptions ?? { kind: '', delayMs: 0, render: () => null }),
     isRow: true,
     getBesideElement: (anchor) => anchor.querySelector<HTMLElement>('.ledger-cell--primary'),
+    getFocusElement: (name) => name.closest<HTMLElement>('.ledger-row'),
   })
   if (!row) return null
   const kind = rowKind?.(row) ?? 'row'
@@ -184,6 +185,10 @@ function LedgerRow<Row>({
   const isHighlightedRow = isHighlighted?.(row) ?? false
   const disclosure = isHeading ? null : rowDisclosure?.(row)
   const isActionable = !isHeading && (!!onRowActivate || !!disclosure)
+  const doesRowAct = isActionable || isCollapsibleHeading
+  const rowCard = hoverOptions && doesRowAct ? actingProps : null
+  const nameCard = hoverOptions && !doesRowAct ? { nameProps, keyboardProps } : null
+  const cardFocus = rowCard ?? nameCard?.keyboardProps
   return (
     <div
       role="row"
@@ -193,6 +198,7 @@ function LedgerRow<Row>({
       data-hover-card-kind={hoverOptions?.kind}
       className={
         'ledger-row focus-ring-proxy focus-ring-row' +
+        (doesRowAct ? '' : ' focus-ring-row--inert') +
         (isActionable ? ' ledger-row--actionable' : '') +
         (disclosure?.isExpanded ? ' ledger-row--open' : '') +
         (isSelected ? ' ledger-row--selected' : '') +
@@ -209,23 +215,26 @@ function LedgerRow<Row>({
       aria-expanded={isCollapsibleHeading ? isExpanded : disclosure?.isExpanded}
       aria-description={disclosure?.description}
       aria-current={isSelected || undefined}
-      data-hover-card-pinned={hoverOptions ? hoverAnchor['data-hover-card-pinned'] : undefined}
+      data-hover-card-pinned={cardFocus?.['data-hover-card-pinned']}
       onFocus={(event) => {
         if (event.target !== event.currentTarget || !isNavigable) return
         if (onTabStopFocus(index)) return
         onFocusedIndexChange(index)
-        if (hoverOptions) hoverAnchor.onFocus(event)
+        cardFocus?.onFocus(event)
       }}
-      onBlur={hoverOptions ? hoverAnchor.onBlur : undefined}
+      onBlur={cardFocus?.onBlur}
       onClick={() => {
         if (isCollapsibleHeading) onToggleHeading(rowKey(row))
         else if (disclosure) disclosure.onToggle()
         else if (!isHeading) onRowActivate?.(row, 'pointer')
       }}
-      onKeyDown={(event) => isNavigable && onRowKeyDown(event, index)}
-      onMouseEnter={hoverOptions ? hoverAnchor.onMouseEnter : undefined}
-      onMouseLeave={hoverOptions ? hoverAnchor.onMouseLeave : undefined}
-      onKeyUpCapture={hoverOptions ? hoverAnchor.onKeyUp : undefined}
+      onKeyDown={(event) => {
+        nameCard?.keyboardProps.onKeyDown(event)
+        if (isNavigable) onRowKeyDown(event, index)
+      }}
+      onMouseEnter={rowCard?.onMouseEnter}
+      onMouseLeave={rowCard?.onMouseLeave}
+      onKeyUpCapture={cardFocus?.onKeyUp}
     >
       {isHeading ? (
         <div role="cell" className="ledger-heading-cell">
@@ -253,7 +262,10 @@ function LedgerRow<Row>({
                 textAlign: column.align ?? 'left',
               }}
             >
-              {column.render(row)}
+              {column.render(
+                row,
+                column.isPrimary ? { nameProps: nameCard?.nameProps } : undefined,
+              )}
               {column.isPrimary &&
                 stackedColumns.map((stackedColumn) => (
                   <div

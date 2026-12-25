@@ -299,13 +299,17 @@ it.each(
       for (const row of rows) {
         const target = targets.get(row.dataset.rowKey!)
         expect(row.getAttribute('data-hover-card-kind')).toBe(target?.kind ?? null)
-        fireEvent.mouseEnter(row)
+        const names = row.querySelectorAll('.resources-hover-anchor')
+        const doesRowAct = row.classList.contains('ledger-row--actionable')
+        expect(names).toHaveLength(target && !doesRowAct ? 1 : 0)
+        const anchor = names[0] ?? row
+        fireEvent.mouseEnter(anchor)
         if (target) {
           const card = await screen.findByRole('dialog')
           expect(card).toHaveAttribute('data-kind', target.kind)
           expect(card.querySelector('.detail-card__name')).toHaveTextContent(target.name)
         } else expect(screen.queryByRole('dialog')).toBeNull()
-        fireEvent.mouseLeave(row, { relatedTarget: document.body })
+        fireEvent.mouseLeave(anchor, { relatedTarget: document.body })
         if (target) await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
         else expect(screen.queryByRole('dialog')).toBeNull()
       }
