@@ -898,37 +898,37 @@ for (const width of [1440, 375]) {
     while (await more.count()) await more.first().click()
     for (const variant of ['pane', 'hover']) {
       const rows = await specimen
-        .locator(`.detail-card--${variant} [data-section-key="items"] button.resources-hover-row`)
-        .evaluateAll((buttons) =>
-          buttons
-            .filter((button) => button.querySelector('.cost-line-list'))
-            .map((button) => {
+        .locator(`.detail-card--${variant} [data-section-key="items"] .resources-source-item-row`)
+        .evaluateAll((rows) =>
+          rows
+            .filter((row) => row.querySelector('.cost-line-list'))
+            .map((row) => {
               const nameRange = document.createRange()
-              nameRange.selectNodeContents(button.firstElementChild!)
+              nameRange.selectNodeContents(row.firstElementChild!)
               const nameLineCount = new Set([...nameRange.getClientRects()].map((rect) => rect.top))
                 .size
-              const name = button.firstElementChild!.getBoundingClientRect()
-              const price = button.querySelector('.cost-line-list')!.getBoundingClientRect()
-              const row = button.getBoundingClientRect()
-              const style = getComputedStyle(button)
+              const name = row.firstElementChild!.getBoundingClientRect()
+              const price = row.querySelector('.cost-line-list')!.getBoundingClientRect()
+              const rowBox = row.getBoundingClientRect()
+              const style = getComputedStyle(row)
               return {
-                name: button.firstElementChild!.textContent,
+                name: row.firstElementChild!.textContent,
                 nameWidth: name.width,
                 nameLineCount,
                 nameClipped:
-                  button.firstElementChild!.scrollWidth > button.firstElementChild!.clientWidth,
+                  row.firstElementChild!.scrollWidth > row.firstElementChild!.clientWidth,
                 gap: price.top - name.bottom,
                 leftGap:
                   price.left -
-                  row.left -
+                  rowBox.left -
                   parseFloat(style.paddingLeft) -
                   parseFloat(style.borderLeftWidth),
                 rightGap:
-                  row.right -
+                  rowBox.right -
                   price.right -
                   parseFloat(style.paddingRight) -
                   parseFloat(style.borderRightWidth),
-                wrapped: [...button.querySelectorAll('.cost-line__name')].some(
+                wrapped: [...row.querySelectorAll('.cost-line__name')].some(
                   (cell) =>
                     cell.getBoundingClientRect().height >
                     parseFloat(getComputedStyle(cell).lineHeight) + 0.5,
@@ -1344,7 +1344,7 @@ for (const width of [375, 1440]) {
             stop: `${element.tagName}.${element.className} ${element.textContent?.trim().slice(0, 35)}`,
             stopPath: element === document.body ? 'body' : path.join('.'),
             doesOpenCard: element.matches(
-              '.resources-hover-anchor, button.resources-source-item-row, .ledger-row[data-hover-card-kind]',
+              '.resources-hover-anchor, .ledger-row[data-hover-card-kind]',
             ),
           }
         })

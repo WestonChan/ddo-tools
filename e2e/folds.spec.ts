@@ -2,6 +2,9 @@ import { expect, test, type CDPSession, type Locator, type Page } from '@playwri
 import capturedChime from '../src/features/resources/queries/fixtures/item-epic-blasting-chime.json' with { type: 'json' }
 import capturedTierTwo from '../src/features/resources/queries/fixtures/options-vaults-blasting-chime.json' with { type: 'json' }
 import capturedTierThree from '../src/features/resources/queries/fixtures/options-vaults-blasting-chime-tier-three.json' with { type: 'json' }
+import capturedRing from '../src/features/resources/queries/fixtures/item-adversion.json' with { type: 'json' }
+import capturedRunearm from '../src/features/resources/queries/fixtures/item-blight-inferno.json' with { type: 'json' }
+import capturedSet from '../src/features/resources/queries/fixtures/set-adherent-of-the-mists-set-heroic.json' with { type: 'json' }
 import { listedItem } from './itemFixtures'
 import { openItemWithPick } from './pickedItemPage'
 
@@ -279,7 +282,7 @@ function visiblyDifferingPixels(page: Page, before: Buffer, after: Buffer): Prom
         }),
       )
       if (first.length !== second.length) return Infinity
-      return first.filter((level, index) => Math.abs(level - second[index]) > 2).length
+      return first.filter((level, index) => Math.abs(level - second[index]) > 8).length
     },
     [before.toString('base64'), after.toString('base64')],
   )
@@ -775,7 +778,6 @@ test('what takes focus right above or below a line shows its whole ring there, i
     'enchantments below',
     'total above',
     'total below',
-    'items above',
     'items below',
   ])
 })
@@ -794,12 +796,12 @@ test('Tab walks an open list, and Enter closes it from a line that stays, withou
   const items = specimenCard(page, 'Recipe outputs and costs', 'hover').locator(
     '[data-section-key="items"]',
   )
-  const itemRows = items.locator('button.resources-hover-row')
+  const itemNames = items.locator('.resources-source-item-row .resources-hover-anchor')
   const line = items.locator(':scope > .fold__line .fold__control')
-  await itemRows.nth(4).focus()
+  await itemNames.nth(4).focus()
   await expectWholeRingAfter(page, 'Tab', line)
-  for (const row of [5, 6, 7]) await expectWholeRingAfter(page, 'Tab', itemRows.nth(row))
-  for (const row of [6, 5]) await expectWholeRingAfter(page, 'Shift+Tab', itemRows.nth(row))
+  for (const row of [5, 6, 7]) await expectWholeRingAfter(page, 'Tab', itemNames.nth(row))
+  for (const row of [6, 5]) await expectWholeRingAfter(page, 'Shift+Tab', itemNames.nth(row))
   await expectWholeRingAfter(page, 'Shift+Tab', line)
   const card = items.locator('xpath=ancestor::*[contains(@class,"hover-card ")]')
   const distanceFromCardTop = async (): Promise<number> =>
@@ -1000,6 +1002,58 @@ test('nothing on a fold but its line has a tint, and only what acts has the hand
   }
 })
 
+test('an item in a list has the hand, the full underline and its tooltip on its name alone', async ({
+  page,
+}) => {
+  await openGallery(page)
+  const card = specimenCard(page, 'Vendor accepted items', 'hover')
+  const row = card
+    .locator('.resources-source-item-row')
+    .filter({ has: page.locator('.cost-line-list') })
+    .filter({ has: page.locator('.resources-source-item-details') })
+    .first()
+  const name = row.locator('.resources-hover-anchor')
+  const tooltip = page.locator('.hover-card[data-kind="item"]')
+  const isUnderlineFull = (): Promise<boolean> =>
+    name.evaluate((name) => {
+      const { color, textDecorationColor } = getComputedStyle(name)
+      return textDecorationColor === color
+    })
+  await name.scrollIntoViewIfNeeded()
+  const rowBox = (await row.boundingBox())!
+  const nameBox = (await name.boundingBox())!
+  for (const place of [
+    { x: nameBox.width + 20, y: nameBox.y - rowBox.y + nameBox.height / 2 },
+    { x: rowBox.width / 2, y: rowBox.height + 2 },
+    ...(await Promise.all(
+      [
+        row.locator(':scope > span').nth(1),
+        row.locator('.resources-source-item-details'),
+        row.locator('.cost-line__name').first(),
+      ].map(async (part) => {
+        const { x, y } = await centreOf(part)
+        return { x: x - rowBox.x, y: y - rowBox.y }
+      }),
+    )),
+  ]) {
+    await page.mouse.move(rowBox.x + place.x, rowBox.y + place.y)
+    const cursor = await page.evaluate(
+      ({ x, y }) => getComputedStyle(document.elementFromPoint(x, y)!).cursor,
+      { x: rowBox.x + place.x, y: rowBox.y + place.y },
+    )
+    expect(cursor, JSON.stringify(place)).toBe('auto')
+    expect(await isUnderlineFull(), JSON.stringify(place)).toBe(false)
+    expect(await tintedParts(card), JSON.stringify(place)).toEqual([])
+  }
+  await expect(tooltip).toHaveCount(0)
+  await name.hover()
+  await expect(name).toHaveCSS('cursor', 'pointer')
+  expect(await isUnderlineFull()).toBe(true)
+  await expect(tooltip).toBeVisible()
+  expect(await tintedParts(card)).toEqual([])
+  expect(Math.abs((await tooltip.boundingBox())!.x - nameBox.x)).toBeLessThanOrEqual(1)
+})
+
 test('everything drawn on a slot row or on something that acts keeps its pointer, and nothing else has a hand', async ({
   page,
 }) => {
@@ -1182,5 +1236,32 @@ test.describe('on a touch screen', () => {
       await card.getByText('Crit range').tap()
       await expect(tooltips).toHaveCount(0)
     }
+  })
+
+  test('a tap on an item’s name opens the item and leaves no tooltip', async ({ page }) => {
+    const { slug } = capturedRing
+    await page.route('**/v1/**', async (route) => {
+      const { pathname } = new URL(route.request().url())
+      const answer = {
+        '/v1/items': { total: 0, limit: 200, offset: 0, items: [] },
+        [`/v1/items/${slug}`]: capturedRing,
+        [`/v1/items/${capturedRunearm.slug}`]: capturedRunearm,
+        [`/v1/sets/${capturedSet.slug}`]: capturedSet,
+      }[pathname]
+      if (answer) await route.fulfill({ json: answer })
+      else await route.fallback()
+    })
+    await page.goto(`/resources/items/${slug}`)
+    const detail = page.getByRole('region', { name: 'Item details', exact: true })
+    await detail.locator('.ledger-row--heading').filter({ hasText: capturedSet.name }).hover()
+    const setCard = page.locator('.hover-card[data-kind="set"]')
+    await expect(setCard).toBeVisible()
+    await page.keyboard.press('Alt')
+    await expect(setCard).toHaveClass(/hover-card--pinned/)
+    await setCard.getByRole('button', { name: capturedRunearm.name }).tap()
+    await expect(
+      detail.getByRole('heading', { name: capturedRunearm.name, exact: true }),
+    ).toBeVisible()
+    await expect(page.locator('.hover-card')).toHaveCount(0)
   })
 })

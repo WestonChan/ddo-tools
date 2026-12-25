@@ -342,14 +342,13 @@ function LinkedItemRow({
   onOpenItem,
 }: LinkedItem): JSX.Element {
   const queryClient = useQueryClient()
-  const anchor = useHoverCard({
+  const card: HoverCardOptions = {
     kind: 'item',
     delayMs: NESTED_CARD_OPEN_DELAY_MS,
-    isRow: true,
     prefetch: () => prefetchItemCard(queryClient, slug),
     isReady: () => isItemCardReady(queryClient, slug),
     render: () => <ItemHoverContent itemSlug={slug} onOpenItem={onOpenItem} />,
-  })
+  }
   const itemFacts = [
     minimumLevel != null && `ML ${minimumLevel}`,
     chest,
@@ -358,13 +357,12 @@ function LinkedItemRow({
     pack,
   ]
   return (
-    <button
-      type="button"
-      className="resources-hover-row resources-source-item-row hover-card-row focus-ring-row focus-ring-proxy"
-      onClick={() => onOpenItem(slug, name)}
-      {...anchor.actingProps}
-    >
-      <span>{name}</span>
+    <div className="resources-hover-row resources-source-item-row hover-card-row">
+      <span>
+        <ResourceHoverAnchor card={card} hasInlineText onOpen={() => onOpenItem(slug, name)}>
+          {name}
+        </ResourceHoverAnchor>
+      </span>
       {slot && <span>{slot}</span>}
       {itemFacts.some(Boolean) && (
         <span className="resources-source-item-details">
@@ -378,7 +376,7 @@ function LinkedItemRow({
           name: line.name,
         }))}
       />
-    </button>
+    </div>
   )
 }
 
