@@ -76,32 +76,46 @@ test('dragging a pinned stat out of the pinned groups unpins it', async ({ page 
   expect(await statNamesIn(allStats)).toContain('Spell crit')
 })
 
-for (const { effect, isCut, detail } of [
-  { effect: '↳ Enhancement', isCut: true, detail: 'Spell power, this buff' },
-  { effect: 'Enhancement', isCut: true, detail: 'Spell power, Crown of Fire' },
-  { effect: 'Yugoloth', isCut: false, detail: 'CHA' },
+for (const { ledger, openLedger } of [
+  {
+    ledger: 'Spell power (fire) bonuses',
+    openLedger: async (page: Page): Promise<void> => {
+      await pinnedGroup(page, 'Offense')
+        .getByRole('button', { name: /^Spell power \(fire\)/ })
+        .click()
+    },
+  },
+  {
+    ledger: 'Yugoloth potion effects',
+    openLedger: async (page: Page): Promise<void> => {
+      await page.getByRole('tab', { name: /^Buffs/ }).click()
+      await page.getByRole('button', { name: /^Yugoloth potion/ }).click()
+    },
+  },
 ])
-  test(`a buff effect ${isCut ? 'cut short names its whole detail in' : 'that fits opens no'} hint: ${detail}`, async ({
+  test(`${ledger}: a detail cut short names its whole text in a hint, and one that fits opens none`, async ({
     page,
   }) => {
-    await page.getByRole('tab', { name: /^Buffs/ }).click()
-    await page.getByRole('button', { name: /^Yugoloth potion/ }).click()
-    const row = page
-      .getByRole('list', { name: 'Yugoloth potion effects', exact: true })
-      .getByRole('listitem')
-      .filter({ has: page.getByText(effect, { exact: true }) })
-    const text = row.locator('.stats-panel-ledger-detail')
-    await expect(text).toHaveText(detail)
-    expect(
-      await text.evaluate(
-        (element) =>
-          element.firstElementChild!.scrollWidth > element.firstElementChild!.clientWidth,
-      ),
-    ).toBe(isCut)
-    await text.hover()
+    await openLedger(page)
+    const details = await page
+      .getByRole('list', { name: ledger, exact: true })
+      .locator('.stats-panel-ledger-detail')
+      .all()
     const hint = page.getByRole('tooltip')
-    if (isCut) await expect(hint).toHaveText(detail)
-    else await expect(text).not.toHaveAttribute('data-tip', /./)
-    await page.mouse.move(0, 0)
-    await expect(hint).toHaveCount(0)
+    const cutStates = new Set<boolean>()
+    for (const detail of details) {
+      const wholeText = (await detail.textContent())!
+      const isCut = await detail.evaluate((element) =>
+        [element, ...element.querySelectorAll('*')].some(
+          (box) => box.scrollWidth > box.clientWidth,
+        ),
+      )
+      cutStates.add(isCut)
+      await detail.hover()
+      if (isCut) await expect(hint).toHaveText(wholeText)
+      else await expect(detail).not.toHaveAttribute('data-tip', /./)
+      await page.mouse.move(0, 0)
+      await expect(hint).toHaveCount(0)
+    }
+    expect([...cutStates].sort()).toEqual([false, true])
   })

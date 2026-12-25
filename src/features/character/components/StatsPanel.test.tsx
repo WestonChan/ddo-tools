@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { factsAsPlainText } from '../../../components'
 import { matchingFacts } from '../../../test/matchingFacts'
 import { StatsPanel } from './StatsPanel'
 import {
@@ -446,6 +447,78 @@ describe('StatsPanel', () => {
     expect(within(breakdown).getByRole('listitem')).toHaveTextContent(
       'Breakdown by bonus type, wired in Phase 6',
     )
+  })
+
+  describe('the whole text of a ledger detail', () => {
+    afterEach(() => vi.restoreAllMocks())
+
+    const LEDGER_DETAIL_COLUMN_WIDTH_PX = 100
+
+    function layOutLedgerDetailText(textWidthPx: number): void {
+      vi.spyOn(Range.prototype, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ width: textWidthPx }),
+      )
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ width: LEDGER_DETAIL_COLUMN_WIDTH_PX }),
+      )
+    }
+
+    function ledgerDetailReading(ledger: HTMLElement, wholeText: string): HTMLElement {
+      return [...ledger.querySelectorAll<HTMLElement>('.stats-panel-ledger-detail')].find(
+        (ledgerDetail) => ledgerDetail.textContent === wholeText,
+      )!
+    }
+
+    async function openStatBonusSource(): Promise<{
+      ledgerDetail: HTMLElement
+      wholeText: string
+    }> {
+      const statWithBonuses = ALL_STATS.find(
+        (stat) => stat.bonuses && DEFAULT_PINNED_STAT_NAMES.includes(stat.name),
+      )!
+      await userEvent.click(statRowToggleFor(pinnedSection(), statWithBonuses.name))
+      const wholeText = statWithBonuses.bonuses![0].source
+      const breakdown = within(pinnedSection()).getByRole('list', {
+        name: `${statWithBonuses.name} bonuses`,
+      })
+      return { ledgerDetail: ledgerDetailReading(breakdown, wholeText), wholeText }
+    }
+
+    async function openBuffEffectFacts(): Promise<{
+      ledgerDetail: HTMLElement
+      wholeText: string
+    }> {
+      const buffsPanel = await openTab(/^Buffs/)
+      const buff = ALL_BUFFS.find((candidate) =>
+        candidate.effects.some((effect) => effect.overrides),
+      )!
+      const { stat, overrides } = buff.effects.find((effect) => effect.overrides)!
+      await userEvent.click(
+        within(buffsPanel).getByRole('button', {
+          name: (accessibleName) => accessibleName.startsWith(buff.name),
+        }),
+      )
+      const wholeText = factsAsPlainText([stat, overrides!.source])
+      const effectList = within(buffsPanel).getByRole('list', { name: `${buff.name} effects` })
+      return { ledgerDetail: ledgerDetailReading(effectList, wholeText), wholeText }
+    }
+
+    for (const { ledgerRow, openLedgerDetail } of [
+      { ledgerRow: 'stat bonus', openLedgerDetail: openStatBonusSource },
+      { ledgerRow: 'buff effect', openLedgerDetail: openBuffEffectFacts },
+    ])
+      it(`is the hint of a ${ledgerRow} only while the row cuts it short`, async () => {
+        render(<StatsPanel />)
+        const { ledgerDetail, wholeText } = await openLedgerDetail()
+
+        layOutLedgerDetailText(LEDGER_DETAIL_COLUMN_WIDTH_PX + 1)
+        fireEvent.mouseOver(ledgerDetail)
+        expect(ledgerDetail).toHaveAttribute('data-tip', wholeText)
+
+        layOutLedgerDetailText(LEDGER_DETAIL_COLUMN_WIDTH_PX)
+        fireEvent.mouseOver(ledgerDetail)
+        expect(ledgerDetail).not.toHaveAttribute('data-tip')
+      })
   })
 
   it('shows the warning glyph only on stats with an overridden bonus', () => {
