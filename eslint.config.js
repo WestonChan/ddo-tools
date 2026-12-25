@@ -113,50 +113,63 @@ const SENTRY_REPLAY_RESTRICTED_PROPERTIES = ['getReplay', 'replayIntegration'].m
     "Session Replay loads from src/lib/sentryReplay.ts after init; read it through getClient().getIntegrationByName('Replay') so it stays out of the startup bundle.",
 }))
 
-const STORAGE_NAMES = ['localStorage', 'sessionStorage']
+function restrictionsOf(names, message) {
+  return {
+    globals: names.map((name) => ({ name, message })),
+    properties: names.map((property) => ({ property, message })),
+  }
+}
 
-const STORAGE_RESTRICTED_PROPERTIES = STORAGE_NAMES.map((property) => ({
-  property,
-  message:
-    'Persisted values go through src/lib/persistedState.ts, which validates what it reads and never lets a blocked store throw.',
-}))
+const STORAGE_RESTRICTIONS = restrictionsOf(
+  ['localStorage', 'sessionStorage'],
+  'Persisted values go through src/lib/persistedState.ts, which validates what it reads and never lets a blocked store throw.',
+)
 
-const STORAGE_RESTRICTED_GLOBALS = STORAGE_NAMES.map((name) => ({
-  name,
-  message:
-    'Persisted values go through src/lib/persistedState.ts, which validates what it reads and never lets a blocked store throw.',
-}))
+const REQUEST_RESTRICTIONS = restrictionsOf(
+  ['fetch', 'XMLHttpRequest'],
+  'Ask for game data with fetchApiJson or fetchApiPage from src/lib/api; src/lib/api/answerSource.ts alone decides who answers.',
+)
 
 const SOURCE_FILES = ['src/**/*.{ts,tsx}']
 const TEST_FILES = ['**/*.test.{ts,tsx}']
+const REQUESTING_FILES = ['src/lib/api/answerSource.ts']
 
-const startupAndStorageRestriction = {
-  files: SOURCE_FILES,
-  ignores: TEST_FILES,
-  rules: {
-    'no-restricted-properties': [
-      'error',
-      ...SENTRY_REPLAY_RESTRICTED_PROPERTIES,
-      ...STORAGE_RESTRICTED_PROPERTIES,
-    ],
-  },
+function browserAccessRestriction(files, restrictions, additionalProperties = []) {
+  return {
+    files,
+    ignores: TEST_FILES,
+    rules: {
+      'no-restricted-globals': ['error', ...restrictions.flatMap(({ globals }) => globals)],
+      'no-restricted-properties': [
+        'error',
+        ...additionalProperties,
+        ...restrictions.flatMap(({ properties }) => properties),
+      ],
+    },
+  }
 }
 
-const storageOnlyRestriction = {
-  files: ['src/lib/sentryReplay.ts'],
-  rules: { 'no-restricted-properties': ['error', ...STORAGE_RESTRICTED_PROPERTIES] },
-}
-
-const sentryOnlyRestriction = {
-  files: ['src/lib/persistedState.ts', 'src/test/**'],
-  rules: { 'no-restricted-properties': ['error', ...SENTRY_REPLAY_RESTRICTED_PROPERTIES] },
-}
-
-const storageGlobalRestriction = {
-  files: SOURCE_FILES,
-  ignores: [...TEST_FILES, 'src/test/**', 'src/lib/persistedState.ts'],
-  rules: { 'no-restricted-globals': ['error', ...STORAGE_RESTRICTED_GLOBALS] },
-}
+const browserAccessRestrictions = [
+  browserAccessRestriction(
+    SOURCE_FILES,
+    [STORAGE_RESTRICTIONS, REQUEST_RESTRICTIONS],
+    SENTRY_REPLAY_RESTRICTED_PROPERTIES,
+  ),
+  browserAccessRestriction(
+    ['src/lib/sentryReplay.ts'],
+    [STORAGE_RESTRICTIONS, REQUEST_RESTRICTIONS],
+  ),
+  browserAccessRestriction(
+    ['src/lib/persistedState.ts', 'src/test/**'],
+    [REQUEST_RESTRICTIONS],
+    SENTRY_REPLAY_RESTRICTED_PROPERTIES,
+  ),
+  browserAccessRestriction(
+    REQUESTING_FILES,
+    [STORAGE_RESTRICTIONS],
+    SENTRY_REPLAY_RESTRICTED_PROPERTIES,
+  ),
+]
 
 const capturedRejectionRestriction = {
   files: [...TEST_FILES, 'src/test/**', 'e2e/**'],
@@ -403,10 +416,7 @@ export default defineConfig([
   ...featureImportRestrictions,
   lazyViewImportRestriction,
   ...hoverCardControlImportRestrictions,
-  startupAndStorageRestriction,
-  storageOnlyRestriction,
-  sentryOnlyRestriction,
-  storageGlobalRestriction,
+  ...browserAccessRestrictions,
   capturedRejectionRestriction,
   barrelReExportRestriction,
   exactRoleNameRestriction,
