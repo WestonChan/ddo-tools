@@ -881,6 +881,8 @@
 }
 
 .resources-recipe-row__outputs {
+  --detail-surface-bleed: var(--space-0-5);
+
   flex: 1;
   min-width: 0;
 
@@ -890,8 +892,18 @@
     list-style: none;
   }
 
-  & .resources-recipe-row__choices-heading ~ * {
+  & .fold__control {
+    --focus-ring-proxy-right: calc(-1 * (var(--space-1) + var(--space-px)));
+    --focus-ring-proxy-left: calc(-1 * (var(--space-1) + var(--space-px)));
+  }
+
+  & .resources-recipe-row__choices-heading ~ ul,
+  & .resources-recipe-row__choices-heading ~ .fold__rest > ul {
     margin-left: var(--space-3);
+  }
+
+  & .resources-recipe-row__choices-heading ~ .fold__line .fold__control {
+    padding-left: calc(var(--space-3) + var(--detail-surface-bleed));
   }
 }
 
@@ -1248,6 +1260,7 @@ button.resources-hover-row {
   text-overflow: ellipsis;
   vertical-align: top;
   scroll-margin: var(--space-2-5);
+  scroll-margin-top: calc(var(--space-2-5) + var(--fold-lines-height));
 }
 
 .resources-item-source-details {

@@ -1,4 +1,5 @@
 import { useState, type JSX, type ReactNode } from 'react'
+import { Fold, foldedCountLabel } from '../Fold'
 import { FoldArrow } from '../FoldArrow'
 import { WikiLinkIcon } from '../WikiLinkIcon'
 import type {
@@ -7,7 +8,6 @@ import type {
   DetailCardWikiLink,
   DetailCardSectionContent,
 } from './DetailCardSections'
-import { DetailMore } from './DetailMore'
 import { DETAIL_LINE_PROPERTIES } from './detailLines'
 import './DetailCard.css'
 
@@ -69,26 +69,9 @@ export function StructuredDetailCard({
     >
       {sections
         .filter((section) => section.entries.length > 0)
-        .map((section) => {
-          const View = { pane: section.FullView, hover: section.BriefView ?? section.FullView }[
-            variant
-          ]
-          const entryLimit = { pane: undefined, hover: section.briefEntryLimit }[variant]
-          return (
-            <DetailCardSection
-              key={section.key}
-              sectionKey={section.key}
-              heading={section.heading}
-              foldSummary={section.foldSummary}
-            >
-              {entryLimit === undefined ? (
-                <View entries={section.entries} />
-              ) : (
-                <DetailMore entries={section.entries} visibleCount={entryLimit} View={View} />
-              )}
-            </DetailCardSection>
-          )
-        })}
+        .map((section) => (
+          <DetailCardSection key={section.key} section={section} variant={variant} />
+        ))}
       {cardFooter}
       {footer}
     </DetailCard>
@@ -152,41 +135,77 @@ function DetailFact({ label, children }: { label: string; children?: ReactNode }
 }
 
 function DetailCardSection({
+  section,
+  variant,
+}: {
+  section: DetailCardSectionContent
+  variant: DetailCardVariant
+}): JSX.Element {
+  const { key, heading, foldSummary, entries } = section
+  const View = { pane: section.FullView, hover: section.BriefView ?? section.FullView }[variant]
+  if (foldSummary)
+    return (
+      <SectionFoldedByHeading sectionKey={key} heading={heading} foldSummary={foldSummary}>
+        <View entries={entries} />
+      </SectionFoldedByHeading>
+    )
+  const entryLimit = { pane: undefined, hover: section.briefEntryLimit }[variant]
+  const firstEntries = entryLimit === undefined ? entries : entries.slice(0, entryLimit)
+  const restEntries = entries.slice(firstEntries.length)
+  return (
+    <Fold
+      element={heading ? 'section' : 'div'}
+      className="detail-card__section"
+      data-section-key={key}
+      closedLabel={foldedCountLabel(restEntries.length)}
+      first={
+        <>
+          {heading && <h3 className="section-label">{heading}</h3>}
+          <div>
+            <View entries={firstEntries} />
+          </div>
+        </>
+      }
+      rest={
+        restEntries.length > 0 && (
+          <div>
+            <View entries={restEntries} />
+          </div>
+        )
+      }
+    />
+  )
+}
+
+function SectionFoldedByHeading({
+  sectionKey,
   heading,
   foldSummary,
-  sectionKey,
   children,
 }: {
-  heading?: string
-  foldSummary?: DetailCardSectionContent['foldSummary']
   sectionKey: string
+  heading: string
+  foldSummary: NonNullable<DetailCardSectionContent['foldSummary']>
   children: ReactNode
 }): JSX.Element {
-  const Container = heading ? 'section' : 'div'
   const [isExpanded, setIsExpanded] = useState(true)
   return (
-    <Container className="detail-card__section" data-section-key={sectionKey}>
-      {heading && (
-        <h3 className="section-label">
-          {foldSummary ? (
-            <button
-              type="button"
-              className="detail-card__section-toggle focus-ring-row focus-ring-proxy"
-              aria-expanded={isExpanded}
-              onClick={() => setIsExpanded((wasExpanded) => !wasExpanded)}
-            >
-              <span>{heading}</span>{' '}
-              <span className="detail-card__section-summary">
-                {isExpanded ? foldSummary.open : foldSummary.closed}
-                <FoldArrow isExpanded={isExpanded} />
-              </span>
-            </button>
-          ) : (
-            heading
-          )}
-        </h3>
-      )}
-      {(!foldSummary || isExpanded) && <div>{children}</div>}
-    </Container>
+    <section className="detail-card__section" data-section-key={sectionKey}>
+      <h3 className="section-label">
+        <button
+          type="button"
+          className="detail-card__section-toggle focus-ring-row focus-ring-proxy"
+          aria-expanded={isExpanded}
+          onClick={() => setIsExpanded((wasExpanded) => !wasExpanded)}
+        >
+          <span>{heading}</span>{' '}
+          <span className="detail-card__section-summary">
+            {isExpanded ? foldSummary.open : foldSummary.closed}
+            <FoldArrow isExpanded={isExpanded} />
+          </span>
+        </button>
+      </h3>
+      {isExpanded && <div>{children}</div>}
+    </section>
   )
 }

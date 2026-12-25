@@ -26,16 +26,19 @@ export interface DetailCardDefinition {
   afterHeader?: ReactNode
 }
 
-type DetailCardSectionHeading =
-  | { heading?: string; foldSummary?: never }
-  | { heading: string; foldSummary: { open: ReactNode; closed: ReactNode } }
+type DetailCardSectionFolding =
+  | { heading?: string; foldSummary?: never; briefEntryLimit?: number }
+  | {
+      heading: string
+      foldSummary: { open: ReactNode; closed: ReactNode }
+      briefEntryLimit?: never
+    }
 
-export type DetailCardSectionDefinition<Entry> = DetailCardSectionHeading & {
+export type DetailCardSectionDefinition<Entry> = DetailCardSectionFolding & {
   key: string
   entries: readonly Entry[]
   FullView: ComponentType<{ entries: readonly Entry[] }>
   BriefView?: ComponentType<{ entries: readonly Entry[] }>
-  briefEntryLimit?: number
 }
 
 export type DetailCardSectionContent = DetailCardSectionDefinition<unknown>

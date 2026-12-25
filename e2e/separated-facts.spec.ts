@@ -231,7 +231,7 @@ test('what facts and folds draw follows the theme and accent picked in Settings 
 }) => {
   await openGallery(page)
   const separator = specimenRow(page, 'Two facts').locator('.separated-facts__separator')
-  const outputFold = page.locator('.resources-recipe-row__makes .detail-card__more').first()
+  const outputFold = page.locator('.resources-recipe-row__makes .fold__action').first()
   const lineColors = new Set<string>()
   for (const appearance of COMPARED_APPEARANCES) {
     await chooseAppearance(page, appearance)
@@ -241,7 +241,7 @@ test('what facts and folds draw follows the theme and accent picked in Settings 
       'background-image',
       `linear-gradient(${lineColor}, ${lineColor})`,
     )
-    await expect(outputFold).toHaveCSS('color', await tokenColor(page, '--text-faint'))
+    await expect(outputFold).toHaveCSS('color', await tokenColor(page, '--text-link'))
   }
   expect(lineColors.size).toBe(2)
 })

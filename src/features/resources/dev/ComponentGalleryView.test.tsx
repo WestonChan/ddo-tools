@@ -628,7 +628,7 @@ describe('gallery specimens', () => {
         const card = specimen!.querySelector(`.detail-card--${variant}`)!
         expect(card.querySelector('.detail-card__name')).toHaveTextContent(source.name)
         const moreRecipes = card.querySelector(
-          '[data-section-key="recipes"] > div > .detail-card__more',
+          '[data-section-key="recipes"] > .fold__line .fold__control',
         )
         if (moreRecipes) fireEvent.click(moreRecipes)
         expect(
@@ -878,9 +878,7 @@ describe('gallery specimens', () => {
           </HoverCardProvider>,
         )
         const section = container.querySelector('[data-section-key="sources"]')!
-        const more = section.querySelector(
-          'button.detail-card__more:not(.resources-item-source-cost-toggle)',
-        )
+        const more = section.querySelector(':scope > .fold__line .fold__control')
         if (more) fireEvent.click(more)
         const rows = Array.from(section.querySelectorAll('.resources-item-source-row'))
         expect(rows).toHaveLength(
