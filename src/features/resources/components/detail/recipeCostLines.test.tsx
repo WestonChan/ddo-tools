@@ -36,7 +36,9 @@ it.each(captures)(
         </div>
       </>,
     )
-    for (const toggle of container.querySelectorAll('.resources-item-source-cost-toggle'))
+    for (const toggle of container.querySelectorAll(
+      '.resources-item-source-row > .fold__line .fold__control',
+    ))
       fireEvent.click(toggle)
     const sourceRows = container.querySelectorAll('.resources-item-source-row')
     const systemRows = container.querySelectorAll('.resources-recipe-row')

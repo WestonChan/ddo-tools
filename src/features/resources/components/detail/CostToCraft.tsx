@@ -1,5 +1,13 @@
-import { useLayoutEffect, useMemo, useRef, useState, type JSX, type RefObject } from 'react'
-import { CostLineList } from '../../../../components'
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type JSX,
+  type RefObject,
+} from 'react'
+import { CostLineList, Fold } from '../../../../components'
 import { costLineKey, type CostLine } from '../../../../lib/costLine'
 import type { SocketPicksInput } from './socketPicks'
 import {
@@ -11,7 +19,6 @@ import {
 import { recipeCostLines } from './recipeCostLines'
 import { resourceCostLines } from './resourceCostLines'
 import { EffectRowHoverAnchor } from './EffectRowHoverAnchor'
-import { FoldLine } from './FoldLine'
 import { RecipeCount, RecipePicker } from './RecipePicker'
 import type { OpenItem } from './useOpenItemFromCard'
 
@@ -19,6 +26,7 @@ export interface CostToCraftEntry {
   picks: readonly CraftingPickCost[]
   lines: readonly CostLine[]
   input: SocketPicksInput
+  totalExpansion: ComponentProps<typeof Fold>['expansion']
   onOpenItem?: OpenItem
 }
 
@@ -156,9 +164,29 @@ function useReservedTotalHeights(
   }
 }
 
+function CraftingPicks({
+  picks,
+  input,
+  onOpenItem,
+}: Pick<CostToCraftEntry, 'picks' | 'input' | 'onOpenItem'>): JSX.Element {
+  return (
+    <div className="resources-craft-picks">
+      {picks.map((pick) =>
+        pick.hasCost ? (
+          <CraftingPick key={pick.row.key} pick={pick} input={input} onOpenItem={onOpenItem} />
+        ) : (
+          <p key={pick.row.key} className="resources-craft-cost-note">
+            {pick.row.socket!.displayName}, {pick.choice.name}:{' '}
+            {pick.noRecipeReason ?? 'No cost listed.'}
+          </p>
+        ),
+      )}
+    </div>
+  )
+}
+
 export function CostToCraft({ entries }: { entries: readonly CostToCraftEntry[] }): JSX.Element {
-  const { picks, lines, input, onOpenItem } = entries[0]
-  const [isExpanded, setIsExpanded] = useState(false)
+  const { picks, lines, input, totalExpansion, onOpenItem } = entries[0]
   const hasTotal = picks.filter((pick) => pick.hasCost).length > 1
   const { ingredients, ingredientListRef, heights } = useReservedTotalHeights(
     picks,
@@ -166,6 +194,7 @@ export function CostToCraft({ entries }: { entries: readonly CostToCraftEntry[] 
   )
   const totalLines = resourceCostLines(lines, null, onOpenItem)
   const moreCount = Math.max(0, lines.length - FIRST_TOTAL_LINE_COUNT)
+  const craftingPicks = <CraftingPicks picks={picks} input={input} onOpenItem={onOpenItem} />
   return (
     <div className="resources-craft-cost">
       {ingredients.length > 0 && (
@@ -173,41 +202,37 @@ export function CostToCraft({ entries }: { entries: readonly CostToCraftEntry[] 
           <CostLineList lines={resourceCostLines(ingredients, null, onOpenItem)} hasDetailLines />
         </div>
       )}
-      {hasTotal && (
-        <div className="resources-craft-total">
-          <div className="resources-craft-pick-title">Total</div>
-          <div style={{ minHeight: heights.first }}>
-            <CostLineList lines={totalLines.slice(0, FIRST_TOTAL_LINE_COUNT)} hasDetailLines />
-          </div>
-          <FoldLine
-            className="resources-craft-cost-more"
-            isExpanded={isExpanded}
-            onToggle={() => setIsExpanded((wasExpanded) => !wasExpanded)}
-          >
-            {isExpanded
-              ? 'Show less'
-              : moreCount
-                ? `${moreCount} more ${moreCount === 1 ? 'ingredient' : 'ingredients'} and recipes`
-                : 'Show recipes'}
-          </FoldLine>
-          {isExpanded && (moreCount > 0 || heights.rest > 0) && (
-            <div style={{ minHeight: heights.rest }}>
-              <CostLineList lines={totalLines.slice(FIRST_TOTAL_LINE_COUNT)} hasDetailLines />
-            </div>
-          )}
-        </div>
+      {hasTotal ? (
+        <Fold
+          className="resources-craft-total"
+          expansion={totalExpansion}
+          closedLabel={
+            moreCount
+              ? `${moreCount} more ${moreCount === 1 ? 'ingredient' : 'ingredients'} and recipes`
+              : 'Show recipes'
+          }
+          first={
+            <>
+              <div className="resources-craft-pick-title">Total</div>
+              <div className="resources-craft-total-lines" style={{ minHeight: heights.first }}>
+                <CostLineList lines={totalLines.slice(0, FIRST_TOTAL_LINE_COUNT)} hasDetailLines />
+              </div>
+            </>
+          }
+          rest={
+            <>
+              {(moreCount > 0 || heights.rest > 0) && (
+                <div className="resources-craft-total-lines" style={{ minHeight: heights.rest }}>
+                  <CostLineList lines={totalLines.slice(FIRST_TOTAL_LINE_COUNT)} hasDetailLines />
+                </div>
+              )}
+              {craftingPicks}
+            </>
+          }
+        />
+      ) : (
+        craftingPicks
       )}
-      {(!hasTotal || isExpanded) &&
-        picks.map((pick) =>
-          pick.hasCost ? (
-            <CraftingPick key={pick.row.key} pick={pick} input={input} onOpenItem={onOpenItem} />
-          ) : (
-            <p key={pick.row.key} className="resources-craft-cost-note">
-              {pick.row.socket!.displayName}, {pick.choice.name}:{' '}
-              {pick.noRecipeReason ?? 'No cost listed.'}
-            </p>
-          ),
-        )}
     </div>
   )
 }

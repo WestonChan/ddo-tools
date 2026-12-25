@@ -238,7 +238,9 @@ test('wrapped recipe alternatives keep a single pick and its footer still at 375
   const { detail, slot } = await openGreensteelWithTierOne(page, choice)
   const button = detail.getByRole('button', { name: /^Recipe 1 of / })
   await expect(button).toHaveAccessibleName(`Recipe 1 of ${choice.crafting.length}, ${slot.name}`)
-  await expect(detail.locator('.resources-craft-total, .resources-craft-cost-more')).toHaveCount(0)
+  await expect(
+    detail.locator('.resources-craft-cost .fold__control, .resources-craft-total'),
+  ).toHaveCount(0)
   await button.scrollIntoViewIfNeeded()
   const geometry = (): Promise<{ top: number; height: number }[]> =>
     detail
