@@ -296,7 +296,7 @@ for (const { width, address, awaited } of [
     await page.setViewportSize({ width, height: 800 })
     const releaseDatabase = published.holdBack(firstPair.description.database.file)
     await page.goto(address)
-    const line = page.getByText(/^Downloading game data: \d+\.\d of \d+\.\d MB\. It is kept/)
+    const line = page.getByText(/^Downloading game data: \d+\.\d of \d+\.\d MB\. Your next visit/)
     await expect(line).toBeVisible()
     const lineBox = (await line.boundingBox())!
     const siteBox = (await page.locator('.app').boundingBox())!

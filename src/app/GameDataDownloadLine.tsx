@@ -5,7 +5,7 @@ import { currentAnswerer, subscribeToAnswerer } from '../lib/browserCopy/copyRep
 import './GameDataDownloadLine.css'
 
 const BYTES_PER_MEGABYTE = 1_000_000
-const KEPT_FOR_NEXT_TIME = 'It is kept in this browser for next time.'
+const NEXT_VISIT_IS_FASTER = 'Your next visit will be faster.'
 
 export function GameDataDownloadLine(): JSX.Element | null {
   const answerer = useSyncExternalStore(subscribeToAnswerer, currentAnswerer, currentAnswerer)
@@ -18,12 +18,12 @@ function AwaitedDownload({ download }: { download: DownloadProgress | null }): J
   return (
     <>
       <span role="status" className="sr-only">
-        {downloadToShow && `Downloading game data. ${KEPT_FOR_NEXT_TIME}`}
+        {downloadToShow && `Downloading game data. ${NEXT_VISIT_IS_FASTER}`}
       </span>
       {downloadToShow && (
         <p className="game-data-download-line" aria-hidden="true">
           Downloading game data: {megabytes(downloadToShow.receivedBytes)} of{' '}
-          {megabytes(downloadToShow.totalBytes)} MB. {KEPT_FOR_NEXT_TIME}
+          {megabytes(downloadToShow.totalBytes)} MB. {NEXT_VISIT_IS_FASTER}
         </p>
       )}
     </>

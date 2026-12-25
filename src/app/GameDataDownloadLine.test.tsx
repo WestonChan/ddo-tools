@@ -49,7 +49,7 @@ it('shows how far the first download is while something waits for it', () => {
   expect(visibleLine()).toBeNull()
   reportDownload(0)
   expect(visibleLine()).toBe(
-    'Downloading game data: 0.0 of 7.2 MB. It is kept in this browser for next time.',
+    'Downloading game data: 0.0 of 7.2 MB. Your next visit will be faster.',
   )
   reportDownload(3_249_999)
   expect(visibleLine()).toContain('3.2 of 7.2 MB')
@@ -62,7 +62,7 @@ it('tells a screen reader once, not at every change', () => {
   report({ kind: 'opening-copy', download: null })
   expect(screen.getByRole('status')).toBeEmptyDOMElement()
   reportDownload(100_000)
-  const announcement = 'Downloading game data. It is kept in this browser for next time.'
+  const announcement = 'Downloading game data. Your next visit will be faster.'
   expect(screen.getByRole('status')).toHaveTextContent(announcement)
   reportDownload(5_000_000)
   expect(screen.getByRole('status')).toHaveTextContent(announcement)
