@@ -31,6 +31,7 @@ interface CardEntry {
   pointerOffsetX: number | null
   isRow: boolean
   openedBy: 'pointer' | 'focus'
+  isTappedOpen?: boolean
   placement?: 'beside'
   render: () => ReactNode
   prefetch?: () => Promise<unknown>
@@ -106,6 +107,10 @@ interface PendingCard {
 
 function anchorIdsOf(cards: readonly CardEntry[]): ReadonlySet<string> {
   return new Set(cards.flatMap((card) => (card.anchorId ? [card.anchorId] : [])))
+}
+
+function isHeldByTap(card: CardEntry): boolean {
+  return Boolean(card.isTappedOpen) && !card.isPinned
 }
 
 function isPinKeyPressedAlone(event: KeyboardEvent): boolean {
@@ -545,6 +550,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
   const pinKeyTap = useRef<KeyboardEvent | null>(null)
   const nextId = useRef(0)
   const anchorIdsOpenAtPress = useRef<ReadonlySet<string>>(new Set())
+  const isTappingPointerInUse = useRef(false)
   const isNavigationFocus = useCallback(
     (target: EventTarget | null) => target !== null && navigationFocusedElement.current === target,
     [],
@@ -716,9 +722,11 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
     (entry: RequestedCard, click: { detail: number }) => {
       if (entry.anchorId === null) return
       const isOpen = cardsRef.current.some((card) => card.anchorId === entry.anchorId)
-      const wasOpen = click.detail > 0 ? anchorIdsOpenAtPress.current.has(entry.anchorId) : isOpen
+      const isPress = click.detail > 0
+      const wasOpen = isPress ? anchorIdsOpenAtPress.current.has(entry.anchorId) : isOpen
+      const isTappedOpen = isPress && isTappingPointerInUse.current
       if (wasOpen) closeCardOf(entry.anchorId)
-      else if (!isOpen) openAtOnce(entry)
+      else if (!isOpen || isTappedOpen) openAtOnce({ ...entry, isTappedOpen })
     },
     [closeCardOf, openAtOnce],
   )
@@ -964,6 +972,32 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
       document.removeEventListener('mousedown', onMouseDown, true)
     }
   }, [cards, cancelPending, showPendingCard, startPendingLoadingGrace, startPendingPrefetch])
+
+  useEffect(() => {
+    function notePointer({ pointerType }: PointerEvent): void {
+      isTappingPointerInUse.current = pointerType === 'touch' || pointerType === 'pen'
+    }
+    function closeTappedOpen(): void {
+      setCards((current) =>
+        current.some(isHeldByTap) ? current.filter((card) => !isHeldByTap(card)) : current,
+      )
+    }
+    function dropHoverOfUnmovedMouse(event: globalThis.MouseEvent): void {
+      if (isTappingPointerInUse.current && cardsRef.current.some(isHeldByTap))
+        event.stopPropagation()
+    }
+    const pointerEvents = ['pointerover', 'pointerout', 'pointerdown'] as const
+    const hoverEvents = ['mouseover', 'mouseout'] as const
+    for (const type of pointerEvents) document.addEventListener(type, notePointer, true)
+    for (const type of hoverEvents) document.addEventListener(type, dropHoverOfUnmovedMouse, true)
+    document.addEventListener('pointerup', closeTappedOpen, true)
+    return () => {
+      for (const type of pointerEvents) document.removeEventListener(type, notePointer, true)
+      for (const type of hoverEvents)
+        document.removeEventListener(type, dropHoverOfUnmovedMouse, true)
+      document.removeEventListener('pointerup', closeTappedOpen, true)
+    }
+  }, [])
 
   useEffect(() => {
     function onFocusOut(event: FocusEvent): void {
