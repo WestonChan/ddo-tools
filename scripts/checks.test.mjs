@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,6 +18,25 @@ const nodeCheck = (name, script, dependsOn = []) => ({
   command: [process.execPath, '-e', script],
   dependsOn,
 })
+
+function isProcessRunning(pid) {
+  const { error, stdout } = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], {
+    encoding: 'utf8',
+  })
+  if (error) throw error
+  const processState = stdout.trim()
+  const isAwaitingReap = processState.startsWith('Z')
+  return processState !== '' && !isAwaitingReap
+}
+
+async function hasProcessStoppedWithin(limitMs, pid) {
+  const deadline = Date.now() + limitMs
+  while (isProcessRunning(pid)) {
+    if (Date.now() >= deadline) return false
+    await wait(20)
+  }
+  return true
+}
 
 test('records exit status and output, blocks dependents and still runs independent checks', async (context) => {
   const out = await temporaryReport(context)
@@ -116,14 +136,17 @@ test(
       await wait(20)
     }
     assert.ok(descendantPid, 'the descendant must be ready before cancellation')
+    assert.ok(isProcessRunning(descendantPid), 'the descendant must be running before cancellation')
     controller.abort()
     const report = await pending
     assert.deepEqual(
       report.checks.map(({ status }) => status),
       ['cancelled', 'cancelled'],
     )
-    await wait(100)
-    assert.throws(() => process.kill(descendantPid, 0), { code: 'ESRCH' })
+    assert.ok(
+      await hasProcessStoppedWithin(1000, descendantPid),
+      'the descendant must not be running after cancellation',
+    )
   },
 )
 
