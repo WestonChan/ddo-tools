@@ -1079,10 +1079,10 @@ it.each([
         (candidate) => candidate.getAttribute('data-section-key') === sectionKey,
       )
       expect(section, `${kind} ${variant} ${sectionKey}`).toBeDefined()
-      const statDetailsToggle = section?.querySelector<HTMLButtonElement>('.detail-stats__toggle')
-      if (statDetailsToggle) fireEvent.click(statDetailsToggle)
-      const showMoreButton = section?.querySelector<HTMLButtonElement>('.detail-card__more')
-      if (showMoreButton) fireEvent.click(showMoreButton)
+      for (const control of section?.querySelectorAll(
+        '.detail-stats > .fold__line .fold__control, :scope > div > .detail-card__more',
+      ) ?? [])
+        fireEvent.click(control)
       for (const field of fields)
         expect(section?.textContent, `${kind} ${variant} ${sectionKey}: ${field}`).toContain(field)
     }

@@ -1378,7 +1378,7 @@ for (const width of [1440, 375]) {
           factGrid: '.detail-fact-grid',
           firstFactCell: '.detail-fact-grid__cell',
           drBypass: '.detail-dr-bypass',
-          toggle: '.detail-stats__toggle-row',
+          toggle: '.detail-stats .fold__action',
           extras: '.detail-extras',
           description: '.resources-detail-description',
           effects: '.resources-effect-ledger',
@@ -1905,7 +1905,9 @@ test('item detail fact cells and columns render in pane and hover', async ({ pag
   ).toEqual(['grid', '16px', '10px', '2px 0px 4px'])
   const moreButton = detailPane.getByRole('button', { name: 'More details', exact: true })
   expect(
-    await moreButton.evaluate((button) => button.parentElement?.previousElementSibling?.className),
+    await moreButton.evaluate(
+      (button) => button.closest('.fold__line')!.previousElementSibling?.className,
+    ),
   ).toBe('detail-fact-grid')
   await moreButton.click()
   const extras = detailPane.locator('.detail-extras')
@@ -1916,8 +1918,10 @@ test('item detail fact cells and columns render in pane and hover', async ({ pag
   ])
   expect(
     await detailPane
-      .getByRole('button', { name: 'Less details', exact: true })
-      .evaluate((button) => button.parentElement?.nextElementSibling?.className),
+      .getByRole('button', { name: 'Show less', exact: true })
+      .evaluate(
+        (button) => button.closest('.fold__line')!.nextElementSibling?.firstElementChild?.className,
+      ),
   ).toBe('detail-extras')
   expect(
     await extras.evaluate((element) => {
