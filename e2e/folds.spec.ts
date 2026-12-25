@@ -2,6 +2,7 @@ import { expect, test, type CDPSession, type Locator, type Page } from '@playwri
 import capturedChime from '../src/features/resources/queries/fixtures/item-epic-blasting-chime.json' with { type: 'json' }
 import capturedTierTwo from '../src/features/resources/queries/fixtures/options-vaults-blasting-chime.json' with { type: 'json' }
 import capturedTierThree from '../src/features/resources/queries/fixtures/options-vaults-blasting-chime-tier-three.json' with { type: 'json' }
+import { listedItem } from './itemFixtures'
 import { openItemWithPick } from './pickedItemPage'
 
 const FOLD_WORDS = /^\+\d+ more$|more ingredients? and recipes$|Show recipes$|Show$|^More details/
@@ -836,44 +837,63 @@ test('a list that opens over a fold leaves no room for the fold’s line', async
   await expect(recipe).toHaveCSS('scroll-margin-top', '6px')
 })
 
-const PLACEMENTS = ['below', 'above', 'beside'] as const
+async function pinOpenItemCard(page: Page): Promise<Locator> {
+  const card = page.locator('.hover-card[data-kind="item"]:not(.hover-card--preview)')
+  await expect(card).toBeVisible()
+  await page.keyboard.press('Alt')
+  await expect(card).toHaveClass(/hover-card--pinned/)
+  return card
+}
 
-async function pinLargestCard(
-  page: Page,
-  placement: (typeof PLACEMENTS)[number],
-): Promise<Locator> {
+async function pinLargestCard(page: Page, placement: 'below' | 'above'): Promise<Locator> {
   const row = specimenCard(page, 'Recipe outputs and costs', 'pane').getByRole('button', {
     name: /^Gallery Keeper’s Blade/,
   })
   await row.evaluate((element, viewportTop) => {
     element.closest('.app-content')!.scrollTop += element.getBoundingClientRect().top - viewportTop
-  }, { below: 60, above: 830, beside: 60 }[placement])
-  if (placement === 'beside') {
-    await row.evaluate((element) => {
-      const buttons = [...document.querySelectorAll<HTMLElement>('button')]
-      buttons[buttons.indexOf(element as HTMLButtonElement) - 1].focus()
-    })
-    await page.keyboard.press('Tab')
-    await expect(row).toBeFocused()
-  } else await row.hover()
-  const card = page.locator('.hover-card[data-kind="item"]:not(.hover-card--preview)')
-  await expect(card).toBeVisible()
-  await page.keyboard.press('Alt')
-  await expect(card).toHaveClass(/hover-card--pinned/)
+  }, { below: 60, above: 830 }[placement])
+  await row.hover()
+  const card = await pinOpenItemCard(page)
   const rowBox = (await row.boundingBox())!
   const cardBox = (await card.boundingBox())!
   if (placement === 'below') expect(cardBox.y).toBeGreaterThan(rowBox.y + rowBox.height)
   if (placement === 'above') expect(cardBox.y + cardBox.height).toBeLessThan(rowBox.y)
-  if (placement === 'beside') expect(cardBox.x).toBeGreaterThan(rowBox.x + rowBox.width)
   return card
 }
 
-for (const placement of PLACEMENTS)
+async function pinCardBesideListRow(page: Page): Promise<Locator> {
+  await page.route('**/v1/**', async (route) => {
+    const { pathname } = new URL(route.request().url())
+    if (pathname === '/v1/items')
+      await route.fulfill({
+        json: { total: 1, limit: 200, offset: 0, items: [listedItem(capturedChime)] },
+      })
+    else if (pathname === `/v1/items/${capturedChime.slug}`)
+      await route.fulfill({ json: capturedChime })
+    else await route.fallback()
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/resources/items')
+  const row = page.getByRole('row').filter({ hasText: capturedChime.name })
+  await expect(row).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await page.getByRole('columnheader').first().focus()
+  await page.keyboard.press('Tab')
+  await expect(row).toBeFocused()
+  const card = await pinOpenItemCard(page)
+  const name = (await row.locator('.ledger-cell--primary').boundingBox())!
+  expect((await card.boundingBox())!.x).toBeGreaterThan(name.x + name.width)
+  return card
+}
+
+for (const placement of ['below', 'above', 'beside'] as const)
   test(`a second click without moving undoes the first on a card pinned ${placement} its row`, async ({
     page,
   }) => {
-    await openGallery(page)
-    const card = await pinLargestCard(page, placement)
+    if (placement !== 'beside') await openGallery(page)
+    const card = await (placement === 'beside'
+      ? pinCardBesideListRow(page)
+      : pinLargestCard(page, placement))
     const controls = card.locator('button[aria-expanded]').filter({ hasText: FOLD_WORDS })
     expect(await controls.count()).toBeGreaterThanOrEqual(3)
     for (const control of await controls.elementHandles()) {
