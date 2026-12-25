@@ -18,8 +18,8 @@ export function AugmentSlotDisplay({
     <span
       className={
         symbol
-          ? `augment-slot-symbol augment-slot-symbol--${symbol.appearance} augment-slot-symbol--display`
-          : 'augment-slot-word augment-slot-word--display'
+          ? `augment-slot-symbol augment-slot-symbol--${symbol.appearance}`
+          : 'augment-slot-word'
       }
       role={isNamedByAdjacentText ? undefined : 'img'}
       aria-label={isNamedByAdjacentText ? undefined : name}

@@ -724,6 +724,7 @@
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
+  cursor: default;
 }
 
 .resources-brief-description > .fold__line {
