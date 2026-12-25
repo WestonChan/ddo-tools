@@ -973,3 +973,90 @@ test('nothing on a fold but its line has a tint, and only what acts has the hand
     await expect(place).toHaveCSS('cursor', cursor)
   }
 })
+
+async function dragBetween(page: Page, from: Locator, to: Locator): Promise<void> {
+  await from.scrollIntoViewIfNeeded()
+  const start = await centreOf(from)
+  const end = await centreOf(to)
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(end.x, end.y, { steps: 2 })
+  await page.mouse.up()
+}
+
+async function hoveredEnchantmentName(page: Page): Promise<{
+  name: Locator
+  besideName: Locator
+  tooltip: Locator
+  expectOnlyTooltip: (isOpen: boolean) => Promise<void>
+}> {
+  await openGallery(page)
+  const card = await pinLargestCard(page, 'below')
+  const enchantments = card.locator('.resources-effect-ledger').first()
+  const row = enchantmentRow(enchantments, 'Flame Strike')
+  const name = row.getByText('Flame Strike')
+  const besideName = row.locator('.resources-bonus-empty').first()
+  const tooltip = page.locator('.hover-card[data-kind="enchantment"]')
+  const expectOnlyTooltip = async (isOpen: boolean): Promise<void> => {
+    await expect(tooltip).toHaveCount(isOpen ? 1 : 0)
+    await expect(enchantments.locator('.ledger-row')).toHaveCount(5)
+    await expect(card).toHaveClass(/hover-card--pinned/)
+  }
+  await besideName.hover()
+  await name.hover()
+  await expectOnlyTooltip(true)
+  return { name, besideName, tooltip, expectOnlyTooltip }
+}
+
+test('a click on a name closes and opens the tooltip under it, and moves nothing else', async ({
+  page,
+}) => {
+  const { name, tooltip, expectOnlyTooltip } = await hoveredEnchantmentName(page)
+  const nameBox = (await name.boundingBox())!
+  const tooltipBox = (await tooltip.boundingBox())!
+  expect(Math.abs(tooltipBox.x - nameBox.x)).toBeLessThanOrEqual(1)
+  expect(tooltipBox.y).toBeGreaterThan(nameBox.y + nameBox.height)
+  const point = await centreOf(name)
+  for (const isOpen of [false, true]) {
+    await pressAt(page, point)
+    await expectOnlyTooltip(isOpen)
+  }
+  await name.dblclick()
+  await expectOnlyTooltip(true)
+})
+
+test('a tooltip a click has closed comes back with the mouse, and a press taken back opens none', async ({
+  page,
+}) => {
+  const { name, besideName, expectOnlyTooltip } = await hoveredEnchantmentName(page)
+  const point = await centreOf(name)
+  await pressAt(page, point)
+  await expectOnlyTooltip(false)
+  await besideName.hover()
+  await expectOnlyTooltip(false)
+  await name.hover()
+  await expectOnlyTooltip(true)
+  await dragBetween(page, name, besideName)
+  await expectOnlyTooltip(false)
+})
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true })
+
+  test('a tap opens and closes the tooltip of a name, and does nothing beside it', async ({
+    page,
+  }) => {
+    await openGallery(page)
+    const enchantments = largestCard(page, 'hover').locator('.resources-effect-ledger').first()
+    const rows = enchantments.locator('.ledger-row')
+    const row = enchantmentRow(enchantments, 'Flame Strike')
+    const tooltip = page.locator('.hover-card[data-kind="enchantment"]')
+    for (const isOpen of [true, false, true]) {
+      await row.getByText('Flame Strike').tap()
+      await expect(tooltip).toHaveCount(isOpen ? 1 : 0)
+      await expect(rows).toHaveCount(5)
+    }
+    await row.locator('.resources-bonus-empty').first().tap()
+    await expect(rows).toHaveCount(5)
+  })
+})
