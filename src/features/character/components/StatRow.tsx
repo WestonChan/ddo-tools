@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type CSSProperties, type JSX, type ReactNode } from 'react'
 import type { DraggableAttributes, DraggableSyntheticListeners } from '@dnd-kit/core'
 import { GripVertical, Pin, TriangleAlert } from 'lucide-react'
+import { setCutTextHint } from '../../../lib/cutTextHint'
 import type { PlaceholderStat } from '../data/placeholderStats'
 
 interface StatGripProps {
@@ -66,7 +67,14 @@ function StatBreakdown({ id, stat }: StatBreakdownProps): JSX.Element {
             <span className="stats-panel-ledger-type">
               {bonus.isOverridden ? `↳ ${bonus.bonusType}` : bonus.bonusType}
             </span>
-            <span className="stats-panel-ledger-detail">{bonus.source}</span>
+            <span
+              className="stats-panel-ledger-detail"
+              onMouseOver={({ currentTarget }) =>
+                setCutTextHint(currentTarget, currentTarget, bonus.source)
+              }
+            >
+              {bonus.source}
+            </span>
             <span className="stats-panel-ledger-value num">{bonus.value}</span>
           </li>
         ))
