@@ -38,6 +38,10 @@
   --detail-card-pin-reserve: calc(var(--space-8) * 3);
 }
 
+[data-toggles-card] {
+  cursor: pointer;
+}
+
 .hover-card__pin-status {
   position: absolute;
   inset-block-start: var(--space-3);

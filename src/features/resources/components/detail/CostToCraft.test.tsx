@@ -303,7 +303,7 @@ it('titles a pick by its augment under its slot and chooses a recipe from the li
   expect(pick.querySelector('.resources-craft-pick-title')).toHaveTextContent(
     '+35 Enhancement bonus to MRR',
   )
-  const button = within(pick).getByRole('button')
+  const button = within(pick).getByRole('button', { name: /^Recipe/ })
   expect(button).toHaveAccessibleName('Recipe 1 of 6, Green Steel Tier 1 Slot')
   expect(button).toHaveAttribute('aria-expanded', 'false')
   expect(shownCost()).toEqual(costOf(0))
@@ -432,7 +432,7 @@ it('counts the recipes in plain text when picks are read-only', () => {
     '+35 Enhancement bonus to MRR',
   )
   expect(pick.querySelector('.resources-recipe-count')).toHaveTextContent('Recipe 1 of 6')
-  expect(within(pick).queryByRole('button')).toBeNull()
+  expect(within(pick).queryByRole('button', { name: /^Recipe/ })).toBeNull()
 })
 
 it('opens a card from a pick’s name exactly when its enchantment row opens one', () => {

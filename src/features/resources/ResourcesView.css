@@ -654,7 +654,6 @@
   color: var(--text-link);
   text-decoration: underline solid rgb(from var(--text-link) r g b / 0.35);
   text-underline-offset: 0.2em;
-  cursor: default;
   border-radius: var(--radius-xs);
 }
 

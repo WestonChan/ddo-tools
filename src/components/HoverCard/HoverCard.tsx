@@ -48,14 +48,14 @@ export interface HoverCardOptions {
   placement?: 'beside'
   isRow?: boolean
   getBesideElement?: (anchor: HTMLElement) => HTMLElement | null
+  getFocusElement?: (name: HTMLElement) => HTMLElement | null
 }
 
+type RequestedCard = Omit<CardEntry, 'id' | 'isPinned' | 'isLoading'>
+
 interface CardController {
-  open: (
-    entry: Omit<CardEntry, 'id' | 'isPinned' | 'isLoading'>,
-    delayMs: number,
-    isPinned?: boolean,
-  ) => void
+  open: (entry: RequestedCard, delayMs: number, isPinned?: boolean) => void
+  toggle: (entry: RequestedCard, click: { detail: number }) => void
   closeFrom: (depth: number) => void
   closeFocusOpenedFrom: (anchorId: string, depth: number) => void
   removeAnchor: (anchorId: string) => void
@@ -64,6 +64,7 @@ interface CardController {
   isNavigationFocus: (target: EventTarget | null) => boolean
   isPinKeyTap: (event: KeyboardEvent) => boolean
   pinnedAnchorIds: ReadonlySet<string>
+  openAnchorIds: ReadonlySet<string>
 }
 
 const ControllerContext = createContext<CardController | null>(null)
@@ -91,7 +92,7 @@ export const ROW_CARD_OPEN_DELAY_MS = 260
 export const NESTED_CARD_OPEN_DELAY_MS = 120
 
 interface PendingCard {
-  entry: Omit<CardEntry, 'id' | 'isPinned' | 'isLoading'>
+  entry: RequestedCard
   isPinned: boolean
   isDelayElapsed: boolean
   isPrefetchSettled: boolean
@@ -101,6 +102,10 @@ interface PendingCard {
   delayTimer: number | null
   loadingTimer: number | null
   prefetchTimer: number | null
+}
+
+function anchorIdsOf(cards: readonly CardEntry[]): ReadonlySet<string> {
+  return new Set(cards.flatMap((card) => (card.anchorId ? [card.anchorId] : [])))
 }
 
 function isPinKeyPressedAlone(event: KeyboardEvent): boolean {
@@ -539,6 +544,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
   const isPinKeyHeldAlone = useRef(false)
   const pinKeyTap = useRef<KeyboardEvent | null>(null)
   const nextId = useRef(0)
+  const anchorIdsOpenAtPress = useRef<ReadonlySet<string>>(new Set())
   const isNavigationFocus = useCallback(
     (target: EventTarget | null) => target !== null && navigationFocusedElement.current === target,
     [],
@@ -627,22 +633,8 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
     },
     [showPendingCard],
   )
-  const open = useCallback(
-    (
-      entry: Omit<CardEntry, 'id' | 'isPinned' | 'isLoading'>,
-      delayMs: number,
-      isPinned = false,
-    ) => {
-      if (dismissedFocusAnchor.current === entry.anchorElement) return
-      if (pendingCard.current?.isPinned) return
-      const hasVisibleCardAtDepth = cardsRef.current.some(
-        (card) => card.depth === entry.depth && card.kind !== 'hint',
-      )
-      const lastClosedAt = recentlyClosedAt.current.get(entry.depth)
-      const shouldSkipDelay =
-        entry.kind !== 'hint' &&
-        (hasVisibleCardAtDepth ||
-          (lastClosedAt !== undefined && Date.now() - lastClosedAt < CARD_SKIP_DELAY_MS))
+  const queueCard = useCallback(
+    (entry: RequestedCard, isPinned: boolean): PendingCard => {
       cancelPending()
       pendingAnchorId.current = entry.anchorId
       pendingAnchorElement.current = entry.anchorElement
@@ -660,6 +652,23 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
         prefetchTimer: null,
       }
       pendingCard.current = pending
+      return pending
+    },
+    [cancelPending],
+  )
+  const open = useCallback(
+    (entry: RequestedCard, delayMs: number, isPinned = false) => {
+      if (dismissedFocusAnchor.current === entry.anchorElement) return
+      if (pendingCard.current?.isPinned) return
+      const hasVisibleCardAtDepth = cardsRef.current.some(
+        (card) => card.depth === entry.depth && card.kind !== 'hint',
+      )
+      const lastClosedAt = recentlyClosedAt.current.get(entry.depth)
+      const shouldSkipDelay =
+        entry.kind !== 'hint' &&
+        (hasVisibleCardAtDepth ||
+          (lastClosedAt !== undefined && Date.now() - lastClosedAt < CARD_SKIP_DELAY_MS))
+      const pending = queueCard(entry, isPinned)
       pending.delayTimer = window.setTimeout(
         () => {
           pending.isDelayElapsed = true
@@ -677,7 +686,41 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
           )
       }
     },
-    [cancelPending, showPendingCard, startPendingLoadingGrace, startPendingPrefetch],
+    [queueCard, showPendingCard, startPendingLoadingGrace, startPendingPrefetch],
+  )
+  const openAtOnce = useCallback(
+    (entry: RequestedCard) => {
+      dismissedFocusAnchor.current = null
+      const pending = queueCard(entry, false)
+      pending.isDelayElapsed = true
+      pending.hasLoadingGraceElapsed = true
+      startPendingPrefetch(pending)
+      showPendingCard(pending)
+    },
+    [queueCard, showPendingCard, startPendingPrefetch],
+  )
+  const closeCardOf = useCallback(
+    (anchorId: string) => {
+      cancelPending()
+      const card = cardsRef.current.find((card) => card.anchorId === anchorId)
+      setCards((current) => {
+        const index = current.findIndex((card) => card.anchorId === anchorId)
+        return index < 0 ? current : current.slice(0, index)
+      })
+      if (card?.isPinned && card.anchorElement?.isConnected)
+        card.anchorElement.focus({ preventScroll: true })
+    },
+    [cancelPending],
+  )
+  const toggle = useCallback(
+    (entry: RequestedCard, click: { detail: number }) => {
+      if (entry.anchorId === null) return
+      const isOpen = cardsRef.current.some((card) => card.anchorId === entry.anchorId)
+      const wasOpen = click.detail > 0 ? anchorIdsOpenAtPress.current.has(entry.anchorId) : isOpen
+      if (wasOpen) closeCardOf(entry.anchorId)
+      else if (!isOpen) openAtOnce(entry)
+    },
+    [closeCardOf, openAtOnce],
   )
   useLayoutEffect(() => {
     const previousCards = previousCardsRef.current
@@ -876,6 +919,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
             }, 0)
     }
     function onPointerDown(): void {
+      anchorIdsOpenAtPress.current = anchorIdsOf(cards)
       forgetHeldPinKey()
       isNavigationKeyPending.current = false
       navigationFocusedElement.current = null
@@ -1014,6 +1058,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
     <ControllerContext.Provider
       value={{
         open,
+        toggle,
         closeFrom,
         closeFocusOpenedFrom,
         removeAnchor,
@@ -1021,9 +1066,8 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
         dismiss,
         isNavigationFocus,
         isPinKeyTap,
-        pinnedAnchorIds: new Set(
-          cards.flatMap((card) => (card.isPinned && card.anchorId ? [card.anchorId] : [])),
-        ),
+        pinnedAnchorIds: anchorIdsOf(cards.filter((card) => card.isPinned)),
+        openAnchorIds: anchorIdsOf(cards),
       }}
     >
       {children}
@@ -1037,6 +1081,39 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
   )
 }
 
+function nameUnderPointer(target: EventTarget | null): Element | null {
+  return target instanceof Element ? target.closest('[data-toggles-card]') : null
+}
+
+interface PinnedMark {
+  'data-hover-card-pinned': '' | undefined
+}
+
+interface CardFocusHandlers {
+  onFocus: (event: React.FocusEvent<HTMLElement>) => void
+  onBlur: () => void
+  onKeyUp: (event: React.KeyboardEvent<HTMLElement>) => void
+}
+
+export interface HoverCardAnchor {
+  isOpen: boolean
+  actingProps: PinnedMark &
+    CardFocusHandlers & {
+      onMouseEnter: (event: React.MouseEvent<HTMLElement>) => void
+      onMouseLeave: () => void
+    }
+  nameProps: {
+    'data-toggles-card': ''
+    onMouseOver: (event: React.MouseEvent<HTMLElement>) => void
+    onMouseOut: (event: React.MouseEvent<HTMLElement>) => void
+    onClick: (event: React.MouseEvent<HTMLElement>) => void
+  }
+  keyboardProps: PinnedMark &
+    CardFocusHandlers & {
+      onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void
+    }
+}
+
 export function useHoverCard({
   kind,
   delayMs,
@@ -1046,14 +1123,8 @@ export function useHoverCard({
   placement,
   isRow = false,
   getBesideElement,
-}: HoverCardOptions): {
-  'data-hover-card-pinned': '' | undefined
-  onMouseEnter: (event: React.MouseEvent<HTMLElement>) => void
-  onMouseLeave: () => void
-  onKeyUp: (event: React.KeyboardEvent<HTMLElement>) => void
-  onFocus: (event: React.FocusEvent<HTMLElement>) => void
-  onBlur: () => void
-} {
+  getFocusElement = (name) => name,
+}: HoverCardOptions): HoverCardAnchor {
   const controller = useContext(ControllerContext)
   const depth = useContext(DepthContext)
   const anchorId = useId()
@@ -1065,88 +1136,115 @@ export function useHoverCard({
     },
     [removeAnchor, anchorId],
   )
-  return {
+
+  const card = { kind, anchorId, depth, placement, render, prefetch, isReady }
+
+  function cardAtPointer(event: React.MouseEvent<HTMLElement>): RequestedCard {
+    const anchor = event.currentTarget
+    const anchorRect = anchor.getBoundingClientRect()
+    return {
+      ...card,
+      anchorElement: anchor,
+      anchorRect,
+      pointerOffsetX: event.clientX - anchorRect.left,
+      isRow,
+      getBesideElement,
+      openedBy: anchor.contains(document.activeElement) ? 'focus' : 'pointer',
+    }
+  }
+
+  function cardAtName(name: HTMLElement): RequestedCard {
+    const focusElement = getFocusElement(name) ?? name
+    anchorElement.current = focusElement
+    return {
+      ...card,
+      anchorElement: focusElement,
+      placementElement: name,
+      anchorRect: name.getBoundingClientRect(),
+      pointerOffsetX: null,
+      isRow: false,
+      openedBy: focusElement.contains(document.activeElement) ? 'focus' : 'pointer',
+    }
+  }
+
+  function cardAtFocus(event: React.SyntheticEvent<HTMLElement>): RequestedCard {
+    const anchor = event.currentTarget
+    anchorElement.current = anchor
+    const anchorRect = anchor.getBoundingClientRect()
+    return {
+      ...card,
+      anchorElement: anchor,
+      anchorRect,
+      besideRect: isRow
+        ? (getBesideElement?.(anchor)?.getBoundingClientRect() ?? anchorRect)
+        : undefined,
+      pointerOffsetX: null,
+      isRow,
+      getBesideElement,
+      openedBy: 'focus',
+    }
+  }
+
+  const pinnedMark: PinnedMark = {
     'data-hover-card-pinned': controller?.pinnedAnchorIds.has(anchorId) ? '' : undefined,
-    onMouseEnter: (event) => {
-      anchorElement.current = event.currentTarget
-      const anchorRect = event.currentTarget.getBoundingClientRect()
-      controller?.open(
-        {
-          kind,
-          anchorId,
-          anchorElement: event.currentTarget,
-          depth,
-          anchorRect,
-          pointerOffsetX: event.clientX - anchorRect.left,
-          isRow,
-          openedBy: event.currentTarget.contains(document.activeElement) ? 'focus' : 'pointer',
-          placement,
-          getBesideElement,
-          render,
-          prefetch,
-          isReady,
-        },
-        delayMs,
-      )
-    },
-    onMouseLeave: () => {
-      controller?.closeFrom(depth)
-    },
+  }
+  const focusHandlers: CardFocusHandlers = {
     onFocus: (event) => {
+      if (event.target !== event.currentTarget) return
       anchorElement.current = event.currentTarget
-      if (!controller?.isNavigationFocus(event.target)) return
-      const anchorRect = event.currentTarget.getBoundingClientRect()
-      controller?.open(
-        {
-          kind,
-          anchorId,
-          anchorElement: event.currentTarget,
-          depth,
-          anchorRect,
-          besideRect: isRow
-            ? (getBesideElement?.(event.currentTarget)?.getBoundingClientRect() ?? anchorRect)
-            : undefined,
-          pointerOffsetX: null,
-          isRow,
-          openedBy: 'focus',
-          placement,
-          getBesideElement,
-          render,
-          prefetch,
-          isReady,
-        },
-        delayMs,
-      )
+      if (controller?.isNavigationFocus(event.target)) controller.open(cardAtFocus(event), delayMs)
     },
     onBlur: () => controller?.closeFocusOpenedFrom(anchorId, depth),
     onKeyUp: (event) => {
+      if (event.target !== event.currentTarget || kind === 'hint') return
       if (!controller?.isPinKeyTap(event.nativeEvent)) return
-      anchorElement.current = event.currentTarget
       event.preventDefault()
       event.stopPropagation()
-      const anchorRect = event.currentTarget.getBoundingClientRect()
-      controller.open(
-        {
-          kind,
-          anchorId,
-          anchorElement: event.currentTarget,
-          depth,
-          anchorRect,
-          besideRect: isRow
-            ? (getBesideElement?.(event.currentTarget)?.getBoundingClientRect() ?? anchorRect)
-            : undefined,
-          pointerOffsetX: null,
-          isRow,
-          openedBy: 'focus',
-          placement,
-          getBesideElement,
-          render,
-          prefetch,
-          isReady,
-        },
-        0,
-        true,
-      )
+      controller.open(cardAtFocus(event), 0, true)
+    },
+  }
+  return {
+    isOpen: controller?.openAnchorIds.has(anchorId) ?? false,
+    actingProps: {
+      ...pinnedMark,
+      ...focusHandlers,
+      onMouseEnter: (event) => {
+        anchorElement.current = event.currentTarget
+        controller?.open(cardAtPointer(event), delayMs)
+      },
+      onMouseLeave: () => controller?.closeFrom(depth),
+    },
+    nameProps: {
+      'data-toggles-card': '',
+      onMouseOver: ({ target, relatedTarget, currentTarget }) => {
+        if (
+          nameUnderPointer(target) === currentTarget &&
+          nameUnderPointer(relatedTarget) !== currentTarget
+        )
+          controller?.open(cardAtName(currentTarget), delayMs)
+      },
+      onMouseOut: ({ target, relatedTarget, currentTarget }) => {
+        if (
+          nameUnderPointer(target) === currentTarget &&
+          nameUnderPointer(relatedTarget) !== currentTarget
+        )
+          controller?.closeFrom(depth)
+      },
+      onClick: (event) => {
+        event.stopPropagation()
+        controller?.toggle(cardAtName(event.currentTarget), event)
+      },
+    },
+    keyboardProps: {
+      ...pinnedMark,
+      ...focusHandlers,
+      onKeyDown: (event) => {
+        if (event.target !== event.currentTarget || event.nativeEvent.isComposing) return
+        if (event.altKey || event.ctrlKey || event.metaKey) return
+        if (event.key !== 'Enter' && event.key !== ' ') return
+        event.preventDefault()
+        if (!event.repeat) controller?.toggle(cardAtFocus(event), { detail: 0 })
+      },
     },
   }
 }
@@ -1160,7 +1258,7 @@ export function useHoverCardControl({
   placement,
   isRow = false,
   getBesideElement,
-}: HoverCardOptions): {
+}: Omit<HoverCardOptions, 'getFocusElement'>): {
   show: (
     anchor: HTMLElement,
     options: {

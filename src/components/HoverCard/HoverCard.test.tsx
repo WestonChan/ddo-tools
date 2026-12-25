@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { StrictMode, useEffect, useState } from 'react'
+import { StrictMode, useEffect, useState, type ReactNode } from 'react'
 import {
   HintAnchor,
   HoverCardProvider,
@@ -10,6 +10,7 @@ import {
   positionedCard,
   positionedCardBeside,
   useHoverCard,
+  type HoverCardOptions,
 } from './HoverCard'
 import { LedgerTable } from '../LedgerTable'
 import { StructuredDetailCard, detailCardSection } from '../DetailCard'
@@ -35,7 +36,7 @@ function NestedAnchor(): React.JSX.Element {
     ),
   })
   return (
-    <button {...anchor} aria-pressed={isSelected} onClick={() => setIsSelected(true)}>
+    <button {...anchor.actingProps} aria-pressed={isSelected} onClick={() => setIsSelected(true)}>
       Nested anchor
     </button>
   )
@@ -47,7 +48,7 @@ function DeepAnchor(): React.JSX.Element {
     delayMs: 120,
     render: () => <span>Enchantment facts</span>,
   })
-  return <button {...anchor}>Enchantment anchor</button>
+  return <button {...anchor.actingProps}>Enchantment anchor</button>
 }
 
 function CardHarness(): React.JSX.Element {
@@ -64,7 +65,7 @@ function CardHarness(): React.JSX.Element {
     ),
   })
   return (
-    <button {...anchor} aria-pressed={isSelected} onClick={() => setIsSelected(true)}>
+    <button {...anchor.actingProps} aria-pressed={isSelected} onClick={() => setIsSelected(true)}>
       Item anchor
     </button>
   )
@@ -99,7 +100,7 @@ function DetailKindHarness({ kind }: { kind: string }): React.JSX.Element {
       />
     ),
   })
-  return <button {...anchor}>Open {kind}</button>
+  return <button {...anchor.actingProps}>Open {kind}</button>
 }
 
 it.each(detailCardKinds)('keeps the pin hint beside the kicker for %s cards', (kind) => {
@@ -306,7 +307,7 @@ function PrefetchAnchor({
     isReady,
     render: () => `${name} details`,
   })
-  return <button {...anchor}>{name}</button>
+  return <button {...anchor.actingProps}>{name}</button>
 }
 
 it('starts prefetch on hover and waits for both data and the open delay', async () => {
@@ -606,7 +607,11 @@ it('opens on focus caused by Shift+Tab', () => {
 it('keeps native navigation focus eligible until React handles it after a microtask', async () => {
   vi.useFakeTimers()
   function DeferredFocusAnchor(): React.JSX.Element {
-    const hover = useHoverCard({ kind: 'item', delayMs: 0, render: () => 'Card details' })
+    const { actingProps: hover } = useHoverCard({
+      kind: 'item',
+      delayMs: 0,
+      render: () => 'Card details',
+    })
     return (
       <button
         onFocus={(event) => {
@@ -999,7 +1004,7 @@ it('keeps Tab and Shift+Tab inside a pinned card with two controls', async () =>
         </>
       ),
     })
-    return <button {...anchor}>Card anchor</button>
+    return <button {...anchor.actingProps}>Card anchor</button>
   }
 
   render(
@@ -1033,7 +1038,7 @@ it('keeps Tab and Shift+Tab inside a pinned card with two controls', async () =>
 it('keeps focus on a pinned card root when it has no focusable controls', async () => {
   function EmptyCard(): React.JSX.Element {
     const anchor = useHoverCard({ kind: 'item', delayMs: 0, render: () => <p>No actions</p> })
-    return <button {...anchor}>Empty card anchor</button>
+    return <button {...anchor.actingProps}>Empty card anchor</button>
   }
 
   render(
@@ -1083,7 +1088,7 @@ it('tabs to show-more inside a pinned card and toggles every entry', async () =>
         />
       ),
     })
-    return <button {...anchor}>Item anchor</button>
+    return <button {...anchor.actingProps}>Item anchor</button>
   }
   render(
     <HoverCardProvider>
@@ -1756,7 +1761,7 @@ it('follows a pointer row after content shifts it and freezes after pinning', as
           Move row
         </button>
         {isShifted && <div data-testid="inserted-content">New content above</div>}
-        <button {...hover}>Moving row</button>
+        <button {...hover.actingProps}>Moving row</button>
       </>
     )
   }
@@ -1858,7 +1863,7 @@ it('keeps a directly pinned loading card inside the viewport as its content grow
   }
   function QuestAnchor(): React.JSX.Element {
     const hover = useHoverCard({ kind: 'quest', delayMs: 0, render: () => <LoadingCard /> })
-    return <button {...hover}>Quest link</button>
+    return <button {...hover.actingProps}>Quest link</button>
   }
   render(
     <HoverCardProvider>
@@ -1914,7 +1919,7 @@ it('re-reads the name cell when a keyboard row moves', async () => {
         <button onClick={() => setIsShifted(true)}>Insert content above</button>
         <button onClick={() => setIsWider(true)}>Widen name cell</button>
         {isShifted && <div data-testid="inserted-content">New content above</div>}
-        <button {...hover}>
+        <button {...hover.actingProps}>
           <span className={`ledger-cell--primary${isWider ? ' wide-name' : ''}`}>Moving row</span>
         </button>
       </>
@@ -1961,7 +1966,7 @@ it('moves an initially short card above when its loaded content no longer fits b
   }
   function AsyncCardAnchor(): React.JSX.Element {
     const anchor = useHoverCard({ kind: 'item', delayMs: 0, render: () => <AsyncCardContent /> })
-    return <button {...anchor}>Async anchor</button>
+    return <button {...anchor.actingProps}>Async anchor</button>
   }
   vi.stubGlobal('innerWidth', 1440)
   vi.stubGlobal('innerHeight', 900)
@@ -2052,7 +2057,7 @@ it('keeps a too-tall card capped after measuring its displayed box again', () =>
           Move anchor
         </button>
         {isShifted && <div data-testid="inserted-content">New content above</div>}
-        <button {...hover}>Tall anchor</button>
+        <button {...hover.actingProps}>Tall anchor</button>
       </>
     )
   }
@@ -2305,4 +2310,309 @@ it('lets Escape pass through a pointer-opened hint without dismissing or pinning
   expect(screen.getByRole('tooltip')).toBeInTheDocument()
   fireEvent.mouseOut(screen.getByText('Help'))
   expect(screen.queryByRole('tooltip')).toBeNull()
+})
+
+function NameAnchor({
+  name = 'Quest name',
+  children,
+  ...options
+}: Partial<HoverCardOptions> & { name?: string; children?: ReactNode }): React.JSX.Element {
+  const { nameProps, keyboardProps } = useHoverCard({
+    kind: 'quest',
+    delayMs: 120,
+    render: () => `${name} details`,
+    ...options,
+  })
+  return (
+    <span tabIndex={0} {...keyboardProps} {...nameProps}>
+      {name}
+      {children}
+    </span>
+  )
+}
+
+function clickWithMouse(element: Element): void {
+  fireEvent.pointerDown(element)
+  fireEvent.mouseDown(element)
+  fireEvent.pointerUp(element)
+  fireEvent.mouseUp(element)
+  fireEvent.click(element, { detail: 1 })
+}
+
+function cardTexts(): (string | null)[] {
+  return [...document.querySelectorAll('.hover-card__content')].map((card) => card.textContent)
+}
+
+it('closes a name’s open card with a click and opens it with the next, until the mouse leaves', () => {
+  vi.useFakeTimers()
+  render(
+    <HoverCardProvider>
+      <NameAnchor />
+    </HoverCardProvider>,
+  )
+  const name = screen.getByText('Quest name')
+  fireEvent.mouseEnter(name)
+  act(() => vi.advanceTimersByTime(120))
+  expect(cardTexts()).toEqual(['Quest name details'])
+  clickWithMouse(name)
+  expect(cardTexts()).toEqual([])
+  act(() => vi.runAllTimers())
+  expect(cardTexts()).toEqual([])
+  clickWithMouse(name)
+  expect(cardTexts()).toEqual(['Quest name details'])
+  expect(screen.getByRole('dialog')).not.toHaveClass('hover-card--pinned')
+  fireEvent.mouseLeave(name)
+  expect(cardTexts()).toEqual([])
+  clickWithMouse(name)
+  clickWithMouse(name)
+  fireEvent.mouseLeave(name)
+  fireEvent.mouseEnter(name)
+  act(() => vi.advanceTimersByTime(120))
+  expect(cardTexts()).toEqual(['Quest name details'])
+})
+
+it('opens a name’s card at once when the click comes before the hover delay is over', () => {
+  vi.useFakeTimers()
+  render(
+    <HoverCardProvider>
+      <NameAnchor />
+    </HoverCardProvider>,
+  )
+  const name = screen.getByText('Quest name')
+  fireEvent.mouseEnter(name)
+  act(() => vi.advanceTimersByTime(60))
+  clickWithMouse(name)
+  expect(cardTexts()).toEqual(['Quest name details'])
+  act(() => vi.runAllTimers())
+  expect(cardTexts()).toEqual(['Quest name details'])
+})
+
+it('leaves a card open that the hover delay opened between the press and the click', () => {
+  vi.useFakeTimers()
+  render(
+    <HoverCardProvider>
+      <NameAnchor />
+    </HoverCardProvider>,
+  )
+  const name = screen.getByText('Quest name')
+  fireEvent.mouseEnter(name)
+  fireEvent.pointerDown(name)
+  fireEvent.mouseDown(name)
+  act(() => vi.advanceTimersByTime(120))
+  fireEvent.click(name, { detail: 1 })
+  expect(cardTexts()).toEqual(['Quest name details'])
+})
+
+it('opens a clicked name’s card in its loading state, and keeps it closed once closed', async () => {
+  vi.useFakeTimers()
+  let finishPrefetch!: () => void
+  const prefetch = vi.fn(() => new Promise<void>((resolve) => (finishPrefetch = resolve)))
+  render(
+    <HoverCardProvider>
+      <NameAnchor prefetch={prefetch} />
+    </HoverCardProvider>,
+  )
+  const name = screen.getByText('Quest name')
+  clickWithMouse(name)
+  expect(cardTexts()).toEqual(['Quest name details'])
+  expect(prefetch).toHaveBeenCalledOnce()
+  clickWithMouse(name)
+  expect(cardTexts()).toEqual([])
+  await act(async () => finishPrefetch())
+  act(() => vi.runAllTimers())
+  expect(cardTexts()).toEqual([])
+})
+
+function renderCardWithName(): HTMLElement {
+  vi.useFakeTimers()
+  render(
+    <HoverCardProvider>
+      <NameAnchor name="Outer" delayMs={0} render={() => <NameAnchor name="Inner" />} />
+    </HoverCardProvider>,
+  )
+  const outer = screen.getByText('Outer')
+  fireEvent.mouseEnter(outer)
+  act(() => vi.advanceTimersByTime(0))
+  tapPinKey(document)
+  return outer
+}
+
+it('closes and opens the card of a name inside a pinned card, which stays pinned', () => {
+  renderCardWithName()
+  const inner = screen.getByText('Inner')
+  fireEvent.mouseEnter(inner)
+  act(() => vi.advanceTimersByTime(120))
+  expect(cardTexts()).toEqual(['Inner', 'Inner details'])
+  clickWithMouse(inner)
+  expect(cardTexts()).toEqual(['Inner'])
+  clickWithMouse(inner)
+  expect(cardTexts()).toEqual(['Inner', 'Inner details'])
+  clickWithMouse(inner)
+  expect(cardTexts()).toEqual(['Inner'])
+  expect(document.querySelector('.hover-card')).toHaveClass('hover-card--pinned')
+})
+
+it('closes a pinned card from a click on its own name', () => {
+  const outer = renderCardWithName()
+  expect(document.querySelector('.hover-card--pinned')).toHaveFocus()
+  clickWithMouse(outer)
+  expect(cardTexts()).toEqual([])
+  expect(outer).toHaveFocus()
+})
+
+it('opens a name’s card over one pinned elsewhere', () => {
+  vi.useFakeTimers()
+  render(
+    <HoverCardProvider>
+      <NameAnchor name="First" />
+      <NameAnchor name="Second" />
+    </HoverCardProvider>,
+  )
+  fireEvent.mouseEnter(screen.getByText('First'))
+  act(() => vi.advanceTimersByTime(120))
+  tapPinKey(document)
+  clickWithMouse(screen.getByText('Second'))
+  expect(cardTexts()).toEqual(['Second details'])
+})
+
+it.each(['{Enter}', ' '])('opens and closes a focused name’s card with %s', async (key) => {
+  render(
+    <HoverCardProvider>
+      <NameAnchor delayMs={100_000} />
+    </HoverCardProvider>,
+  )
+  await userEvent.tab()
+  expect(screen.getByText('Quest name')).toHaveFocus()
+  for (const texts of [['Quest name details'], [], ['Quest name details']]) {
+    await userEvent.keyboard(key)
+    expect(cardTexts()).toEqual(texts)
+  }
+  await userEvent.tab()
+  expect(cardTexts()).toEqual([])
+})
+
+it('opens a name’s card with a click after Escape has closed it', async () => {
+  render(
+    <HoverCardProvider>
+      <NameAnchor delayMs={0} />
+    </HoverCardProvider>,
+  )
+  const name = screen.getByText('Quest name')
+  await userEvent.tab()
+  await waitFor(() => expect(cardTexts()).toEqual(['Quest name details']))
+  await userEvent.keyboard('{Escape}')
+  expect(cardTexts()).toEqual([])
+  clickWithMouse(name)
+  expect(cardTexts()).toEqual(['Quest name details'])
+})
+
+it('never pins a hint, from its focused name or while it is open', () => {
+  vi.useFakeTimers()
+  render(
+    <HoverCardProvider>
+      <NameAnchor kind="hint" />
+    </HoverCardProvider>,
+  )
+  const name = screen.getByText('Quest name')
+  act(() => name.focus())
+  tapPinKey(name)
+  act(() => vi.runAllTimers())
+  expect(cardTexts()).toEqual([])
+  clickWithMouse(name)
+  tapPinKey(name)
+  expect(screen.getByRole('tooltip')).not.toHaveClass('hover-card--pinned')
+})
+
+it.each(['actingProps', 'keyboardProps'] as const)(
+  'opens and pins only the card of what has the focus, never the one of the %s around it',
+  (rowProps) => {
+    vi.useFakeTimers()
+    function Row(): React.JSX.Element {
+      const anchor = useHoverCard({ kind: 'item', delayMs: 0, render: () => 'Row details' })
+      return (
+        <div role="row" tabIndex={0} {...anchor[rowProps]}>
+          <NameAnchor name="Badge" kind="hint" />
+        </div>
+      )
+    }
+    render(
+      <HoverCardProvider>
+        <Row />
+      </HoverCardProvider>,
+    )
+    const cardTextsOnFocus = (element: HTMLElement): (string | null)[] => {
+      focusWithNavigationKey(element)
+      act(() => vi.runAllTimers())
+      return cardTexts()
+    }
+    const row = screen.getByRole('row')
+    const badge = screen.getByText('Badge')
+    expect(cardTextsOnFocus(row)).toEqual(['Row details'])
+    expect(cardTextsOnFocus(badge)).toEqual(['Badge details'])
+    tapPinKey(badge)
+    act(() => vi.runAllTimers())
+    expect(cardTexts()).toEqual(['Badge details'])
+    expect(cardTextsOnFocus(row)).toEqual(['Row details'])
+    tapPinKey(row)
+    expect(document.querySelector('.hover-card')).toHaveClass('hover-card--pinned')
+  },
+)
+
+it('keeps a click on a name from what is around it', () => {
+  const act = vi.fn()
+  render(
+    <HoverCardProvider>
+      <div onClick={act}>
+        <NameAnchor />
+      </div>
+    </HoverCardProvider>,
+  )
+  clickWithMouse(screen.getByText('Quest name'))
+  expect(cardTexts()).toEqual(['Quest name details'])
+  expect(act).not.toHaveBeenCalled()
+})
+
+it('shows the card of the nearest name under the pointer, going in and coming back', () => {
+  vi.useFakeTimers()
+  render(
+    <HoverCardProvider>
+      <NameAnchor name="Long name">
+        <NameAnchor name="Badge" />
+      </NameAnchor>
+    </HoverCardProvider>,
+  )
+  const badge = screen.getByText('Badge')
+  const name = badge.parentElement!
+  fireEvent.mouseOver(name)
+  act(() => vi.advanceTimersByTime(120))
+  expect(cardTexts()).toEqual(['Long name details'])
+  fireEvent.mouseOut(name, { relatedTarget: badge })
+  fireEvent.mouseOver(badge, { relatedTarget: name })
+  act(() => vi.advanceTimersByTime(120))
+  expect(cardTexts()).toEqual(['Badge details'])
+  fireEvent.mouseOut(badge, { relatedTarget: name })
+  fireEvent.mouseOver(name, { relatedTarget: badge })
+  act(() => vi.advanceTimersByTime(120))
+  expect(cardTexts()).toEqual(['Long name details'])
+  clickWithMouse(badge)
+  expect(cardTexts()).toEqual(['Badge details'])
+})
+
+it('points with the hand exactly where a click opens and closes a card', () => {
+  const hoverCss = readFileSync('src/components/HoverCard/HoverCard.css', 'utf8')
+  expect(hoverCss).toMatch(/\[data-toggles-card\]\s*\{\s*cursor: pointer;\s*\}/)
+  function Sets(): React.JSX.Element {
+    const { actingProps, nameProps, keyboardProps } = useHoverCard({
+      kind: 'item',
+      delayMs: 0,
+      render: () => 'Card',
+    })
+    expect('onClick' in nameProps).toBe('data-toggles-card' in nameProps)
+    for (const props of [actingProps, keyboardProps]) {
+      expect(props).not.toHaveProperty('onClick')
+      expect(props).not.toHaveProperty('data-toggles-card')
+    }
+    return <i />
+  }
+  render(<Sets />)
 })

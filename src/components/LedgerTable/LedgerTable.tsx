@@ -169,7 +169,7 @@ function LedgerRow<Row>({
 }): JSX.Element | null {
   const row = rows[index]
   const hoverOptions = row ? hoverCard?.(row) : null
-  const hoverAnchor = useHoverCard({
+  const { actingProps: hoverAnchor } = useHoverCard({
     ...(hoverOptions ?? { kind: '', delayMs: 0, render: () => null }),
     isRow: true,
     getBesideElement: (anchor) => anchor.querySelector<HTMLElement>('.ledger-cell--primary'),
