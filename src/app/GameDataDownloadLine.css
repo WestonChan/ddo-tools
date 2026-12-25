@@ -1,0 +1,9 @@
+.game-data-download-line {
+  flex-shrink: 0;
+  padding: var(--space-1-5) var(--space-4);
+  border-bottom: 1px solid var(--border-hairline);
+  color: var(--text-muted);
+  font-size: var(--fs-label);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--lh-dense);
+}

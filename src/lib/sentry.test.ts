@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Sentry from '@sentry/react'
-import { captureBoundaryError, lastSentryEventReference, initializeSentry } from './sentry'
+import { reportAnswerer } from './browserCopy/copyReport'
+import {
+  captureBoundaryError,
+  initializeSentry,
+  lastSentryEventReference,
+  reportAnswererToSentry,
+} from './sentry'
 
 describe('initializeSentry', () => {
   const sentryInitSpy = vi.mocked(Sentry.init)
@@ -169,5 +175,67 @@ describe('lastSentryEventReference', () => {
       throw new Error('Sentry broken')
     })
     expect(lastSentryEventReference()).toEqual({})
+  })
+})
+
+describe('reportAnswererToSentry', () => {
+  const setTagSpy = vi.mocked(Sentry.setTag)
+  const captureMessageSpy = vi.mocked(Sentry.captureMessage)
+  let stopReporting: () => void
+
+  beforeEach(() => {
+    setTagSpy.mockReset()
+    captureMessageSpy.mockReset()
+    stopReporting = reportAnswererToSentry()
+  })
+
+  afterEach(() => {
+    stopReporting()
+    reportAnswerer({ kind: 'server', problem: null, detail: null })
+  })
+
+  it('tags later events with who answers, from the start and after each change', () => {
+    expect(setTagSpy.mock.calls).toEqual([['game_data_from', 'server']])
+    reportAnswerer({ kind: 'copy', version: { apiCommit: '18e528f', builtAt: '2026-12-25' } })
+    expect(setTagSpy).toHaveBeenLastCalledWith('game_data_from', 'copy')
+    expect(captureMessageSpy).not.toHaveBeenCalled()
+  })
+
+  it('sends one event for a copy that fails, with its reason', () => {
+    reportAnswerer({ kind: 'opening-copy', download: null })
+    reportAnswerer({
+      kind: 'server',
+      problem: 'would-not-open',
+      detail: 'RuntimeError: unreachable',
+    })
+    expect(setTagSpy).toHaveBeenLastCalledWith('game_data_from', 'server')
+    expect(captureMessageSpy).toHaveBeenCalledExactlyOnceWith(
+      'The server answers because the copy did not open',
+      {
+        level: 'warning',
+        tags: { copy_problem: 'would-not-open' },
+        extra: { detail: 'RuntimeError: unreachable' },
+      },
+    )
+  })
+
+  it.each(['copy-unreachable', 'download-stopped', 'code-not-loaded'] as const)(
+    'sends nothing for a lost connection: %s',
+    (problem) => {
+      reportAnswerer({ kind: 'server', problem, detail: 'TypeError: Failed to fetch' })
+      expect(captureMessageSpy).not.toHaveBeenCalled()
+    },
+  )
+
+  it('never lets a broken Sentry stop the site', () => {
+    captureMessageSpy.mockImplementation(() => {
+      throw new Error('Sentry broken')
+    })
+    setTagSpy.mockImplementation(() => {
+      throw new Error('Sentry broken')
+    })
+    expect(() =>
+      reportAnswerer({ kind: 'server', problem: 'would-not-open', detail: 'RuntimeError' }),
+    ).not.toThrow()
   })
 })

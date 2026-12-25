@@ -6,7 +6,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { ErrorScreen } from './components'
 import { CharacterProvider } from './features/character'
 import { router } from './router'
-import { captureBoundaryError, initializeSentry } from './lib/sentry'
+import { captureBoundaryError, initializeSentry, reportAnswererToSentry } from './lib/sentry'
 import { persistNormalizedAccent, restoreAccent } from './lib/accent'
 import {
   answerFromServer,
@@ -25,6 +25,7 @@ import './index.css'
 import './components/SharedControlFocus.css'
 
 initializeSentry()
+reportAnswererToSentry()
 reloadOnStaleChunk()
 restoreAccent()
 persistNormalizedAccent()

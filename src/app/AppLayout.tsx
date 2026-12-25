@@ -3,6 +3,7 @@ import { Outlet, useLocation, useMatches } from '@tanstack/react-router'
 import { ErrorBoundary, type FallbackProps } from 'react-error-boundary'
 import AppNavBar from './AppNavBar'
 import type { BuildWarning } from './buildWarnings'
+import { GameDataDownloadLine } from './GameDataDownloadLine'
 import { useNavBarExpansion } from './navBarExpansion'
 import { ErrorScreen, HoverCardProvider } from '../components'
 import { useIsAnyModalActive, useAccentColoredFavicon, useMediaQuery, useTheme } from '../hooks'
@@ -50,6 +51,7 @@ function AppLayout(): JSX.Element {
   return (
     <HoverCardProvider>
       <div className="app-shell">
+        <GameDataDownloadLine />
         <div
           className={`app${isNavBarExpanded ? '' : ' app--nav-bar-collapsed'}${shouldShowStatsPanel ? '' : ' app--no-stats'}`}
         >

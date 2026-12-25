@@ -1,4 +1,10 @@
 import * as Sentry from '@sentry/react'
+import { COPY_PROBLEM_CAUSES, type CopyProblem } from './browserCopy/copyProblems'
+import {
+  currentAnswerer,
+  subscribeToAnswerer,
+  type GameDataAnswerer,
+} from './browserCopy/copyReport'
 import { urlWithoutQueryOrFragment } from './githubIssue'
 
 const identifyingFieldNamesToDeny = ['forwarded', '-ip', 'remote-', 'via', '-user']
@@ -94,4 +100,30 @@ export function lastSentryEventReference(): SentryEventReference {
   } catch {
     return {}
   }
+}
+
+const LOST_CONNECTION_PROBLEMS: readonly CopyProblem[] = [
+  'copy-unreachable',
+  'download-stopped',
+  'code-not-loaded',
+]
+
+export function reportAnswererToSentry(): () => void {
+  let taggedKind: GameDataAnswerer['kind'] | null = null
+  const sendAnswerer = (): void => {
+    const answerer = currentAnswerer()
+    try {
+      if (answerer.kind !== taggedKind) Sentry.setTag('game_data_from', answerer.kind)
+      taggedKind = answerer.kind
+      if (answerer.kind !== 'server' || !answerer.problem) return
+      if (LOST_CONNECTION_PROBLEMS.includes(answerer.problem)) return
+      Sentry.captureMessage(`The server answers because ${COPY_PROBLEM_CAUSES[answerer.problem]}`, {
+        level: 'warning',
+        tags: { copy_problem: answerer.problem },
+        extra: { detail: answerer.detail },
+      })
+    } catch {}
+  }
+  sendAnswerer()
+  return subscribeToAnswerer(sendAnswerer)
 }

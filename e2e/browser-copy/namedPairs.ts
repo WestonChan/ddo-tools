@@ -20,7 +20,7 @@ export function answersNaming(itemName: string): StandInAnswer[] {
 
 export function pairNaming(
   itemName: string,
-  changes: { apiModule?: string; answerShapes?: string } = {},
+  changes: { apiCommit?: string; apiModule?: string; answerShapes?: string } = {},
 ): StandInPair {
   return standInPair({ apiCommit: itemName, answers: answersNaming(itemName), ...changes })
 }

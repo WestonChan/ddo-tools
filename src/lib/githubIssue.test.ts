@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { reportAnswerer, type GameDataAnswerer } from './browserCopy/copyReport'
 import { REPOSITORY_URL, githubIssueUrls, urlWithoutQueryOrFragment } from './githubIssue'
 
 describe('urlWithoutQueryOrFragment', () => {
@@ -155,5 +156,41 @@ describe('githubIssueUrls', () => {
     const { searchUrl, newIssueUrl } = githubIssueUrls()
     expect(searchUrl).toBe(`${REPOSITORY_URL}/issues?q=is%3Aopen`)
     expect(newIssueUrl).not.toContain('labels=')
+  })
+})
+
+describe('the game data line of every report', () => {
+  afterEach(() => reportAnswerer({ kind: 'server', problem: null, detail: null }))
+
+  it.each<{ answerer: GameDataAnswerer; line: string }>([
+    {
+      answerer: {
+        kind: 'copy',
+        version: {
+          apiCommit: '18e528f0fbb439ee5e1e6650a1e3defc01261d9d',
+          builtAt: '2026-12-25T02:32:35Z',
+        },
+      },
+      line: 'from the copy in this browser, commit 18e528f, data of 2026-12-25',
+    },
+    {
+      answerer: { kind: 'server', problem: 'unsupported-browser', detail: 'WebAssembly' },
+      line: 'from the server, because this browser lacks something the copy needs (WebAssembly)',
+    },
+    {
+      answerer: { kind: 'server', problem: 'answer-failed', detail: 'x'.repeat(5_000) },
+      line: `from the server, because the copy failed while answering (${'x'.repeat(200)})`,
+    },
+    { answerer: { kind: 'server', problem: null, detail: null }, line: 'from the server' },
+    {
+      answerer: { kind: 'opening-copy', download: null },
+      line: 'from nowhere yet, the copy in this browser was still being opened',
+    },
+  ])('says that the answers come $line', ({ answerer, line }) => {
+    reportAnswerer(answerer)
+    for (const error of [undefined, new Error('Invalid response')]) {
+      const body = new URL(githubIssueUrls(error).newIssueUrl).searchParams.get('body')
+      expect(body?.split('\n\n')).toContain(`**Game data:** ${line}`)
+    }
   })
 })
