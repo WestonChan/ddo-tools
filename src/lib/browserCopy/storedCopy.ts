@@ -8,8 +8,10 @@ const CACHE_NAME = 'browser-copy'
 const STORED_FILES_LOCK = 'browser-copy-stored-files'
 const RECORDS_ADDRESS = publishedAddress('stored-pairs.json')
 const TRIAL_ADDRESS = publishedAddress('storage-trial')
+const RECORDS_ROOM_BYTES = 20_000
+const RANDOM_BYTES_PER_CALL_LIMIT = 65_536
 
-interface UnopenablePair {
+interface RefusedDownload {
   files: string
   detail: string
 }
@@ -17,7 +19,7 @@ interface UnopenablePair {
 interface StoredPairs {
   current: PairDescription | null
   next: PairDescription | null
-  unopenable: UnopenablePair[]
+  refusedDownloads: RefusedDownload[]
 }
 
 export async function readStoredPairs(): Promise<StoredPairs> {
@@ -27,23 +29,39 @@ export async function readStoredPairs(): Promise<StoredPairs> {
 export async function readStoredFile(published: PublishedFile): Promise<VerifiedFile | null> {
   return withStoredFiles('shared', async (cache) => {
     const stored = await cache.match(publishedAddress(published.file))
-    const contents = await stored?.arrayBuffer().catch(() => null)
-    return contents ? verifiedFile(published, new Uint8Array(contents)) : null
+    return stored ? verifiedFile(published, new Uint8Array(await stored.arrayBuffer())) : null
   })
 }
 
-export async function requireWritableStorage(): Promise<void> {
+export async function requireRoomFor({ api, database }: PairDescription): Promise<void> {
   await withStoredFiles('exclusive', async (cache) => {
-    await cache.put(TRIAL_ADDRESS, new Response('A browser that stores this stores the copy'))
+    await deleteUnnamedFiles(cache, await readRecords(cache))
+    const neededBytes = api.bytes + database.bytes + RECORDS_ROOM_BYTES
+    await cache.put(TRIAL_ADDRESS, new Response(incompressibleBytes(neededBytes)))
     await cache.delete(TRIAL_ADDRESS)
   })
 }
 
-export async function storeNextPair({ description, api, database }: VerifiedPair): Promise<void> {
+function incompressibleBytes(byteCount: number): Blob {
+  const randomBytes = crypto.getRandomValues(new Uint8Array(RANDOM_BYTES_PER_CALL_LIMIT))
+  const repeatCount = Math.ceil(byteCount / randomBytes.length)
+  return new Blob(Array.from({ length: repeatCount }, () => randomBytes)).slice(0, byteCount)
+}
+
+export async function storeNextPair(
+  { description, api, database }: VerifiedPair,
+  replacedReadFailure: string | null,
+): Promise<void> {
   await withStoredFiles('exclusive', async (cache) => {
     await cache.put(publishedAddress(description.api.file), new Response(api))
     await cache.put(publishedAddress(description.database.file), new Response(database))
-    await writeRecords(cache, { ...(await readRecords(cache)), next: description })
+    const pairs = { ...(await readRecords(cache)), next: description }
+    await writeRecords(
+      cache,
+      replacedReadFailure === null
+        ? pairs
+        : withRefusedDownload(pairs, description, replacedReadFailure),
+    )
   })
 }
 
@@ -54,11 +72,12 @@ export async function renameStoredPair(description: PairDescription): Promise<vo
 }
 
 export async function keepOpenedPair(opened: PairDescription): Promise<void> {
-  await changeStoredPairs((pairs) =>
-    pairs.next && isSameVersion(pairs.next, opened)
-      ? { ...pairs, current: opened, next: null }
-      : pairs,
-  )
+  await changeStoredPairs((pairs) => ({
+    ...(pairs.next && isSameVersion(pairs.next, opened)
+      ? { current: opened, next: null }
+      : { current: pairs.current, next: pairs.next }),
+    refusedDownloads: pairs.refusedDownloads.filter(({ files }) => files !== filesKey(opened)),
+  }))
 }
 
 export async function dropStoredPair(dropped: PairDescription): Promise<void> {
@@ -72,11 +91,17 @@ export async function setPairThatNeverOpenedAside(
   await changeStoredPairs((pairs) =>
     pairs.current && filesKey(pairs.current) === filesKey(failed)
       ? pairs
-      : {
-          ...pairsWithout(pairs, failed),
-          unopenable: [...pairs.unopenable, { files: filesKey(failed), detail }],
-        },
+      : withRefusedDownload(pairsWithout(pairs, failed), failed, detail),
   )
+}
+
+function withRefusedDownload(
+  pairs: StoredPairs,
+  description: PairDescription,
+  detail: string,
+): StoredPairs {
+  const refusedDownload = { files: filesKey(description), detail }
+  return { ...pairs, refusedDownloads: [...pairs.refusedDownloads, refusedDownload] }
 }
 
 export function isSameVersion(one: PairDescription, other: PairDescription): boolean {
@@ -91,11 +116,11 @@ export function hasFilesOf({ current, next }: StoredPairs, description: PairDesc
   return [current, next].some((stored) => stored && filesKey(stored) === filesKey(description))
 }
 
-export function unopenableDetail(
-  { unopenable }: StoredPairs,
+export function downloadRefusal(
+  { refusedDownloads }: StoredPairs,
   description: PairDescription,
 ): string | null {
-  return unopenable.find(({ files }) => files === filesKey(description))?.detail ?? null
+  return refusedDownloads.find(({ files }) => files === filesKey(description))?.detail ?? null
 }
 
 export function filesKey({ api, database }: PairDescription): string {
@@ -122,7 +147,10 @@ async function withStoredFiles<Result>(
     try {
       return await work(await caches.open(CACHE_NAME))
     } catch (error) {
-      throw new CopyError('storage-refused', errorText(error), { cause: error })
+      const isRoomLacking = error instanceof Error && error.name === 'QuotaExceededError'
+      throw new CopyError(isRoomLacking ? 'no-room' : 'storage-refused', errorText(error), {
+        cause: error,
+      })
     }
   })
 }
@@ -130,17 +158,17 @@ async function withStoredFiles<Result>(
 async function readRecords(cache: Cache): Promise<StoredPairs> {
   const stored = await cache.match(RECORDS_ADDRESS)
   const records: unknown = await stored?.json().catch(() => null)
-  if (!isRecord(records)) return { current: null, next: null, unopenable: [] }
+  if (!isRecord(records)) return { current: null, next: null, refusedDownloads: [] }
   return {
     current: readPairDescription(records.current).description,
     next: readPairDescription(records.next).description,
-    unopenable: Array.isArray(records.unopenable)
-      ? records.unopenable.filter(isUnopenablePair)
+    refusedDownloads: Array.isArray(records.refusedDownloads)
+      ? records.refusedDownloads.filter(isRefusedDownload)
       : [],
   }
 }
 
-function isUnopenablePair(candidate: unknown): candidate is UnopenablePair {
+function isRefusedDownload(candidate: unknown): candidate is RefusedDownload {
   return (
     isRecord(candidate) &&
     typeof candidate.files === 'string' &&
@@ -150,6 +178,10 @@ function isUnopenablePair(candidate: unknown): candidate is UnopenablePair {
 
 async function writeRecords(cache: Cache, pairs: StoredPairs): Promise<void> {
   await cache.put(RECORDS_ADDRESS, new Response(JSON.stringify(pairs)))
+  await deleteUnnamedFiles(cache, pairs)
+}
+
+async function deleteUnnamedFiles(cache: Cache, pairs: StoredPairs): Promise<void> {
   const namedAddresses = [pairs.current, pairs.next].flatMap((pair) =>
     pair ? [publishedAddress(pair.api.file), publishedAddress(pair.database.file)] : [],
   )
