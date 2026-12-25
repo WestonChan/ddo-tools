@@ -28,6 +28,7 @@ import { GALLERY_SETS, gallerySlug, galleryItemBySlug, gallerySourceDetail } fro
 import { GalleryQueryClient } from './GalleryQueryClient'
 import { GalleryFactsSpecimen } from './GalleryFactsSpecimen'
 import { GalleryFoldSpecimen } from './GalleryFoldSpecimen'
+import { GalleryScrolledCard } from './GalleryScrolledCard'
 import { GalleryFilterSpecimen } from './GalleryFilterSpecimen'
 import {
   GALLERY_SECTION_SUBTITLES,
@@ -198,6 +199,15 @@ export function GallerySections({
                       <GalleryFactsSpecimen specimen={specimen} />
                     ) : 'kind' in specimen && specimen.kind === 'fold' ? (
                       <GalleryFoldSpecimen fold={specimen.fold} isScrolled={specimen.isScrolled} />
+                    ) : 'kind' in specimen && specimen.kind === 'scrolled-enchantments' ? (
+                      <div className="component-gallery__pair">
+                        <figure className="component-gallery__figure component-gallery__figure--tooltip">
+                          <figcaption className="section-label">Tooltip</figcaption>
+                          <GalleryScrolledCard lineSelector=".resources-effect-ledger .fold__control">
+                            <ItemHoverCard item={galleryItemBySlug(specimen.scrolledItemSlug)} />
+                          </GalleryScrolledCard>
+                        </figure>
+                      </div>
                     ) : specimen.section === 'source-cards' ? (
                       <SourceSpecimen specimen={specimen} />
                     ) : 'kind' in specimen ? (

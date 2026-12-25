@@ -132,6 +132,22 @@ it('reserves the pin hint width on the shared kicker line', () => {
   )
 })
 
+it('takes the pointer only once a card is pinned, so nothing in a card that moves can be clicked', () => {
+  const hoverCss = readFileSync('src/components/HoverCard/HoverCard.css', 'utf8')
+  const pointerEventsBySelector = Object.fromEntries(
+    [...hoverCss.matchAll(/([^{}]+)\{[^{}]*pointer-events: (\w+);/g)].map(([, selector, value]) => [
+      selector.trim(),
+      value,
+    ]),
+  )
+  expect(pointerEventsBySelector).toEqual({
+    '.hover-card': 'none',
+    '.hover-card--preview': 'auto',
+    '.hover-card--pinned': 'auto',
+    '.hover-card__pin-status': 'none',
+  })
+})
+
 function renderOpenItemCard(): HTMLElement {
   vi.useFakeTimers()
   render(
