@@ -39,6 +39,7 @@ import capturedMixedGroupItemResponse from '../../queries/fixtures/item-absolute
 import { toSetDetail, type SetDetail } from '../../queries/sets'
 import { EffectListFullView, EffectListBriefView } from './EffectList'
 import { itemEffectRows, setEffectRows } from './effectRows'
+import { galleryItemBySlug, gallerySlug } from '../../dev/galleryItems'
 
 const capturedItem = apiFixture(capturedItemResponse)
 const capturedWeapon = apiFixture(capturedWeaponResponse)
@@ -96,7 +97,6 @@ function EffectList({
             entries: itemRows,
             FullView: EffectListFullView,
             BriefView: EffectListBriefView,
-            briefEntryLimit: 5,
           }),
         ]
       : []),
@@ -748,4 +748,35 @@ it('bands set tier effect lines after the item and keeps the value column sortab
   )
   fireEvent.click(screen.getByRole('columnheader', { name: /Value/ }))
   expect(screen.getByRole('row', { name: /Positive Spell Power/ })).toBeInTheDocument()
+})
+
+it('opens the item’s own enchantments from their line, which stays under the fifth row', () => {
+  const item = galleryItemBySlug(gallerySlug('enchanted-ring'))
+  const { container } = render(
+    <HoverCardProvider>
+      <EffectList
+        variant="hover"
+        item={item}
+        effects={item.effects}
+        setDetail={toSetDetail(capturedSet as ApiSetDetail)}
+      />
+    </HoverCardProvider>,
+  )
+  const rowCount = item.effects.length + 1
+  const ledger = container.querySelector<HTMLElement>('.resources-effect-ledger')!
+  const rows = (): Element[] => [...ledger.querySelectorAll('.ledger-row')]
+  expect(rows()).toHaveLength(5)
+  const control = within(ledger).getByRole('button', { name: `+${rowCount - 5} more` })
+  fireEvent.click(control)
+  expect(rows()).toHaveLength(rowCount)
+  expect(control).toHaveTextContent('Show less')
+  expect(rows()[4].compareDocumentPosition(control)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  expect(control.compareDocumentPosition(rows()[5])).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  expect(ledger.querySelectorAll('.ledger-table')).toHaveLength(1)
+  const setBand = screen.getByRole('row', { name: new RegExp(capturedSet.name) })
+  fireEvent.click(setBand)
+  expect(setBand).toHaveAttribute('aria-expanded', 'true')
+  expect(rows()).toHaveLength(rowCount)
+  fireEvent.click(control)
+  expect(rows()).toHaveLength(5)
 })

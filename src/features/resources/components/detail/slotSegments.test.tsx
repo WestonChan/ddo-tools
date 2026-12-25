@@ -43,7 +43,7 @@ it.each(capturedItems)(
     const cards = [ItemDetailCard, ItemHoverCard].map((Card) => {
       const { container } = render(<Card item={item} />)
       const section = container.querySelector('[data-section-key="enchantments"]')
-      const more = section?.querySelector('button.detail-card__more')
+      const more = section?.querySelector('.resources-effect-ledger .fold__control')
       if (more) fireEvent.click(more)
       const rows = [...(section?.querySelectorAll('.ledger-row') ?? [])]
       for (const row of rows) {

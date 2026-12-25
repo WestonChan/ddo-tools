@@ -69,7 +69,6 @@ interface LedgerTableProps<Row> extends Partial<LedgerColumnLayout> {
   sort?: LedgerSort | null
   onSortChange?: (sort: LedgerSort) => void
   initialSort?: LedgerSort | null
-  isVirtualized?: boolean
   isDense?: boolean
   hasColumnHeaders?: boolean
   viewportWidth?: number
@@ -101,6 +100,13 @@ type LedgerRowInteraction<Row> =
       rowDisclosure?: never
     }
   | { onRowActivate?: never; rowDisclosure: (row: Row) => LedgerRowDisclosure | null }
+
+type LedgerBody =
+  | {
+      isVirtualized: false
+      insertedLine?: { afterRowCount: number; content: ReactNode } | null
+    }
+  | { isVirtualized?: true; insertedLine?: never }
 
 interface LedgerRowProps<Row> {
   rows: Row[]
@@ -507,6 +513,7 @@ export function LedgerTable<Row>({
   columnWidths: controlledWidths,
   onColumnWidthsChange,
   isVirtualized = true,
+  insertedLine,
   isDense = false,
   hasColumnHeaders = true,
   viewportWidth,
@@ -517,7 +524,7 @@ export function LedgerTable<Row>({
   isHighlighted,
   isSortedExternally = false,
   onNearEnd,
-}: LedgerTableProps<Row> & LedgerRowInteraction<Row>): JSX.Element {
+}: LedgerTableProps<Row> & LedgerRowInteraction<Row> & LedgerBody): JSX.Element {
   const [uncontrolledSort, setUncontrolledSort] = useState<LedgerSort | null>(initialSort)
   const [uncontrolledOrder, setUncontrolledOrder] = useState(() =>
     columns.map((column) => column.key),
@@ -922,6 +929,21 @@ export function LedgerTable<Row>({
     [rowKey, sortedRows],
   )
 
+  function plainBodyLines(): JSX.Element[] {
+    const lines = sortedRows.map((row, index) => (
+      <LedgerRow key={rowKey(row)} index={index} {...rowProps} />
+    ))
+    if (insertedLine)
+      lines.splice(
+        insertedLine.afterRowCount,
+        0,
+        <div key="ledger-inserted-line" role="row" className="ledger-inserted-line">
+          <div role="cell">{insertedLine.content}</div>
+        </div>,
+      )
+    return lines
+  }
+
   return (
     <div
       ref={tableRef}
@@ -932,7 +954,8 @@ export function LedgerTable<Row>({
         'ledger-table' +
         (isDense ? ' ledger-table--dense' : '') +
         (gutters ? ' ledger-table--gutters' : '') +
-        (rowDisclosure ? ' ledger-table--disclosures' : '')
+        (rowDisclosure ? ' ledger-table--disclosures' : '') +
+        (insertedLine ? ' ledger-table--inserted-line' : '')
       }
     >
       {hasColumnHeaders && (
@@ -1030,9 +1053,7 @@ export function LedgerTable<Row>({
           className="ledger-plain-body"
           onBlurCapture={clearFocusedRowOnBodyBlur}
         >
-          {sortedRows.map((row, index) => (
-            <LedgerRow key={rowKey(row)} index={index} {...rowProps} />
-          ))}
+          {plainBodyLines()}
         </div>
       )}
     </div>

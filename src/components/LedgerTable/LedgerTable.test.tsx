@@ -421,6 +421,37 @@ describe('LedgerTable', () => {
     expect(screen.getByRole('row', { name: /Belt/ })).toHaveFocus()
   })
 
+  it.each([
+    { afterRowCount: 2, lineIndex: 2 },
+    { afterRowCount: 9, lineIndex: 3 },
+  ])(
+    'draws a line after $afterRowCount rows that the arrow keys pass over',
+    async ({ afterRowCount, lineIndex }) => {
+      render(
+        <LedgerTable
+          columns={columns}
+          rowCount={rows.length}
+          rowAt={(index) => rows[index]}
+          rowKey={(row) => row.id}
+          rowDisclosure={() => null}
+          isVirtualized={false}
+          hasColumnHeaders={false}
+          insertedLine={{ afterRowCount, content: <button>Show less</button> }}
+        />,
+      )
+      const lines = screen.getAllByRole('row')
+      expect(lines).toHaveLength(rows.length + 1)
+      expect(lines[lineIndex]).toBe(screen.getByRole('button').closest('[role="row"]'))
+      expect(within(lines[lineIndex]).getByRole('cell')).toHaveTextContent('Show less')
+      expect(lines.filter((line) => line.tabIndex === 0)).toHaveLength(1)
+      await userEvent.tab()
+      for (const row of rows) {
+        expect(screen.getByRole('row', { name: new RegExp(row.name) })).toHaveFocus()
+        await userEvent.keyboard('{ArrowDown}')
+      }
+    },
+  )
+
   it('gives a row’s card to the whole row when the row acts, and to its name when it does not', () => {
     vi.useFakeTimers()
     const names = ['Opens a picker', 'Only has a card', 'Has nothing', 'Folds a set']
@@ -559,6 +590,20 @@ describe('LedgerTable', () => {
     await userEvent.keyboard('{Enter}{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(row).toHaveFocus()
+  })
+
+  it('takes a line between rows only where every row is drawn', () => {
+    const virtualizedProps = {
+      columns: [],
+      rowCount: 0,
+      rowAt: () => null,
+      rowKey: () => '',
+      rowDisclosure: () => null,
+      insertedLine: { afterRowCount: 1, content: 'Show less' },
+    }
+    // @ts-expect-error A virtualized body has no place for a line between rows.
+    const invalidProps: ComponentProps<typeof LedgerTable> = virtualizedProps
+    expect(invalidProps).toBe(virtualizedProps)
   })
 
   it('tabs to the selected row and keeps it focused on Escape', async () => {
