@@ -1085,6 +1085,13 @@ function nameUnderPointer(target: EventTarget | null): Element | null {
   return target instanceof Element ? target.closest('[data-toggles-card]') : null
 }
 
+function hasEnteredOnName({ nativeEvent, currentTarget }: React.MouseEvent<HTMLElement>): boolean {
+  const enteredElement =
+    nativeEvent.type === 'mouseout' ? nativeEvent.relatedTarget : nativeEvent.target
+  const name = nameUnderPointer(enteredElement)
+  return name !== null && currentTarget.contains(name)
+}
+
 interface PinnedMark {
   'data-hover-card-pinned': '' | undefined
 }
@@ -1209,6 +1216,7 @@ export function useHoverCard({
       ...pinnedMark,
       ...focusHandlers,
       onMouseEnter: (event) => {
+        if (hasEnteredOnName(event)) return
         anchorElement.current = event.currentTarget
         controller?.open(cardAtPointer(event), delayMs)
       },

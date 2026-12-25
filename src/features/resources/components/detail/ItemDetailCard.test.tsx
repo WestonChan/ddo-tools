@@ -759,17 +759,20 @@ describe('ItemDetailCard obtained-from layout', () => {
     expect(sourceSection.briefEntryLimit).toBe(3)
     sectionSpy.mockRestore()
   })
-  it('places mapped quest details and raid and rare words in two columns without chips', () => {
+  it('places mapped quest details and raid and rare words in two columns without chips', async () => {
     const apiItem = capturedNecklace as ApiItemDetail
-    const { container } = renderItemDetailCard(
-      toItem({
-        ...apiItem,
-        quests: apiItem.quests.map((lootQuest) => ({
-          ...lootQuest,
-          is_raid: true,
-          is_rare: true,
-        })),
-      }),
+    const item = toItem({
+      ...apiItem,
+      quests: apiItem.quests.map((lootQuest) => ({
+        ...lootQuest,
+        is_raid: true,
+        is_rare: true,
+      })),
+    })
+    const { container } = render(
+      <HoverCardProvider>
+        <ItemDetailCard item={item} />
+      </HoverCardProvider>,
     )
     const row = container.querySelector('.resources-item-source-row')!
     expect(
@@ -781,10 +784,8 @@ describe('ItemDetailCard obtained-from layout', () => {
     expect(
       row.querySelector('.resources-item-source-right .resources-item-source-level'),
     ).toHaveTextContent('Level 16 / 26')
-    expect(row.querySelector('.resources-item-source-level')).toHaveAttribute(
-      'data-tip',
-      'Heroic 16, epic 26',
-    )
+    await userEvent.click(row.querySelector('.resources-item-source-level')!)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Heroic 16, epic 26')
     expect(row.querySelector('.resources-item-source-location')).toHaveTextContent(
       'Shadowfell Conspiracy › Purple Dragon Knights',
     )
@@ -852,7 +853,9 @@ describe('ItemDetailCard obtained-from layout', () => {
       }),
     )
     expect(container.querySelector('.resources-item-source-level')).toHaveTextContent('Level 26')
-    expect(container.querySelector('.resources-item-source-level')).not.toHaveAttribute('data-tip')
+    expect(container.querySelector('.resources-item-source-level')).not.toHaveAttribute(
+      'data-toggles-card',
+    )
     expect(container.querySelector('.resources-item-source-location')).toBeNull()
   })
   it('omits the right column when both quest levels and location are absent', () => {

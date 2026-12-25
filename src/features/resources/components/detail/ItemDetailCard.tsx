@@ -36,6 +36,7 @@ import type {
 } from '../../queries/items'
 import { resourceCostLines } from './resourceCostLines'
 import { recipeCostLines } from './recipeCostLines'
+import { DetailHintMark } from './DetailHintMark'
 import { CostToCraft } from './CostToCraft'
 import { craftingPickCosts, craftingCostTotals } from './craftingPickCosts'
 import { recipeAlternatives } from './recipeAlternatives'
@@ -411,11 +412,26 @@ function ItemSourceName({ entry }: { entry: ItemSourceEntry }): JSX.Element {
   return <>{entry.name}</>
 }
 
+function SourceLevel({
+  level,
+  epicLevel,
+}: Pick<ItemSourceEntry, 'level' | 'epicLevel'>): JSX.Element {
+  const className = 'resources-item-source-level'
+  const levels = [level, epicLevel].filter((level) => level !== null).join(' / ')
+  return level !== null && epicLevel !== null ? (
+    <DetailHintMark className={className} text={`Heroic ${level}, epic ${epicLevel}`}>
+      Level {levels}
+    </DetailHintMark>
+  ) : (
+    <span className={className}>Level {levels}</span>
+  )
+}
+
 function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): JSX.Element {
   return (
     <ul className="resources-item-source-list">
       {entries.map((entry) => {
-        const levels = [entry.level, entry.epicLevel].filter((level) => level !== null)
+        const hasLevel = entry.level !== null || entry.epicLevel !== null
         const breadcrumb = [entry.pack, entry.patron].filter(Boolean).join(' › ')
         const descriptors: ReactNode[] = entry.descriptorParts.map((part) => (
           <span className="resources-item-source-descriptor">
@@ -435,20 +451,7 @@ function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): 
             title={<ItemSourceName entry={entry} />}
             wikiPageName={entry.hasWikiPage ? entry.name : undefined}
             wikiUrl={entry.wikiUrl}
-            fact={
-              levels.length > 0 ? (
-                <span
-                  className="resources-item-source-level"
-                  data-tip={
-                    entry.level !== null && entry.epicLevel !== null
-                      ? `Heroic ${entry.level}, epic ${entry.epicLevel}`
-                      : undefined
-                  }
-                >
-                  Level {levels.join(' / ')}
-                </span>
-              ) : null
-            }
+            fact={hasLevel ? <SourceLevel level={entry.level} epicLevel={entry.epicLevel} /> : null}
             breadcrumb={breadcrumb || null}
             details={descriptors.length > 0 ? <SeparatedFacts facts={descriptors} /> : null}
             costLines={entry.costLines}

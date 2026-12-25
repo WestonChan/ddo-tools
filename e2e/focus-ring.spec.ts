@@ -451,7 +451,7 @@ for (const viewportWidth of viewportWidths) {
           gap: Number.parseFloat(lastWordStyle.columnGap),
           nextLineTop:
             lastWord.getBoundingClientRect().top + Number.parseFloat(lastWordStyle.lineHeight),
-          markerLineTop: marker.closest('[data-tip]')!.getBoundingClientRect().top,
+          markerLineTop: marker.parentElement!.getBoundingClientRect().top,
           wordTop: wordBounds.top,
           wordBottom: wordBounds.bottom,
           wordLeft: wordBounds.left,
