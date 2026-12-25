@@ -19,8 +19,8 @@ A toolkit for [Dungeons & Dragons Online](https://www.ddo.com/) — plan charact
 ## Tech Stack
 
 - **Frontend:** React + TypeScript + Vite, with TanStack Query for data fetching
-- **Hosting:** Vercel, as a static SPA that also passes `/v1/` on to the API and keeps its answers in a shared cache
-- **Game data:** [`ddo-data`](https://github.com/WestonChan/ddo-data) — a Rust ETL over DDOBuilderV2's XML plus an axum read-only API on Fly.io. This repo only reads that API.
+- **Hosting:** Vercel, as a static SPA. Game data is answered in the browser, from a copy it downloads once; `/v1/` is passed on to the API for browsers that cannot do that
+- **Game data:** [`ddo-data`](https://github.com/WestonChan/ddo-data) — a Rust ETL over DDOBuilderV2's XML plus an axum read-only API, on Fly.io and compiled for browsers on GitHub Pages. This repo only reads that API.
 
 ## Configuration
 
@@ -30,7 +30,7 @@ Copy `.env.example` to `.env`:
 cp .env.example .env
 ```
 
-The frontend asks its own address for game data, and the dev server passes `/v1/` on to ddo-tools.com.
+The frontend answers game data from the published copy, which it downloads once (about 7 MB).
 Leave `VITE_API_URL` unset for that, or set it to a local `ddo-api` (see the `ddo-data` README) while working on both sides.
 
 Production builds report uncaught errors to Sentry when configured. Setup is optional — see [docs/sentry.md](docs/sentry.md).
@@ -76,4 +76,4 @@ this repository's code, not the game data it displays or the wiki content it lin
 
 ## Development tooling
 
-Use `npm run dev:ready` to select Node, check the API and start a warmed server; use `npm run verify -- --browser` for the full verification report. See [Local development and verification](docs/development.md).
+Use `npm run dev:ready` to select Node, check the published game data and start a warmed server; use `npm run verify -- --browser` for the full verification report. See [Local development and verification](docs/development.md).

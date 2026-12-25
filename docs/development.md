@@ -9,7 +9,7 @@ npm run dev:ready
 npm run dev:ready -- --api http://127.0.0.1:8089
 ```
 
-The command selects the Node major in `.nvmrc` through npm's cached Node package when the shell uses another major. On the first use, npm may need network access to obtain that runtime. It checks `/v1/version`, at ddo-tools.com unless `--api` or `VITE_API_URL` names another API, against the schema in the captured OpenAPI document, reports the API commit and dataset, warms the frontend entry modules and starts Vite on an unused loopback port. `--port 5173` requests a specific port and fails if it is occupied. `--api-commit SHA` also requires a particular API build. Stop the server with Ctrl-C.
+The command selects the Node major in `.nvmrc` through npm's cached Node package when the shell uses another major. On the first use, npm may need network access to obtain that runtime. It checks the published copy of the game data and reports its commit and date, and it fails when this checkout cannot read that copy ([why, and what to do](browser-copy.md#when-the-apis-answers-change-shape)). With `--api` or `VITE_API_URL` it checks that API's `/v1/version` against the schema in the captured OpenAPI document instead. It warms the frontend entry modules and starts Vite on an unused loopback port. `--port 5173` requests a specific port and fails if it is occupied. `--api-commit SHA` also requires a particular API build. Stop the server with Ctrl-C.
 
 For a local API that rebuilds authored data after saves, run `cargo xtask dev --port 8089` from the `ddo-data` checkout. Reload the frontend after the API reports a new generation to fetch the changed data. The backend's `docs/development.md` describes its watcher and verification command. Ordinary `npm run dev` remains available for the usual Vite workflow.
 
@@ -20,7 +20,7 @@ npm run verify
 npm run verify -- --browser
 ```
 
-Lint (including tooling tests), the full unit suite and the production build run sequentially, limiting competing heavy jobs. `--browser` adds Playwright after a successful build. An independent check still runs after another check fails; a dependent check is reported as blocked. Any failed, blocked or cancelled check gives the command a nonzero exit code.
+Lint (including tooling tests), the full unit suite and the production build run sequentially, limiting competing heavy jobs. `--browser` adds two Playwright suites after a successful build, one after the other: `test:e2e` on the development server, and `test:e2e:copy` on the built site with a small stand-in for the [game data kept in the browser](browser-copy.md). An independent check still runs after another check fails; a dependent check is reported as blocked. Any failed, blocked or cancelled check gives the command a nonzero exit code.
 
 Each invocation creates `.verification/<timestamp>-<pid>/report.json` and a log per check. The report includes the Git revision, dirty file list, Node version, exact commands, exit codes and durations. It is written before and after each check, so an interrupted run retains completed results; unfinished work must be rerun. Cancellation terminates the check's process group on macOS and Linux, allowing five seconds before forcing remaining descendants to exit. `--out DIRECTORY` chooses the report directory. Do not change source files during verification or treat a report from another revision as evidence for the current tree.
 
@@ -29,7 +29,10 @@ Each invocation creates `.verification/<timestamp>-<pid>/report.json` and a log 
 ```sh
 npm run test:e2e
 npm run test:e2e -- e2e/item-detail.spec.ts --workers=1
+npm run test:e2e:copy
 ```
+
+The first two answer `/v1/` from the captured responses and refuse any address the captures do not hold, naming it: give the spec a route or the manifest a capture. The third opens the built site with a stand-in for [the copy of the game data](browser-copy.md).
 
 The wrapper selects Node and an unused port. Playwright starts a fresh Vite server and waits for `/__development_ready`, which answers successfully only after the entry modules finish warming. `npx playwright test` still works with the project Node version, using port 5181 unless `DDO_E2E_PORT` is set. `PLAYWRIGHT_WS_ENDPOINT` continues to select an external browser server for sandboxes.
 
