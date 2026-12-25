@@ -224,7 +224,7 @@ describe('ItemDetailCard details', () => {
     expect(container.querySelector('.detail-extras')).toBeNull()
     const toggle = screen.getByRole('button', { name: 'More details' })
     await userEvent.click(toggle)
-    expect(screen.getByRole('button', { name: 'Less details' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeInTheDocument()
     expect(container.querySelector('.detail-extras')).not.toHaveTextContent('DR bypass')
     expect(container.querySelector('.detail-extras')).not.toHaveTextContent('Enhancement')
     expect(container.querySelector('.detail-fact-grid')).not.toHaveTextContent('Enhancement')
@@ -270,7 +270,7 @@ describe('ItemDetailCard details', () => {
     expect(screen.queryByText('Material')).toBeNull()
     const button = screen.getByRole('button', { name: 'More details' })
     expect(button).toHaveAttribute('aria-expanded', 'false')
-    expect(button.parentElement?.previousElementSibling).toHaveClass('detail-dr-bypass')
+    expect(button.closest('.fold__line')!.previousElementSibling).toHaveClass('detail-dr-bypass')
     expect(
       container
         .querySelector('.resources-detail-description')!
@@ -284,7 +284,7 @@ describe('ItemDetailCard details', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     await userEvent.click(button)
-    expect(screen.getByRole('button', { name: 'Less details' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute(
       'aria-expanded',
       'true',
     )
@@ -301,7 +301,9 @@ describe('ItemDetailCard details', () => {
     ])
     expect(container.querySelector('.detail-extras')).not.toBeNull()
     expect(container.querySelectorAll('.detail-extras__entry')).toHaveLength(4)
-    expect(button.parentElement?.nextElementSibling).toHaveClass('detail-extras')
+    expect(button.closest('.fold__line')!.nextElementSibling!.firstElementChild).toHaveClass(
+      'detail-extras',
+    )
     expect(container.querySelector('.detail-extras')).not.toHaveTextContent('Enhancement')
     expect(screen.getAllByText('Material')).toHaveLength(1)
     expect(screen.queryByText('Damage type')).toBeNull()
@@ -310,7 +312,7 @@ describe('ItemDetailCard details', () => {
     )
     expect(values.slice(0, 3).every((value) => value.classList.contains('num'))).toBe(true)
     expect(values.slice(3).every((value) => !value.classList.contains('num'))).toBe(true)
-    await userEvent.click(screen.getByRole('button', { name: 'Less details' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Show less' }))
     expect(screen.queryByText('Proficiency')).toBeNull()
     expect(detailStatText(container)).toHaveLength(5)
     expect(button).toHaveAttribute('aria-expanded', 'false')

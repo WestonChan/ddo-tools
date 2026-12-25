@@ -1,5 +1,5 @@
-import { useState, type JSX } from 'react'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import type { JSX } from 'react'
+import { Fold } from '../Fold'
 import './DetailCard.css'
 
 export interface DetailStat {
@@ -19,41 +19,26 @@ export function DetailStats({
   extraStats: DetailStat[]
   damageReductionBypasses?: string[]
 }): JSX.Element | null {
-  const [isExpanded, setIsExpanded] = useState(false)
   const bypasses = damageReductionBypasses.map((bypass) => bypass.trim()).filter(Boolean)
   if (primaryStats.length === 0 && extraStats.length === 0 && bypasses.length === 0) return null
 
   return (
-    <div className="detail-stats">
-      <DetailFactGrid stats={primaryStats} />
-      {bypasses.length > 0 && (
-        <div className="detail-dr-bypass">
-          <span className="detail-dr-bypass__label">DR bypass</span>
-          <span className="detail-dr-bypass__value">{bypasses.join(', ')}</span>
-        </div>
-      )}
-      {extraStats.length > 0 && (
-        <div className="detail-stats__toggle-row">
-          <button
-            type="button"
-            className="detail-stats__toggle"
-            aria-expanded={isExpanded}
-            onClick={() => setIsExpanded((wasExpanded) => !wasExpanded)}
-          >
-            <span className="detail-stats__toggle-label">
-              <span aria-hidden={isExpanded}>More details</span>
-              <span aria-hidden={!isExpanded}>Less details</span>
-            </span>
-            {isExpanded ? (
-              <ChevronUp size={12} aria-hidden="true" />
-            ) : (
-              <ChevronDown size={12} aria-hidden="true" />
-            )}
-          </button>
-        </div>
-      )}
-      {isExpanded && <DetailExtras stats={extraStats} />}
-    </div>
+    <Fold
+      className="detail-stats"
+      closedLabel={extraStats.length > 0 ? 'More details' : null}
+      first={
+        <>
+          <DetailFactGrid stats={primaryStats} />
+          {bypasses.length > 0 && (
+            <div className="detail-dr-bypass">
+              <span className="detail-dr-bypass__label">DR bypass</span>
+              <span className="detail-dr-bypass__value">{bypasses.join(', ')}</span>
+            </div>
+          )}
+        </>
+      }
+      rest={<DetailExtras stats={extraStats} />}
+    />
   )
 }
 
