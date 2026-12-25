@@ -154,3 +154,33 @@ it.each(COMPONENT_GALLERY_SECTIONS)(
     expect(container.querySelector('.fold__rest .fold__rest .fold__rest')).toBeNull()
   },
 )
+
+const ACTING_THINGS =
+  'a, button, .ledger-row--actionable, .ledger-row--collapsible, .ledger-header-cell'
+
+it.each(COMPONENT_GALLERY_SECTIONS)(
+  'shows a tooltip in a card of $label only from what a click acts on',
+  ({ id }) => {
+    const container = renderCards([id])
+    openEveryFold(container)
+    const cardParts = (selector: string): Element[] => [
+      ...container.querySelectorAll(`.detail-card :is(${selector})`),
+    ]
+    const describe = (element: Element): string => `${element.className}: ${element.textContent}`
+    expect(
+      cardParts('[data-tip]')
+        .filter((hint) => !hint.closest(ACTING_THINGS) && !hint.querySelector(ACTING_THINGS))
+        .map(describe),
+    ).toEqual([])
+    expect(
+      cardParts('.ledger-row[data-hover-card-kind]')
+        .filter(
+          (row) =>
+            row.querySelectorAll('.resources-hover-anchor[data-toggles-card]').length !==
+            (row.matches(ACTING_THINGS) ? 0 : 1),
+        )
+        .map(describe),
+    ).toEqual([])
+    expect(cardParts('.resources-hover-anchor:not([data-toggles-card])').map(describe)).toEqual([])
+  },
+)
