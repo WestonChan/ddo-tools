@@ -1,5 +1,5 @@
 const DIRECTIVE_COMMENT_PATTERN =
-  /^\s*(\/\s*<reference|eslint|global\b|exported\b|@ts-|@jsx|@vitest-environment)/
+  /^\s*(\/\s*<reference|eslint|global\b|exported\b|@ts-|@jsx|@vitest-environment|@vite-ignore\b)/
 
 function isDirective(comment) {
   return DIRECTIVE_COMMENT_PATTERN.test(comment.value)
