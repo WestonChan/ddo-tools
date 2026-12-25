@@ -543,7 +543,7 @@ describe('ItemDetailCard details', () => {
     expect(enchantments.querySelector('.ledger-row--subheading')).toHaveTextContent(
       'Augment sockets',
     )
-    expect(enchantments.querySelector('.detail-card__more')).toBeNull()
+    expect(enchantments.querySelector('.fold__control')).toBeNull()
     await userEvent.click(setBand)
     expect(setBand).toHaveAttribute('aria-expanded', 'true')
     expect(
@@ -594,7 +594,7 @@ describe('ItemDetailCard details', () => {
       ),
     ).toHaveLength(0)
     expect(setBand).toHaveAttribute('aria-expanded', 'false')
-    expect(enchantments.querySelector('.detail-card__more')).toBeNull()
+    expect(enchantments.querySelector('.fold__control')).toBeNull()
   })
   it('shows the hover legend only while its set band has matched rows', async () => {
     const item = toCapturedItem(capturedRing)

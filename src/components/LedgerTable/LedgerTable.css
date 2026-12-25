@@ -9,6 +9,10 @@
   overflow-x: auto;
 }
 
+.ledger-table--inserted-line {
+  overflow-x: clip;
+}
+
 .ledger-body,
 .ledger-plain-body {
   position: relative;
@@ -201,6 +205,10 @@
 
 .ledger-table--disclosures .ledger-row:not(.ledger-row--actionable, .ledger-row--collapsible) {
   cursor: default;
+}
+
+.ledger-inserted-line {
+  border-bottom: 1px solid var(--border-default);
 }
 
 .ledger-row--selected {

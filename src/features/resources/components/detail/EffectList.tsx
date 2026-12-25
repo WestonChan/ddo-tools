@@ -1,8 +1,9 @@
-import type { JSX, RefObject } from 'react'
+import type { ComponentProps, JSX } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   DETAIL_LINES,
-  DetailMore,
+  Fold,
+  foldedCountLabel,
   LedgerTable,
   type LedgerRowDisclosure,
 } from '../../../../components'
@@ -16,40 +17,39 @@ import { SlotMark } from './SlotMark'
 function EffectLedger({
   entries,
   hasColumnHeaders = true,
-  elementRef,
   rowDisclosure = () => null,
+  insertedLine,
 }: {
   entries: readonly EffectRow[]
   hasColumnHeaders?: boolean
-  elementRef?: RefObject<HTMLDivElement | null>
   rowDisclosure?: (row: EffectRow) => LedgerRowDisclosure | null
+  insertedLine?: ComponentProps<typeof LedgerTable>['insertedLine']
 }): JSX.Element {
   const queryClient = useQueryClient()
   return (
-    <div className="resources-effect-ledger" ref={elementRef}>
-      <LedgerTable
-        columns={EFFECT_LINE_COLUMNS}
-        rowCount={entries.length}
-        rowAt={(index) => entries[index]}
-        rowKey={(row) => row.key}
-        rowKind={(row) =>
-          row.headingKind === 'set' ? 'collapsibleHeading' : row.headingKind ? 'subheading' : 'row'
-        }
-        rowDisclosure={rowDisclosure}
-        gutters={{
-          startPx: DETAIL_LINES.nameStartPx,
-          endPx: DETAIL_LINES.endGutterPx,
-          renderStart: (row) => <SlotMark row={row} />,
-        }}
-        shouldFitColumns
-        isVirtualized={false}
-        isDense
-        hasColumnHeaders={hasColumnHeaders}
-        label="Enchantments"
-        isHighlighted={(row) => effectRowMatchKinds(row).length > 0}
-        hoverCard={(row) => effectRowHoverCard(row, queryClient)}
-      />
-    </div>
+    <LedgerTable
+      columns={EFFECT_LINE_COLUMNS}
+      rowCount={entries.length}
+      rowAt={(index) => entries[index]}
+      rowKey={(row) => row.key}
+      rowKind={(row) =>
+        row.headingKind === 'set' ? 'collapsibleHeading' : row.headingKind ? 'subheading' : 'row'
+      }
+      rowDisclosure={rowDisclosure}
+      gutters={{
+        startPx: DETAIL_LINES.nameStartPx,
+        endPx: DETAIL_LINES.endGutterPx,
+        renderStart: (row) => <SlotMark row={row} />,
+      }}
+      shouldFitColumns
+      isVirtualized={false}
+      isDense
+      hasColumnHeaders={hasColumnHeaders}
+      label="Enchantments"
+      isHighlighted={(row) => effectRowMatchKinds(row).length > 0}
+      hoverCard={(row) => effectRowHoverCard(row, queryClient)}
+      insertedLine={insertedLine}
+    />
   )
 }
 
@@ -62,14 +62,33 @@ export function EffectListFullView({ entries }: { entries: readonly EffectRow[] 
   return (
     <>
       <EffectMatchLegend entries={entries} />
-      <EffectLedger entries={entries} elementRef={ledgerRef} rowDisclosure={rowDisclosure} />
+      <div className="resources-effect-ledger" ref={ledgerRef}>
+        <EffectLedger entries={entries} rowDisclosure={rowDisclosure} />
+      </div>
       {picker}
     </>
   )
 }
 
-function EffectListBriefRows({ entries }: { entries: readonly EffectRow[] }): JSX.Element {
-  return <EffectLedger entries={entries} hasColumnHeaders={false} />
+const VISIBLE_ITEM_ROW_COUNT = 5
+
+function FoldedItemEffects({ rows }: { rows: readonly EffectRow[] }): JSX.Element {
+  return (
+    <Fold
+      className="resources-effect-ledger"
+      closedLabel={foldedCountLabel(rows.length - VISIBLE_ITEM_ROW_COUNT)}
+    >
+      {({ isExpanded, control }) => (
+        <EffectLedger
+          entries={isExpanded ? rows : rows.slice(0, VISIBLE_ITEM_ROW_COUNT)}
+          hasColumnHeaders={false}
+          insertedLine={
+            control ? { afterRowCount: VISIBLE_ITEM_ROW_COUNT, content: control } : null
+          }
+        />
+      )}
+    </Fold>
+  )
 }
 
 export function EffectListBriefView({ entries }: { entries: readonly EffectRow[] }): JSX.Element {
@@ -79,10 +98,12 @@ export function EffectListBriefView({ entries }: { entries: readonly EffectRow[]
   return (
     <>
       <EffectMatchLegend entries={entries} />
-      {itemRows.length > 0 && (
-        <DetailMore entries={itemRows} visibleCount={5} View={EffectListBriefRows} />
+      {itemRows.length > 0 && <FoldedItemEffects rows={itemRows} />}
+      {sectionRows.length > 0 && (
+        <div className="resources-effect-ledger">
+          <EffectLedger entries={sectionRows} hasColumnHeaders={false} />
+        </div>
       )}
-      {sectionRows.length > 0 && <EffectLedger entries={sectionRows} hasColumnHeaders={false} />}
     </>
   )
 }

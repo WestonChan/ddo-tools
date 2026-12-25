@@ -18,7 +18,6 @@ export {
   StructuredDetailCard,
   DETAIL_LINES,
   DETAIL_LINE_PROPERTIES,
-  DetailMore,
   DetailMoreButton,
   detailCardSection,
   DetailValueRow,
