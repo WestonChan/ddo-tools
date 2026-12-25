@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import effectsNamedConstitution from '../src/features/resources/queries/fixtures/effects-page-constitution.json' with { type: 'json' }
+import collectiveDetail from '../src/features/resources/queries/fixtures/item-legendary-collective-sight.json' with { type: 'json' }
+import collectiveWithoutCrafting from '../src/features/resources/queries/fixtures/items-match-collective-sight-no-crafting.json' with { type: 'json' }
 import collective from '../src/features/resources/queries/fixtures/items-match-collective-sight-crafting.json' with { type: 'json' }
 
 test('crafting matches highlight the open item sockets and change the list result', async ({
@@ -10,6 +13,15 @@ test('crafting matches highlight the open item sockets and change the list resul
   })
   await page.setViewportSize({ width: 1440, height: 900 })
   const captured = collective.items[0]
+  const answerItemList = (query: URLSearchParams): object => {
+    if (query.get('view') === 'full') return { ...collective, items: [collectiveDetail] }
+    if (!query.has('bonus')) return { ...collective, items: [{ ...captured, matched: null }] }
+    return query.get('include_crafting') === 'true' ? collective : collectiveWithoutCrafting
+  }
+  await page.route('**/v1/items?*', (route) =>
+    route.fulfill({ json: answerItemList(new URL(route.request().url()).searchParams) }),
+  )
+  await page.route('**/v1/effects?*', (route) => route.fulfill({ json: effectsNamedConstitution }))
   await page.goto(`/resources/items/${captured.slug}`)
   const pane = page.locator('.resources-detail-pane')
   await expect(pane.getByRole('heading', { name: captured.name, exact: true })).toBeVisible()

@@ -1,3 +1,4 @@
+import { currentAnswerRequest } from './answerSource'
 import type { ApiPage, ApiQueryParameters } from './types'
 
 export const API_BASE_URL: string = (
@@ -76,11 +77,13 @@ export async function fetchApiJson<T>(
   queryParameters?: ApiQueryParameters,
   cache?: RequestCache,
 ): Promise<T> {
+  const answerRequest = currentAnswerRequest()
+  const requestAnswer = answerRequest instanceof Promise ? await answerRequest : answerRequest
   const abortController = new AbortController()
   const abortTimer = setTimeout(() => abortController.abort(), API_TIMEOUT_MS)
   const url = apiUrl(path, queryParameters)
   try {
-    const response = await fetch(url, {
+    const response = await requestAnswer(url, {
       signal: abortController.signal,
       headers: { accept: 'application/json' },
       ...(cache ? { cache } : {}),

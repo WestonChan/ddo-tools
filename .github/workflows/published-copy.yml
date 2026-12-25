@@ -1,0 +1,56 @@
+name: Published Copy
+
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/lib/browserCopy/**'
+      - 'src/lib/api/**'
+      - 'e2e/browser-copy/**'
+      - 'playwright.browser-copy.config.ts'
+      - '.github/workflows/published-copy.yml'
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  published-copy:
+    name: Published Copy in ${{ matrix.browser }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            runner: ubuntu-latest
+          - browser: webkit
+            runner: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install Dependencies
+        run: npm ci
+      - name: Install Playwright Browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Open the Published Copy
+        run: npx playwright test --config playwright.browser-copy.config.ts --project=published-${{ matrix.browser }}
+      - name: Keep Browser Failure Evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: published-copy-${{ matrix.browser }}-attempt-${{ github.run_attempt }}
+          path: test-results/**
+          if-no-files-found: ignore
+          retention-days: 14

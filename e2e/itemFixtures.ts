@@ -1,6 +1,42 @@
+import type { ApiItemRow } from '../src/lib/api'
 import capturedArmor from '../src/features/resources/queries/fixtures/item-beholder-plate-armor.json' with { type: 'json' }
 import capturedRing from '../src/features/resources/queries/fixtures/item-adversion.json' with { type: 'json' }
 import capturedWeapon from '../src/features/resources/queries/fixtures/item-greatsword-of-the-fallen-age.json' with { type: 'json' }
+
+type SlugAsCaptured = { slug: string }
+
+export function listedItem(
+  item: SlugAsCaptured &
+    Pick<
+      ApiItemRow,
+      | 'name'
+      | 'slot'
+      | 'category'
+      | 'item_type'
+      | 'minimum_level'
+      | 'enhancement_bonus'
+      | 'icon'
+      | 'is_legacy'
+    >,
+): SlugAsCaptured & Omit<ApiItemRow, 'slug'> {
+  const { slug, name, slot, category, item_type, minimum_level, enhancement_bonus, icon } = item
+  return {
+    slug,
+    name,
+    slot,
+    category,
+    item_type,
+    minimum_level,
+    enhancement_bonus,
+    icon,
+    pack: null,
+    is_raid: false,
+    is_rare: false,
+    is_legacy: item.is_legacy,
+    sets: [],
+    matched: null,
+  }
+}
 
 export const focusRingItemFixture = {
   ...capturedArmor,

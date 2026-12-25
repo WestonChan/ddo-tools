@@ -2,13 +2,22 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from '@tanstack/react-router'
 import { ErrorBoundary } from 'react-error-boundary'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { ErrorScreen } from './components'
 import { CharacterProvider } from './features/character'
 import { router } from './router'
-import { captureBoundaryError, initializeSentry } from './lib/sentry'
+import { captureBoundaryError, initializeSentry, reportAnswererToSentry } from './lib/sentry'
 import { persistNormalizedAccent, restoreAccent } from './lib/accent'
-import { shouldRetryQuery } from './lib/api'
+import {
+  answerFromServer,
+  chooseAnswerSource,
+  shouldRetryQuery,
+  startAnswerSource,
+  type AnswerSource,
+} from './lib/api'
+import { CopyQueryClient } from './lib/browserCopy/CopyQueryClient'
+import { errorText } from './lib/browserCopy/copyProblems'
+import { reportAnswerer } from './lib/browserCopy/copyReport'
 import { loadAppFonts } from './lib/appFonts'
 import { reloadOnStaleChunk } from './lib/staleChunkReload'
 import { StartupFontGate } from './app/StartupFontGate'
@@ -16,16 +25,39 @@ import './index.css'
 import './components/SharedControlFocus.css'
 
 initializeSentry()
+reportAnswererToSentry()
 reloadOnStaleChunk()
 restoreAccent()
 persistNormalizedAccent()
 const fontsReady = loadAppFonts()
 
-const queryClient = new QueryClient({
+const queryClient = new CopyQueryClient({
   defaultOptions: {
-    queries: { staleTime: Infinity, refetchOnWindowFocus: false, retry: shouldRetryQuery },
+    queries: {
+      staleTime: Infinity,
+      refetchOnWindowFocus: false,
+      retry: shouldRetryQuery,
+    },
   },
 })
+
+async function startCopySource(): Promise<AnswerSource> {
+  try {
+    const { startBrowserCopy } = await import('./lib/browserCopy/startBrowserCopy')
+    return await startBrowserCopy({
+      answerWithoutCopy: answerFromServer,
+      onCopyLost: () => void queryClient.resetQueries(),
+    })
+  } catch (error) {
+    reportAnswerer({ kind: 'server', problem: 'code-not-loaded', detail: errorText(error) })
+    return answerFromServer
+  }
+}
+
+if (!import.meta.env.VITE_API_URL) {
+  chooseAnswerSource(startCopySource)
+  void fontsReady.finally(startAnswerSource)
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

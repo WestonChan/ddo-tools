@@ -8,6 +8,8 @@ vi.mock('@sentry/react', () => ({
   replayIntegration: vi.fn(() => ({})),
   addIntegration: vi.fn(),
   captureException: vi.fn(),
+  captureMessage: vi.fn(),
+  setTag: vi.fn(),
   lastEventId: vi.fn(() => undefined),
   getClient: vi.fn(() => undefined),
 }))

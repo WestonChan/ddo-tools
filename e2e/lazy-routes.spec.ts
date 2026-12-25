@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { listedItem } from './itemFixtures'
 import capturedArmor from '../src/features/resources/queries/fixtures/item-beholder-plate-armor.json' with { type: 'json' }
 
 interface LazyRoute {
@@ -51,23 +52,7 @@ async function serveOneItem(page: Page): Promise<void> {
             total: 1,
             limit: 200,
             offset: 0,
-            items: [
-              {
-                slug: capturedArmor.slug,
-                name: capturedArmor.name,
-                slot: capturedArmor.slot,
-                category: capturedArmor.category,
-                item_type: capturedArmor.item_type,
-                minimum_level: capturedArmor.minimum_level,
-                enhancement_bonus: capturedArmor.enhancement_bonus,
-                icon: capturedArmor.icon,
-                pack: null,
-                is_raid: false,
-                is_rare: false,
-                is_legacy: capturedArmor.is_legacy,
-                matched: null,
-              },
-            ],
+            items: [listedItem(capturedArmor)],
           }
         : path === `/v1/items/${capturedArmor.slug}`
           ? capturedArmor
