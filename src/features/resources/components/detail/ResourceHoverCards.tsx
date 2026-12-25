@@ -20,6 +20,7 @@ import {
   WikiLinkIcon,
   useHoverCard,
   NESTED_CARD_OPEN_DELAY_MS,
+  type HoverCardOptions,
 } from '../../../../components'
 import {
   useQuest,
@@ -195,7 +196,7 @@ function AugmentEffectRow({
     <div
       className="resources-hover-effect-row focus-ring-row focus-ring-proxy"
       tabIndex={0}
-      {...anchor}
+      {...anchor.actingProps}
     >
       <DetailValueRow
         label={<EffectRowLabel name={effect.name} notes={effect.notes} />}
@@ -223,15 +224,15 @@ export function QuestHoverAnchor({
   children: ReactNode
 }): JSX.Element {
   const queryClient = useQueryClient()
-  const anchor = useHoverCard({
+  const card: HoverCardOptions = {
     kind: 'quest',
     delayMs: NESTED_CARD_OPEN_DELAY_MS,
     prefetch: () => queryClient.ensureQueryData(questDetailQueryOptions(questSlug)),
     isReady: () => isDetailQueryReady(queryClient, questDetailQueryOptions(questSlug)),
     render: () => <QuestHoverCard questSlug={questSlug} onOpenItem={onOpenItem} />,
-  })
+  }
   return (
-    <ResourceHoverAnchor anchor={anchor} hasInlineText={false}>
+    <ResourceHoverAnchor card={card} hasInlineText={false}>
       {children}
     </ResourceHoverAnchor>
   )
@@ -355,7 +356,7 @@ function LinkedItemRow({
       type="button"
       className="resources-hover-row resources-source-item-row hover-card-row focus-ring-row focus-ring-proxy"
       onClick={() => onOpenItem(slug, name)}
-      {...anchor}
+      {...anchor.actingProps}
     >
       <span>{name}</span>
       {slot && <span>{slot}</span>}
@@ -403,7 +404,7 @@ export function SourceHoverAnchor({
 }): JSX.Element {
   const queryClient = useQueryClient()
   const isHint = kind === 'challengePack' || kind === 'starter' || slug === null
-  const anchor = useHoverCard({
+  const card: HoverCardOptions = {
     kind: isHint ? 'hint' : kind,
     delayMs: NESTED_CARD_OPEN_DELAY_MS,
     prefetch:
@@ -423,9 +424,9 @@ export function SourceHoverAnchor({
       ) : (
         <SourceHoverContent kind={kind} slug={slug} name={name} onOpenItem={onOpenItem} />
       ),
-  })
+  }
   return (
-    <ResourceHoverAnchor anchor={anchor} hasInlineText={false}>
+    <ResourceHoverAnchor card={card} hasInlineText={false}>
       {children}
     </ResourceHoverAnchor>
   )
@@ -906,7 +907,7 @@ function SetEffectRow({ effect, originName }: { effect: Effect; originName: stri
     <div
       className="resources-hover-effect-row focus-ring-row focus-ring-proxy"
       tabIndex={0}
-      {...anchor}
+      {...anchor.actingProps}
     >
       <DetailValueRow
         label={<EffectRowLabel name={effect.name} notes={effect.notes} />}

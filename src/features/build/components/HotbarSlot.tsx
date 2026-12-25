@@ -42,7 +42,7 @@ function FilledHotbarSlot({
   const buttonRef = useRef<HTMLButtonElement | null>(null)
   const navigate = useNavigate()
   const statBlockId = useId()
-  const hoverAnchor = useHoverCard({
+  const { actingProps: hoverAnchor } = useHoverCard({
     kind: 'ability',
     delayMs: ROW_CARD_OPEN_DELAY_MS,
     render: () => <AbilityDetailCard ability={ability} />,
