@@ -1,0 +1,28 @@
+{
+  "answer_shapes": "f2884f8cb1d708e5434407ac73abd588f6c7bf3eab12647b715e7becb0247fe1",
+  "api": {
+    "bytes": 1630013,
+    "file": "api-b225169b460e5ec1.bin",
+    "sha256": "b225169b460e5ec1df027bed5de13d038c9d5aaaca6f857f4564e6ae3c45bcb8",
+    "unpacked_bytes": 5261207
+  },
+  "api_commit": "e5457d93b39d5a4361a2cb769deaae68b6ba36cd",
+  "database": {
+    "bytes": 5528132,
+    "file": "database-c8e6f97e59b3d7e6.bin",
+    "sha256": "c8e6f97e59b3d7e645abffb43e05f22df030ce688fb91a6bb00b3c89900f9852",
+    "unpacked_bytes": 30629888
+  },
+  "dataset": {
+    "built_at": "2026-12-25T02:32:35Z",
+    "upstream_sha": "dfd96c44a44167655e46c278db1b7d3ed76b281b"
+  },
+  "format": 1,
+  "kept_files": [
+    {
+      "file": "database-a25140434f47e068.bin",
+      "replaced_at": "2026-12-25T02:41:29.845Z"
+    }
+  ],
+  "schema_version": 54
+}
