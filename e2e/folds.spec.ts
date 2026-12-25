@@ -289,6 +289,8 @@ const CARD_POSITIONS = Array.from({ length: 10 }, (_, index) => index / 10 + 0.0
 
 const COPIES_VIEWPORT = { width: 1280, height: 370 }
 
+const WORDS_UNLIKE_THE_RED_LIST = '.fold__action { color: black !important }'
+
 interface StayingEdge {
   place: string
   left: number
@@ -315,7 +317,8 @@ async function drawScrolledCopies(page: Page): Promise<StayingEdge[]> {
     .copies :is(li, .ledger-row, .resources-hover-row) {
       background: red !important;
       color: red !important;
-    }`,
+    }
+    ${WORDS_UNLIKE_THE_RED_LIST}`,
   })
   const listCard = page
     .locator('.component-gallery__specimen')
@@ -456,8 +459,11 @@ test('nothing shows above the line of the scrolled cards of the gallery, where t
 }) => {
   await openGallery(page)
   await page.addStyleTag({
-    content:
-      '.component-gallery__scrolled-card :is(li, .ledger-row) { background: red !important; color: red !important }',
+    content: `.component-gallery__scrolled-card :is(li, .ledger-row) {
+      background: red !important;
+      color: red !important;
+    }
+    ${WORDS_UNLIKE_THE_RED_LIST}`,
   })
   const devTools = await page.context().newCDPSession(page)
   const cards = page.locator('.component-gallery__scrolled-card > .hover-card')
