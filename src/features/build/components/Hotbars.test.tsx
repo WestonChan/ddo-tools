@@ -420,6 +420,6 @@ describe('Hotbars', () => {
     ).not.toBeInTheDocument()
     expect(within(picker).getByRole('row', { name: /Cloak of Night/ })).toBeInTheDocument()
     expect(picker).toHaveTextContent('5 of 1,206')
-    expect(picker).toHaveTextContent('↓ 1,201 more')
+    expect(picker).not.toHaveTextContent(/↓|more/)
   })
 })
