@@ -31,6 +31,8 @@ export const manifest = {
     '/v1/crafting-systems/vaults-of-the-artificers/options?slot=upgrade%3A%20tier%202%20(vaults%20of%20the%20artificers)&option_set=upgrade-tier-2-vaults-of-the-artificers-epic-blasting-chime&item=epic-blasting-chime&bonus=Sonic%20Spell%20Lore&limit=10000&sort=min_level&sort=name',
   'src/features/resources/queries/fixtures/options-vaults-blasting-chime.json':
     '/v1/crafting-systems/vaults-of-the-artificers/options?slot=upgrade%3A%20tier%202%20(vaults%20of%20the%20artificers)&option_set=upgrade-tier-2-vaults-of-the-artificers-epic-blasting-chime&item=epic-blasting-chime&limit=10000&sort=min_level&sort=name',
+  'src/features/resources/queries/fixtures/options-vaults-blasting-chime-tier-three.json':
+    '/v1/crafting-systems/vaults-of-the-artificers/options?slot=upgrade%3A%20tier%203%20(vaults%20of%20the%20artificers)&option_set=upgrade-tier-3-vaults-of-the-artificers-epic-blasting-chime&item=epic-blasting-chime&limit=10000&sort=min_level&sort=name',
   'src/features/resources/queries/fixtures/item-3-combustion-scorched-bastard-sword.json':
     '/v1/items/3-combustion-scorched-bastard-sword',
   'src/features/resources/queries/fixtures/item-prismatic-cloak-blue-level-26.json':

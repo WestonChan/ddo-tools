@@ -8,6 +8,7 @@ import {
   GALLERY_CHOICE_SHAPES_ITEM,
   GALLERY_CHOICE_SHAPES_PICKS,
   GALLERY_FILLED_SOCKET_PICKS,
+  GALLERY_KEEPER_PICKS,
   GALLERY_SEVERAL_RECIPES_ITEM,
   GALLERY_SEVERAL_RECIPES_PICKS,
   GALLERY_SOCKET_MATCHES,
@@ -38,6 +39,13 @@ export type GallerySpecimen =
   | GalleryItemSpecimen
   | GalleryFactsRow
   | GalleryFoldSpecimenDefinition
+  | {
+      section: 'folds'
+      kind: 'scrolled-enchantments'
+      title: string
+      branch: string
+      scrolledItemSlug: Slug
+    }
   | {
       section: 'status'
       kind: 'item-definition-status'
@@ -130,7 +138,22 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     rejectedValue: { parameter: 'pack', value: 'Renamed pack' },
   },
   ...GALLERY_FACTS_ROWS,
+  {
+    section: 'folds',
+    title: 'Largest folds of an item',
+    branch:
+      'A 639-character description, extra stats, 13 enchantments with a note and a calculated value among them, four sources, a recipe of eight lines and a Total: each opens from its own line',
+    itemSlug: gallerySlug('largest-folds'),
+    socketPicks: GALLERY_KEEPER_PICKS,
+  },
   ...GALLERY_FOLD_SPECIMENS,
+  {
+    section: 'folds',
+    kind: 'scrolled-enchantments',
+    title: 'Enchantments in a scrolled card',
+    branch: '13 enchantments, open; the line of the table stays at the top while its rows scroll',
+    scrolledItemSlug: gallerySlug('largest-folds'),
+  },
   {
     section: 'enchantments',
     title: 'Game-bug notes',

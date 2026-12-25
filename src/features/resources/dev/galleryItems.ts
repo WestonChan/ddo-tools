@@ -669,6 +669,24 @@ const TWO_RECIPE_CHOICES = [
     ),
   }),
 )
+const KEEPER_INGREDIENTS = [
+  createCostLine('item', gallerySlug('greataxe'), 'Gallery Greataxe', 4),
+  createCostLine('item', gallerySlug('cloak'), 'Gallery Cloak', 3),
+  createCostLine('ingredient', gallerySlug('keeper-ingot'), 'Gallery Ingot', 2),
+  createCostLine('ingredient', gallerySlug('keeper-varnish'), 'Gallery Varnish', 5),
+]
+const KEEPER_CHOICES = [
+  { name: 'Keeper’s Edge', costLines: GALLERY_MIXED_COSTS },
+  { name: 'Keeper’s Guard', costLines: KEEPER_INGREDIENTS },
+].map(({ name, costLines }) =>
+  gallerySocketOption(name, { recipes: [galleryForgeRecipe(name, costLines)] }),
+)
+export const GALLERY_KEEPER_PICKS: SocketPicks = new Map(
+  KEEPER_CHOICES.map((option, index) => [
+    `socket-${index}`,
+    { kind: 'option' as const, position: 0, option, recipePosition: 0 },
+  ]),
+)
 export const GALLERY_SEVERAL_RECIPES_ITEM = galleryItem(
   'several-recipes',
   'Gallery Blade With Several Recipes',
@@ -1145,6 +1163,71 @@ export const GALLERY_ITEMS: readonly Item[] = [
     minimumLevel: 30,
     enhancementBonus: 3,
     effects: ENCHANTED_RING_EFFECTS,
+  }),
+  galleryItem('largest-folds', 'Gallery Keeper’s Blade', {
+    equipmentSlot: 'Main Hand',
+    category: 'Weapon',
+    type: 'Longsword',
+    minimumLevel: 34,
+    enhancementBonus: 15,
+    material: 'Adamantine',
+    description: [
+      'Forged in the first year of the gallery, this blade was carried by every one of its keepers and mended by most of them. ',
+      'The hilt is wrapped in wire from the Hollow Vault, and the runes along the fuller were cut by three different hands, which is why no two of them agree. ',
+      'Keep it dry, keep it oiled, and never leave it beside the ledger overnight. ',
+      'Do not point it at a visitor, a curator or anything that hums. ',
+      'Do not strike stone with it, and do not try to pry the gem from its pommel, however loose the gem may seem.\n\n',
+      'WARNING: The gallery takes no blame for burns, lost eyebrows or sudden weather. ',
+      'Return the blade to its case by sunset.',
+    ].join(''),
+    weaponStats: weaponStats({
+      critical: '19-20/x2',
+      criticalThreatRange: 2,
+      criticalMultiplier: 2,
+      damageReductionBypasses: ['Adamantine', 'Magic'],
+    }),
+    effects: [
+      galleryEffect('noted-penalty', 'Charisma', 'Penalty', -4, 0, {
+        notes: [GALLERY_NOTES.game_bug],
+      }),
+      ENCHANTED_RING_EFFECTS[4],
+      ENCHANTED_RING_EFFECTS[2],
+      ENCHANTED_RING_EFFECTS[3],
+      ENCHANTED_RING_EFFECTS[5],
+      galleryEffect('largest-0', 'Strength', 'Enhancement', 15, 5),
+      galleryEffect('largest-1', 'Accuracy', 'Competence', 23, 6),
+      galleryEffect('largest-2', 'Deadly', 'Competence', 12, 7),
+      galleryEffect('largest-3', 'Doublestrike', 'Enhancement', 17, 8),
+      galleryEffect('largest-4', 'Armor-Piercing', 'Enhancement', 23, 9),
+      galleryEffect('largest-5', 'Seeker', 'Enhancement', 15, 10),
+      galleryEffect('largest-6', 'Physical Sheltering', 'Enhancement', 38, 11),
+    ].map((effect, sortOrder) => ({ ...effect, sortOrder })),
+    ...itemSlotCollections(
+      KEEPER_CHOICES.map((option, index) =>
+        gallerySlot(index, `crafting: keeper ${index + 1}`, 'crafting', {
+          optionSetSlug: gallerySlug(`keeper-${index + 1}`),
+          options: [option],
+        }),
+      ),
+    ),
+    quests: [
+      questDrop('vault-of-shadows', 'The Vault of Shadows', { level: 28, epicLevel: 32 }),
+      questDrop('keepers-watch', 'The Watch of the Keepers', { isRareLoot: true }),
+      questDrop('free-tutorial', 'A Free Tutorial', { level: 2, isEndReward: true }),
+    ],
+    sourcesBeyondQuests: [
+      itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
+        wikiUrl: 'https://ddowiki.com/page/Gallery_Forge',
+        recipes: [
+          {
+            ...GALLERY_RECIPE_BASE,
+            name: 'Gallery Keeper’s Blade',
+            systemName: 'Gallery Forge',
+            costLines: [...KEEPER_INGREDIENTS, ...GALLERY_MIXED_COSTS],
+          },
+        ],
+      }),
+    ],
   }),
   galleryItem('stormforged-helm', 'Stormforged Helm', {
     equipmentSlot: 'Head',

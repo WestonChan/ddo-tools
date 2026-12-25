@@ -852,9 +852,11 @@ describe('gallery specimens', () => {
       else if (specimen.section === 'facts') expect(specimen.kind).toBe('separated-facts')
       else if (specimen.section === 'source-cards') expect(specimen.kind).toBe('source-card')
       else if ('kind' in specimen)
-        expect(specimen.section === 'folds' ? ['fold'] : ['item-definition-status']).toContain(
-          specimen.kind,
-        )
+        expect(
+          specimen.section === 'folds'
+            ? ['fold', 'scrolled-enchantments']
+            : ['item-definition-status'],
+        ).toContain(specimen.kind)
       else if (specimen.itemSlug !== null)
         expect(() => galleryItemBySlug(specimen.itemSlug!)).not.toThrow()
     }
@@ -1062,7 +1064,9 @@ describe('ComponentGalleryView', () => {
       GALLERY_SPECIMENS.length,
     )
     expect(container.querySelectorAll('.detail-card--pane').length).toBe(
-      container.querySelectorAll('.detail-card--hover').length,
+      container.querySelectorAll(
+        '.detail-card--hover:not(.component-gallery__scrolled-card .detail-card--hover)',
+      ).length,
     )
     const shownSectionKeys = new Set(
       [...container.querySelectorAll('.detail-card--pane [data-section-key]')].map((section) =>
