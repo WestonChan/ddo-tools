@@ -974,6 +974,68 @@ test('nothing on a fold but its line has a tint, and only what acts has the hand
   }
 })
 
+test('everything drawn on a slot row or on something that acts keeps its pointer, and nothing else has a hand', async ({
+  page,
+}) => {
+  await openGallery(page)
+  const { slotRowCursors, differing, strayHands } = await page
+    .locator('.component-gallery')
+    .evaluate((gallery) => {
+      const actsOnClick =
+        'a, button, input, select, textarea, label, [data-tip], [data-toggles-card]'
+      const cursorOf = (element: Element): string => getComputedStyle(element).cursor
+      const slotRows = [...gallery.querySelectorAll('.ledger-row')].filter((row) =>
+        row.querySelector('.augment-slot-symbol, .resources-slot-mark'),
+      )
+      const isSlotRow = new Set<Element>(slotRows)
+      const differing = new Set<string>()
+      for (const element of gallery.querySelectorAll('*')) {
+        const surface = element.parentElement!.closest(`${actsOnClick}, .ledger-row`)
+        if (!surface || element.matches(actsOnClick)) continue
+        if (!isSlotRow.has(surface) && cursorOf(surface) !== 'pointer') continue
+        if (cursorOf(element) !== cursorOf(surface))
+          differing.add(
+            `${cursorOf(element)} on ${cursorOf(surface)}: ${element.outerHTML.slice(0, 80)}`,
+          )
+      }
+      return {
+        slotRowCursors: [...new Set(slotRows.map(cursorOf))].sort(),
+        differing: [...differing],
+        strayHands: [...gallery.querySelectorAll('*')]
+          .filter(
+            (element) =>
+              cursorOf(element) === 'pointer' &&
+              !element.closest(
+                `${actsOnClick}, .ledger-row--actionable, .ledger-row--collapsible, .ledger-header-cell`,
+              ),
+          )
+          .map((element) => element.outerHTML.slice(0, 80)),
+      }
+    })
+  expect(slotRowCursors).toEqual(['default', 'pointer'])
+  expect(differing).toEqual([])
+  expect(strayHands).toEqual([])
+})
+
+test('an augment symbol has the hand where its row opens a list, and the arrow elsewhere', async ({
+  page,
+}) => {
+  await openGallery(page)
+  const symbolIn = (variant: 'pane' | 'hover'): Locator =>
+    specimenCard(page, 'Augment notes', variant).locator('.augment-slot-symbol > span')
+  await symbolIn('hover').hover()
+  await expect(symbolIn('hover')).toHaveCSS('cursor', 'default')
+  await symbolIn('pane').hover()
+  await expect(symbolIn('pane')).toHaveCSS('cursor', 'pointer')
+  const augmentCard = page.locator('.hover-card[data-kind="augment"]')
+  await expect(augmentCard).toBeVisible()
+  await page.keyboard.press('Alt')
+  await expect(augmentCard).toHaveClass(/hover-card--pinned/)
+  const slotFact = augmentCard.locator('.augment-slot-symbol > span')
+  await slotFact.hover()
+  await expect(slotFact).toHaveCSS('cursor', 'default')
+})
+
 async function dragBetween(page: Page, from: Locator, to: Locator): Promise<void> {
   await from.scrollIntoViewIfNeeded()
   const start = await centreOf(from)

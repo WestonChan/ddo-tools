@@ -18,7 +18,6 @@
   font-size: var(--fs-body-sm);
   font-weight: var(--fw-bold);
   line-height: 1;
-  cursor: default;
 }
 
 .augment-slot-symbol--blue {
@@ -76,11 +75,6 @@
   --augment-fill: var(--stone-500);
 }
 
-.augment-slot-symbol--display,
-.augment-slot-word--display {
-  cursor: default;
-}
-
 :root[data-theme='light'] .augment-slot-symbol {
   --augment-fill: color-mix(in oklch, var(--augment-color) 62%, #fff);
   --augment-ink: #14110e;
@@ -112,7 +106,6 @@
   line-height: 1;
   overflow: hidden;
   white-space: nowrap;
-  cursor: default;
   border-radius: var(--radius-xs);
 }
 
