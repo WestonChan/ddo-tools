@@ -10,4 +10,5 @@ export {
   ROW_CARD_OPEN_DELAY_MS,
   NESTED_CARD_OPEN_DELAY_MS,
 } from './HoverCard'
+export { HintMark } from './HintMark'
 export type { HoverCardOptions } from './HoverCard'

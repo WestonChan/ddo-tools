@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ApiAugmentDetail, ApiEffectDetail, ApiNote, ApiSetDetail } from '../../../../lib/api'
+import { HoverCardProvider } from '../../../../components'
 import { apiFixture } from '../../../../test/apiFixture'
 import plagueWolfResponse from '../../queries/fixtures/feat-wild-shape-plague-wolf.json'
 import rampartResponse from '../../queries/fixtures/item-epic-deaths-rampart.json'
@@ -73,7 +74,9 @@ it('carries both note kinds into augment, set and bonus card variants and item s
       [<BonusHoverCard detailSlug={effect.slug} />, 0],
     ] as const) {
       const { container, unmount } = render(
-        <QueryClientProvider client={client}>{card}</QueryClientProvider>,
+        <QueryClientProvider client={client}>
+          <HoverCardProvider>{card}</HoverCardProvider>
+        </QueryClientProvider>,
       )
       expect(
         container.querySelectorAll('.detail-card__header .resources-note-marker'),
@@ -81,11 +84,10 @@ it('carries both note kinds into augment, set and bonus card variants and item s
       expect(
         container.querySelectorAll('.detail-value-row__label .resources-note-marker'),
       ).toHaveLength(lineNoteCount)
-      for (const marker of container.querySelectorAll('.resources-note-marker'))
-        expect(marker.closest('[data-tip]')).toHaveAttribute(
-          'data-tip',
-          expect.stringContaining(capturedNote.text),
-        )
+      for (const marker of container.querySelectorAll('.resources-note-marker')) {
+        fireEvent.click(marker)
+        expect(screen.getByRole('tooltip')).toHaveTextContent(capturedNote.text)
+      }
       unmount()
     }
     const tiers = setEffectRows(set)

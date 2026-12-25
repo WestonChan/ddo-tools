@@ -2598,6 +2598,39 @@ it('shows the card of the nearest name under the pointer, going in and coming ba
   expect(cardTexts()).toEqual(['Badge details'])
 })
 
+it.each([
+  { from: 'outside the page', leave: null },
+  { from: 'another element', leave: 'Before' },
+])('gives a badge its own hint in a row that acts, entered from $from', ({ leave }) => {
+  vi.useFakeTimers()
+  const openPicker = vi.fn()
+  function ActingRow(): React.JSX.Element {
+    const { actingProps } = useHoverCard({ kind: 'augment', delayMs: 0, render: () => 'Row card' })
+    return (
+      <div {...actingProps} onClick={openPicker}>
+        Slot <NameAnchor name="Badge" delayMs={0} />
+      </div>
+    )
+  }
+  render(
+    <HoverCardProvider>
+      <p>Before</p>
+      <ActingRow />
+    </HoverCardProvider>,
+  )
+  const badge = screen.getByText('Badge')
+  const before = leave && screen.getByText(leave)
+  if (before) fireEvent.mouseOut(before, { relatedTarget: badge })
+  fireEvent.mouseOver(badge, { relatedTarget: before })
+  act(() => vi.runAllTimers())
+  expect(cardTexts()).toEqual(['Badge details'])
+  clickWithMouse(badge)
+  expect(cardTexts()).toEqual([])
+  expect(openPicker).not.toHaveBeenCalled()
+  clickWithMouse(badge.parentElement!)
+  expect(openPicker).toHaveBeenCalledOnce()
+})
+
 it('points with the hand exactly where a click opens and closes a card', () => {
   const hoverCss = readFileSync('src/components/HoverCard/HoverCard.css', 'utf8')
   expect(hoverCss).toMatch(/\[data-toggles-card\]\s*\{\s*cursor: pointer;\s*\}/)

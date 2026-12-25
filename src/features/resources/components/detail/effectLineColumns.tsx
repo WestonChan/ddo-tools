@@ -1,6 +1,7 @@
 import type { JSX } from 'react'
 import { FoldArrow, type LedgerColumn } from '../../../../components'
 import type { EffectRow } from './effectRows'
+import { DetailHintMark } from './DetailHintMark'
 import { EffectRowLabel } from './EffectRowLabel'
 import { effectDamageText, isCalculatedEffectBonus } from './structuredRows'
 
@@ -10,13 +11,13 @@ function emptyBonusCell(): JSX.Element {
 
 function calculatedMarker(): JSX.Element {
   return (
-    <span
+    <DetailHintMark
       className="resources-effect-calculated"
       aria-label="Calculated"
-      data-tip="Calculated stat bonus; hover the line for details"
+      text="Calculated stat bonus; hover the name for details"
     >
       ≈
-    </span>
+    </DetailHintMark>
   )
 }
 

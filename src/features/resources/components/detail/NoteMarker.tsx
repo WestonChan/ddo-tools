@@ -1,7 +1,6 @@
-import { useContext, type JSX } from 'react'
-import { HintAnchor } from '../../../../components'
-import { NoteFocusContext } from '../../contexts/NoteFocusContext'
+import type { JSX } from 'react'
 import type { Note, NoteKind } from '../../queries/notes'
+import { DetailHintMark } from './DetailHintMark'
 import './NoteMarker.css'
 
 const NOTE_PRESENTATION: Record<NoteKind, { label: string; symbol: string }> = {
@@ -10,21 +9,21 @@ const NOTE_PRESENTATION: Record<NoteKind, { label: string; symbol: string }> = {
 }
 
 export function NoteMarker({ note }: { note: Note }): JSX.Element {
-  const noteFocus = useContext(NoteFocusContext)
-  const presentation = NOTE_PRESENTATION[note.kind]
+  const { label, symbol } = NOTE_PRESENTATION[note.kind]
   const value = note.kind === 'game_bug' ? note.intended : note.assumed
   const valueText = typeof value === 'string' ? value : JSON.stringify(value)
   const valueLabel = note.kind === 'game_bug' ? 'Intended' : 'Assumed'
   return (
-    <HintAnchor text={`${note.text}\n${valueLabel}: ${valueText}`}>
-      <span
+    <span>
+      <DetailHintMark
         className="resources-note-marker focus-ring-proxy"
-        tabIndex={noteFocus === 'ownTabStop' ? 0 : undefined}
+        text={`${note.text}\n${valueLabel}: ${valueText}`}
+        hasTabStop
         data-note-kind={note.kind}
       >
-        {presentation.symbol} {presentation.label}
-      </span>
-    </HintAnchor>
+        {symbol} {label}
+      </DetailHintMark>
+    </span>
   )
 }
 

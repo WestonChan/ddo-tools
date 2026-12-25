@@ -6,6 +6,7 @@ export { FoldArrow } from './FoldArrow'
 export {
   HoverCardProvider,
   HintAnchor,
+  HintMark,
   HoverCardPreview,
   useHoverCard,
   useClearHoverCards,
