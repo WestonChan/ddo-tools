@@ -1,4 +1,7 @@
 export const COPY_PROBLEM_CAUSES = {
+  'code-not-loaded': 'the part of the site that opens the copy did not load',
+  'page-was-closed':
+    'a page that had the copy open was not closed in the usual way, as when memory runs out',
   'unsupported-browser': 'this browser lacks something the copy needs',
   'storage-refused': 'this browser did not let the site store the copy',
   'no-room': 'this browser had too little room to keep the copy',

@@ -17,13 +17,16 @@ function answerTo(address) {
   return { status: 501, contentType: 'application/json', body: JSON.stringify({ error }) }
 }
 
+function answerFromCaptures(server) {
+  server.middlewares.use((request, response, next) => {
+    if (!request.url.startsWith('/v1/')) return next()
+    const { status, contentType, body } = answerTo(request.url)
+    response.writeHead(status, { 'content-type': contentType }).end(body)
+  })
+}
+
 export const capturedApi = {
   name: 'captured-api',
-  configureServer(server) {
-    server.middlewares.use((request, response, next) => {
-      if (!request.url.startsWith('/v1/')) return next()
-      const { status, contentType, body } = answerTo(request.url)
-      response.writeHead(status, { 'content-type': contentType }).end(body)
-    })
-  },
+  configureServer: answerFromCaptures,
+  configurePreviewServer: answerFromCaptures,
 }

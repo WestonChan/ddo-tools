@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
-import { verifyChecks } from './checks.mjs'
+import { selectedChecks, verifyChecks } from './checks.mjs'
 
 async function temporaryReport(testContext) {
   const directory = await mkdtemp(join(tmpdir(), 'ddo-verification-'))
@@ -126,3 +126,17 @@ test(
     assert.throws(() => process.kill(descendantPid, 0), { code: 'ESRCH' })
   },
 )
+
+test('the browser option runs every browser suite of package.json as a check of its own', async () => {
+  const { scripts } = JSON.parse(await readFile('package.json', 'utf8'))
+  const browserSuites = Object.keys(scripts).filter((name) => name.startsWith('test:e2e'))
+  const commandsOf = (checks) => checks.map(({ command }) => command.join(' '))
+  const withoutBrowser = commandsOf(selectedChecks({ hasBrowserSuites: false }))
+  const withBrowser = commandsOf(selectedChecks({ hasBrowserSuites: true }))
+  assert.deepEqual(withoutBrowser, ['npm run lint', 'npm run test', 'npm run build'])
+  assert.deepEqual(withBrowser, [
+    ...withoutBrowser,
+    ...browserSuites.map((name) => `npm run ${name}`),
+  ])
+  assert.ok(browserSuites.length > 1)
+})

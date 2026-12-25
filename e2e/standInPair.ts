@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
-import type { BrowserContext } from '@playwright/test'
+import { expect, type BrowserContext, type Page, type Request } from '@playwright/test'
 import type { PairDescription, PublishedFile } from '../src/lib/browserCopy/pairDescription'
 import {
   PUBLISHED_COPY_ADDRESS,
@@ -12,7 +12,7 @@ import { capturedAnswer, capturedRequest } from '../src/test/capturedAnswer'
 const DESCRIPTION_FILE = 'latest.json'
 const MISSING_FILE_ANSWER = capturedAnswer('src/lib/api/fixtures/missing-item.json')
 
-interface StandInAnswer {
+export interface StandInAnswer {
   path: string
   status: number
   location: string | null
@@ -31,7 +31,23 @@ export function answersFromCaptures(captureFiles: string[]): StandInAnswer[] {
   })
 }
 
+export function answerTo(
+  pathAndQuery: string,
+  answers: StandInAnswer[],
+): StandInAnswer | undefined {
+  const parse = (address: string): URL => new URL(address, 'https://stand-in.invalid')
+  const asked = parse(pathAndQuery)
+  return answers.find(({ path }) => {
+    const { pathname, searchParams } = parse(path)
+    return (
+      pathname === asked.pathname &&
+      [...searchParams].every(([name, value]) => asked.searchParams.getAll(name).includes(value))
+    )
+  })
+}
+
 const ANSWERING_API_MODULE = `
+${answerTo.toString()}
 export async function openGameDataApi(description, databaseFile) {
   const answers = JSON.parse(new TextDecoder().decode(databaseFile))
   answers.push({
@@ -42,7 +58,7 @@ export async function openGameDataApi(description, databaseFile) {
   })
   return {
     answer(pathAndQuery) {
-      const found = answers.find(({ path }) => path === pathAndQuery)
+      const found = answerTo(pathAndQuery, answers)
       if (!found) throw new Error('The stand-in copy has no answer for ' + pathAndQuery)
       return {
         status: found.status,
@@ -105,6 +121,7 @@ export function standInPair({
 export class PublishedSite {
   readonly requestedFiles: string[] = []
   isReachable = true
+  private requestCountBeforeVisit = 0
   private publishedPair: StandInPair
   private readonly otherContentsOnce = new Map<string, Buffer>()
   private readonly releasesByHeldFile = new Map<string, Promise<void>>()
@@ -136,12 +153,22 @@ export class PublishedSite {
     return this.requestedFiles.filter((requestedFile) => requestedFile === file).length
   }
 
-  forgetRequests(): void {
-    this.requestedFiles.length = 0
+  hasReadDescriptionThisVisit(): boolean {
+    return this.requestedFiles.slice(this.requestCountBeforeVisit).includes(DESCRIPTION_FILE)
   }
 
-  async serveTo(context: BrowserContext): Promise<void> {
-    await context.route(`${PUBLISHED_COPY_ADDRESS}**`, async (route) => {
+  forgetRequests(): void {
+    this.requestedFiles.length = 0
+    this.requestCountBeforeVisit = 0
+  }
+
+  async serveTo(visitor: BrowserContext | Page): Promise<void> {
+    const noteVisit = (request: Request): void => {
+      if (request.isNavigationRequest()) this.requestCountBeforeVisit = this.requestedFiles.length
+    }
+    if ('newPage' in visitor) visitor.on('request', noteVisit)
+    else visitor.on('request', noteVisit)
+    await visitor.route(`${PUBLISHED_COPY_ADDRESS}**`, async (route) => {
       const file = route.request().url().slice(PUBLISHED_COPY_ADDRESS.length)
       this.requestedFiles.push(file)
       if (!this.isReachable) return route.abort('internetdisconnected')
@@ -161,4 +188,16 @@ export class PublishedSite {
       ? Buffer.from(JSON.stringify(description))
       : contentsByFile.get(file)
   }
+}
+
+export async function expectUpdateCheckToEnd(page: Page, site: PublishedSite): Promise<void> {
+  await expect.poll(() => site.hasReadDescriptionThisVisit()).toBe(true)
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const { held = [], pending = [] } = await navigator.locks.query()
+        return [...held, ...pending].map(({ name }) => name)
+      }),
+    )
+    .toEqual([])
 }
