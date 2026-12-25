@@ -1,4 +1,4 @@
-export type { HoverCardOptions } from './HoverCard'
+export type { HoverCardAnchor, HoverCardOptions } from './HoverCard'
 export { ConfirmModal } from './ConfirmModal'
 export { CostLineList, type CostLineListEntry } from './CostLineList'
 export { EditableText } from './EditableText'
@@ -44,6 +44,7 @@ export { AnchoredMenu, type AnchoredMenuCloseReason } from './AnchoredMenu'
 export { Combobox, type FilterOption } from './Combobox'
 export {
   LedgerTable,
+  type LedgerCell,
   type LedgerColumn,
   type LedgerColumnLayout,
   type LedgerRowDisclosure,

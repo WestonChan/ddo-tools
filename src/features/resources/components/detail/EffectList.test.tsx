@@ -17,6 +17,7 @@ import {
   type ApiSetDetail,
 } from '../../../../lib/api'
 import { apiFixture } from '../../../../test/apiFixture'
+import { cardNameIn } from '../../../../test/cardNameIn'
 import { render } from '../../../../test/renderWithQueryClient'
 import { HoverCardProvider, StructuredDetailCard, detailCardSection } from '../../../../components'
 
@@ -171,9 +172,9 @@ it('shows the effect name in the sortable cell and its verbose name and descript
   vi.useFakeTimers()
   renderEffects([itemEffect()])
   const row = screen.getByRole('row', { name: /Charisma Enhancement \+8/ })
-  expect(within(row).getByText('Charisma')).toHaveClass('resources-effect-name')
+  expect(within(row).getByText('Charisma').parentElement).toHaveClass('resources-effect-name')
   expect(within(row).queryByText('Charisma +8')).toBeNull()
-  fireEvent.mouseEnter(row)
+  fireEvent.mouseEnter(cardNameIn(row))
   act(() => vi.advanceTimersByTime(120))
   const card = screen.getByRole('dialog')
   const verbose = within(card).getByText('Charisma +8')
@@ -184,13 +185,40 @@ it('shows the effect name in the sortable cell and its verbose name and descript
   expect(stat.compareDocumentPosition(description) & 4).toBe(4)
 })
 
+it.each(['pane', 'hover'] as const)(
+  'opens an enchantment’s card from its name and nothing else on its row in the %s',
+  (variant) => {
+    vi.useFakeTimers()
+    render(
+      <HoverCardProvider>
+        <EffectList variant={variant} effects={[itemEffect()]} />
+      </HoverCardProvider>,
+    )
+    const row = screen.getByRole('row', { name: /Charisma Enhancement \+8/ })
+    const [nameCell, typeCell, valueCell] = within(row).getAllByRole('cell')
+    for (const place of [row, nameCell, typeCell, valueCell, within(row).getByText('+8')]) {
+      fireEvent.mouseEnter(place)
+      act(() => vi.runAllTimers())
+      expect(screen.queryByRole('dialog')).toBeNull()
+      fireEvent.mouseLeave(place)
+    }
+    const name = within(row).getByText('Charisma')
+    expect(name).toHaveClass('resources-hover-anchor')
+    fireEvent.mouseEnter(name)
+    act(() => vi.advanceTimersByTime(120))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Charisma +8')
+    fireEvent.click(name)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  },
+)
+
 it('shows a captured text-only effect name and keeps its prose on hover', () => {
   vi.useFakeTimers()
   const effect = toEffect(capturedTextOnlyItem.effects[0] as ApiEffect, 0)
   renderEffects([effect])
   const row = screen.getByRole('row', { name: /Anarchic Blast 3/ })
   expect(within(row).getByText('Anarchic Blast 3')).toBeInTheDocument()
-  fireEvent.mouseEnter(row)
+  fireEvent.mouseEnter(cardNameIn(row))
   act(() => vi.advanceTimersByTime(120))
   const card = screen.getByRole('dialog')
   expect(within(card).getAllByText('Anarchic Blast 3')).toHaveLength(1)
@@ -293,7 +321,9 @@ it('shows the enhancement title, verbose line and weapon description in hover or
       <EffectList item={item} effects={item.effects} />
     </HoverCardProvider>,
   )
-  fireEvent.mouseEnter(screen.getByRole('row', { name: 'Enhancement Bonus Enhancement +5' }))
+  fireEvent.mouseEnter(
+    cardNameIn(screen.getByRole('row', { name: 'Enhancement Bonus Enhancement +5' })),
+  )
   act(() => vi.advanceTimersByTime(120))
   const card = screen.getByRole('dialog')
   const title = within(card).getByText('Enhancement Bonus')
@@ -313,7 +343,9 @@ it('keeps the enhancement value associated with its source item on hover', () =>
       <EffectList item={item} itemName={item.name} effects={item.effects} />
     </HoverCardProvider>,
   )
-  fireEvent.mouseEnter(screen.getByRole('row', { name: 'Enhancement Bonus Enhancement +5' }))
+  fireEvent.mouseEnter(
+    cardNameIn(screen.getByRole('row', { name: 'Enhancement Bonus Enhancement +5' })),
+  )
   act(() => vi.advanceTimersByTime(120))
   const card = screen.getByRole('dialog')
   expect(card).toHaveTextContent(`From ${item.name}`)
@@ -334,7 +366,9 @@ it('uses the shield and armor descriptions in enhancement hovers', () => {
         <EffectList item={item} effects={item.effects} />
       </HoverCardProvider>,
     )
-    fireEvent.mouseEnter(screen.getByRole('row', { name: 'Enhancement Bonus Enhancement +5' }))
+    fireEvent.mouseEnter(
+      cardNameIn(screen.getByRole('row', { name: 'Enhancement Bonus Enhancement +5' })),
+    )
     act(() => vi.advanceTimersByTime(120))
     expect(screen.getByRole('dialog')).toHaveTextContent(description)
     view.unmount()
@@ -429,7 +463,7 @@ it('shows one rendered line for a single stat and its stat row on hover', () => 
   expect(row).toHaveTextContent('Charisma')
   expect(row).toHaveTextContent('Enhancement')
   expect(row).toHaveClass('ledger-row--highlighted')
-  fireEvent.mouseEnter(row)
+  fireEvent.mouseEnter(cardNameIn(row))
   act(() => vi.advanceTimersByTime(120))
   expect(within(screen.getByRole('dialog')).getAllByText('Charisma')).toHaveLength(2)
   expect(screen.getByText('Matches your Bonuses filter')).toBeInTheDocument()
@@ -439,7 +473,7 @@ it('links the family name when its detail has a wiki URL', () => {
   vi.useFakeTimers()
   effectWikiUrl = 'https://ddowiki.com/page/Charisma'
   renderEffects([itemEffect()])
-  fireEvent.mouseEnter(screen.getByRole('row', { name: /Charisma Enhancement \+8/ }))
+  fireEvent.mouseEnter(cardNameIn(screen.getByRole('row', { name: /Charisma Enhancement \+8/ })))
   act(() => vi.advanceTimersByTime(120))
   expect(
     within(screen.getByRole('dialog')).getByRole('link', { name: 'Charisma' }),
@@ -450,7 +484,7 @@ it('uses the detail kind for the hover card kicker', () => {
   vi.useFakeTimers()
   effectDetail = capturedCharismaDetail as ApiEffectDetail
   renderEffects([itemEffect()])
-  fireEvent.mouseEnter(screen.getByRole('row', { name: /Charisma Enhancement \+8/ }))
+  fireEvent.mouseEnter(cardNameIn(screen.getByRole('row', { name: /Charisma Enhancement \+8/ })))
   act(() => vi.advanceTimersByTime(120))
   expect(
     screen.getByRole('dialog').querySelector('.detail-card__kicker-row .section-label'),
@@ -499,7 +533,7 @@ it('keeps a captured group bonus on one line and reveals its member stats on hov
   const row = screen.getByRole('row', { name: /Charisma Skills Exceptional \+6/ })
   expect(screen.getAllByRole('row', { name: /Charisma Skills Exceptional \+6/ })).toHaveLength(1)
   expect(row).toHaveClass('ledger-row--highlighted')
-  fireEvent.mouseEnter(row)
+  fireEvent.mouseEnter(cardNameIn(row))
   act(() => vi.advanceTimersByTime(120))
   const card = screen.getByRole('dialog')
   expect(card).toHaveTextContent('Charisma Skills')
@@ -520,7 +554,7 @@ it('separates a captured grouped skill bonus from an ungrouped Hide penalty', ()
   const command = capturedMixedGroupItem.effects.find((effect) => effect.name === 'Command')
   expect(command).toBeDefined()
   renderEffects([toEffect(command as ApiEffect, 0)])
-  fireEvent.mouseEnter(screen.getByRole('row', { name: /Command/ }))
+  fireEvent.mouseEnter(cardNameIn(screen.getByRole('row', { name: /Command/ })))
   act(() => vi.advanceTimersByTime(120))
   const card = screen.getByRole('dialog')
   const group = card.querySelector('.resources-effect-bonus-group')!
@@ -561,7 +595,7 @@ it('shows a tier step on hover with a served match', () => {
   }
   renderEffects([effect], [0])
   const row = screen.getByRole('row', { name: /Spell Lore II/ })
-  fireEvent.mouseEnter(row)
+  fireEvent.mouseEnter(cardNameIn(row))
   act(() => vi.advanceTimersByTime(120))
   expect(screen.getByRole('dialog')).toHaveTextContent('Spell Lore, Step 2')
 })
@@ -594,7 +628,7 @@ it('explains rounded up and rounded down bonuses from explicit arithmetic inputs
   renderEffects([effect])
   const row = screen.getByRole('row', { name: /Riposte/ })
   expect(within(row).getByLabelText('Calculated')).toBeInTheDocument()
-  fireEvent.mouseEnter(row)
+  fireEvent.mouseEnter(cardNameIn(row))
   act(() => vi.advanceTimersByTime(120))
   const card = screen.getByRole('dialog')
   expect(card).toHaveTextContent('Riposte: half of 5, rounded up')
@@ -617,7 +651,9 @@ it('explains a default amount and a fixed amount from captured effect lines', ()
   )
   expect(defaultLine).toBeDefined()
   renderEffects([toEffect(defaultLine as ApiEffect, 0)])
-  fireEvent.mouseEnter(screen.getByRole('row', { name: new RegExp(capturedDefaultDetail.name) }))
+  fireEvent.mouseEnter(
+    cardNameIn(screen.getByRole('row', { name: new RegExp(capturedDefaultDetail.name) })),
+  )
   act(() => vi.advanceTimersByTime(120))
   expect(screen.getByRole('dialog')).toHaveTextContent(
     `Uses the effect default (${capturedDefaultDetail.default_value})`,
@@ -627,7 +663,7 @@ it('explains a default amount and a fixed amount from captured effect lines', ()
   const fixedLine = capturedConstantItem.effects.find((entry) => entry.name === 'Curse of Weakness')
   expect(fixedLine).toBeDefined()
   renderEffects([toEffect(fixedLine as ApiEffect, 0)])
-  fireEvent.mouseEnter(screen.getByRole('row', { name: /Curse of Weakness/ }))
+  fireEvent.mouseEnter(cardNameIn(screen.getByRole('row', { name: /Curse of Weakness/ })))
   act(() => vi.advanceTimersByTime(120))
   expect(screen.getByRole('dialog')).toHaveTextContent('Fixed at -1 by the effect')
 })
@@ -655,7 +691,7 @@ it('explains a scaled effect default from explicit arithmetic inputs', () => {
     0,
   )
   renderEffects([effect])
-  fireEvent.mouseEnter(screen.getByRole('row', { name: /Riposte/ }))
+  fireEvent.mouseEnter(cardNameIn(screen.getByRole('row', { name: /Riposte/ })))
   act(() => vi.advanceTimersByTime(120))
   expect(screen.getByRole('dialog')).toHaveTextContent('half of 2 (effect default)')
 })

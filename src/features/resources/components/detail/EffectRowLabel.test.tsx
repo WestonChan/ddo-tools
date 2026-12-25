@@ -25,7 +25,7 @@ it('keeps the last word with every note marker without changing the label text',
     expect(markers).toHaveLength(notes.length)
     const lastWordGroup = markers[0].parentElement!.parentElement!
     expect(lastWordGroup.parentElement).toBe(container.firstElementChild)
-    expect(lastWordGroup.firstChild?.textContent).toBe(lastWord || ' ')
+    expect(lastWordGroup.firstChild?.textContent).toBe(lastWord)
     expect(lastWordGroup.textContent).toBe(`${lastWord} ! Bug ? Unverified`)
     expect(markers.every((marker) => marker.parentElement?.parentElement === lastWordGroup)).toBe(
       true,

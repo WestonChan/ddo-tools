@@ -398,7 +398,7 @@ kbd,
 }
 
 .focus-ring-row:is(
-    :hover,
+    :hover:not(.focus-ring-row--inert),
     :focus-visible,
     [data-hover-card-pinned],
     .focus-ring-row--selected

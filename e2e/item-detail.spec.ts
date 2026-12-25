@@ -2137,7 +2137,7 @@ test.describe('compact enchantment tables', () => {
       ).toBeLessThanOrEqual(tableRight)
     }
     const enhancementWord = await enhancementRow
-      .locator('.resources-effect-name')
+      .locator('.resources-effect-name .resources-hover-anchor')
       .evaluate((name) => {
         const range = document.createRange()
         range.setStart(name.firstChild!, 0)
@@ -2170,7 +2170,11 @@ test.describe('compact enchantment tables', () => {
       (response) =>
         new URL(response.url()).pathname === `/v1/effects/${uncapturedEffect.effect_slug}`,
     )
-    await table.getByRole('row').filter({ hasText: uncapturedEffect.name }).hover()
+    await table
+      .getByRole('row')
+      .filter({ hasText: uncapturedEffect.name })
+      .locator('.resources-hover-anchor')
+      .hover()
     expect((await missingDetail).status()).toBe(404)
     const effectCard = page.locator('.hover-card[data-kind="enchantment"]')
     await expect(effectCard).toBeVisible()
@@ -2332,7 +2336,7 @@ test.describe('compact enchantment tables', () => {
         url.searchParams.get('slug') === calculatedEffect.effect_slug
       )
     })
-    await calculatedRow.hover()
+    await calculatedRow.locator('.resources-hover-anchor').hover()
     expect((await effectBatch).status()).toBe(200)
     const effectCard = page.locator('.hover-card[data-kind="enchantment"]')
     await expect(effectCard).toBeVisible()
@@ -2962,7 +2966,7 @@ test('a loading bonus keeps its kicker line height until the kind arrives', asyn
       return before !== null && after !== null && Math.abs(before.y - after.y) < 1
     })
     .toBe(true)
-  await charismaRow.hover()
+  await charismaRow.locator('.resources-hover-anchor').hover()
   const card = page.locator('.hover-card[data-kind="enchantment"]')
   const kicker = card.locator('.detail-card__kicker-row')
   await expect(card.getByText(/^(Alt|Option) to pin$/)).toBeVisible()

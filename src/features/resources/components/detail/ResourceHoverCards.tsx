@@ -166,43 +166,49 @@ function AugmentEffectsView({
   return (
     <>
       {entries.map(({ effect, originName }) => (
-        <AugmentEffectRow
+        <EffectCardRow
           key={`${effect.slug}-${effect.sortOrder}`}
           effect={effect}
           originName={originName}
+          typePresentation="tag"
         />
       ))}
     </>
   )
 }
 
-function AugmentEffectRow({
+function EffectCardRow({
   effect,
   originName,
+  emptyCell,
+  typePresentation,
 }: {
   effect: Effect
   originName: string
+  emptyCell?: string
+  typePresentation?: 'tag'
 }): JSX.Element {
   const queryClient = useQueryClient()
-  const anchor = useHoverCard({
+  const { nameProps, keyboardProps } = useHoverCard({
     kind: 'enchantment',
     delayMs: NESTED_CARD_OPEN_DELAY_MS,
     isRow: true,
+    getFocusElement: (name) => name.closest<HTMLElement>('.resources-hover-effect-row'),
     prefetch: () => prefetchEffect(queryClient, effect.slug),
     isReady: () => isEffectReady(queryClient, effect.slug),
     render: () => <BonusHoverCard effect={effect} originName={originName} />,
   })
   return (
     <div
-      className="resources-hover-effect-row focus-ring-row focus-ring-proxy"
+      className="resources-hover-effect-row focus-ring-row focus-ring-row--inert focus-ring-proxy"
       tabIndex={0}
-      {...anchor.actingProps}
+      {...keyboardProps}
     >
       <DetailValueRow
-        label={<EffectRowLabel name={effect.name} notes={effect.notes} />}
-        value={effectValue(effect) ?? ''}
-        type={effect.bonusType}
-        typePresentation="tag"
+        label={<EffectRowLabel name={effect.name} notes={effect.notes} nameProps={nameProps} />}
+        value={effectValue(effect) ?? emptyCell ?? ''}
+        type={effect.bonusType ?? emptyCell}
+        typePresentation={typePresentation}
         className="hover-card-row"
       />
       {effect.damage.map((damage, index) => (
@@ -881,45 +887,15 @@ function SetTiersView({
             <span>{tier.equippedCount} pieces</span>
           </div>
           {tier.effects.map((effect) => (
-            <SetEffectRow
+            <EffectCardRow
               key={`${effect.slug}-${effect.sortOrder}`}
               effect={effect}
               originName={tier.originName}
+              emptyCell="—"
             />
           ))}
         </div>
       ))}
     </>
-  )
-}
-
-function SetEffectRow({ effect, originName }: { effect: Effect; originName: string }): JSX.Element {
-  const queryClient = useQueryClient()
-  const anchor = useHoverCard({
-    kind: 'enchantment',
-    delayMs: NESTED_CARD_OPEN_DELAY_MS,
-    isRow: true,
-    prefetch: () => prefetchEffect(queryClient, effect.slug),
-    isReady: () => isEffectReady(queryClient, effect.slug),
-    render: () => <BonusHoverCard effect={effect} originName={originName} />,
-  })
-  return (
-    <div
-      className="resources-hover-effect-row focus-ring-row focus-ring-proxy"
-      tabIndex={0}
-      {...anchor.actingProps}
-    >
-      <DetailValueRow
-        label={<EffectRowLabel name={effect.name} notes={effect.notes} />}
-        value={effectValue(effect) ?? '—'}
-        type={effect.bonusType ?? '—'}
-        className="hover-card-row"
-      />
-      {effect.damage.map((damage, index) => (
-        <span key={index} className="resources-effect-damage">
-          {effectDamageText(damage)}
-        </span>
-      ))}
-    </div>
   )
 }
