@@ -5,6 +5,12 @@ export interface PatchNote {
 
 export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
+    date: '2026-12-25',
+    changes: [
+      'Keep the game data in your browser after one download of about 7 MB, so lists, searches and item cards keep answering if your connection drops while the site is open',
+    ],
+  },
+  {
     date: '2026-12-24',
     changes: [
       'Show a crafting or augment pick’s only stat on its own row, on the item card and in its list of choices',
