@@ -156,6 +156,8 @@ export const manifest = {
     '/v1/effects?q=spellsight&limit=3',
   'src/features/resources/queries/fixtures/effects-page-mighty.json':
     '/v1/effects?q=mighty&limit=1',
+  'src/features/resources/queries/fixtures/effects-page-constitution.json':
+    '/v1/effects?q=constitution&limit=1',
   'src/features/resources/queries/fixtures/effects-page-strength.json':
     '/v1/effects?q=strength&limit=1',
   'src/features/resources/queries/fixtures/item-legendary-bracers-of-the-demons-consort.json':
