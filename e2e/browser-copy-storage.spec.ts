@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import type { MessageFromCopy, QuestionForCopy } from '../src/lib/browserCopy/copyMessages'
 import type * as copyWorkerModule from '../src/lib/browserCopy/copyWorker'
@@ -478,24 +479,100 @@ test('a browser of the build’s oldest targets stores and opens the copy', asyn
   expect((await openCopy(page)).outcome).toEqual(opened(firstPair))
 })
 
-test('a stored file whose contents cannot be read is downloaded again on that visit', async ({
+const unreadableFiles = (isReadableAfter: 'the first read' | 'a new download' | 'never'): string =>
+  `let isUnreadable = true
+  const readBody = Response.prototype.arrayBuffer
+  Response.prototype.arrayBuffer = function () {
+    if (!isUnreadable) return readBody.call(this)
+    isUnreadable = ${isReadableAfter !== 'the first read'}
+    return Promise.reject(new DOMException('The file could not be read', 'NotReadableError'))
+  }
+  const storeFile = Cache.prototype.put
+  Cache.prototype.put = function (address, response) {
+    if (${isReadableAfter === 'a new download'} && /[/]api-/.test(address)) isUnreadable = false
+    return storeFile.call(this, address, response)
+  }`
+
+const failedToRead = {
+  kind: 'not-opened',
+  problem: 'would-not-open',
+  detail: 'NotReadableError: The file could not be read',
+}
+
+test('one failed read of a stored file costs no download', async ({ page, context }) => {
+  const site = await publishedSite(context, firstPair)
+  await openCopy(page)
+  site.forgetRequests()
+  await changeWorkerScope(context, unreadableFiles('the first read'))
+  const { messages, outcome } = await reopenCopy(page)
+  expect(outcome).toEqual(opened(firstPair))
+  expect(messages.map(({ kind }) => kind)).not.toContain('downloading')
+  expect(site.requestedFiles).toEqual(['latest.json'])
+})
+
+test('a failed read without a connection keeps the pair for the next visit', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, firstPair)
+  await openCopy(page)
+  site.isReachable = false
+  await changeWorkerScope(context, unreadableFiles('never'))
+  expect((await reopenCopy(page)).outcome).toEqual(failedToRead)
+  expect(await storedFiles(page)).toEqual(filesOf(firstPair))
+  await context.unroute(COPY_WORKER_ADDRESS)
+  expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+})
+
+test('stored files that cannot be read are replaced by a download on that visit', async ({
   page,
   context,
 }) => {
   const site = await publishedSite(context, firstPair)
   await openCopy(page)
   site.forgetRequests()
-  await changeWorkerScope(
-    context,
-    `const readBody = Response.prototype.arrayBuffer
-    Response.prototype.arrayBuffer = function () {
-      Response.prototype.arrayBuffer = readBody
-      return Promise.reject(new DOMException('The file could not be read', 'NotReadableError'))
-    }`,
-  )
+  await changeWorkerScope(context, unreadableFiles('a new download'))
   expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
-  expect(site.requestCount(firstPair.description.api.file)).toBe(1)
+  expect(site.requestedFiles).toEqual(['latest.json', ...filesOf(firstPair)])
   expect(await commitAnsweredBy(page)).toBe('first')
+})
+
+test('files that a download does not make readable are downloaded once, and tried on every visit', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, firstPair)
+  await openCopy(page)
+  site.forgetRequests()
+  await changeWorkerScope(context, unreadableFiles('never'))
+  expect((await reopenCopy(page)).outcome).toEqual(failedToRead)
+  expect((await reopenCopy(page)).outcome).toEqual(failedToRead)
+  expect((await reopenCopy(page)).outcome).toEqual(failedToRead)
+  expect(site.requestCount(firstPair.description.database.file)).toBe(1)
+  expect(await storedFiles(page)).toEqual(filesOf(firstPair))
+
+  await context.unroute(COPY_WORKER_ADDRESS)
+  expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+})
+
+test('files that could not be read, and are then lost, are downloaded again', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, firstPair)
+  await openCopy(page)
+  await changeWorkerScope(context, unreadableFiles('never'))
+  await reopenCopy(page)
+  await context.unroute(COPY_WORKER_ADDRESS)
+  const databaseFile = firstPair.description.database.file
+  await changeStoredFile(page, databaseFile, null)
+  site.forgetRequests()
+  expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+  expect(site.requestedFiles).toContain(databaseFile)
+  site.forgetRequests()
+  expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+  await expectUpdateCheckToEnd(page, site)
+  expect(site.requestedFiles).toEqual(['latest.json'])
 })
 
 test('storage that refuses the site is reported as that, before any download', async ({
@@ -580,3 +657,111 @@ test('a newer pair replaces one that opened before and now fails', async ({ page
   expect((await reopenCopy(page)).outcome).toEqual(opened(newerPair))
   expect(await storedFiles(page)).toEqual(filesOf(newerPair))
 })
+
+async function setQuota(page: Page, quotaSize?: number): Promise<void> {
+  const devtools = await page.context().newCDPSession(page)
+  await devtools.send('Storage.overrideQuotaForOrigin', {
+    origin: new URL(page.url()).origin,
+    ...(quotaSize === undefined ? {} : { quotaSize }),
+  })
+}
+
+const leaveNoRoom = (page: Page): Promise<void> => setQuota(page, 1)
+
+async function limitRoom(page: Page, additionalBytes: number | null): Promise<void> {
+  const { usage = 0 } = await page.evaluate(() => navigator.storage.estimate())
+  await setQuota(page, additionalBytes === null ? undefined : usage + additionalBytes)
+}
+
+const noRoom = { kind: 'not-opened', problem: 'no-room' }
+
+test('a browser with too little room downloads nothing, until it has room', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, firstPair)
+  await page.goto('/')
+  await limitRoom(page, 1_000)
+  expect((await openCopy(page)).outcome).toMatchObject(noRoom)
+  expect((await reopenCopy(page)).outcome).toMatchObject(noRoom)
+  expect(new Set(site.requestedFiles)).toEqual(new Set(['latest.json']))
+
+  await limitRoom(page, null)
+  expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+})
+
+test('a newer pair without room beside the stored one is not downloaded, until there is room', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, firstPair)
+  await openCopy(page)
+  site.publish(newerPair)
+  site.forgetRequests()
+  await limitRoom(page, 1_000)
+  expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+  await expectUpdateCheckToEnd(page, site)
+  expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+  await expectUpdateCheckToEnd(page, site)
+  expect(new Set(site.requestedFiles)).toEqual(new Set(['latest.json']))
+  expect(await storedFiles(page)).toEqual(filesOf(firstPair))
+
+  await limitRoom(page, null)
+  await reopenCopy(page)
+  await expect.poll(() => storedFiles(page)).toEqual(filesOf(firstPair, newerPair))
+  expect((await reopenCopy(page)).outcome).toEqual(opened(newerPair))
+})
+
+test('a browser with little more room than the pair needs keeps the copy, whatever it says of its room', async ({
+  page,
+  context,
+}) => {
+  const largePair = standInPair({
+    apiCommit: 'large',
+    answers: [
+      {
+        path: '/v1/large',
+        status: 200,
+        location: null,
+        body: randomBytes(300_000).toString('hex'),
+      },
+    ],
+  })
+  const { api, database } = largePair.description
+  await publishedSite(context, largePair)
+  await changeWorkerScope(
+    context,
+    'Object.defineProperty(navigator, "storage", { value: undefined })',
+  )
+  await page.goto('/')
+  await limitRoom(page, api.bytes + database.bytes + 100_000)
+  expect((await openCopy(page)).outcome).toEqual(opened(largePair))
+  expect((await reopenCopy(page)).outcome).toEqual(opened(largePair))
+})
+
+for (const { fault, breakNextPair } of [
+  { fault: 'does not open', breakNextPair: () => Promise.resolve() },
+  {
+    fault: 'has lost its files',
+    breakNextPair: (page: Page) =>
+      changeStoredFile(page, unopenablePair.description.database.file, null),
+  },
+]) {
+  test(`full storage does not keep the page from the working pair when a newer one ${fault}`, async ({
+    page,
+    context,
+  }) => {
+    const site = await publishedSite(context, firstPair)
+    await openCopy(page)
+    site.publish(unopenablePair)
+    await reopenCopy(page)
+    await expectUpdateCheckToEnd(page, site)
+    expect(await storedFiles(page)).toEqual(filesOf(firstPair, unopenablePair))
+    await breakNextPair(page)
+    await leaveNoRoom(page)
+    expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+    await expectUpdateCheckToEnd(page, site)
+    expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+    expect(await commitAnsweredBy(page)).toBe('first')
+  })
+}
