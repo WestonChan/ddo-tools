@@ -726,6 +726,10 @@
   min-width: 0;
 }
 
+.resources-brief-description > .fold__line {
+  margin-block: var(--space-px) calc(-1 * var(--space-1));
+}
+
 .resources-detail-description--brief {
   font-size: var(--fs-hover-copy);
   line-height: var(--lh-body);
