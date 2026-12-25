@@ -5,10 +5,10 @@ import { useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'rea
 import type { Slug, ApiQueryParameters } from '../../../../lib/api'
 import {
   StructuredDetailCard,
-  DetailMoreButton,
   type DetailCardDefinition,
   type DetailCardFact,
   DetailStats,
+  Fold,
   SeparatedFacts,
   type DetailStat,
   type CostLineListEntry,
@@ -480,7 +480,8 @@ const DESCRIPTION_OVERFLOW_TOLERANCE_PX = 1
 function ItemDescriptionBriefView({ entries }: { entries: readonly string[] }): JSX.Element {
   const descriptionText = entries[0]
   const descriptionRef = useRef<HTMLParagraphElement | null>(null)
-  const [isExpanded, setIsExpanded] = useState(false)
+  const expansion = useState(false)
+  const [isExpanded] = expansion
   const [hasOverflow, setHasOverflow] = useState(false)
   useLayoutEffect(() => {
     const description = descriptionRef.current
@@ -508,21 +509,20 @@ function ItemDescriptionBriefView({ entries }: { entries: readonly string[] }): 
     }
   }, [descriptionText, isExpanded])
   return (
-    <>
-      <p
-        ref={descriptionRef}
-        className={`resources-detail-description resources-detail-description--brief${isExpanded ? ' resources-detail-description--expanded' : ''}`}
-      >
-        {descriptionText}
-      </p>
-      {(hasOverflow || isExpanded) && (
-        <DetailMoreButton
-          isExpanded={isExpanded}
-          onToggle={() => setIsExpanded((wasExpanded) => !wasExpanded)}
-          collapsedLabel="Show more"
-        />
-      )}
-    </>
+    <Fold
+      className="resources-brief-description"
+      expansion={expansion}
+      closedLabel={hasOverflow || isExpanded ? 'Show more' : null}
+      first={
+        <p
+          ref={descriptionRef}
+          className={`resources-detail-description resources-detail-description--brief${isExpanded ? ' resources-detail-description--expanded' : ''}`}
+        >
+          {descriptionText}
+        </p>
+      }
+      rest={null}
+    />
   )
 }
 

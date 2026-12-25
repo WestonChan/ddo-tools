@@ -10,7 +10,7 @@ import {
 import { apiFixture } from '../../../../test/apiFixture'
 import { describe, it, expect, expectTypeOf, afterEach, vi } from 'vitest'
 import type { ComponentProps } from 'react'
-import { act, screen, cleanup, within, type RenderResult } from '@testing-library/react'
+import { act, fireEvent, screen, cleanup, within, type RenderResult } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import capturedTwoSetItemResponse from '../../queries/fixtures/item-barbettes-bracers.json'
 import capturedCaptainSetResponse from '../../queries/fixtures/set-captains-set.json'
@@ -1493,6 +1493,8 @@ describe('ItemDetailCard header attributes', () => {
         'Some beholders of Xoriat',
       )
       expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()
+      fireEvent.click(container.querySelector('.resources-detail-description--brief')!)
+      expect(container.querySelector('.resources-detail-description--expanded')).toBeNull()
       measuredScrollHeight = 48
       act(() => notifyResize())
       expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull()

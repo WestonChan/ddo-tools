@@ -1,6 +1,5 @@
 export { StructuredDetailCard } from './DetailCard'
 export { DETAIL_LINES, DETAIL_LINE_PROPERTIES } from './detailLines'
-export { DetailMoreButton } from './DetailMore'
 export { detailCardSection } from './DetailCardSections'
 export type {
   DetailCardDefinition,
