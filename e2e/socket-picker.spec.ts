@@ -477,6 +477,7 @@ for (const width of [1440, 375]) {
       await pieces.getByRole('button', { name: /\+31 more/ }).click()
       await expect(names).toHaveText(ethereal.augments.map((augment) => augment.name))
       expect(await setCard.evaluate(auditDetailOverflow)).toEqual([])
+      await page.mouse.move(0, 0)
       await setCard.focus()
       await page.keyboard.press('Tab')
       await expect(names.first()).toBeFocused()
