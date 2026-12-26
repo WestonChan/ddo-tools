@@ -24,6 +24,7 @@ import {
 } from './HoverCard'
 import { LedgerTable } from '../LedgerTable'
 import { StructuredDetailCard, detailCardSection } from '../DetailCard'
+import { matchingFacts } from '../../test/matchingFacts'
 import { tapPinKey } from '../../test/tapPinKey'
 
 afterEach(() => {
@@ -96,19 +97,26 @@ const detailCardKinds = [
   'ability',
 ] as const
 
-function DetailKindHarness({ kind }: { kind: string }): React.JSX.Element {
+function DetailKindHarness({
+  kind,
+  children,
+}: {
+  kind: string
+  children?: ReactNode
+}): React.JSX.Element {
   const anchor = useHoverCard({
     kind,
     delayMs: 0,
-    render: () => (
-      <StructuredDetailCard
-        variant="hover"
-        kicker="Detail kind"
-        name="A detail card"
-        facts={[]}
-        sections={[]}
-      />
-    ),
+    render: () =>
+      children ?? (
+        <StructuredDetailCard
+          variant="hover"
+          kicker="Detail kind"
+          name="A detail card"
+          facts={[]}
+          sections={[]}
+        />
+      ),
   })
   return <button {...anchor.actingProps}>Open {kind}</button>
 }
@@ -129,7 +137,146 @@ it.each(detailCardKinds)('keeps the pin hint beside the kicker for %s cards', (k
   expect(pinStatus.parentElement).toBe(card)
   expect(kicker.closest('.detail-card__kicker-row')).toBeInTheDocument()
   tapPinKey(anchor)
-  expect(within(screen.getByRole('dialog')).getByText('Pinned (Esc)').parentElement).toBe(card)
+  expect(within(card).getByText(matchingFacts('Alt unpin', 'Esc close'))).toBeInTheDocument()
+})
+
+function WikiDetail({
+  name,
+  children,
+}: {
+  name?: string
+  children?: ReactNode
+}): React.JSX.Element {
+  return (
+    <StructuredDetailCard
+      variant="hover"
+      kicker="Item"
+      name={name ?? 'Loading'}
+      wikiLink={name ? { pageName: name } : undefined}
+      facts={[]}
+      sections={[]}
+      cardFooter={children}
+    />
+  )
+}
+
+function renderWikiCard(detail: ReactNode): {
+  anchor: HTMLElement
+  card: HTMLElement
+  open: ReturnType<typeof vi.fn>
+} {
+  vi.useFakeTimers()
+  const open = vi.fn().mockReturnValue(null)
+  vi.stubGlobal('open', open)
+  render(
+    <HoverCardProvider>
+      <DetailKindHarness kind="item">{detail}</DetailKindHarness>
+    </HoverCardProvider>,
+  )
+  const anchor = screen.getByText('Open item')
+  fireEvent.mouseEnter(anchor)
+  act(() => vi.runOnlyPendingTimers())
+  return { anchor, card: screen.getByRole('dialog'), open }
+}
+
+it('opens W only for a single plain keystroke focused inside the pinned card', () => {
+  const { anchor, card, open } = renderWikiCard(
+    <WikiDetail name="Test item">
+      <input />
+      <button>Action</button>
+    </WikiDetail>,
+  )
+  const action = screen.getByText('Action')
+  act(() => action.focus())
+  expect(fireEvent.keyDown(action, { key: 'w' })).toBe(true)
+  tapPinKey(action)
+  expect(card).toHaveFocus()
+  for (const option of [
+    { altKey: true },
+    { ctrlKey: true },
+    { metaKey: true },
+    { isComposing: true },
+    { repeat: true },
+    { key: 'x' },
+  ]) {
+    expect(fireEvent.keyDown(card, { key: 'w', ...option })).toBe(true)
+  }
+  const field = screen.getByRole('textbox')
+  act(() => field.focus())
+  expect(fireEvent.keyDown(field, { key: 'w' })).toBe(true)
+  act(() => anchor.focus())
+  expect(fireEvent.keyDown(anchor, { key: 'w' })).toBe(true)
+  expect(open).not.toHaveBeenCalled()
+  act(() => action.focus())
+  expect(fireEvent.keyDown(action, { key: 'W' })).toBe(false)
+  expect(open).toHaveBeenCalledExactlyOnceWith(
+    'https://ddowiki.com/page/Test_item',
+    'ddowiki-compare',
+    expect.stringContaining('popup=yes'),
+  )
+  tapPinKey(action)
+  expect(fireEvent.keyDown(anchor, { key: 'w' })).toBe(true)
+  expect(open).toHaveBeenCalledOnce()
+})
+
+it.each(['Child', undefined])(
+  'uses only the top pinned card’s wiki page with child page %s',
+  (name) => {
+    const { card, open } = renderWikiCard(
+      <WikiDetail name="Parent">
+        <DetailKindHarness kind="nested">
+          <WikiDetail name={name} />
+        </DetailKindHarness>
+      </WikiDetail>,
+    )
+    tapPinKey(document)
+    const nested = screen.getByText('Open nested')
+    act(() => nested.focus())
+    tapPinKey(nested)
+    act(() => vi.runOnlyPendingTimers())
+    const child = screen.getAllByRole('dialog')[1]
+    expect(child).toHaveFocus()
+    expect(fireEvent.keyDown(child, { key: 'w' })).toBe(!name)
+    expect(open.mock.calls.map(([url]) => url)).toEqual(
+      name ? ['https://ddowiki.com/page/Child'] : [],
+    )
+    act(() => card.focus())
+    expect(fireEvent.keyDown(card, { key: 'w' })).toBe(true)
+    act(() => child.focus())
+    fireEvent.keyDown(child, { key: 'Escape' })
+    expect(nested).toHaveFocus()
+    expect(fireEvent.keyDown(nested, { key: 'w' })).toBe(false)
+    expect(open.mock.lastCall?.[0]).toBe('https://ddowiki.com/page/Parent')
+  },
+)
+
+it('tracks the page as a pinned card loads, changes entity and loses its link', () => {
+  function ChangingDetail(): React.JSX.Element {
+    const [name, setName] = useState<string>()
+    return (
+      <WikiDetail name={name}>
+        <button onClick={() => setName('First')}>Load</button>
+        <button onClick={() => setName('Second')}>Change</button>
+        <button onClick={() => setName(undefined)}>Clear</button>
+      </WikiDetail>
+    )
+  }
+  const { card, open } = renderWikiCard(<ChangingDetail />)
+  tapPinKey(document)
+  for (const [step, name] of [
+    [null, null],
+    ['Load', 'First'],
+    ['Change', 'Second'],
+    ['Clear', null],
+  ] as const) {
+    if (step) fireEvent.click(screen.getByText(step))
+    expect(card.textContent?.includes('W wiki')).toBe(Boolean(name))
+    expect(fireEvent.keyDown(card, { key: 'w' })).toBe(!name)
+    expect(open.mock.calls.map(([url]) => url)).toEqual(
+      name ? [`https://ddowiki.com/page/${name}`] : [],
+    )
+    open.mockClear()
+  }
 })
 
 it('reserves the pin hint width on the shared kicker line', () => {

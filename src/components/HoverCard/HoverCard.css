@@ -1,5 +1,4 @@
 .hover-card {
-  --hover-card-pin-color: var(--text-faint);
   --surface-behind: var(--surface-raised);
   --sticky-edge-top: calc(-1 * var(--space-3));
 
@@ -43,7 +42,7 @@
 }
 
 .hover-card .detail-card {
-  --detail-card-pin-reserve: calc(var(--space-8) * 3);
+  --detail-card-pin-reserve: calc(var(--space-8) * 6);
 }
 
 [data-toggles-card] {
@@ -54,13 +53,16 @@
   position: absolute;
   inset-block-start: var(--space-3);
   inset-inline-end: var(--space-3);
-  color: var(--hover-card-pin-color);
-  font-size: var(--fs-micro);
   pointer-events: none;
 }
 
-.hover-card--pinned {
-  --hover-card-pin-color: var(--text-accent);
+.hover-card-keys {
+  color: var(--text-faint);
+  font-size: var(--fs-micro);
+}
+
+.hover-card-keys--pinned {
+  color: var(--text-accent);
 }
 
 .hover-card--pinned:focus {

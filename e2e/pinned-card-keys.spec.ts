@@ -26,6 +26,68 @@ async function pinItem(page: Page): Promise<{ row: Locator; card: Locator }> {
   return item
 }
 
+test('W opens the item in the compare window on every pin', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.open = (url, name) => {
+      document.body.dataset.wiki = JSON.stringify([url, name])
+      return null
+    }
+  })
+  const { row, card } = await pinItem(page)
+  const body = page.locator('body')
+  for (let cycle = 0; cycle < 3; cycle++) {
+    if (cycle > 0) await page.keyboard.press('Alt')
+    await expect(card).toBeFocused()
+    await page.keyboard.press('w')
+    await expect(body).toHaveAttribute(
+      'data-wiki',
+      JSON.stringify([capturedRing.wiki_url, 'ddowiki-compare']),
+    )
+    await body.evaluate((element) => element.removeAttribute('data-wiki'))
+    await page.keyboard.press('Alt')
+    await expect(row).not.toHaveAttribute('data-hover-card-pinned')
+    await expect(card.getByText(/^(Alt|Option) to pin$/)).toBeVisible()
+    await page.keyboard.press('w')
+    await expect(body).not.toHaveAttribute('data-wiki')
+  }
+})
+
+for (const width of [1280, 375]) {
+  test(`the full Option hint clears the kicker without shifting the item at ${width}px`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, 'platform', { get: () => 'MacIntel' }),
+    )
+    await page.setViewportSize({ width, height: 800 })
+    const { card } = await hoverItem(page)
+    const hint = card.locator('.hover-card__pin-status')
+    await expect(hint).toHaveText('Option to pin')
+    await page.evaluate(() => document.fonts.ready)
+    const contents = (): Promise<number[][]> =>
+      card.locator('.hover-card__content, .hover-card__content *').evaluateAll((elements) =>
+        elements.map((element) => {
+          const { x, y, width, height } = element.getBoundingClientRect()
+          return [x, y, width, height]
+        }),
+      )
+    const before = await contents()
+    await page.keyboard.press('Alt')
+    await expect(hint).toHaveText('W wiki, Option unpin, Esc close')
+    expect(await contents()).toEqual(before)
+    const kicker = await card.locator('.detail-card__kicker-row .section-label').boundingBox()
+    const keys = await hint.boundingBox()
+    if (!kicker || !keys) throw new Error('Missing kicker or keys')
+    const reserved = await card
+      .locator('.detail-card__kicker-row')
+      .evaluate((element) => Number.parseFloat(getComputedStyle(element).paddingRight))
+    expect(keys.width).toBeLessThanOrEqual(reserved)
+    expect(kicker.x + kicker.width).toBeLessThan(keys.x)
+    expect(keys.x + keys.width).toBeLessThan(width)
+    expect(keys.height).toBeLessThan(kicker.height * 2)
+  })
+}
+
 for (const pointer of ['anchor', 'card', 'neither']) {
   test(`unpin keeps the item until the pointer leaves when over ${pointer}`, async ({ page }) => {
     const { row, card } = await pinItem(page)

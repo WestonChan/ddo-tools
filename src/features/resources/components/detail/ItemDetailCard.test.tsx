@@ -1382,12 +1382,21 @@ describe('ItemDetailCard header attributes', () => {
       }
     }
   })
-  it.each([
-    ['detail pane', (item: Item) => <ItemDetailCard item={item} />],
-    ['hover card', (item: Item) => <ItemHoverCard item={item} />],
-  ])('links the %s name to its wiki page beside the name', (_variant, renderCard) => {
-    const { container } = render(
-      renderCard({ ...plainItem, wikiUrl: 'https://ddowiki.com/page/Item:Voice_of_the_Master' }),
+  it('keeps source links in both variants and the header icon only in the pane', () => {
+    const item = {
+      ...plainItem,
+      wikiUrl: 'https://ddowiki.com/page/Item:Voice_of_the_Master',
+      quests: [quest()],
+    }
+    const { container, rerender } = render(<ItemHoverCard item={item} />)
+    expect(container.querySelector('.detail-card__name-row a')).toBeNull()
+    const source = screen
+      .getByRole('link', { name: "Open Delera's Tomb on DDO Wiki" })
+      .getAttribute('href')
+    rerender(<ItemDetailCard item={item} />)
+    expect(screen.getByRole('link', { name: "Open Delera's Tomb on DDO Wiki" })).toHaveAttribute(
+      'href',
+      source,
     )
     const nameRow = container.querySelector('.detail-card__name-row')!
     const link = within(nameRow as HTMLElement).getByRole('link', {

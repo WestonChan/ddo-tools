@@ -53,7 +53,9 @@ for (const { platform, pinHint } of [
     }
     expect(await widthReservedBeyondPinStatus()).toBeGreaterThanOrEqual(0)
     await page.keyboard.press('Alt')
-    await expect(pinStatus).toHaveText('Pinned (Esc)')
+    await expect(pinStatus).toHaveText(
+      `${platform === 'MacIntel' ? 'Option' : 'Alt'} unpin, Esc close`,
+    )
     expect(await widthReservedBeyondPinStatus()).toBeGreaterThanOrEqual(0)
   })
 }
