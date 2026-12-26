@@ -557,6 +557,17 @@
   margin-top: calc(var(--space-0-5) + var(--space-px) / 2);
 }
 
+:is(.resources-effect-ledger .ledger-row--nested, .resources-effect-line)
+  .resources-noted-label
+  + .resources-effect-damage,
+.ledger-row--nested .resources-effect-name:has(.resources-noted-label) + .ledger-stacked-cell,
+.resources-effect-ledger:has([data-column-layout='stacked'])
+  + .resources-socket-picker
+  .resources-effect-line:has(.resources-noted-label)
+  > [data-effect-line-part='type'] {
+  margin-top: var(--space-1-5);
+}
+
 .resources-effect-type {
   color: var(--text-muted);
   font-size: var(--fs-label);
