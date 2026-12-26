@@ -1991,6 +1991,26 @@ test.describe('compact enchantment tables', () => {
     }
   }
 
+  async function expectTableToFitAfterResize(table: Locator, viewportWidth: number): Promise<void> {
+    await expect(async () => {
+      const [first, second] = await table.evaluate(async (element) => {
+        const widths = (): { viewport: number; available: number; content: number } => ({
+          viewport: window.innerWidth,
+          available: element.clientWidth,
+          content: element.scrollWidth,
+        })
+        await new Promise(requestAnimationFrame)
+        const firstFrame = widths()
+        await new Promise(requestAnimationFrame)
+        return [firstFrame, widths()]
+      })
+      expect(second.viewport).toBe(viewportWidth)
+      expect(second.available).toBeGreaterThanOrEqual(222)
+      expect(second.content).toBeLessThanOrEqual(second.available)
+      expect(second).toEqual(first)
+    }).toPass({ timeout: 2000 })
+  }
+
   async function expectEffectValueInsideCell(cell: Locator): Promise<void> {
     const geometry = await cell.evaluate((element) => {
       const style = getComputedStyle(element)
@@ -2132,9 +2152,7 @@ test.describe('compact enchantment tables', () => {
     }
 
     await page.setViewportSize({ width: 375, height: 800 })
-    await expect
-      .poll(() => table.evaluate((element) => element.scrollWidth - element.clientWidth))
-      .toBeLessThanOrEqual(0)
+    await expectTableToFitAfterResize(table, 375)
     const tableRight = await table.evaluate((element) => element.getBoundingClientRect().right)
     const valueHeader = table.getByRole('columnheader', { name: 'Value', exact: true })
     for (const cell of [valueHeader, valueCell]) {
@@ -2191,12 +2209,7 @@ test.describe('compact enchantment tables', () => {
       await page.setViewportSize({ width, height: 800 })
       await expect(headers.first()).toHaveCSS('min-width', width < 480 ? '96px' : '120px')
       await expect(headers).toHaveCount(width < 480 ? 2 : 3)
-      const tableWidths = await table.evaluate((element) => ({
-        available: element.clientWidth,
-        content: element.scrollWidth,
-      }))
-      expect(tableWidths.available).toBeGreaterThanOrEqual(222)
-      expect(tableWidths.content).toBeLessThanOrEqual(tableWidths.available)
+      await expectTableToFitAfterResize(table, width)
 
       for (const header of await headers.all()) {
         await header.click()
@@ -2247,6 +2260,7 @@ test.describe('compact enchantment tables', () => {
     for (const width of [360, 375, 480]) {
       await page.setViewportSize({ width, height: 800 })
       await expect(table.getByRole('columnheader')).toHaveCount(width < 480 ? 2 : 3)
+      await expectTableToFitAfterResize(table, width)
       await table.getByRole('columnheader', { name: 'Enchantment', exact: true }).click()
       const headerGeometry = await enchantmentLabel.evaluate(textGeometry)
       expect
