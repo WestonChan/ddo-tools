@@ -211,7 +211,7 @@ function LedgerRow<Row>({
         (isActionable ? ' ledger-row--actionable' : '') +
         (disclosure?.isExpanded ? ' ledger-row--open' : '') +
         (isSelected ? ' ledger-row--selected' : '') +
-        (isNestedRow?.(row) ? ' ledger-row--nested' : '') +
+        (isNestedRow?.(row) ? ' ledger-row--nested focus-ring-row--nested' : '') +
         (isHighlightedRow ? ' ledger-row--highlighted' : '') +
         (isSelected || isHighlightedRow || disclosure?.isExpanded
           ? ' focus-ring-row--selected'

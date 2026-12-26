@@ -382,6 +382,53 @@ for (const width of [1440, 375]) {
         expect(await card.evaluate(auditDetailOverflow)).toEqual([])
       expect(await cards.locator(headings).evaluateAll(choiceGroupIssues, appearance)).toEqual([])
     })
+
+    for (const variant of ['pane', 'hover']) {
+      test(`a matched choice has uninterrupted tint and accent in the ${variant} card`, async () => {
+        const card = page.locator(
+          `.component-gallery__specimen:has(h3:text-is("Picked choice matching Bonuses and Set")) .detail-card--${variant}`,
+        )
+        const rows = card.locator('[data-row-key="socket-3"], [data-row-key^="socket-3/effect-"]')
+        await expect(rows).toHaveCount(3)
+        await expect(rows.and(page.locator('.ledger-row--highlighted'))).toHaveCount(3)
+        const middle = rows.nth(1)
+        await middle.evaluate((row) => row.scrollIntoView({ block: 'center' }))
+        const stripe = async (): Promise<number[][]> => {
+          const [first, last] = await rows.evaluateAll((elements) =>
+            [elements[0], elements.at(-1)!].map((row) => {
+              const { left, top, height } = row.getBoundingClientRect()
+              return { x: Math.round(left), y: Math.round(top + height / 2) }
+            }),
+          )
+          const image = await page.screenshot({
+            clip: { ...first, width: 10, height: last.y - first.y },
+          })
+          return page.evaluate(async (data) => {
+            const picture = new Image()
+            picture.src = `data:image/png;base64,${data}`
+            await picture.decode()
+            const canvas = document.createElement('canvas')
+            canvas.width = picture.width
+            canvas.height = picture.height
+            const context = canvas.getContext('2d')!
+            context.drawImage(picture, 0, 0)
+            const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+            const colors = new Uint32Array(pixels.buffer)
+            return [0, 8].map((x) => [
+              ...new Set(colors.filter((_, index) => index % canvas.width === x)),
+            ])
+          }, image.toString('base64'))
+        }
+        const [accent, tint] = await stripe()
+        expect.soft(accent, 'accent stripe').toHaveLength(1)
+        expect.soft(tint, 'row tint').toHaveLength(1)
+        expect(accent).not.toEqual(tint)
+        await middle.hover({ position: { x: 10, y: 10 } })
+        expect(await stripe()).toEqual([accent, tint])
+        await page.mouse.move(0, 0)
+      })
+    }
+
     for (const kind of ['option', 'augment']) {
       test(`every choice shape has a heading and subordinate lines on the ${kind} list`, async () => {
         const selector = '[data-hover-card-kind="augment"]'
