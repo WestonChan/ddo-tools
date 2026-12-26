@@ -168,9 +168,21 @@ test('leaving a released item also closes a pinned enchantment inside it', async
   await page.keyboard.press('Alt')
   await expect(child).toBeFocused()
   await expect(card).toBeVisible()
+  const bounds = await child.boundingBox()
+  if (!bounds) throw new Error('Missing enchantment card')
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2, { steps: 12 })
+  await expect(child).toBeFocused()
+  expect(await child.evaluate((element) => element.matches(':hover'))).toBe(true)
+  await expect(card).toBeVisible()
   await page.mouse.move(3, 3)
   await expect(card).toHaveCount(0)
   await expect(child).toHaveCount(0)
+})
+
+test('leaving the window directly from a released card closes it', async ({ page }) => {
+  const card = await releaseOnCardAfterFocusReturns(page, 'hover')
+  await page.mouse.move(-1, -1)
+  await expect(card).toHaveCount(0)
 })
 
 test('a layout change under a still pointer keeps the released card in place', async ({ page }) => {
