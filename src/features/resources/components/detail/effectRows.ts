@@ -108,11 +108,8 @@ export function socketChoiceRows(
   nameRow: { choicePart: Exclude<ChoicePart, ChoiceLinePart>; name: string; type: string | null }
   lineRows: ChoiceLineRow[]
 } {
-  const { name, effects } = choice.kind === 'option' ? choice.option : choice.augment
-  const hasSetBonus =
-    choice.kind === 'option'
-      ? choice.option.setNames.length > 0
-      : choice.augment.setBonusName !== null
+  const { name, effects, sets } = choice.kind === 'option' ? choice.option : choice.augment
+  const hasSetBonus = sets.length > 0
   return {
     nameRow: {
       choicePart: 'name',

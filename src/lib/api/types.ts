@@ -129,7 +129,7 @@ export interface ApiSlotOption {
   min_level: number | null
   effects: ApiEffect[]
   grants_sockets: ApiSocket[]
-  sets: Array<{ slug: Slug; name: string }>
+  sets: ApiEntityReference[]
   crafting: ApiOptionCraftingRecipe[]
   no_recipe_reasons: Array<{ item: ApiEntityReference; no_recipe_reason: string }>
 }
@@ -364,7 +364,8 @@ export interface ApiAugment {
   slots: string[]
   effects: ApiEffect[]
   grants_sockets: ApiSocket[]
-  set_bonus: string | null
+  sets: ApiEntityReference[]
+  suppress_set_bonus: boolean
   crafting: ApiCraftingRecipeEntry[]
 }
 

@@ -239,9 +239,9 @@ it.each(GALLERY_CHOICE_SHAPES)(
         />
       </>,
     )
-    const { name, minimumLevel, effects } = pick.kind === 'option' ? pick.option : pick.augment
-    const hasSet =
-      pick.kind === 'option' ? pick.option.setNames.length > 0 : pick.augment.setBonusName !== null
+    const { name, minimumLevel, effects, sets } =
+      pick.kind === 'option' ? pick.option : pick.augment
+    const hasSet = sets.length > 0
     const label = effects.length === 0 && hasSet ? 'Set bonus' : ''
     const cells = (row: Element): (string | null)[] =>
       [...row.querySelectorAll('[data-line-probe]')].map((cell) => cell.textContent)
