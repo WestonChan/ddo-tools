@@ -123,6 +123,56 @@ for (const pointer of ['anchor', 'card', 'neither']) {
   })
 }
 
+async function releaseOnCardAfterFocusReturns(
+  page: Page,
+  opening: 'hover' | 'keyboard',
+): Promise<Locator> {
+  const { row, card } = await pinItem(page)
+  await page.keyboard.press('Alt')
+  await expect(row).toBeFocused()
+  await expect(card.getByText(/^(Alt|Option) to pin$/)).toBeVisible()
+  await page.mouse.move(1, 1)
+  await expect(card).toHaveCount(0)
+  await expect(row).toBeFocused()
+
+  if (opening === 'hover') {
+    await row.hover({ position: { x: 16, y: 12 } })
+    await expect(card.locator('.detail-card__name')).toHaveText(capturedRing.name)
+  }
+  await page.keyboard.press('Alt')
+  await expect(card).toBeFocused()
+  await card.hover({ position: { x: 6, y: 6 } })
+  await page.keyboard.press('Alt')
+  await expect(row).toBeFocused()
+  await expect(card.getByText(/^(Alt|Option) to pin$/)).toBeVisible()
+  return card
+}
+
+for (const opening of ['hover', 'keyboard'] as const) {
+  test(`leaving a released card closes it after ${opening} reopens it on a focused row`, async ({
+    page,
+  }) => {
+    const card = await releaseOnCardAfterFocusReturns(page, opening)
+    await card.hover({ position: { x: 8, y: 8 } })
+    await expect(card.locator('.detail-card__name')).toHaveText(capturedRing.name)
+    await page.mouse.move(3, 3)
+    await expect(card).toHaveCount(0)
+  })
+}
+
+test('leaving a released item also closes a pinned enchantment inside it', async ({ page }) => {
+  const card = await releaseOnCardAfterFocusReturns(page, 'hover')
+  await card.locator('.resources-effect-ledger .resources-hover-anchor').first().hover()
+  const child = page.locator('.hover-card[data-kind="enchantment"]')
+  await expect(child).toBeVisible()
+  await page.keyboard.press('Alt')
+  await expect(child).toBeFocused()
+  await expect(card).toBeVisible()
+  await page.mouse.move(3, 3)
+  await expect(card).toHaveCount(0)
+  await expect(child).toHaveCount(0)
+})
+
 test('a layout change under a still pointer keeps the released card in place', async ({ page }) => {
   const { card, row } = await pinItem(page)
   await page.keyboard.press('Alt')

@@ -306,7 +306,7 @@ it('takes the pointer only in previews and cards fixed by a pin', () => {
   })
 })
 
-function renderOpenItemCard(): HTMLElement {
+function renderOpenItemCard(isAnchorFocused = false): HTMLElement {
   vi.useFakeTimers()
   render(
     <HoverCardProvider>
@@ -314,6 +314,7 @@ function renderOpenItemCard(): HTMLElement {
     </HoverCardProvider>,
   )
   const itemAnchor = screen.getByRole('button', { name: 'Item anchor' })
+  if (isAnchorFocused) act(() => itemAnchor.focus())
   fireEvent.mouseEnter(itemAnchor)
   act(() => vi.advanceTimersByTime(260))
   return itemAnchor
@@ -554,7 +555,7 @@ it.each(['loaded', 'loading'] as const)(
   },
 )
 
-it.each(['Escape', 'movement'])(
+it.each(['Escape', 'movement', 'movement after returning focus'])(
   'dismisses a released card on %s before its loading frame appears',
   async (dismissal) => {
     vi.useFakeTimers()
@@ -568,6 +569,7 @@ it.each(['Escape', 'movement'])(
       </HoverCardProvider>,
     )
     const anchor = screen.getByRole('button')
+    if (dismissal === 'movement after returning focus') act(() => anchor.focus())
     fireEvent.mouseEnter(anchor)
     tapPinKey(document)
     fireEvent.mouseLeave(anchor)
@@ -1042,6 +1044,52 @@ function renderLedgerCard(anchor: 'row' | 'name'): HTMLElement {
   return screen.getByRole('row', { name: 'Belt' })
 }
 
+it.each(['row hover', 'name hover', 'name click'])(
+  'dismisses a card opened by %s on a focused anchor when the pointer moves away',
+  (opening) => {
+    const row = renderLedgerCard(opening === 'row hover' ? 'row' : 'name')
+    const name = within(row).getByText('Belt')
+    act(() => row.focus())
+    if (opening === 'name click') clickWithMouse(name)
+    else if (opening === 'name hover') moveMouse(row, name)
+    else fireEvent.mouseEnter(row)
+    act(() => vi.advanceTimersByTime(260))
+    const card = screen.getByRole('dialog')
+    tapPinKey(row)
+    expect(card).toHaveFocus()
+    fireEvent.mouseLeave(opening === 'row hover' ? row : name)
+    tapPinKey(card)
+    expect(row).toHaveFocus()
+    expect(card).toHaveTextContent('Alt to pin')
+    fireEvent.mouseMove(document.body)
+    expect(card).not.toBeInTheDocument()
+  },
+)
+
+it.each(['blur', 'Escape'])(
+  'keeps %s dismissal for a mouse-opened card on a focused anchor',
+  (dismissal) => {
+    const row = renderLedgerCard('name')
+    act(() => row.focus())
+    moveMouse(row, within(row).getByText('Belt'))
+    const card = screen.getByRole('dialog')
+    tapPinKey(row)
+    expect(card).toHaveFocus()
+    tapPinKey(card)
+    expect(row).toHaveFocus()
+    expect(card).toBeInTheDocument()
+    expect(card).toHaveTextContent('Alt to pin')
+    if (dismissal === 'blur') act(() => row.blur())
+    else {
+      fireEvent.keyDown(row, { key: 'Escape' })
+      expect(screen.queryByRole('dialog')).toBeNull()
+      tapPinKey(row)
+      act(() => vi.runOnlyPendingTimers())
+    }
+    expect(screen.queryByRole('dialog')).toBeNull()
+  },
+)
+
 it('reopens the name’s card when the mouse returns from elsewhere in the focused row', () => {
   const row = renderLedgerCard('name')
   const name = within(row).getByText('Belt')
@@ -1434,6 +1482,85 @@ it.each(['Escape', 'blur'])('returns focus on every unpin and closes on %s', asy
   else fireEvent.keyDown(anchor, { key: 'Escape' })
   expect(card).not.toBeInTheDocument()
 })
+
+it.each(['Tab', 'Enter', 'Space', 'Alt'])(
+  'keeps a card opened with %s visible after unpin and unrelated movement until blur',
+  (key) => {
+    const row = renderLedgerCard('name')
+    if (key === 'Tab') focusWithNavigationKey(row)
+    else {
+      act(() => row.focus())
+      if (key === 'Alt') tapPinKey(row)
+      else fireEvent.keyDown(row, { key: key === 'Space' ? ' ' : key })
+    }
+    act(() => vi.advanceTimersByTime(260))
+    const card = screen.getByRole('dialog')
+    if (key !== 'Alt') tapPinKey(row)
+    expect(card).toHaveFocus()
+    tapPinKey(card)
+    expect(row).toHaveFocus()
+    fireEvent.mouseMove(document.body)
+    expect(card).toBeInTheDocument()
+    expect(card).toHaveTextContent('Alt to pin')
+    act(() => row.blur())
+    expect(card).not.toBeInTheDocument()
+  },
+)
+
+it('keeps a pending neighbor when movement closes a released card', () => {
+  const { name, other } = renderNamesInRow()
+  fireEvent.mouseEnter(name)
+  act(() => vi.runOnlyPendingTimers())
+  const card = screen.getByRole('dialog')
+  tapPinKey(document)
+  fireEvent.mouseLeave(name)
+  tapPinKey(card)
+  expect(card).toHaveTextContent('Alt to pin')
+  fireEvent.mouseEnter(other)
+  fireEvent.mouseMove(other)
+  expect(card).not.toBeInTheDocument()
+  act(() => vi.runOnlyPendingTimers())
+  expect(screen.getByRole('dialog')).toHaveTextContent('Other details')
+})
+
+it.each(['visible', 'pending'])(
+  'removes a %s hint with its released parent on pointer exit',
+  (stage) => {
+    const anchor = renderOpenItemCard()
+    tapPinKey(document)
+    const parent = screen.getByRole('dialog')
+    fireEvent.mouseLeave(anchor)
+    tapPinKey(parent)
+    expect(parent).toHaveTextContent('Alt to pin')
+    fireEvent.mouseOver(screen.getByText('Hint anchor'))
+    if (stage === 'visible') {
+      act(() => vi.runOnlyPendingTimers())
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Nested hint')
+    }
+    fireEvent.mouseMove(document.body)
+    act(() => vi.runOnlyPendingTimers())
+    expect(parent).not.toBeInTheDocument()
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  },
+)
+
+it.each([true, false])(
+  'closes a pinned child with its released parent when the anchor started focused: %s',
+  (isAnchorFocused) => {
+    const anchor = renderOpenItemCard(isAnchorFocused)
+    tapPinKey(document)
+    const parent = screen.getByRole('dialog')
+    fireEvent.mouseLeave(anchor)
+    tapPinKey(parent)
+    expect(parent).toHaveTextContent('Alt to pin')
+    fireEvent.mouseEnter(screen.getByText('Nested anchor'))
+    tapPinKey(anchor)
+    expect(parent).toBeInTheDocument()
+    expect(screen.getByText('Nested facts').closest('[role=dialog]')).toHaveFocus()
+    fireEvent.mouseMove(document.body)
+    expect(screen.queryAllByRole('dialog')).toHaveLength(0)
+  },
+)
 
 it.each(['focused', 'pending', 'visible'])(
   'pins a %s nested anchor before unpinning only its card',
