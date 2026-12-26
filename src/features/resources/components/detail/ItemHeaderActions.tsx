@@ -32,7 +32,7 @@ export function ItemHeaderActions({ name }: { name: string }): JSX.Element {
 
   return (
     <>
-      <HintAnchor text="Linked wiki window arrives with Phase 4g">
+      <HintAnchor text="Linked wiki window is coming later">
         <button type="button" className="resources-wiki-chip" aria-pressed={false} disabled>
           <Link2Off size={13} aria-hidden />
           Link wiki

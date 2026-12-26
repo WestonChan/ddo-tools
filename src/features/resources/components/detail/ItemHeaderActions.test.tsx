@@ -7,14 +7,11 @@ afterEach(() => {
 })
 
 describe('ItemHeaderActions linked wiki window chip', () => {
-  it('keeps the Link wiki chip disabled until Phase 4g', () => {
+  it('shows a hint on the disabled Link wiki chip', () => {
     render(<ItemHeaderActions name="Voice of the Master" />)
     const chip = screen.getByRole('button', { name: 'Link wiki' })
     expect(chip).toBeDisabled()
-    expect(chip.parentElement).toHaveAttribute(
-      'data-tip',
-      'Linked wiki window arrives with Phase 4g',
-    )
+    expect(chip.parentElement).toHaveAttribute('data-tip', 'Linked wiki window is coming later')
     expect(screen.queryByRole('link', { name: /DDO Wiki/ })).toBeNull()
     expect(screen.getByRole('link', { name: /Report a mismatch/ }).parentElement).toHaveAttribute(
       'data-tip',

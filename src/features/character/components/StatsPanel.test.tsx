@@ -432,7 +432,7 @@ describe('StatsPanel', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('shows the Phase 6 note for a stat with no breakdown yet', async () => {
+  it('shows a note when a stat has no breakdown yet', async () => {
     render(<StatsPanel />)
     const statWithoutBonuses = ALL_STATS.find(
       (stat) => !stat.bonuses && !DEFAULT_PINNED_STAT_NAMES.includes(stat.name),
@@ -444,7 +444,7 @@ describe('StatsPanel', () => {
       name: `${statWithoutBonuses.name} bonuses`,
     })
     expect(within(breakdown).getByRole('listitem')).toHaveTextContent(
-      'Breakdown by bonus type, wired in Phase 6',
+      'A breakdown by bonus type is coming later',
     )
   })
 
