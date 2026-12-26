@@ -15,6 +15,8 @@ export const manifest = {
     '/v1/sets/epic-elemental-evil-set',
   'src/features/resources/queries/fixtures/set-escalation.json': '/v1/sets/escalation',
   'src/features/resources/queries/fixtures/set-ethereal.json': '/v1/sets/ethereal',
+  'src/features/resources/queries/fixtures/set-the-legendary-dread-isles-curse.json':
+    '/v1/sets/the-legendary-dread-isles-curse',
   'src/features/resources/queries/fixtures/set-material.json': '/v1/sets/material',
   'src/features/resources/queries/fixtures/set-opposition.json': '/v1/sets/opposition',
   'src/features/resources/queries/fixtures/augments-legendary-greensteel-tier-one.json':
