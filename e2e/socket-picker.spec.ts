@@ -8,6 +8,7 @@ import { tokenColor } from './appearance'
 import { auditDetailOverflow } from './detailLineAudit'
 import { expectWholeRowRing } from './scrolledRowRing'
 import { openItemWithPick } from './pickedItemPage'
+import ethereal from '../src/features/resources/queries/fixtures/set-ethereal.json' with { type: 'json' }
 import bracers from '../src/features/resources/queries/fixtures/item-legendary-green-steel-bracers.json' with { type: 'json' }
 import tierOne from '../src/features/resources/queries/fixtures/augments-legendary-greensteel-equipment-tier-one.json' with { type: 'json' }
 import tierTwo from '../src/features/resources/queries/fixtures/augments-legendary-greensteel-equipment-tier-two.json' with { type: 'json' }
@@ -457,6 +458,38 @@ for (const width of [1440, 375]) {
         await expect(picker).toHaveCount(0)
       })
     }
+
+    test('opens Ethereal and its augment pieces from a picked set row without navigating', async () => {
+      const row = specimen
+        .locator('.detail-card--pane [data-row-key^="socket-5/set-"]')
+        .filter({ hasText: ethereal.name })
+      await row.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+      await expect(page).toHaveURL(/#augments$/)
+      const address = page.url()
+      await row.locator('.resources-hover-anchor').click()
+      const setCard = page.locator('.hover-card[data-kind="set"]')
+      await expect(setCard.locator('.detail-card__name')).toHaveText(ethereal.name)
+      await page.keyboard.press('Alt')
+      await expect(setCard).toHaveClass(/hover-card--pinned/)
+      const pieces = setCard.locator('[data-section-key="pieces"]')
+      const names = pieces.locator('.resources-hover-anchor')
+      await expect(names).toHaveCount(5)
+      await pieces.getByRole('button', { name: /\+31 more/ }).click()
+      await expect(names).toHaveText(ethereal.augments.map((augment) => augment.name))
+      expect(await setCard.evaluate(auditDetailOverflow)).toEqual([])
+      await setCard.focus()
+      await page.keyboard.press('Tab')
+      await expect(names.first()).toBeFocused()
+      await expectWholeRowRing(names.first(), '.hover-card')
+      const augment = page.locator('.hover-card[data-kind="augment"]')
+      await expect(augment.locator('.detail-card__name')).toHaveText(ethereal.augments[0].name)
+      await expect(setCard).toBeVisible()
+      await expect(page).toHaveURL(address)
+      await page.keyboard.press('Escape')
+      await expect(augment).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await expect(setCard).toHaveCount(0)
+    })
 
     for (const { title, parts } of [
       { title: 'Every choice shape', parts: 7 },
