@@ -10,6 +10,9 @@ export const manifest = {
   'src/features/resources/queries/fixtures/augments-legendary-greensteel-equipment-tier-three.json':
     '/v1/crafting-systems/legendary-green-steel-items/augments?slot=crafting%3A%20equipment%20tier%203&sort=min_level&sort=name&limit=10000',
   'src/features/resources/queries/fixtures/set-dominion.json': '/v1/sets/dominion',
+  'src/features/resources/queries/fixtures/set-dread-stalker.json': '/v1/sets/dread-stalker',
+  'src/features/resources/queries/fixtures/set-epic-elemental-evil-set.json':
+    '/v1/sets/epic-elemental-evil-set',
   'src/features/resources/queries/fixtures/set-escalation.json': '/v1/sets/escalation',
   'src/features/resources/queries/fixtures/set-ethereal.json': '/v1/sets/ethereal',
   'src/features/resources/queries/fixtures/set-material.json': '/v1/sets/material',
