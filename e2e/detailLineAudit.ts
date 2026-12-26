@@ -13,6 +13,7 @@ export function auditDetailLines(surfaces: (HTMLElement | SVGElement)[]): {
   issues: string[]
 } {
   const nameStart = 48
+  const choiceLineStart = 62
   const valueEndGutter = 36
   const tolerance = 0.5
   const widestInlineGap = 12
@@ -201,7 +202,13 @@ export function auditDetailLines(surfaces: (HTMLElement | SVGElement)[]): {
       const isRightAligned = getComputedStyle(mark.owner).textAlign === 'right'
       if (line[0] === mark) {
         linedSurfaces.add(surfaceName)
-        const expectedStart = mark.owner.closest(nameLineSelector) ? nameStart : 0
+        const expectedStart = mark.owner.closest(
+          '[data-row-key*="/effect-"], .resources-effect-line',
+        )
+          ? choiceLineStart
+          : mark.owner.closest(nameLineSelector)
+            ? nameStart
+            : 0
         const startsAt = mark.left - start
         if (isRightAligned ? !isRunAtEndLine : Math.abs(startsAt - expectedStart) > tolerance)
           report(mark, `starts at ${startsAt.toFixed(2)} instead of ${expectedStart}`)

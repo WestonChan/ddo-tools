@@ -1,9 +1,11 @@
-import { expect, test, type Locator } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
   auditFocusedRing,
   captureRestGeometry,
   platformTextLayoutClearanceTolerance,
 } from './focusRingAudit'
+import { tokenColor } from './appearance'
+import { auditDetailOverflow } from './detailLineAudit'
 import { expectWholeRowRing } from './scrolledRowRing'
 import { openItemWithPick } from './pickedItemPage'
 import capturedWrath from '../src/features/resources/queries/fixtures/item-legendary-stygian-wrath.json' with { type: 'json' }
@@ -248,6 +250,234 @@ for (const width of [1440, 375]) {
       }
     })
   }
+}
+
+interface ChoiceAppearance {
+  muted: string
+  link: string
+  numeric: string
+  accent: string
+  selected: string
+  isStacked: boolean
+}
+
+function choiceGroupIssues(
+  groups: Element[],
+  { muted, link, numeric, accent, selected, isStacked }: ChoiceAppearance,
+): string[] {
+  const issues: string[] = []
+  const sample = document.createElement('span')
+  document.body.append(sample)
+  sample.style.fontFamily = 'var(--font-mono)'
+  const mono = getComputedStyle(sample).fontFamily
+  const label = getComputedStyle(sample).getPropertyValue('--fs-label').trim()
+  sample.remove()
+  for (const group of groups) {
+    const isList = group.matches('.resources-socket-choice')
+    const name = group.querySelector(
+      isList ? '.resources-socket-choice__name > span:first-child' : '.resources-effect-name__text',
+    )!
+    const nameStyle = getComputedStyle(name)
+    const left = name.getBoundingClientRect().left
+    const check = (isValid: boolean, problem: string): void => {
+      if (!isValid)
+        issues.push(
+          `${group.getAttribute('data-row-key') ?? 'list'}: ${name.textContent} ${problem}`,
+        )
+    }
+    check(nameStyle.fontWeight === '600', 'needs a semibold name')
+    if (group.matches('[aria-pressed="true"]')) {
+      check(nameStyle.color === accent, 'needs an accent name')
+      check(getComputedStyle(group).backgroundColor === selected, 'needs a selected background')
+    }
+    const description = group.querySelector(
+      '.resources-socket-description, .resources-socket-choice__details',
+    )!
+    const detail = getComputedStyle(description)
+    check(detail.fontWeight === '400' && detail.color === muted, 'needs regular muted details')
+    const lines = isList
+      ? [...group.querySelectorAll('.resources-effect-line')]
+      : [
+          ...group.parentElement!.querySelectorAll(
+            `[data-row-key^="${group.getAttribute('data-row-key')}/effect-"]`,
+          ),
+        ]
+    if (!isList) {
+      const rows = [group, ...lines]
+      for (const row of rows) {
+        const style = getComputedStyle(row)
+        const hasRule =
+          parseFloat(style.borderBottomWidth) > 0 && style.borderBottomColor !== 'rgba(0, 0, 0, 0)'
+        check(hasRule === (row === rows.at(-1)), 'needs a rule only after the group')
+      }
+    }
+    for (const line of lines) {
+      const text = line.querySelector(
+        isList ? '.resources-effect-name' : '.resources-effect-name .resources-hover-anchor',
+      )!
+      const style = getComputedStyle(text)
+      check(style.fontSize === label && style.fontWeight === '400', 'needs a regular label')
+      check(
+        style.color === (isList ? muted : link) &&
+          style.textDecorationLine === (isList ? 'none' : 'underline'),
+        'has the wrong link style',
+      )
+      const bounds = text.getBoundingClientRect()
+      check(Math.abs(bounds.left - left - 14) <= 0.5, 'needs a 14px indent')
+      const type = line.querySelector('.resources-effect-type')
+      if (type && isStacked) {
+        const box = type.getBoundingClientRect()
+        check(
+          Math.abs(box.left - bounds.left) <= 0.5 && box.top >= bounds.bottom - 1,
+          'needs the type below the line name',
+        )
+      }
+      const value = line.querySelector('.resources-effect-value')
+      if (value) {
+        const number = getComputedStyle(value)
+        check(
+          number.color === numeric &&
+            number.fontFamily === mono &&
+            number.fontSize === label &&
+            number.fontWeight === '400',
+          'needs a numeric label',
+        )
+      }
+    }
+  }
+  return issues
+}
+
+for (const width of [1440, 375]) {
+  test.describe(`choice groups at ${width}px`, () => {
+    test.describe.configure({ mode: 'default' })
+    let page: Page
+    let specimen: Locator
+    let appearance: ChoiceAppearance
+    const headings = '.ledger-row:has(.resources-socket-name)'
+    test.beforeAll(async ({ browser }) => {
+      page = await browser.newPage({ viewport: { width, height: 900 } })
+      await page.goto('/dev/components')
+      specimen = page.locator('.component-gallery__specimen:has(h3:text-is("Every choice shape"))')
+      await specimen.locator(headings).first().waitFor()
+      await page.evaluate(() => document.fonts.ready)
+      await page.evaluate(captureRestGeometry)
+      appearance = {
+        muted: await tokenColor(page, '--text-muted'),
+        link: await tokenColor(page, '--text-link'),
+        numeric: await tokenColor(page, '--text-numeric'),
+        accent: await tokenColor(page, '--text-accent'),
+        selected: await tokenColor(page, '--surface-selected'),
+        isStacked: width === 375,
+      }
+    })
+    test.afterAll(async () => page.close())
+
+    test('every choice shape has a heading and subordinate lines on both cards', async () => {
+      const slots = specimen.locator(`.detail-card--pane ${headings}`)
+      const cards = specimen.locator('.detail-card')
+      await expect(cards).toHaveCount(2)
+      await expect(cards.locator(headings)).toHaveCount(2 * (await slots.count()))
+      for (const card of await cards.all())
+        expect(await card.evaluate(auditDetailOverflow)).toEqual([])
+      expect(await cards.locator(headings).evaluateAll(choiceGroupIssues, appearance)).toEqual([])
+    })
+
+    for (const variant of ['pane', 'hover']) {
+      test(`a matched choice has uninterrupted tint and accent in the ${variant} card`, async () => {
+        const card = page.locator(
+          `.component-gallery__specimen:has(h3:text-is("Picked choice matching Bonuses and Set")) .detail-card--${variant}`,
+        )
+        const rows = card.locator('[data-row-key="socket-3"], [data-row-key^="socket-3/effect-"]')
+        await expect(rows).toHaveCount(3)
+        await expect(rows.and(page.locator('.ledger-row--highlighted'))).toHaveCount(3)
+        const middle = rows.nth(1)
+        await middle.evaluate((row) => row.scrollIntoView({ block: 'center' }))
+        const stripe = async (): Promise<number[][]> => {
+          const [first, last] = await rows.evaluateAll((elements) =>
+            [elements[0], elements.at(-1)!].map((row) => {
+              const { left, top, height } = row.getBoundingClientRect()
+              return { x: Math.round(left), y: Math.round(top + height / 2) }
+            }),
+          )
+          const image = await page.screenshot({
+            clip: { ...first, width: 10, height: last.y - first.y },
+          })
+          return page.evaluate(async (data) => {
+            const picture = new Image()
+            picture.src = `data:image/png;base64,${data}`
+            await picture.decode()
+            const canvas = document.createElement('canvas')
+            canvas.width = picture.width
+            canvas.height = picture.height
+            const context = canvas.getContext('2d')!
+            context.drawImage(picture, 0, 0)
+            const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+            const colors = new Uint32Array(pixels.buffer)
+            return [0, 8].map((x) => [
+              ...new Set(colors.filter((_, index) => index % canvas.width === x)),
+            ])
+          }, image.toString('base64'))
+        }
+        const [accent, tint] = await stripe()
+        expect.soft(accent, 'accent stripe').toHaveLength(1)
+        expect.soft(tint, 'row tint').toHaveLength(1)
+        expect(accent).not.toEqual(tint)
+        await middle.hover({ position: { x: 10, y: 10 } })
+        expect(await stripe()).toEqual([accent, tint])
+        await page.mouse.move(0, 0)
+      })
+    }
+
+    for (const kind of ['option', 'augment']) {
+      test(`every choice shape has a heading and subordinate lines on the ${kind} list`, async () => {
+        const selector = '[data-hover-card-kind="augment"]'
+        const group = specimen.locator(
+          `.detail-card--pane ${headings}${kind === 'augment' ? selector : `:not(${selector})`}`,
+        )
+        const slot = group.first()
+        await slot.press('Enter')
+        await expect(slot).toHaveAttribute('aria-expanded', 'true')
+        const picker = page.locator('.resources-socket-picker')
+        const choices = picker.locator('.resources-socket-choice')
+        await expect(choices).toHaveCount(await group.count())
+        await expect(picker.locator('[aria-pressed="true"]')).toHaveCount(1)
+        expect(await picker.evaluate(auditDetailOverflow)).toEqual([])
+        expect(await choices.evaluateAll(choiceGroupIssues, appearance)).toEqual([])
+        await page.keyboard.press('Escape')
+        await expect(picker).toHaveCount(0)
+      })
+    }
+
+    for (const { title, parts } of [
+      { title: 'Every choice shape', parts: 7 },
+      { title: 'Augment notes', parts: 1 },
+    ])
+      for (let part = 0; part < parts; part++) {
+        test(`arrow keys reach every choice and effect with a clear focus ring in ${title}, part ${part + 1} of ${parts}`, async () => {
+          const pane = page.locator(
+            `.component-gallery__specimen:has(h3:text-is("${title}")) .detail-card--pane`,
+          )
+          const rows = pane.locator('.ledger-row[data-row-key^="socket-"]')
+          await rows.first().scrollIntoViewIfNeeded()
+          if (title === 'Augment notes')
+            await expect(rows.locator('.resources-note-marker').first()).toBeVisible()
+          const ids = await rows.evaluateAll((elements) => elements.map((row) => row.id))
+          const start = Math.floor((ids.length * part) / parts)
+          const end = Math.floor((ids.length * (part + 1)) / parts)
+          expect(end).toBeGreaterThan(start)
+          const entry = page.locator(`[id="${ids[Math.max(0, start - 1)]}"]`)
+          await entry.focus()
+          await expect(entry).toBeFocused()
+          for (let index = start; index < end; index++) {
+            if (index) await page.keyboard.press('ArrowDown')
+            await expect(page.locator(':focus')).toHaveId(ids[index])
+            const ring = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
+            expect(ring.issues, ring.stop).toEqual([])
+          }
+        })
+      }
+  })
 }
 
 for (const { width, typePlace } of [

@@ -139,7 +139,8 @@ const HIDDEN_OUTLINE_PATTERN = '/^(?:none|0(?:px)?)(?:\\s|$)/'
 const SPACE_TOKEN = 'var\\(--space-[a-z0-9-]+\\)'
 const DETAIL_CARD_SPACING_TOKEN =
   'var\\(--detail-card-(?:header-padding|body-padding|header-body-gap|pin-reserve)\\)'
-const DETAIL_LINE_SPACING_TOKEN = 'var\\(--detail-(?:name-start|end-gutter|surface-bleed)\\)'
+const DETAIL_LINE_SPACING_TOKEN =
+  'var\\(--detail-(?:name-start|choice-line-indent|end-gutter|surface-bleed)\\)'
 const LINKED_NAME_SPACING_TOKEN = 'var\\(--linked-name-row-gap\\)'
 const DETAIL_CARD_FONT_TOKEN = 'var\\(--detail-card-(?:title-size|fact-size)\\)'
 const SPACE_CALCULATION_TERMS = `(?:[\\s*+()/\\-]|\\d+(?:\\.\\d+)?|${SPACE_TOKEN}|${DETAIL_LINE_SPACING_TOKEN})+`

@@ -7,7 +7,7 @@ import {
   LedgerTable,
   type LedgerRowDisclosure,
 } from '../../../../components'
-import { effectRowMatchKinds, type EffectRow } from './effectRows'
+import { effectRowMatchKinds, isChoiceLine, type EffectRow } from './effectRows'
 import { MatchLegend } from './MatchLegend'
 import { EFFECT_LINE_COLUMNS } from './effectLineColumns'
 import { effectRowHoverCard } from './effectRowHoverCard'
@@ -35,6 +35,7 @@ function EffectLedger({
       rowKind={(row) =>
         row.headingKind === 'set' ? 'collapsibleHeading' : row.headingKind ? 'subheading' : 'row'
       }
+      isNestedRow={isChoiceLine}
       rowDisclosure={rowDisclosure}
       gutters={{
         startPx: DETAIL_LINES.nameStartPx,

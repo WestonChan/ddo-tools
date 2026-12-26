@@ -38,7 +38,9 @@ function effectName(row: EffectRow, nameProps: LedgerCell['nameProps']): JSX.Ele
     <span
       className={`resources-effect-name resources-socket-name${socket.isEmpty ? ' resources-socket-name--empty' : ''}`}
     >
-      <span className="resources-effect-name__text">
+      <span
+        className={`resources-effect-name__text${row.choicePart === 'name' ? ' resources-choice-heading' : ''}`}
+      >
         {label}
         {socket.description && (
           <span className="resources-socket-description">{socket.description}</span>
