@@ -40,7 +40,7 @@ async function openGalleryCards(page: Page, width: number): Promise<Locator> {
   await page.setViewportSize({ width, height: 900 })
   await page.goto('/dev/components')
   const sections = page.locator(linedSectionSelector)
-  await expect(sections.first()).toBeVisible()
+  await sections.first().waitFor()
   await page.evaluate(() => document.fonts.ready)
   return sections
 }
@@ -126,6 +126,11 @@ for (const { stray, css, surface, width = 375 } of [
     width: 1440,
     css: '.detail-card--pane [data-row-key$="/effect-1"] .resources-effect-type { position: relative; left: 6px }',
     surface: 'type starts at',
+  },
+  {
+    stray: "a choice's line on the name line",
+    css: '.detail-card--pane [data-row-key*="/effect-"] .ledger-start-gutter + .ledger-cell--primary { padding-left: 0 }',
+    surface: 'starts at 48.00 instead of 62',
   },
   {
     stray: 'one row with its own indent',

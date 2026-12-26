@@ -76,6 +76,7 @@ interface LedgerTableProps<Row> extends Partial<LedgerColumnLayout> {
   emptyState?: ReactNode
   label?: string
   hoverCard?: (row: Row) => HoverCardOptions | null
+  isNestedRow?: (row: Row) => boolean
   isHighlighted?: (row: Row) => boolean
   isSortedExternally?: boolean
   onNearEnd?: () => void
@@ -128,6 +129,7 @@ interface LedgerRowProps<Row> {
   expandedHeadingKeys: ReadonlySet<string | number>
   onToggleHeading: (key: string | number) => void
   hoverCard?: (row: Row) => HoverCardOptions | null
+  isNestedRow?: (row: Row) => boolean
   isHighlighted?: (row: Row) => boolean
 }
 
@@ -168,6 +170,7 @@ function LedgerRow<Row>({
   expandedHeadingKeys,
   onToggleHeading,
   hoverCard,
+  isNestedRow,
   isHighlighted,
 }: LedgerRowProps<Row> & {
   index: number
@@ -208,6 +211,7 @@ function LedgerRow<Row>({
         (isActionable ? ' ledger-row--actionable' : '') +
         (disclosure?.isExpanded ? ' ledger-row--open' : '') +
         (isSelected ? ' ledger-row--selected' : '') +
+        (isNestedRow?.(row) ? ' ledger-row--nested' : '') +
         (isHighlightedRow ? ' ledger-row--highlighted' : '') +
         (isSelected || isHighlightedRow || disclosure?.isExpanded
           ? ' focus-ring-row--selected'
@@ -521,6 +525,7 @@ export function LedgerTable<Row>({
   emptyState,
   label = 'Ledger table',
   hoverCard,
+  isNestedRow,
   isHighlighted,
   isSortedExternally = false,
   onNearEnd,
@@ -921,6 +926,7 @@ export function LedgerTable<Row>({
     expandedHeadingKeys,
     onToggleHeading: toggleHeading,
     hoverCard,
+    isNestedRow,
     isHighlighted,
   }
   const rowHeight = isDense ? 30 : 32

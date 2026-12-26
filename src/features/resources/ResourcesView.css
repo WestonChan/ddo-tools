@@ -1084,8 +1084,13 @@ button.resources-hover-anchor {
   min-width: 0;
 }
 
+.resources-choice-heading {
+  font-weight: var(--fw-semibold);
+}
+
 .resources-socket-description {
   display: block;
+  font-weight: var(--fw-regular);
   color: var(--text-muted);
   font-size: var(--fs-label);
 }
@@ -1134,9 +1139,33 @@ button.resources-hover-anchor {
   flex-direction: column;
   align-items: stretch;
   width: 100cqi;
+  font-weight: var(--fw-regular);
   padding-left: calc(var(--detail-name-start) - var(--space-px));
   padding-right: calc(var(--detail-end-gutter) + var(--space-1) - var(--space-px));
   overflow-wrap: anywhere;
+}
+
+.resources-effect-ledger .ledger-row--nested .ledger-cell--primary,
+.resources-effect-line {
+  padding-left: var(--detail-choice-line-indent);
+}
+
+:is(.resources-effect-ledger .ledger-row--nested, .resources-effect-line) {
+  min-height: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-label);
+  font-weight: var(--fw-regular);
+  line-height: var(--lh-dense);
+
+  & :is(.ledger-cell--primary, .resources-effect-name) {
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  & .resources-effect-value {
+    font-size: inherit;
+  }
 }
 
 .resources-effect-line {

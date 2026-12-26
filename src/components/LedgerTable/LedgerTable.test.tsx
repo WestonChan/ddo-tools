@@ -84,6 +84,25 @@ describe('LedgerTable', () => {
     expect(invalidProps).toBe(conflictingProps)
   })
 
+  it('marks only the rows the caller nests', () => {
+    const { container } = render(
+      <LedgerTable
+        columns={columns}
+        rowCount={rows.length}
+        rowAt={(index) => rows[index]}
+        rowKey={(row) => String(row.id)}
+        rowDisclosure={() => null}
+        isNestedRow={(row) => row.id === 2}
+        isVirtualized={false}
+      />,
+    )
+    expect(
+      [...container.querySelectorAll('.ledger-row--nested')].map((row) =>
+        row.getAttribute('data-row-key'),
+      ),
+    ).toEqual(['2'])
+  })
+
   it('fits to the table width and renders a stacked column once after headers move', () => {
     const bounds = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
