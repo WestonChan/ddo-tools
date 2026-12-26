@@ -407,6 +407,33 @@ describe('StatsPanel', () => {
     expect(within(effectList).getByText(matchingFacts(stat, overrides!.source))).toBeInTheDocument()
   })
 
+  it('names the overriding source above the buff’s own overridden effect', async () => {
+    render(<StatsPanel />)
+    const buffsPanel = await openTab(/^Buffs/)
+    const buff = ALL_BUFFS.find((candidate) =>
+      candidate.effects.some((effect) => effect.overriddenBy),
+    )!
+    const { stat, value, overriddenBy } = buff.effects.find((effect) => effect.overriddenBy)!
+
+    await userEvent.click(
+      within(buffsPanel).getByRole('button', {
+        name: (accessibleName) => accessibleName.startsWith(buff.name),
+      }),
+    )
+
+    const effectList = within(buffsPanel).getByRole('list', { name: `${buff.name} effects` })
+    const effectRows = within(effectList).getAllByRole('listitem')
+    const overridingRowIndex = effectRows.findIndex((row) =>
+      within(row).queryByText(matchingFacts(stat, overriddenBy!.source)),
+    )
+    const overridingRow = effectRows[overridingRowIndex]
+    const overriddenRow = effectRows[overridingRowIndex + 1]
+    expect(within(overridingRow).getByText(overriddenBy!.value)).toBeInTheDocument()
+    expect(within(overriddenRow).getByText(/^↳/)).toBeInTheDocument()
+    expect(within(overriddenRow).getByText(matchingFacts(stat, 'this buff'))).toBeInTheDocument()
+    expect(within(overriddenRow).getByText(value)).toBeInTheDocument()
+  })
+
   it('expands a pinned stat row into its bonus breakdown and collapses it again', async () => {
     render(<StatsPanel />)
     const statWithBonuses = ALL_STATS.find(
