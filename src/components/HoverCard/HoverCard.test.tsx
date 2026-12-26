@@ -1587,6 +1587,27 @@ it.each(['focused', 'pending', 'visible'])(
   },
 )
 
+it.each(['before', 'after'])(
+  'closes the pinned card on the first Escape %s a refused pin timer runs',
+  (when) => {
+    const row = renderLedgerCard('row')
+    fireEvent.mouseEnter(row)
+    act(() => vi.advanceTimersByTime(260))
+    tapPinKey(document)
+    const card = screen.getByRole('dialog')
+    expect(card).toHaveFocus()
+    act(() => row.focus())
+    tapPinKey(row)
+    if (when === 'after') act(() => vi.runOnlyPendingTimers())
+    expect(screen.getByRole('dialog')).toBe(card)
+    expect(card).toHaveClass('hover-card--pinned')
+    fireEvent.keyDown(row, { key: 'Escape' })
+    act(() => vi.runOnlyPendingTimers())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(row).toHaveFocus()
+  },
+)
+
 it('keeps the parent when Escape immediately follows pinning a pending child', () => {
   renderOpenItemCard()
   tapPinKey(document)
