@@ -1057,11 +1057,8 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
     }
     function onMouseOut(event: globalThis.MouseEvent): void {
       const anchor = (event.target as Element).closest<HTMLElement>('[data-tip]')
-      if (
-        anchor &&
-        !anchor.contains(event.relatedTarget as Node | null) &&
-        !anchor.contains(document.activeElement)
-      )
+      if (!anchor || anchor.contains(event.relatedTarget as Node | null)) return
+      if (dismissedFocusAnchor.current === anchor || !anchor.contains(document.activeElement))
         closeHint(anchor)
     }
     function onFocusIn(event: FocusEvent): void {
