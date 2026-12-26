@@ -1532,6 +1532,32 @@ it('keeps a keyboard-opened card while focus moves inside it and closes on exit'
   expect(card).not.toBeInTheDocument()
 })
 
+it('keeps focus inside a released keyboard card across a child portal until it leaves both', () => {
+  vi.useFakeTimers()
+  render(
+    <HoverCardProvider>
+      <CardHarness />
+      <button>Outside</button>
+    </HoverCardProvider>,
+  )
+  const anchor = screen.getByText('Item anchor')
+  anchor.focus()
+  tapPinKey(anchor)
+  act(() => vi.runOnlyPendingTimers())
+  const parent = screen.getByRole('dialog')
+  tapPinKey(parent)
+  expect(anchor).toHaveFocus()
+  const nested = screen.getByText('Nested anchor')
+  focusWithNavigationKey(nested)
+  expect(nested).toHaveFocus()
+  tapPinKey(nested)
+  act(() => vi.runOnlyPendingTimers())
+  expect(parent).toBeInTheDocument()
+  expect(screen.getByText('Nested facts').closest('[role=dialog]')).toHaveFocus()
+  act(() => screen.getByText('Outside').focus())
+  expect(screen.queryAllByRole('dialog')).toHaveLength(0)
+})
+
 it('keeps a pending neighbor when movement closes a released card', () => {
   const { name, other } = renderNamesInRow()
   fireEvent.mouseEnter(name)

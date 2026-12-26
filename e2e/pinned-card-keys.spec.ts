@@ -206,7 +206,7 @@ test('the source wiki link receives the first press in a released card', async (
     }
   })
   const card = await releaseOnCardAfterFocusReturns(page, 'hover')
-  const link = card.getByRole('link', { name: 'Open Mad Tea Party on DDO Wiki' })
+  const link = card.getByRole('link', { name: 'Open Mad Tea Party on DDO Wiki', exact: true })
   await expect(link).toHaveAttribute('href', capturedRing.sources[0].wiki_url)
   await link.click()
   await expect(page.locator('body')).toHaveAttribute(

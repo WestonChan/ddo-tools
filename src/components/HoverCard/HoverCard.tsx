@@ -441,7 +441,7 @@ function CardLayer({
       return
     placedPosition.current = nextPosition
     setPosition(nextPosition)
-  }, [cardPosition, isFixed])
+  }, [cardPosition, elementRef, isFixed])
   const positionElement = useCallback(
     (element: HTMLDivElement | null) => {
       elementRef.current = element
@@ -600,10 +600,6 @@ function CardLayer({
         onKeyDown={openWikiOnKeyDown}
         role={card.kind === 'hint' ? 'tooltip' : 'dialog'}
         tabIndex={isFixed ? -1 : undefined}
-        onBlur={(event) => {
-          if (card.isReleased && card.openedBy === 'focus')
-            closeIfOutside(card.id, card.depth, event.relatedTarget)
-        }}
         data-hover-card=""
         data-kind={card.kind}
         data-depth={card.depth}
@@ -1193,6 +1189,14 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
 
   useEffect(() => {
     function onFocusOut(event: FocusEvent): void {
+      const stack = cardsRef.current
+      const released = stack.find(
+        (card) =>
+          card.isReleased &&
+          card.openedBy === 'focus' &&
+          isInsideCardStack(stack, card.depth, event.target),
+      )
+      if (released) closeReleasedCardIfOutside(released.id, released.depth, event.relatedTarget)
       const dismissedAnchor = dismissedFocusAnchor.current
       if (
         dismissedAnchor?.contains(event.target as Node) &&
@@ -1202,7 +1206,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
     }
     document.addEventListener('focusout', onFocusOut)
     return () => document.removeEventListener('focusout', onFocusOut)
-  }, [])
+  }, [closeReleasedCardIfOutside])
 
   useEffect(() => {
     if (hasParentProvider) return
