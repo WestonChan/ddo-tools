@@ -411,7 +411,7 @@ function CardLayer({
       height: content.getBoundingClientRect().height + verticalChrome,
     })
     const nextPosition: typeof position =
-      card.isPinned && cardPlacement
+      isFixed && cardPlacement
         ? viewportCappedPosition(cardPlacement, window.innerHeight)
         : cardPlacement
     const previousPosition = placedPosition.current
@@ -423,7 +423,7 @@ function CardLayer({
       return
     placedPosition.current = nextPosition
     setPosition(nextPosition)
-  }, [card.isPinned, cardPosition, isFixed])
+  }, [cardPosition, isFixed])
   const positionElement = useCallback(
     (element: HTMLDivElement | null) => {
       elementRef.current = element
@@ -435,11 +435,11 @@ function CardLayer({
     positionCard()
   })
   useLayoutEffect(() => {
-    if (!card.isPinned || !placedPosition.current) return
+    if (!isFixed || !placedPosition.current) return
     const cappedPosition = viewportCappedPosition(placedPosition.current, window.innerHeight)
     placedPosition.current = cappedPosition
     setPosition(cappedPosition)
-  }, [card.isPinned])
+  }, [isFixed])
   useEffect(() => {
     const placementElement = card.placementElement ?? card.anchorElement
     const element = elementRef.current
