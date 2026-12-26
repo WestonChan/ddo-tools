@@ -4,6 +4,7 @@ import type { ItemMatch } from '../queries/items'
 import type { SourceDetail } from '../queries/sources'
 import {
   gallerySlug,
+  galleryItemBySlug,
   GALLERY_AUGMENTS,
   GALLERY_CHOICE_SHAPES_ITEM,
   GALLERY_CHOICE_SHAPES_PICKS,
@@ -86,6 +87,11 @@ export const GALLERY_SECTION_SUBTITLES: Record<ComponentGallerySectionId, string
   clickies: 'display under review',
   status: 'loading, missing and failed',
 }
+
+const defenseSlot = galleryItemBySlug(gallerySlug('filled-sockets')).craftingSlots.find(
+  (slot) => slot.sortOrder === 3,
+)!
+const defenseOption = defenseSlot.options[0]
 
 export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
   ...GALLERY_SLOT_EXAMPLES.map((example) => ({
@@ -325,33 +331,53 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     section: 'augments',
     title: 'Picked choice matching Bonuses and Set',
     branch:
-      'A picked set bonus retains both its Set and set-tier Bonuses evidence in both cards and the picker',
+      'The picked set bonus matches both filters, and both lines of the Defense choice match Bonuses',
     itemSlug: gallerySlug('filled-sockets'),
     socketPicks: GALLERY_FILLED_SOCKET_PICKS,
     matchParameters: {
       set: [GALLERY_SETS[0].name],
-      bonus: [GALLERY_SETS[0].tiers[0].effects[0].name],
+      bonus: [
+        GALLERY_SETS[0].tiers[0].effects[0].name,
+        ...defenseOption.effects.map((effect) => effect.name),
+      ],
       include_crafting: true,
       include_set_bonuses: true,
     },
     itemMatch: {
       ...GALLERY_SOCKET_MATCHES.set,
-      craftingSlots: GALLERY_SOCKET_MATCHES.set.craftingSlots.map((slot) => ({
-        ...slot,
-        first: {
-          ...slot.first,
-          matched: {
-            ...slot.first.matched,
-            setTiers: [
-              {
-                setSlug: GALLERY_SETS[0].slug,
-                tier: GALLERY_SETS[0].tiers[0].equippedCount,
-                effects: [0],
-              },
-            ],
+      craftingSlots: [
+        ...GALLERY_SOCKET_MATCHES.set.craftingSlots.map((slot) => ({
+          ...slot,
+          first: {
+            ...slot.first,
+            matched: {
+              ...slot.first.matched,
+              setTiers: [
+                {
+                  setSlug: GALLERY_SETS[0].slug,
+                  tier: GALLERY_SETS[0].tiers[0].equippedCount,
+                  effects: [0],
+                },
+              ],
+            },
+          },
+        })),
+        {
+          sortOrder: defenseSlot.sortOrder,
+          count: 1,
+          first: {
+            kind: 'option',
+            name: defenseOption.name,
+            optionSetSlug: defenseSlot.optionSetSlug!,
+            position: 0,
+            matched: {
+              effects: defenseOption.effects.map((_, index) => index),
+              sets: [],
+              setTiers: [],
+            },
           },
         },
-      })),
+      ],
     },
   },
   {

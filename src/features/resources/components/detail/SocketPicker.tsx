@@ -127,7 +127,7 @@ function SocketChoiceContents({ choice }: { choice: SocketChoice }): JSX.Element
   return (
     <>
       <span className="resources-socket-choice__name" data-choice-part={nameRow.choicePart}>
-        <span>{nameRow.name}</span>
+        <span className="resources-choice-heading">{nameRow.name}</span>
         <span className="resources-socket-choice__details">
           <SeparatedFacts facts={[nameRow.type, level]} />
         </span>

@@ -404,18 +404,33 @@ kbd,
 }
 
 .focus-ring-row:is(
-    :hover:not(.focus-ring-row--inert),
-    :focus-visible,
-    [data-hover-card-pinned],
-    .focus-ring-row--selected
-  )::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 var(--space-px);
-  background: var(--focus-ring-row-fill, var(--surface-hover));
-  border-radius: var(--focus-ring-corner-radius);
-  content: '';
-  pointer-events: none;
+  :hover:not(.focus-ring-row--inert),
+  :focus-visible,
+  [data-hover-card-pinned],
+  .focus-ring-row--selected
+) {
+  &::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 var(--space-px);
+    background: var(--focus-ring-row-fill, var(--surface-hover));
+    border-radius: var(--focus-ring-corner-radius);
+    content: '';
+    pointer-events: none;
+  }
+
+  &:has(+ &.focus-ring-row--nested)::before {
+    bottom: calc(-1 * var(--space-px));
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    box-shadow: inherit;
+  }
+
+  & + &.focus-ring-row--nested::before {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    box-shadow: inherit;
+  }
 }
 
 :where(:focus-visible) {
