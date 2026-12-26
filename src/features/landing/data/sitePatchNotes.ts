@@ -8,6 +8,11 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
     date: '2026-12-25',
     changes: [
       'Download the game data on your first visit, about 7 MB, so lists, searches and item cards still work if your connection drops while the site is open',
+      'Keep the line that opens or shortens a long list in place when you click it, and at the top of the card while you scroll the list',
+      'Give every shortened list, description and recipe the same Show less line and arrow',
+      'Mark enchantment names in gold with an underline, like other names with a tooltip, and open or close the tooltip with a click or tap on the name',
+      'Show an item’s tooltip and open it from its name alone in a quest’s drops, a set’s pieces and every other list of items',
+      'Remove the clickie picker’s “more” text, which was never a button',
     ],
   },
   {
