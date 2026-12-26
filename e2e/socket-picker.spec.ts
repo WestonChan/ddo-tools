@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
   auditFocusedRing,
   captureRestGeometry,
@@ -349,86 +349,88 @@ function choiceGroupIssues(
 }
 
 for (const width of [1440, 375]) {
-  test(`every choice shape has a heading and subordinate lines on both cards and in the list at ${width}px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 900 })
-    await page.goto('/dev/components')
-    const specimen = page.locator(
-      '.component-gallery__specimen:has(h3:text-is("Every choice shape"))',
-    )
-    const cards = specimen.locator('.detail-card')
-    await cards.first().waitFor()
-    await expect(cards).toHaveCount(2)
-    await page.evaluate(() => document.fonts.ready)
+  test.describe(`choice groups at ${width}px`, () => {
+    test.describe.configure({ mode: 'default' })
+    let page: Page
+    let specimen: Locator
+    let appearance: ChoiceAppearance
     const headings = '.ledger-row:has(.resources-socket-name)'
-    const slots = specimen.locator(`.detail-card--pane ${headings}`)
-    const count = await slots.count()
-    expect(count).toBeGreaterThan(0)
-    await expect(cards.locator(headings)).toHaveCount(2 * count)
-    const appearance = {
-      muted: await tokenColor(page, '--text-muted'),
-      link: await tokenColor(page, '--text-link'),
-      numeric: await tokenColor(page, '--text-numeric'),
-      accent: await tokenColor(page, '--text-accent'),
-      selected: await tokenColor(page, '--surface-selected'),
-      isStacked: width === 375,
-    }
-    for (const card of await cards.all())
-      expect(await card.evaluate(auditDetailOverflow)).toEqual([])
-    expect
-      .soft(await cards.locator(headings).evaluateAll(choiceGroupIssues, appearance))
-      .toEqual([])
-    const picker = page.locator('.resources-socket-picker')
-    let choicesSeen = 0
-    for (const slot of [slots.first(), slots.last()]) {
-      await slot.press('Enter')
-      await expect(slot).toHaveAttribute('aria-expanded', 'true')
-      await expect(picker.locator('[aria-pressed="true"]')).toHaveCount(1)
-      expect(await picker.evaluate(auditDetailOverflow)).toEqual([])
-      const choices = picker.locator('.resources-socket-choice')
-      choicesSeen += await choices.count()
-      expect(await choices.evaluateAll(choiceGroupIssues, appearance)).toEqual([])
-      await page.keyboard.press('Escape')
-      await expect(picker).toHaveCount(0)
-    }
-    expect(choicesSeen).toBe(count)
-  })
+    test.beforeAll(async ({ browser }) => {
+      page = await browser.newPage({ viewport: { width, height: 900 } })
+      await page.goto('/dev/components')
+      specimen = page.locator('.component-gallery__specimen:has(h3:text-is("Every choice shape"))')
+      await specimen.locator(headings).first().waitFor()
+      await page.evaluate(() => document.fonts.ready)
+      await page.evaluate(captureRestGeometry)
+      appearance = {
+        muted: await tokenColor(page, '--text-muted'),
+        link: await tokenColor(page, '--text-link'),
+        numeric: await tokenColor(page, '--text-numeric'),
+        accent: await tokenColor(page, '--text-accent'),
+        selected: await tokenColor(page, '--surface-selected'),
+        isStacked: width === 375,
+      }
+    })
+    test.afterAll(async () => page.close())
 
-  for (const { title, parts } of [
-    { title: 'Every choice shape', parts: 5 },
-    { title: 'Augment notes', parts: 1 },
-  ])
-    for (let part = 0; part < parts; part++) {
-      test(`arrow keys reach every choice and effect with a clear focus ring at ${width}px in ${title}, part ${part + 1} of ${parts}`, async ({
-        page,
-      }) => {
-        await page.setViewportSize({ width, height: 900 })
-        await page.goto('/dev/components')
-        const pane = page.locator(
-          `.component-gallery__specimen:has(h3:text-is("${title}")) .detail-card--pane`,
+    test('every choice shape has a heading and subordinate lines on both cards', async () => {
+      const slots = specimen.locator(`.detail-card--pane ${headings}`)
+      const cards = specimen.locator('.detail-card')
+      await expect(cards).toHaveCount(2)
+      await expect(cards.locator(headings)).toHaveCount(2 * (await slots.count()))
+      for (const card of await cards.all())
+        expect(await card.evaluate(auditDetailOverflow)).toEqual([])
+      expect(await cards.locator(headings).evaluateAll(choiceGroupIssues, appearance)).toEqual([])
+    })
+    for (const kind of ['option', 'augment']) {
+      test(`every choice shape has a heading and subordinate lines on the ${kind} list`, async () => {
+        const selector = '[data-hover-card-kind="augment"]'
+        const group = specimen.locator(
+          `.detail-card--pane ${headings}${kind === 'augment' ? selector : `:not(${selector})`}`,
         )
-        const rows = pane.locator('.ledger-row[data-row-key^="socket-"]')
-        await rows.first().scrollIntoViewIfNeeded()
-        await page.evaluate(() => document.fonts.ready)
-        if (title === 'Augment notes')
-          await expect(rows.locator('.resources-note-marker').first()).toBeVisible()
-        await page.evaluate(captureRestGeometry)
-        const ids = await rows.evaluateAll((elements) => elements.map((row) => row.id))
-        const start = Math.floor((ids.length * part) / parts)
-        const end = Math.floor((ids.length * (part + 1)) / parts)
-        expect(end).toBeGreaterThan(start)
-        const entry = page.locator(`[id="${ids[Math.max(0, start - 1)]}"]`)
-        await entry.focus()
-        await expect(entry).toBeFocused()
-        for (let index = start; index < end; index++) {
-          if (index) await page.keyboard.press('ArrowDown')
-          await expect(page.locator(':focus')).toHaveId(ids[index])
-          const ring = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
-          expect(ring.issues, ring.stop).toEqual([])
-        }
+        const slot = group.first()
+        await slot.press('Enter')
+        await expect(slot).toHaveAttribute('aria-expanded', 'true')
+        const picker = page.locator('.resources-socket-picker')
+        const choices = picker.locator('.resources-socket-choice')
+        await expect(choices).toHaveCount(await group.count())
+        await expect(picker.locator('[aria-pressed="true"]')).toHaveCount(1)
+        expect(await picker.evaluate(auditDetailOverflow)).toEqual([])
+        expect(await choices.evaluateAll(choiceGroupIssues, appearance)).toEqual([])
+        await page.keyboard.press('Escape')
+        await expect(picker).toHaveCount(0)
       })
     }
+
+    for (const { title, parts } of [
+      { title: 'Every choice shape', parts: 7 },
+      { title: 'Augment notes', parts: 1 },
+    ])
+      for (let part = 0; part < parts; part++) {
+        test(`arrow keys reach every choice and effect with a clear focus ring in ${title}, part ${part + 1} of ${parts}`, async () => {
+          const pane = page.locator(
+            `.component-gallery__specimen:has(h3:text-is("${title}")) .detail-card--pane`,
+          )
+          const rows = pane.locator('.ledger-row[data-row-key^="socket-"]')
+          await rows.first().scrollIntoViewIfNeeded()
+          if (title === 'Augment notes')
+            await expect(rows.locator('.resources-note-marker').first()).toBeVisible()
+          const ids = await rows.evaluateAll((elements) => elements.map((row) => row.id))
+          const start = Math.floor((ids.length * part) / parts)
+          const end = Math.floor((ids.length * (part + 1)) / parts)
+          expect(end).toBeGreaterThan(start)
+          const entry = page.locator(`[id="${ids[Math.max(0, start - 1)]}"]`)
+          await entry.focus()
+          await expect(entry).toBeFocused()
+          for (let index = start; index < end; index++) {
+            if (index) await page.keyboard.press('ArrowDown')
+            await expect(page.locator(':focus')).toHaveId(ids[index])
+            const ring = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
+            expect(ring.issues, ring.stop).toEqual([])
+          }
+        })
+      }
+  })
 }
 
 for (const { width, typePlace } of [
