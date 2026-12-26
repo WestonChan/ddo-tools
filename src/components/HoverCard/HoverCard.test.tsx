@@ -723,7 +723,27 @@ it('opens from focus after the pointer delay, switches anchors, and pins with Al
   expect(secondAnchor).toHaveFocus()
 })
 
-it('dismisses a focus-opened card without moving focus or reopening until focus returns', () => {
+function expectReopenOnMouseReturn(
+  anchor: HTMLElement,
+  role: 'dialog' | 'tooltip',
+  delayMs: number,
+): void {
+  fireEvent.keyDown(anchor, { key: 'Escape' })
+  expect(screen.queryByRole(role)).toBeNull()
+  fireEvent.mouseMove(anchor)
+  tapPinKey(anchor)
+  act(() => vi.advanceTimersByTime(520))
+  expect(screen.queryByRole(role)).toBeNull()
+  fireEvent.mouseLeave(anchor)
+  expect(anchor).toHaveFocus()
+  fireEvent.mouseEnter(anchor)
+  act(() => vi.advanceTimersByTime(delayMs - 1))
+  expect(screen.queryByRole(role)).toBeNull()
+  act(() => vi.advanceTimersByTime(1))
+  expect(screen.getByRole(role)).toBeInTheDocument()
+}
+
+it('reopens a dismissed focus card on first mouse entry or returning focus', () => {
   vi.useFakeTimers()
   render(
     <HoverCardProvider>
@@ -740,16 +760,17 @@ it('dismisses a focus-opened card without moving focus or reopening until focus 
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(anchor).toHaveFocus()
   fireEvent.mouseEnter(anchor)
-  act(() => vi.advanceTimersByTime(520))
-  expect(screen.queryByRole('dialog')).toBeNull()
+  act(() => vi.advanceTimersByTime(260))
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
 
   act(() => screen.getByRole('button', { name: 'Next control' }).focus())
+  expect(screen.queryByRole('dialog')).toBeNull()
   focusWithNavigationKey(anchor)
   act(() => vi.advanceTimersByTime(260))
   expect(screen.getByRole('dialog')).toBeInTheDocument()
 })
 
-it('closes a card before leaving a focused ledger row, including pointer-opened cards', () => {
+function renderLedgerCard(anchor: 'row' | 'name'): HTMLElement {
   vi.useFakeTimers()
   const rows = [{ id: 1, name: 'Belt' }]
   render(
@@ -761,34 +782,50 @@ it('closes a card before leaving a focused ledger row, including pointer-opened 
             label: 'Name',
             minWidth: 120,
             sortValue: (row) => row.name,
-            render: (row) => row.name,
+            isPrimary: true,
+            render: (row, cell) => <span {...cell?.nameProps}>{row.name}</span>,
           },
         ]}
         rowCount={rows.length}
         rowAt={(index) => rows[index]}
         rowKey={(row) => row.id}
-        onRowActivate={vi.fn()}
+        {...(anchor === 'row' ? { onRowActivate: vi.fn() } : { rowDisclosure: () => null })}
         hoverCard={(row) => ({ kind: 'item', delayMs: 260, render: () => row.name })}
         isVirtualized={false}
       />
     </HoverCardProvider>,
   )
-  const row = screen.getByRole('row', { name: 'Belt' })
+  return screen.getByRole('row', { name: 'Belt' })
+}
+
+it('reopens the name’s card when the mouse returns from elsewhere in the focused row', () => {
+  const row = renderLedgerCard('name')
+  const name = within(row).getByText('Belt')
+  act(() => row.focus())
+  moveMouse(row, name)
+  expect(screen.getByRole('dialog')).toHaveTextContent('Belt')
+  fireEvent.keyDown(row, { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  moveMouse(name, row)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(row).toHaveFocus()
+  moveMouse(row, name)
+  expect(screen.getByRole('dialog')).toHaveTextContent('Belt')
+})
+
+it('closes a card before leaving a focused ledger row, including pointer-opened cards', () => {
+  const row = renderLedgerCard('row')
   const header = screen.getByRole('columnheader', { name: 'Name' })
   act(() => row.focus())
   fireEvent.mouseEnter(row)
   act(() => vi.advanceTimersByTime(260))
   expect(screen.getByRole('dialog')).toBeInTheDocument()
 
+  expectReopenOnMouseReturn(row, 'dialog', 260)
   fireEvent.keyDown(row, { key: 'Escape' })
   expect(row).toHaveFocus()
   expect(screen.queryByRole('dialog')).toBeNull()
-  fireEvent.mouseEnter(row)
-  act(() => vi.advanceTimersByTime(520))
-  expect(screen.queryByRole('dialog')).toBeNull()
-
-  fireEvent.keyDown(row, { key: 'Escape' })
-  expect(row).toHaveFocus()
+  fireEvent.mouseLeave(row)
   act(() => header.focus())
   focusWithNavigationKey(row, 'ArrowDown')
   act(() => vi.advanceTimersByTime(260))
@@ -1531,10 +1568,12 @@ it('opens a data-tip hint from focus and dismisses it on Escape without moving f
   expect(anchor).toHaveFocus()
   expect(onEscape).toHaveBeenCalled()
   fireEvent.mouseOver(anchor)
-  act(() => vi.advanceTimersByTime(520))
-  expect(screen.queryByRole('tooltip')).toBeNull()
+  act(() => vi.advanceTimersByTime(260))
+  expect(screen.getByRole('tooltip')).toHaveTextContent('Helpful text')
+  expectReopenOnMouseReturn(anchor, 'tooltip', 260)
 
   act(() => screen.getByRole('button', { name: 'Next control' }).focus())
+  expect(screen.queryByRole('tooltip')).toBeNull()
   focusWithNavigationKey(anchor)
   act(() => vi.advanceTimersByTime(260))
   expect(screen.getByRole('tooltip')).toHaveTextContent('Helpful text')
@@ -2507,6 +2546,46 @@ it.each(['{Enter}', ' '])('opens and closes a focused name’s card with %s', as
   }
   await userEvent.tab()
   expect(cardTexts()).toEqual([])
+})
+
+it('reopens a dismissed name on mouse return but keeps Alt and focus inside it from reopening it', () => {
+  vi.useFakeTimers()
+  render(
+    <HoverCardProvider>
+      <NameAnchor>
+        <button>Badge</button>
+      </NameAnchor>
+    </HoverCardProvider>,
+  )
+  const name = screen.getByText('Quest name')
+  const badge = screen.getByRole('button', { name: 'Badge' })
+  focusWithNavigationKey(name)
+  fireEvent.mouseEnter(name)
+  act(() => vi.advanceTimersByTime(120))
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+  expectReopenOnMouseReturn(name, 'dialog', 120)
+  fireEvent.keyDown(name, { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  moveMouse(name, badge)
+  moveMouse(badge, name)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.mouseLeave(name)
+  expect(name).toHaveFocus()
+  fireEvent.mouseEnter(name)
+  act(() => vi.advanceTimersByTime(120))
+  expect(screen.getByRole('dialog')).toBeInTheDocument()
+  fireEvent.mouseLeave(name)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  tapPinKey(name)
+  act(() => vi.runAllTimers())
+  expect(screen.queryByRole('dialog')).toBeNull()
+  focusWithNavigationKey(badge)
+  expect(badge).toHaveFocus()
+  focusWithNavigationKey(name)
+  act(() => vi.runAllTimers())
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(name).toHaveFocus()
 })
 
 it('opens a name’s card with a click after Escape has closed it', async () => {

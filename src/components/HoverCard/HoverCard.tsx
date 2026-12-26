@@ -54,8 +54,10 @@ export interface HoverCardOptions {
 
 type RequestedCard = Omit<CardEntry, 'id' | 'isPinned' | 'isLoading'>
 
+type CardOpenTrigger = 'mouseEnter' | 'focus' | 'pin' | 'control'
+
 interface CardController {
-  open: (entry: RequestedCard, delayMs: number, isPinned?: boolean) => void
+  open: (entry: RequestedCard, delayMs: number, trigger: CardOpenTrigger) => void
   toggle: (entry: RequestedCard, click: { detail: number }) => void
   closeFrom: (depth: number) => void
   closeFocusOpenedFrom: (anchorId: string, depth: number) => void
@@ -662,10 +664,11 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
     },
     [cancelPending],
   )
-  const open = useCallback(
-    (entry: RequestedCard, delayMs: number, isPinned = false) => {
-      if (dismissedFocusAnchor.current === entry.anchorElement) return
+  const open = useCallback<CardController['open']>(
+    (entry, delayMs, trigger) => {
+      if (trigger !== 'mouseEnter' && dismissedFocusAnchor.current === entry.anchorElement) return
       if (pendingCard.current?.isPinned) return
+      const isPinned = trigger === 'pin'
       const hasVisibleCardAtDepth = cardsRef.current.some(
         (card) => card.depth === entry.depth && card.kind !== 'hint',
       )
@@ -1014,7 +1017,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
 
   useEffect(() => {
     if (hasParentProvider) return
-    function openHint(anchor: HTMLElement, openedBy: CardEntry['openedBy']): void {
+    function openHint(anchor: HTMLElement, trigger: 'mouseEnter' | 'focus'): void {
       const hint = anchor.dataset.tip
       if (!hint) return
       const parentCard = anchor.closest<HTMLElement>('[data-hover-card]')
@@ -1028,10 +1031,12 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
           anchorRect: anchor.getBoundingClientRect(),
           pointerOffsetX: null,
           isRow: false,
-          openedBy,
+          openedBy:
+            trigger === 'focus' || anchor.contains(document.activeElement) ? 'focus' : 'pointer',
           render: () => hint,
         },
         HINT_OPEN_DELAY_MS,
+        trigger,
       )
     }
     function closeHint(anchor: HTMLElement): void {
@@ -1048,7 +1053,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
     function onMouseOver(event: globalThis.MouseEvent): void {
       const anchor = (event.target as Element).closest<HTMLElement>('[data-tip]')
       if (!anchor || anchor.contains(event.relatedTarget as Node | null)) return
-      openHint(anchor, anchor.contains(document.activeElement) ? 'focus' : 'pointer')
+      openHint(anchor, 'mouseEnter')
     }
     function onMouseOut(event: globalThis.MouseEvent): void {
       const anchor = (event.target as Element).closest<HTMLElement>('[data-tip]')
@@ -1233,7 +1238,8 @@ export function useHoverCard({
     onFocus: (event) => {
       if (event.target !== event.currentTarget) return
       anchorElement.current = event.currentTarget
-      if (controller?.isNavigationFocus(event.target)) controller.open(cardAtFocus(event), delayMs)
+      if (controller?.isNavigationFocus(event.target))
+        controller.open(cardAtFocus(event), delayMs, 'focus')
     },
     onBlur: () => controller?.closeFocusOpenedFrom(anchorId, depth),
     onKeyUp: (event) => {
@@ -1241,7 +1247,7 @@ export function useHoverCard({
       if (!controller?.isPinKeyTap(event.nativeEvent)) return
       event.preventDefault()
       event.stopPropagation()
-      controller.open(cardAtFocus(event), 0, true)
+      controller.open(cardAtFocus(event), 0, 'pin')
     },
   }
   return {
@@ -1252,7 +1258,7 @@ export function useHoverCard({
       onMouseEnter: (event) => {
         if (hasEnteredOnName(event)) return
         anchorElement.current = event.currentTarget
-        controller?.open(cardAtPointer(event), delayMs)
+        controller?.open(cardAtPointer(event), delayMs, 'mouseEnter')
       },
       onMouseLeave: () => controller?.closeFrom(depth),
     },
@@ -1263,7 +1269,7 @@ export function useHoverCard({
           nameUnderPointer(target) === currentTarget &&
           nameUnderPointer(relatedTarget) !== currentTarget
         )
-          controller?.open(cardAtName(currentTarget), delayMs)
+          controller?.open(cardAtName(currentTarget), delayMs, 'mouseEnter')
       },
       onMouseOut: ({ target, relatedTarget, currentTarget }) => {
         if (
@@ -1350,6 +1356,7 @@ export function useHoverCardControl({
           isReady: options.isReady ?? isReady,
         },
         delayMs,
+        'control',
       )
     },
     hide: () => controller?.closeFrom(depth),

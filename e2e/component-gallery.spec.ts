@@ -223,6 +223,25 @@ for (const width of [1440, 375]) {
   })
 }
 
+test('hover reopens a clicked name after Escape without moving focus', async ({ page }) => {
+  await page.goto('/dev/components')
+  const name = page
+    .locator('.detail-card--pane .resources-hover-anchor[data-toggles-card][aria-expanded]')
+    .first()
+  const card = page.getByRole('dialog')
+  await name.click()
+  await expect(name).toBeFocused()
+  await expect(card).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(card).toHaveCount(0)
+  await page.mouse.move(0, 0)
+  await expect(name).toBeFocused()
+  await name.hover()
+  await expect(name).toHaveAttribute('aria-expanded', 'true')
+  await expect(card).toBeVisible()
+  await expect(name).toBeFocused()
+})
+
 test('card link underlines take no layout space', async ({ page }) => {
   await page.goto('/dev/components')
   await page.evaluate(() => document.fonts.ready)
