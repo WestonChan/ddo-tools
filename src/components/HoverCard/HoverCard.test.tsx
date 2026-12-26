@@ -2367,6 +2367,38 @@ it('does not keep measuring an idle unpinned card', () => {
   expect(bounds).toHaveBeenCalledTimes(measuredCount)
 })
 
+it('caps a card released before its loading frame appears as the data arrives', async () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('innerHeight', 900)
+  let finish!: () => void
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve
+  })
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.matches('.hover-card, .hover-card__content')
+      ? new DOMRect(0, 0, 300, 50)
+      : new DOMRect(100, 600, 160, 26)
+  })
+  render(
+    <HoverCardProvider>
+      <PrefetchAnchor name="Slow" prefetch={() => pending} />
+    </HoverCardProvider>,
+  )
+  fireEvent.mouseEnter(screen.getByRole('button'))
+  tapPinKey(document)
+  tapPinKey(document)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  act(() => vi.advanceTimersByTime(600))
+  const card = screen.getByRole('dialog')
+  expect(card).toHaveClass('hover-card--released')
+  const top = Number.parseFloat(card.style.top)
+  await act(async () => finish())
+  expect(card.style.top).toBe(`${top}px`)
+  expect(card.style.maxHeight).toBe(`${window.innerHeight - 8 - top}px`)
+})
+
 it('keeps a directly pinned loading card inside the viewport as its content grows', () => {
   vi.useFakeTimers()
   vi.stubGlobal('innerWidth', 375)
