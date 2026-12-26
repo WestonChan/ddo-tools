@@ -156,8 +156,24 @@ export function auditDetailLines(surfaces: (HTMLElement | SVGElement)[]): {
       if (mark.left < start - inset || mark.right > start + nameStart + tolerance)
         report(mark, `leaves the marks column at ${(mark.left - start).toFixed(2)}`)
 
+    const ledger = surface.matches('.resources-socket-picker')
+      ? surface.previousElementSibling
+      : surface
+    const inlineLayout = ledger?.querySelector(
+      '[data-column-layout]:not([data-column-layout="stacked"])',
+    )
+    const inlineType = inlineLayout?.querySelector('.resources-effect-type')
+    let typeStart = inlineType?.getBoundingClientRect().left
     const linedMarks = marks.filter((mark) => !isBetweenLines(mark))
     for (const mark of linedMarks) {
+      if (inlineLayout && mark.owner.matches('.resources-effect-type')) {
+        typeStart ??= mark.left
+        if (Math.abs(mark.left - typeStart) > tolerance)
+          report(
+            mark,
+            `type starts at ${(mark.left - start).toFixed(2)} instead of ${(typeStart - start).toFixed(2)}`,
+          )
+      }
       if (mark.isBorderedControl) {
         const spaceAfterControl = end - mark.right
         if (Math.abs(spaceAfterControl) > tolerance)
