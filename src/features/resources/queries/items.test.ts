@@ -744,7 +744,7 @@ describe('mappers', () => {
     expect(augment).toMatchObject({
       description: response.description,
       sets: response.sets.map(({ slug, name }) => ({ slug, name })),
-      suppressesItemSets: response.suppress_set_bonus,
+      doesSuppressItemSets: response.suppress_set_bonus,
       grantedSockets: response.grants_sockets.map((socket) => ({
         slotTypeSlug: socket.slot_type_slug,
         label: socket.label,

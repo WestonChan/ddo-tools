@@ -156,7 +156,7 @@ export interface AugmentSummary {
   effects: Effect[]
   grantedSockets: Socket[]
   sets: EntityReference[]
-  suppressesItemSets: boolean
+  doesSuppressItemSets: boolean
   description: string | null
 }
 
@@ -785,7 +785,7 @@ export function toAugmentSummary(apiAugment: ApiAugment): AugmentSummary {
     slots: apiAugment.slots,
     description: apiAugment.description,
     sets: apiAugment.sets.map((set, index) => toEntityReference(set, path, `sets[${index}].`)),
-    suppressesItemSets: apiAugment.suppress_set_bonus,
+    doesSuppressItemSets: apiAugment.suppress_set_bonus,
     effects: apiAugment.effects.map((effect, index) =>
       toEffect(effect, index, path, `effects[${index}].`),
     ),

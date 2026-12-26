@@ -399,7 +399,7 @@ const SET_BONUS_AUGMENT: AugmentDetail = {
   effectDescription: null,
   grantedSockets: [],
   sets: [STORMFORGED_SET],
-  suppressesItemSets: false,
+  doesSuppressItemSets: false,
   effects: [],
   modifiers: [],
 }
@@ -415,7 +415,7 @@ const COLORLESS_AUGMENT: AugmentDetail = {
   effectDescription: null,
   grantedSockets: [],
   sets: [],
-  suppressesItemSets: false,
+  doesSuppressItemSets: false,
   effects: [galleryEffect('augment-colorless-spot', 'Spot', 'Enhancement', 10, 0)],
   modifiers: [],
 }
@@ -452,7 +452,7 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     effectDescription: null,
     grantedSockets: [],
     sets: [],
-    suppressesItemSets: false,
+    doesSuppressItemSets: false,
     effects: [
       galleryEffect('augment-noted-spot', 'Spot', 'Enhancement', 10, 0, {
         notes: [
@@ -479,7 +479,7 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     effectDescription: null,
     grantedSockets: [],
     sets: [],
-    suppressesItemSets: false,
+    doesSuppressItemSets: false,
     effects: [galleryEffect('augment-skill', 'Spot', 'Enhancement', 10, 0)],
     modifiers: [],
   },
@@ -507,7 +507,7 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     effectDescription: 'Ward the wearer against energy.',
     grantedSockets: [],
     sets: [],
-    suppressesItemSets: false,
+    doesSuppressItemSets: false,
     effects: [],
     modifiers: [],
   },
@@ -523,7 +523,7 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     effectDescription: null,
     grantedSockets: [],
     sets: [],
-    suppressesItemSets: false,
+    doesSuppressItemSets: false,
     effects: [galleryEffect('augment-power', 'Melee Power', 'Enhancement', 8, 0)],
     modifiers: [],
   },
