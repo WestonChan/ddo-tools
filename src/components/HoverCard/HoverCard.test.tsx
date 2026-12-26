@@ -1619,6 +1619,40 @@ it('opens a data-tip hint from focus and dismisses it on Escape without moving f
   expect(screen.queryByRole('tooltip')).toBeNull()
 })
 
+it('cancels pending and open hints on mouse exit after Escape while focus stays put', () => {
+  vi.useFakeTimers()
+  render(
+    <HoverCardProvider>
+      <button data-tip="Helpful text">Help</button>
+    </HoverCardProvider>,
+  )
+  const anchor = screen.getByRole('button', { name: 'Help' })
+  focusWithNavigationKey(anchor)
+  act(() => vi.advanceTimersByTime(260))
+  expect(screen.getByRole('tooltip')).toHaveTextContent('Helpful text')
+  moveMouse(document.body, anchor)
+  moveMouse(anchor, document.body)
+  expect(screen.getByRole('tooltip')).toHaveTextContent('Helpful text')
+
+  fireEvent.keyDown(anchor, { key: 'Escape' })
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  expect(anchor).toHaveFocus()
+  fireEvent.mouseOver(anchor)
+  act(() => vi.advanceTimersByTime(30))
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  moveMouse(anchor, document.body)
+  expect(screen.queryByRole('tooltip')).toBeNull()
+
+  expect(anchor).toHaveFocus()
+  moveMouse(document.body, anchor)
+  expect(screen.getByRole('tooltip')).toHaveTextContent('Helpful text')
+  moveMouse(anchor, document.body)
+  expect(screen.queryByRole('tooltip')).toBeNull()
+  expect(anchor).toHaveFocus()
+  moveMouse(document.body, anchor)
+  expect(screen.getByRole('tooltip')).toHaveTextContent('Helpful text')
+})
+
 it('opens a pinned card from a focused anchor on Alt', () => {
   vi.useFakeTimers()
   const focusElement = HTMLElement.prototype.focus
