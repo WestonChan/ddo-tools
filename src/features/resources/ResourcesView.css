@@ -706,8 +706,7 @@ button.resources-hover-anchor {
 }
 
 .resources-linked-items .resources-hover-anchor--inline {
-  --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px) / 4));
-  --focus-ring-proxy-bottom: calc(-1 * (var(--space-1) - var(--space-px) / 4));
+  --focus-ring-proxy-bottom: calc(-1 * var(--space-1));
 }
 
 .resources-item-source-title .resources-hover-anchor {
@@ -818,6 +817,7 @@ button.resources-hover-anchor {
 
 .resources-linked-items {
   --hover-card-row-font-size: var(--fs-body-sm);
+  --hover-card-row-padding: var(--space-0-5) 0;
 
   row-gap: var(--linked-name-row-gap);
 }
