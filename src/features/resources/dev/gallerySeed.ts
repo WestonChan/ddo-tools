@@ -4,7 +4,13 @@ import { GALLERY_SPECIMENS } from './gallerySpecimens'
 import { itemSlotRows, SLOT_ROW_DECLARATIONS } from '../components/detail/effectRows'
 import { socketChoiceKey, type SocketChoice } from '../queries/socketChoices'
 import { socketChoicesQueryOptions } from '../queries/useSocketChoices'
-import type { ApiEffectDetail, ApiNote, Slug } from '../../../lib/api'
+import {
+  API_NETWORK_ERROR,
+  ApiError,
+  type ApiEffectDetail,
+  type ApiNote,
+  type Slug,
+} from '../../../lib/api'
 
 import type { QuestDetail } from '../queries/quests'
 import type { SourceDetail } from '../queries/sources'
@@ -18,6 +24,7 @@ import {
 } from '../queries/useItems'
 import {
   GALLERY_AUGMENTS,
+  GALLERY_FAILED_SET_OPTION,
   GALLERY_SLOT_EXAMPLES,
   GALLERY_ITEMS,
   GALLERY_SETS,
@@ -237,6 +244,9 @@ export function seedGalleryQueries(queryClient: QueryClient): QueryKey[] {
   return entries.map(({ queryKey }) => queryKey)
 }
 export function galleryQueryResponse(queryKey: QueryKey): unknown {
+  const failedSetKey = setDetailQueryOptions(GALLERY_FAILED_SET_OPTION.sets[0].slug).queryKey
+  if (hashKey(queryKey) === hashKey(failedSetKey))
+    throw new ApiError(API_NETWORK_ERROR, 0, 'Failed to fetch')
   const entries = galleryQueryEntries()
   const exact = entries.find((entry) => hashKey(entry.queryKey) === hashKey(queryKey))
   if (exact) return exact.data

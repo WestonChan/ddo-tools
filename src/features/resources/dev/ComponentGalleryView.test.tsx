@@ -321,6 +321,33 @@ it.each(
   },
 )
 describe('gallery specimens', () => {
+  it('retries the failed set query from either card without fetching', async () => {
+    const specimen = GALLERY_SPECIMENS.find(
+      (specimen) => specimen.title === 'Set failed to load',
+    ) as GalleryItemSpecimen
+    const client = new GalleryQueryClient()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('unseeded'))
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <ItemSpecimen specimen={specimen} />
+      </QueryClientProvider>,
+    )
+    const retries = await screen.findAllByRole('button', { name: 'Retry' })
+    expect(retries).toHaveLength(2)
+    const failed = client
+      .getQueryCache()
+      .findAll({ predicate: (query) => query.state.status === 'error' })
+    expect(failed).toHaveLength(1)
+    const [query] = failed
+    expect(query.state.error).toBeInstanceOf(ApiError)
+    for (const retry of retries) {
+      const count = query.state.errorUpdateCount
+      fireEvent.click(retry)
+      await waitFor(() => expect(query.state.errorUpdateCount).toBe(count + 1))
+    }
+    expect(container.querySelector('.resources-set-heading')).toBeNull()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
   it('keeps both match legends on a picked set bonus in pane and hover', async () => {
     const { container } = renderWithQueryClient(
       <GallerySections
@@ -340,15 +367,21 @@ describe('gallery specimens', () => {
   })
   it('resets a seeded preview in both figures without fetching', () => {
     const specimen = GALLERY_SPECIMENS.find(
-      (specimen) => 'socketPicks' in specimen && specimen.socketPicks?.size,
-    )! as GalleryItemSpecimen
+      (specimen) => specimen.title === 'Filled socket choices',
+    ) as GalleryItemSpecimen
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    const { container } = renderWithQueryClient(<ItemSpecimen specimen={specimen} />)
+    const { container } = render(
+      <QueryClientProvider client={new GalleryQueryClient()}>
+        <ItemSpecimen specimen={specimen} />
+      </QueryClientProvider>,
+    )
+    expect(container.querySelectorAll('.resources-set-heading')).toHaveLength(2)
     const pane = container.querySelector<HTMLElement>('.detail-card--pane')!
     expect(
       pane.querySelectorAll('.resources-socket-name:not(.resources-socket-name--empty)').length,
     ).toBeGreaterThan(0)
     fireEvent.click(within(pane).getByRole('button', { name: 'Reset' }))
+    expect(container.querySelector('.resources-set-heading')).toBeNull()
     for (const variant of ['pane', 'hover'])
       expect(
         container.querySelector(
@@ -1052,7 +1085,7 @@ describe('ComponentGalleryView', () => {
       }
     }
   })
-  it('shows one titled section per rail entry and a pane and tooltip per specimen', () => {
+  it('shows one titled section per rail entry and a pane and tooltip per specimen', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const { container } = renderWithQueryClient(
       <HoverCardProvider>
@@ -1071,6 +1104,11 @@ describe('ComponentGalleryView', () => {
       container.querySelectorAll(
         '.detail-card--hover:not(.component-gallery__scrolled-card .detail-card--hover)',
       ).length,
+    )
+    await waitFor(() =>
+      expect(
+        container.querySelector('.detail-card--pane [data-section-key="set-status"]'),
+      ).not.toBeNull(),
     )
     const shownSectionKeys = new Set(
       [...container.querySelectorAll('.detail-card--pane [data-section-key]')].map((section) =>

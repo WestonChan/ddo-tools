@@ -372,6 +372,9 @@ function gallerySocketOption(name: string, overrides: Partial<SlotOption> = {}):
     ...overrides,
   }
 }
+export const GALLERY_FAILED_SET_OPTION = gallerySocketOption('Moonstone Upgrade', {
+  sets: [{ slug: gallerySlug('moonstone'), name: 'Moonstone' }],
+})
 const AUGMENT_SLOTS_EVERY_FAMILY: ItemSlot[] = [
   gallerySlot(0, 'blue', 'standard'),
   gallerySlot(1, 'red', 'standard'),
@@ -1270,6 +1273,16 @@ export const GALLERY_ITEMS: readonly Item[] = [
     minimumLevel: 24,
     sets: [STORMFORGED_SET, MOONLIT_SET],
     effects: [galleryEffect('plain', 'Constitution', 'Enhancement', 6, 0)],
+  }),
+  galleryItem('moonstone-gauntlets', 'Moonstone Gauntlets', {
+    equipmentSlot: 'Hands',
+    category: 'Gloves',
+    ...itemSlotCollections([
+      gallerySlot(0, 'crafting: upgrade', 'crafting', {
+        optionSetSlug: gallerySlug('moonstone-upgrades'),
+        options: [GALLERY_FAILED_SET_OPTION],
+      }),
+    ]),
   }),
   galleryItem('stormforged-gauntlets', 'Stormforged Gauntlets', {
     equipmentSlot: 'Hands',

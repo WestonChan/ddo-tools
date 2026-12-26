@@ -1,16 +1,25 @@
 import { createCostLine } from '../../../../lib/costLine'
 import {
   slugFromPathSegment,
-  type Slug,
+  type ApiAugment,
   type ApiItemDetail,
   type ApiSetDetail,
   type ApiWeaponStats,
   type ApiItemMatch,
 } from '../../../../lib/api'
 import { apiFixture } from '../../../../test/apiFixture'
-import { describe, it, expect, expectTypeOf, afterEach, vi } from 'vitest'
-import type { ComponentProps } from 'react'
-import { act, fireEvent, screen, cleanup, within, type RenderResult } from '@testing-library/react'
+import { describe, it, expect, expectTypeOf, beforeEach, afterEach, vi } from 'vitest'
+import type { ComponentProps, ReactElement } from 'react'
+import {
+  act,
+  fireEvent,
+  waitFor,
+  render as renderComponent,
+  screen,
+  cleanup,
+  within,
+  type RenderResult,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import capturedTwoSetItemResponse from '../../queries/fixtures/item-barbettes-bracers.json'
 import capturedCaptainSetResponse from '../../queries/fixtures/set-captains-set.json'
@@ -38,14 +47,30 @@ import type { NoteKind } from '../../queries/notes'
 import {
   toItem,
   toItemMatch,
+  toAugmentSummary,
   type Item,
   type ItemSource,
   type LootQuest,
   itemSlotCollections,
 } from '../../queries/items'
-import { toSetDetail } from '../../queries/sets'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { setDetailQueryOptions } from '../../queries/useItems'
+import {
+  GALLERY_SETS,
+  GALLERY_FILLED_SOCKET_PICKS,
+  GALLERY_CHOICE_SHAPES_ITEM,
+  GALLERY_CHOICE_SHAPES,
+  gallerySlug,
+  galleryItemBySlug,
+} from '../../dev/galleryItems'
+import { GALLERY_SPECIMENS, type GalleryItemSpecimen } from '../../dev/gallerySpecimens'
+import { GalleryQueryClient } from '../../dev/GalleryQueryClient'
+import blue from '../../queries/fixtures/augments-picker-blue.json'
+import escalation from '../../queries/fixtures/set-escalation.json'
+import ethereal from '../../queries/fixtures/set-ethereal.json'
+import { toSetDetail, type SetDetail } from '../../queries/sets'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
-import type { SocketPicksInput } from './socketPicks'
+import type { SocketPick, SocketPicksInput } from './socketPicks'
 
 import * as itemDetailSections from './itemDetailSections'
 
@@ -68,20 +93,23 @@ const capturedRing = apiFixture(capturedRingResponse)
 const capturedSet = apiFixture(capturedSetResponse)
 const capturedNecklace = apiFixture(capturedNecklaceResponse)
 const capturedBracers = apiFixture(capturedBracersResponse)
-vi.mock('../../queries/useItems', () => ({
-  isItemCardReady: () => true,
-  isEffectReady: () => true,
-  isDetailQueryReady: () => false,
-  setDetailQueryOptions: (slug: Slug) => ({
-    queryKey: ['sets', 'detail', slug],
-    queryFn: () => new Promise(() => {}),
-  }),
-  useEffectDetail: () => ({ data: { kind: 'effect', wiki_url: null, bonuses: [], damage: [] } }),
-  useSet: () => ({ data: null, isPending: true, error: null, refetch: vi.fn() }),
-}))
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
+beforeEach(() => {
+  vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}))
+})
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
 })
+function renderWithSets(card: ReactElement, sets: readonly SetDetail[]): RenderResult {
+  const client = new QueryClient()
+  for (const set of sets) client.setQueryData(setDetailQueryOptions(set.slug).queryKey, set)
+  return renderComponent(card, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  })
+}
 const plainItem: Item = {
   notes: [],
   slug: slugFromPathSegment('test-42')!,
@@ -521,10 +549,11 @@ describe('ItemDetailCard details', () => {
   it('keeps the folded set band after hover enchantments across the five-row cap', async () => {
     const item = toCapturedItem({ ...capturedRing, enhancement_bonus: 2 })
     const setDetail = toSetDetail(capturedSet as ApiSetDetail)
-    const { container, rerender } = render(
+    const { container, rerender } = renderWithSets(
       <HoverCardProvider>
-        <ItemHoverCard item={item} setDetails={[setDetail]} />
+        <ItemHoverCard item={item} />
       </HoverCardProvider>,
+      [setDetail],
     )
     const enchantments = container.querySelector('[data-section-key="enchantments"]')!
     expect(
@@ -559,7 +588,7 @@ describe('ItemDetailCard details', () => {
     })
     rerender(
       <HoverCardProvider>
-        <ItemHoverCard item={sixRowItem} setDetails={[setDetail]} />
+        <ItemHoverCard item={sixRowItem} />
       </HoverCardProvider>,
     )
     expect(
@@ -584,7 +613,6 @@ describe('ItemDetailCard details', () => {
       <HoverCardProvider>
         <ItemHoverCard
           item={toCapturedItem({ ...capturedRing, enhancement_bonus: null, effects: [] })}
-          setDetails={[setDetail]}
         />
       </HoverCardProvider>,
     )
@@ -599,19 +627,16 @@ describe('ItemDetailCard details', () => {
   it('shows the hover legend only while its set band has matched rows', async () => {
     const item = toCapturedItem(capturedRing)
     const setDetail = toSetDetail(capturedSet as ApiSetDetail)
-    const { container, rerender } = render(
-      <ItemHoverCard
-        item={item}
-        setDetails={[setDetail]}
-        matchParameters={{ bonus: ['Positive Spell Power'] }}
-      />,
+    const { container, rerender } = renderWithSets(
+      <ItemHoverCard item={item} matchParameters={{ bonus: ['Positive Spell Power'] }} />,
+      [setDetail],
     )
     expect(container.querySelector('.resources-effect-ledger .ledger-row--heading')).toBeVisible()
     expect(container.querySelector('.resources-effect-legend')).toBeNull()
     rerender(
       <ItemHoverCard
         item={item}
-        setDetails={[setDetail]}
+
         matchParameters={{ bonus: ['Melee Power'] }}
         itemMatch={toItemMatch(apiFixture(setTierMatch.items[0].matched) as ApiItemMatch)}
       />,
@@ -1592,6 +1617,187 @@ it.each(pricedItems)(
     }
   },
 )
+function setBands(container: HTMLElement): string[] {
+  return [...container.querySelectorAll('.ledger-row--heading')].map((row) =>
+    row.getAttribute('data-row-key')!,
+  )
+}
+
+describe.each([
+  ['pane', ItemDetailCard],
+  ['hover', ItemHoverCard],
+] as const)('picked sets in %s', (_variant, Card) => {
+  const suppressor: SocketPick = {
+    kind: 'augment',
+    augment: toAugmentSummary(
+      apiFixture(blue.augments.find((augment) => augment.slug === 'subtle-blade')!) as ApiAugment,
+    ),
+    recipePosition: 0,
+  }
+  const filled = galleryItemBySlug(gallerySlug('filled-sockets'))
+  const own = galleryItemBySlug(gallerySlug('stormforged-helm')).sets
+  const [storm, moon] = own.map((set) => `set-${set.slug}`)
+  const grant = GALLERY_FILLED_SOCKET_PICKS.get('socket-4')!
+  const shared = GALLERY_FILLED_SOCKET_PICKS.get('socket-1')!
+
+  it('keeps each set once across the item and multiple choices until the last pick clears', () => {
+    const item = GALLERY_CHOICE_SHAPES_ITEM
+    const optionSlot = item.craftingSlots.find((slot) =>
+      slot.options.some((option) => option.sets.length),
+    )!
+    const position = optionSlot.options.findIndex((option) => option.sets.length)
+    const option = optionSlot.options[position]
+    const pick: SocketPick = { kind: 'option', option, position, recipePosition: 0 }
+    const picks: Map<string, SocketPick> = new Map(
+      item.craftingSlots
+        .filter((slot) => slot.options.includes(option))
+        .slice(0, 2)
+        .map((slot) => [`socket-${slot.sortOrder}`, pick]),
+    )
+    expect(picks.size).toBe(2)
+    const card = (sets: Item['sets']) => (
+      <Card item={{ ...item, sets }} socketPicks={{ kind: 'readonly', picks: new Map(picks) }} />
+    )
+    const { container, rerender } = renderWithSets(card(own), GALLERY_SETS)
+    expect(setBands(container)).toEqual([storm, moon])
+    rerender(card([]))
+    expect(setBands(container)).toEqual([storm])
+    for (const key of picks.keys()) {
+      picks.delete(key)
+      rerender(card([]))
+      expect(setBands(container)).toEqual(picks.size ? [storm] : [])
+    }
+  })
+
+  it('suppresses only own sets while the granting socket is reachable', () => {
+    const item = { ...filled, sets: own }
+    const picks = new Map<string, SocketPick>([
+      ['socket-4/grant-0', suppressor],
+      ['socket-1', shared],
+    ])
+    const card = () => (
+      <Card item={item} socketPicks={{ kind: 'readonly', picks: new Map(picks) }} />
+    )
+    const { container, rerender } = renderWithSets(card(), GALLERY_SETS)
+    expect(setBands(container)).toEqual([storm, moon])
+    expect(fetch).not.toHaveBeenCalled()
+    picks.set('socket-4', grant)
+    rerender(card())
+    expect(setBands(container)).toEqual([storm])
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain('/v1/sets/subtle-blade')
+    picks.delete('socket-4/grant-0')
+    rerender(card())
+    expect(setBands(container)).toEqual([storm, moon])
+  })
+
+  it('drops a failed own set notice when a suppressor replaces the own sets', async () => {
+    const item = toCapturedItem(capturedTwoSetItem)
+    const key = `socket-${item.augmentSockets.find((socket) => socket.label === 'blue')!.sortOrder}`
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError('offline'))
+    const { container, rerender } = renderWithSets(<Card item={item} />, [
+      toSetDetail(capturedDevilSet as ApiSetDetail),
+    ])
+    const retry = await screen.findByRole('button', { name: 'Retry' })
+    expect(setBands(container)).toEqual([`set-${capturedDevilSet.slug}`])
+    rerender(
+      <Card item={item} socketPicks={{ kind: 'readonly', picks: new Map([[key, suppressor]]) }} />,
+    )
+    expect(retry).not.toBeInTheDocument()
+    expect(setBands(container)).toEqual([])
+    rerender(<Card item={item} />)
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible()
+  })
+
+  it('keeps a loaded picked set while another fails and retries just that set', async () => {
+    const { socketKey, pick } = GALLERY_CHOICE_SHAPES.find(({ pick }) => pick.kind === 'augment')!
+    const requests = vi
+      .mocked(fetch)
+      .mockRejectedValueOnce(new TypeError('offline'))
+      .mockResolvedValueOnce(Response.json(escalation))
+    const { container } = renderWithSets(
+      <Card
+        item={GALLERY_CHOICE_SHAPES_ITEM}
+        socketPicks={{ kind: 'readonly', picks: new Map([[socketKey, pick]]) }}
+      />,
+      [toSetDetail(apiFixture(ethereal) as ApiSetDetail)],
+    )
+    expect(setBands(container)).toEqual([`set-${ethereal.slug}`])
+    const retry = await screen.findByRole('button', { name: 'Retry' })
+    expect(setBands(container)).toEqual([`set-${ethereal.slug}`])
+    await userEvent.click(retry)
+    await waitFor(() =>
+      expect(setBands(container)).toEqual([`set-${escalation.slug}`, `set-${ethereal.slug}`]),
+    )
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+    expect(requests.mock.calls.map(([input]) => new URL(String(input)).pathname)).toEqual(
+      Array(2).fill(`/v1/sets/${escalation.slug}`),
+    )
+  })
+
+  it('opens a piece from the set row on the same stack as the set band', async () => {
+    const onOpenItem = vi.fn()
+    const { container } = render(
+      <QueryClientProvider client={new GalleryQueryClient()}>
+        <HoverCardProvider>
+          <Card
+            item={filled}
+            socketPicks={{ kind: 'readonly', picks: new Map([['socket-1', shared]]) }}
+            onOpenItem={onOpenItem}
+          />
+        </HoverCardProvider>
+      </QueryClientProvider>,
+    )
+    const piece = GALLERY_SETS[0].items[0]
+    for (const key of ['socket-1/set-0', storm]) {
+      const row = container.querySelector<HTMLElement>(`[data-row-key="${key}"]`)!
+      fireEvent.mouseEnter(row.querySelector('.resources-hover-anchor') ?? row)
+      const card = await screen.findByRole('dialog')
+      fireEvent.click(within(card).getByText(piece.name))
+      expect(onOpenItem).toHaveBeenCalledWith(piece.slug, piece.name)
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      onOpenItem.mockClear()
+    }
+  })
+  it('tints just the picked set tier effects named by the matching choice', async () => {
+    const specimen = GALLERY_SPECIMENS.find(
+      (specimen) => specimen.title === 'Picked choice matching Bonuses and Set',
+    ) as GalleryItemSpecimen
+    const { container } = render(
+      <QueryClientProvider client={new GalleryQueryClient()}>
+        <Card
+          item={filled}
+          itemMatch={specimen.itemMatch}
+          matchParameters={specimen.matchParameters}
+          socketPicks={{ kind: 'readonly', picks: GALLERY_FILLED_SOCKET_PICKS }}
+        />
+      </QueryClientProvider>,
+    )
+    const band = container.querySelector<HTMLElement>(`[data-row-key="${storm}"]`)!
+    expect(band).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(band)
+    const evidence = specimen.itemMatch!.craftingSlots.flatMap(
+      (slot) => slot.first.matched.setTiers,
+    )
+    const expected = GALLERY_SETS[0].tiers.flatMap((tier) =>
+      tier.effects.map((_, index) =>
+        evidence.some(
+          (match) =>
+            match.setSlug === GALLERY_SETS[0].slug &&
+            match.tier === tier.equippedCount &&
+            match.effects.includes(index),
+        ),
+      ),
+    )
+    expect(expected).toContain(true)
+    expect(
+      [
+        ...container.querySelectorAll(`[data-row-key^="${storm}-tier-"] .resources-effect-name`),
+      ].map((name) => !!name.closest('.ledger-row--highlighted')),
+    ).toEqual(expected)
+  })
+})
+
 it.each([
   { name: 'no sets', response: capturedNecklace, sets: [] },
   { name: 'one set', response: capturedRing, sets: [capturedSet] },
@@ -1606,10 +1812,11 @@ it.each([
     const consoleError = vi.spyOn(console, 'error')
     try {
       for (const Card of [ItemDetailCard, ItemHoverCard]) {
-        const { container, unmount } = render(
+        const { container, unmount } = renderWithSets(
           <HoverCardProvider>
-            <Card item={item} setDetails={setDetails} />
+            <Card item={item} />
           </HoverCardProvider>,
+          [...setDetails].reverse(),
         )
         const headings = Array.from(container.querySelectorAll<HTMLElement>('.ledger-row--heading'))
         expect(

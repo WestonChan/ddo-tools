@@ -25,7 +25,7 @@ import {
   COMPONENT_GALLERY_SECTIONS,
   type ComponentGallerySection,
 } from './componentGallerySections'
-import { GALLERY_SETS, gallerySlug, galleryItemBySlug, gallerySourceDetail } from './galleryItems'
+import { gallerySlug, galleryItemBySlug, gallerySourceDetail } from './galleryItems'
 import { GalleryQueryClient } from './GalleryQueryClient'
 import { GalleryFactsSpecimen } from './GalleryFactsSpecimen'
 import { GalleryFoldSpecimen } from './GalleryFoldSpecimen'
@@ -56,15 +56,6 @@ function statusFor(specimen: GalleryItemSpecimen): JSX.Element | string | null {
           onRetry={() => {}}
         />
       )
-    case 'set-error':
-      return (
-        <ApiErrorNotice
-          error={new ApiError(API_NETWORK_ERROR, 0, 'Failed to fetch')}
-          path={apiDetailPath('sets', gallerySlug('stormforged'))}
-          missingResourceName="set"
-          onRetry={() => {}}
-        />
-      )
     default:
       return null
   }
@@ -79,10 +70,6 @@ export function ItemSpecimen({ specimen }: { specimen: GalleryItemSpecimen }): J
   const hasLoadedItem = item !== null && specimen.state !== 'item-error'
   const cardProps = {
     item: hasLoadedItem ? item : null,
-    setDetails:
-      hasLoadedItem && specimen.state !== 'set-error'
-        ? GALLERY_SETS.filter((set) => item.sets.some((itemSet) => itemSet.slug === set.slug))
-        : [],
     status: statusFor(specimen),
     itemMatch: specimen.itemMatch,
     matchParameters: specimen.matchParameters,

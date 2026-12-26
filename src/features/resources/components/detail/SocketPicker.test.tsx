@@ -17,6 +17,8 @@ import {
   GALLERY_CHOICE_SHAPES,
   GALLERY_CHOICE_SHAPES_ITEM,
 } from '../../dev/galleryItems'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { GalleryQueryClient } from '../../dev/GalleryQueryClient'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
 import { isChoiceLine } from './effectRows'
 import { EFFECT_LINE_COLUMNS } from './effectLineColumns'
@@ -224,7 +226,7 @@ it.each(GALLERY_CHOICE_SHAPES)(
     }
     const socketPicks = { kind: 'readonly', picks: new Map([[socketKey, pick]]) } as const
     const { container } = render(
-      <>
+      <QueryClientProvider client={new GalleryQueryClient()}>
         <div data-card="">
           <ItemDetailCard item={GALLERY_CHOICE_SHAPES_ITEM} socketPicks={socketPicks} />
         </div>
@@ -237,7 +239,7 @@ it.each(GALLERY_CHOICE_SHAPES)(
           choiceKind={pick.kind}
           state={{ kind: 'ready', choices: [pick], total: 1 }}
         />
-      </>,
+      </QueryClientProvider>,
     )
     const { name, minimumLevel, effects, sets } =
       pick.kind === 'option' ? pick.option : pick.augment

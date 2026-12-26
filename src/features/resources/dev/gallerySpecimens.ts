@@ -6,6 +6,7 @@ import {
   gallerySlug,
   galleryItemBySlug,
   GALLERY_AUGMENTS,
+  GALLERY_FAILED_SET_OPTION,
   GALLERY_CHOICE_SHAPES_ITEM,
   GALLERY_CHOICE_SHAPES_PICKS,
   GALLERY_FILLED_SOCKET_PICKS,
@@ -23,7 +24,7 @@ import type { ComponentGallerySectionId } from './componentGallerySections'
 import type { CostLineTarget } from '../components/detail/costLineTargets'
 import type { ItemDefinitionState } from '../components/detail/itemDefinitionStatus'
 
-export type GalleryItemState = 'loading' | 'unavailable' | 'item-error' | 'set-error'
+export type GalleryItemState = 'loading' | 'unavailable' | 'item-error'
 
 export interface GalleryItemSpecimen {
   section: Exclude<ComponentGallerySectionId, 'filters' | 'facts' | 'source-cards'>
@@ -284,8 +285,13 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     section: 'sets',
     title: 'Set failed to load',
     branch: 'The item shows, its set bands are missing, and a set error notice replaces them',
-    itemSlug: gallerySlug('stormforged-gauntlets'),
-    state: 'set-error',
+    itemSlug: gallerySlug('moonstone-gauntlets'),
+    socketPicks: new Map([
+      [
+        'socket-0',
+        { kind: 'option', position: 0, option: GALLERY_FAILED_SET_OPTION, recipePosition: 0 },
+      ],
+    ]),
   },
   {
     section: 'augments',
