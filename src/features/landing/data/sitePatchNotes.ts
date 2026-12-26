@@ -8,6 +8,7 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
     date: '2026-12-25',
     changes: [
       'Download the game data on your first visit, about 7 MB, so lists, searches and item cards still work if your connection drops while the site is open',
+      'Show a stat breakdown’s whole source name in a hint when it is cut short',
     ],
   },
   {
