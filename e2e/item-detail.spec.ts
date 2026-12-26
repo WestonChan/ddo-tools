@@ -76,42 +76,57 @@ for (const width of [1440, 375]) {
     page,
   }) => {
     await openGalleryCards(page, width)
-    const pane = page
-      .locator('.component-gallery__specimen')
-      .filter({
-        has: page.getByRole('heading', {
-          name: 'Picked choice matching Bonuses and Set',
-          exact: true,
-        }),
-      })
-      .locator('.detail-card--pane')
     const picker = page.locator('.resources-socket-picker')
-    const enchantments = pane.locator('.detail-card__section[data-section-key="enchantments"]')
-    for (const { key, listPart } of [
-      { key: 'socket-0', listPart: '[type="search"]' },
-      { key: 'socket-1', listPart: '.resources-effect-legend' },
-      { key: 'socket-3', listPart: '.resources-effect-line' },
+    for (const { title, slots } of [
+      {
+        title: 'Picked choice matching Bonuses and Set',
+        slots: [
+          { key: 'socket-0', listPart: '[type="search"]' },
+          { key: 'socket-1', listPart: '.resources-effect-legend' },
+          { key: 'socket-3', listPart: '.resources-effect-line' },
+        ],
+      },
+      {
+        title: 'Every choice shape',
+        slots: [
+          { key: 'socket-0', listPart: '.resources-effect-line' },
+          { key: 'socket-5', listPart: '.resources-effect-line' },
+        ],
+      },
     ]) {
-      const row = pane.locator(`[data-row-key="${key}"]`)
-      await row.press('Enter')
-      await expect(row).toHaveAttribute('aria-expanded', 'true')
-      await expect(picker.locator('.resources-socket-choice').first()).toBeVisible()
-      await expect(picker.locator(listPart).first()).toBeVisible()
-      expect(await picker.evaluateAll(auditDetailLines)).toEqual({
-        linedSurfaces: ['pane open list'],
-        issues: [],
-      })
-      expect(await enchantments.evaluateAll(auditDetailLines)).toEqual({
-        linedSurfaces: ['pane enchantments'],
-        issues: [],
-      })
-      await page.keyboard.press('Escape')
-      await expect(picker).toHaveCount(0)
+      const pane = page
+        .locator('.component-gallery__specimen')
+        .filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+        .locator('.detail-card--pane')
+      const enchantments = pane.locator('.detail-card__section[data-section-key="enchantments"]')
+      for (const { key, listPart } of slots) {
+        const row = pane.locator(`[data-row-key="${key}"]`)
+        await row.press('Enter')
+        await expect(row).toHaveAttribute('aria-expanded', 'true')
+        await expect(picker.locator('.resources-socket-choice').first()).toBeVisible()
+        await expect(picker.locator(listPart).first()).toBeVisible()
+        expect(await picker.evaluateAll(auditDetailLines)).toEqual({
+          linedSurfaces: ['pane open list'],
+          issues: [],
+        })
+        expect(await enchantments.evaluateAll(auditDetailLines)).toEqual({
+          linedSurfaces: ['pane enchantments'],
+          issues: [],
+        })
+        await page.keyboard.press('Escape')
+        await expect(picker).toHaveCount(0)
+      }
     }
   })
 }
 
-for (const { stray, css, surface } of [
+for (const { stray, css, surface, width = 375 } of [
+  {
+    stray: 'a type shifted by 6px',
+    width: 1440,
+    css: '.detail-card--pane [data-row-key$="/effect-1"] .resources-effect-type { position: relative; left: 6px }',
+    surface: 'type starts at',
+  },
   {
     stray: 'one row with its own indent',
     css: '.detail-card--pane [data-row-key="socket-0"] .ledger-cell--primary { padding-left: 46px }',
@@ -146,7 +161,7 @@ for (const { stray, css, surface } of [
   },
 ])
   test(`the shared line check reports ${stray}`, async ({ page }) => {
-    const sections = await openGalleryCards(page, 375)
+    const sections = await openGalleryCards(page, width)
     await toggleEvery(sections.locator(foldedControlSelector))
     await page.addStyleTag({ content: css })
     const { issues } = await sections.evaluateAll(auditDetailLines)

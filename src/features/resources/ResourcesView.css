@@ -1141,8 +1141,21 @@ button.resources-hover-anchor {
 
 .resources-effect-line {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.6fr) auto;
-  gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr) var(--effect-type-width) calc(
+      var(--effect-value-width) - var(--space-1)
+    );
+}
+
+.resources-effect-line > :is([data-effect-line-part='type'], [data-effect-line-part='value']) {
+  padding-left: var(--space-2);
+}
+
+.resources-effect-ledger:has([data-column-layout='compact'])
+  + .resources-socket-picker
+  .resources-effect-line {
+  grid-template-columns: minmax(0, 1fr) var(--effect-type-compact-width) calc(
+      var(--effect-value-compact-width) - var(--space-1)
+    );
 }
 
 .resources-effect-line > [data-effect-line-part='value'] {
@@ -1152,11 +1165,11 @@ button.resources-hover-anchor {
 .resources-effect-ledger:has([data-column-layout='stacked'])
   + .resources-socket-picker
   .resources-effect-line {
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 var(--space-2);
+  grid-template-columns: minmax(0, 1fr) calc(var(--effect-value-compact-width) - var(--space-1));
 
   & > [data-effect-line-part='type'] {
     grid-area: 2 / 1;
+    padding-left: 0;
   }
 
   & > [data-effect-line-part='type']:has(.resources-bonus-empty) {

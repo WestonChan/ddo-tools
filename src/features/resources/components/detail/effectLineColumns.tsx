@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { CSSProperties, JSX } from 'react'
 import { FoldArrow, type LedgerCell, type LedgerColumn } from '../../../../components'
 import type { EffectRow } from './effectRows'
 import { DetailHintMark } from './DetailHintMark'
@@ -116,3 +116,14 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
       ),
   },
 ]
+
+export const EFFECT_LINE_WIDTHS: CSSProperties = Object.fromEntries(
+  EFFECT_LINE_COLUMNS.flatMap(({ key, width, compact }) =>
+    width === undefined
+      ? []
+      : [
+          [`--effect-${key}-width`, `${width}px`],
+          [`--effect-${key}-compact-width`, `${compact?.width ?? width}px`],
+        ],
+  ),
+)
