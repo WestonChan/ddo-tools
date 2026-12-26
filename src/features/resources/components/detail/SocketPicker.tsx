@@ -121,15 +121,15 @@ export function SocketPicker({
 }
 
 function SocketChoiceContents({ choice }: { choice: SocketChoice }): JSX.Element {
-  const { name, minimumLevel } = choice.kind === 'option' ? choice.option : choice.augment
-  const { nameRowType, lineRows } = socketChoiceRows(choice, null)
+  const { minimumLevel } = choice.kind === 'option' ? choice.option : choice.augment
+  const { nameRow, lineRows } = socketChoiceRows(choice, null)
   const level = minimumLevel === null ? null : `ML ${minimumLevel}`
   return (
     <>
-      <span className="resources-socket-choice__name">
-        <span>{name}</span>
+      <span className="resources-socket-choice__name" data-choice-part={nameRow.choicePart}>
+        <span className="resources-choice-heading">{nameRow.name}</span>
         <span className="resources-socket-choice__details">
-          <SeparatedFacts facts={[nameRowType, level]} />
+          <SeparatedFacts facts={[nameRow.type, level]} />
         </span>
       </span>
       <HintMarkContext value="insideButton">

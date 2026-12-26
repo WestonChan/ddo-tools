@@ -417,6 +417,18 @@ const COLORLESS_AUGMENT: AugmentDetail = {
   effects: [galleryEffect('augment-colorless-spot', 'Spot', 'Enhancement', 10, 0)],
   modifiers: [],
 }
+const GREEN_STEEL_AUGMENT: AugmentDetail = {
+  ...COLORLESS_AUGMENT,
+  slug: gallerySlug('green-steel-air'),
+  name: 'Green Steel Augment (Equipment, Tier 1, air escalation ethereal)',
+  slots: ['crafting: green steel'],
+  minimumLevel: null,
+  effects: [
+    galleryEffect('shape-air-power', 'Electric Spell Power', 'Enhancement', 120, 0),
+    galleryEffect('shape-air-save', 'Reflex Saves', 'Insight', 6, 1),
+    galleryEffect('shape-air-resistance', 'Electric Resistance', 'Equipment', 30, 2),
+  ],
+}
 export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
   {
     matched: null,
@@ -509,6 +521,7 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     effects: [galleryEffect('augment-power', 'Melee Power', 'Enhancement', 8, 0)],
     modifiers: [],
   },
+  GREEN_STEEL_AUGMENT,
   COLORLESS_AUGMENT,
   SET_BONUS_AUGMENT,
   toAugmentDetail(clawCapture as unknown as ApiAugmentDetail),
@@ -732,23 +745,34 @@ const CHOICE_SHAPES = [
     option: gallerySocketOption('Stormforged Upgrade', { setNames: [STORMFORGED_SET.name] }),
   },
   { shape: 'no lines', option: gallerySocketOption('Plain Upgrade') },
+  { shape: 'a three-line augment', augment: GREEN_STEEL_AUGMENT },
 ]
+const shapeOptions = CHOICE_SHAPES.flatMap(({ option }) => (option ? [option] : []))
 export const GALLERY_CHOICE_SHAPES_ITEM = galleryItem(
   'choice-shapes',
   'Gallery Trinket With Every Choice Shape',
   itemSlotCollections(
-    CHOICE_SHAPES.map((_, index) =>
-      gallerySlot(index, `crafting: shape ${index + 1}`, 'crafting', {
-        optionSetSlug: gallerySlug(`choice-shapes-${index + 1}`),
-        options: CHOICE_SHAPES.map(({ option }) => option),
-      }),
+    CHOICE_SHAPES.map(({ augment }, index) =>
+      augment
+        ? gallerySlot(index, augment.slots[0], 'crafting')
+        : gallerySlot(index, `crafting: shape ${index + 1}`, 'crafting', {
+            optionSetSlug: gallerySlug(`choice-shapes-${index + 1}`),
+            options: shapeOptions,
+          }),
     ),
   ),
 )
-export const GALLERY_CHOICE_SHAPES = CHOICE_SHAPES.map(({ shape, option }, position) => ({
+export const GALLERY_CHOICE_SHAPES = CHOICE_SHAPES.map(({ shape, option, augment }, position) => ({
   shape,
   socketKey: `socket-${position}`,
-  pick: { kind: 'option', position, option, recipePosition: 0 } satisfies SocketPick,
+  pick: (augment
+    ? { kind: 'augment', augment, recipePosition: 0 }
+    : {
+        kind: 'option',
+        position: shapeOptions.indexOf(option),
+        option,
+        recipePosition: 0,
+      }) satisfies SocketPick,
 }))
 export const GALLERY_CHOICE_SHAPES_PICKS: SocketPicks = new Map(
   GALLERY_CHOICE_SHAPES.map(({ socketKey, pick }) => [socketKey, pick]),
