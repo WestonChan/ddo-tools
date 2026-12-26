@@ -5,6 +5,10 @@ export interface PatchNote {
 
 export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
+    date: '2026-12-26',
+    changes: ['Say in plain words which item, stat and clickie features are coming later'],
+  },
+  {
     date: '2026-12-25',
     changes: [
       'Download the game data on your first visit, about 7 MB, so lists, searches and item cards still work if your connection drops while the site is open',
@@ -296,7 +300,7 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
       'The site name is set in IM Fell DW Pica SC, and the GitHub row in the rail shows the GitHub mark',
       'Build overview has working hotbars: drag spells, SLAs, feats and item clickies from the pools onto slots, rename or add bars, hover a slot for its stat block, and add items with active abilities from the picker (sample data until the build engine ships)',
       'The Characters view lists characters and planned lives as click-to-activate rows that show which build is active and which is being compared',
-      'The Resources list is a ledger with a double-rule header; item detail shows the Add to compare, Compare in Gear and Add to farm list actions ahead of their phases',
+      'The Resources list is a ledger with a double-rule header; item detail shows the Add to compare, Compare in Gear and Add to farm list actions, which are coming later',
       'The landing page leads with four entry tiles; the Characters tile shows your active build',
       'Build plan, Build overview, Gear, Damage calc, Farm checklist and Settings show their planned layout as wireframe sections',
       'Keyboard focus shows a gold outline on every control, including the character and life rows, which are now real buttons',
