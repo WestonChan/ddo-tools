@@ -1,6 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode, useEffect, useState, type ReactNode } from 'react'
 import {
@@ -10,6 +19,7 @@ import {
   positionedCard,
   positionedCardBeside,
   useHoverCard,
+  useHoverCardControl,
   type HoverCardOptions,
 } from './HoverCard'
 import { LedgerTable } from '../LedgerTable'
@@ -768,6 +778,34 @@ it('reopens a dismissed focus card on first mouse entry or returning focus', () 
   focusWithNavigationKey(anchor)
   act(() => vi.advanceTimersByTime(260))
   expect(screen.getByRole('dialog')).toBeInTheDocument()
+})
+
+it('keeps a dismissed focus card closed when the control shows the same anchor again', () => {
+  vi.useFakeTimers()
+  const { result: control } = renderHook(
+    () => useHoverCardControl({ kind: 'option', delayMs: 120, render: () => 'Option details' }),
+    {
+      wrapper: ({ children }) => (
+        <HoverCardProvider>
+          <div role="option" aria-selected="false">
+            Strength
+          </div>
+          {children}
+        </HoverCardProvider>
+      ),
+    },
+  )
+  const anchor = screen.getByRole('option')
+  function showOption(): void {
+    act(() => control.current.show(anchor, { openedBy: 'focus' }))
+    act(() => vi.advanceTimersByTime(120))
+  }
+  showOption()
+  expect(screen.getByRole('dialog')).toHaveTextContent('Option details')
+  act(() => expect(control.current.dismiss()).toBe(true))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  showOption()
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 function renderLedgerCard(anchor: 'row' | 'name'): HTMLElement {
