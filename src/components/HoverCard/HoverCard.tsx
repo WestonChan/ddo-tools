@@ -134,6 +134,10 @@ function topPinnableCardIndex(cards: readonly CardEntry[]): number {
   return cards.reduce((index, card, cardIndex) => (card.kind === 'hint' ? index : cardIndex), -1)
 }
 
+function hasPinAtOrBelowDepth(cards: readonly CardEntry[], depth: number): boolean {
+  return cards.some((card) => card.isPinned && card.depth >= depth)
+}
+
 function cardAnchorGap(isCapped: boolean, focusRingClearance: number): number {
   return isCapped ? Math.max(CARD_ANCHOR_GAP, focusRingClearance) : CARD_ANCHOR_GAP
 }
@@ -670,7 +674,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
         pending.openedCardId = openedCard.id
         if (openedCard.isPinned) cardToPin.current = openedCard
         setCards((current) =>
-          current.some((card) => card.isPinned && card.depth >= openedCard.depth)
+          hasPinAtOrBelowDepth(current, openedCard.depth)
             ? current
             : [...current.slice(0, openedCard.depth), openedCard],
         )
@@ -751,6 +755,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
       if (trigger !== 'mouseEnter' && dismissedFocusAnchor.current === entry.anchorElement) return
       if (pendingCard.current?.isPinned) return
       const isPinned = trigger === 'pin'
+      if (isPinned && hasPinAtOrBelowDepth(cardsRef.current, entry.depth)) return
       const hasVisibleCardAtDepth = cardsRef.current.some(
         (card) => card.depth === entry.depth && card.kind !== 'hint',
       )
