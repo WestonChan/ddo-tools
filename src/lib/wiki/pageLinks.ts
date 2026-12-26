@@ -8,6 +8,10 @@ export function wikiPageUrlFor(pageName: string): string {
   return `${WIKI_PAGE_BASE_URL}/${encodeURIComponent(pageName.replace(/ /g, '_'))}`
 }
 
+export function wikiLinkUrl(href?: string | null, pageName?: string): string | null {
+  return href ?? (pageName ? wikiPageUrlFor(pageName) : null)
+}
+
 export function openWikiCompareWindow(url: string): void {
   const widthPixels = Math.min(1000, Math.floor(window.screen.availWidth / 2))
   const heightPixels = window.screen.availHeight
