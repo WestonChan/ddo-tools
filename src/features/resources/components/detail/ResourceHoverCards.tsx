@@ -324,18 +324,28 @@ type LinkedItem = {
 export function LinkedItemsView({ entries }: { entries: readonly LinkedItem[] }): JSX.Element {
   return (
     <div className="resources-hover-rows resources-linked-items">
-      {entries.map((item) => (
-        <LinkedItemRow key={item.slug} {...item} />
+      {entries.map(({ slug, name, onOpenItem, ...facts }) => (
+        <LinkedPieceRow key={slug} {...facts}>
+          <LinkedItemName slug={slug} name={name} onOpenItem={onOpenItem} />
+        </LinkedPieceRow>
       ))}
     </div>
   )
 }
 
-function LinkedItemRow({ slug, name, onOpenItem, ...facts }: LinkedItem): JSX.Element {
+function LinkedAugmentsView({
+  entries,
+}: {
+  entries: Readonly<SetDetail['augments']>
+}): JSX.Element {
   return (
-    <LinkedPieceRow {...facts}>
-      <LinkedItemName slug={slug} name={name} onOpenItem={onOpenItem} />
-    </LinkedPieceRow>
+    <div className="resources-hover-rows resources-linked-items">
+      {entries.map(({ slug, name, minimumLevel }) => (
+        <LinkedPieceRow key={slug} minimumLevel={minimumLevel}>
+          <LinkedAugmentName slug={slug} name={name} />
+        </LinkedPieceRow>
+      ))}
+    </div>
   )
 }
 
@@ -827,26 +837,6 @@ function EventHoverContent({
   )
 }
 
-type SetPiece =
-  ({ kind: 'item' } & LinkedItem) | ({ kind: 'augment' } & SetDetail['augments'][number])
-
-function SetPiecesView({ entries }: { entries: readonly SetPiece[] }): JSX.Element {
-  return (
-    <div className="resources-hover-rows resources-linked-items">
-      {entries.map((piece) => {
-        const key = `${piece.kind}-${piece.slug}`
-        return piece.kind === 'item' ? (
-          <LinkedItemRow key={key} {...piece} />
-        ) : (
-          <LinkedPieceRow key={key} minimumLevel={piece.minimumLevel}>
-            <LinkedAugmentName slug={piece.slug} name={piece.name} />
-          </LinkedPieceRow>
-        )
-      })}
-    </div>
-  )
-}
-
 function useSetDetailDefinition({
   setSlug,
   onOpenItem,
@@ -875,17 +865,20 @@ function useSetDetailDefinition({
       ),
     })
   const set = setQuery.data
-  const pieces: SetPiece[] = [
-    ...set.items.map((item) => ({ ...item, kind: 'item' as const, onOpenItem: openItem })),
-    ...set.augments.map((augment) => ({ ...augment, kind: 'augment' as const })),
-  ]
-  const facts = setFacts(pieces.length, set.tiers.length)
+  const facts = setFacts(set.items.length + set.augments.length, set.tiers.length)
   const sections = [
     detailCardSection({
-      key: 'pieces',
-      heading: 'Pieces',
-      entries: pieces,
-      FullView: SetPiecesView,
+      key: 'items',
+      heading: 'Items',
+      entries: set.items.map((item) => ({ ...item, onOpenItem: openItem })),
+      FullView: LinkedItemsView,
+      briefEntryLimit: 5,
+    }),
+    detailCardSection({
+      key: 'augments',
+      heading: 'Augments',
+      entries: set.augments,
+      FullView: LinkedAugmentsView,
       briefEntryLimit: 5,
     }),
     detailCardSection({

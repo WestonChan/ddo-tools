@@ -50,6 +50,7 @@ import augmentResponse from '../../queries/fixtures/augment-martial--shocking-bu
 import capturedAugmentResponse from '../../queries/fixtures/augment-solar-gem-of-physical-resistance-rating-heroic.json'
 import groupedAugmentResponse from '../../queries/fixtures/augment-eldritch-rune-of-skill--charisma.json'
 import dreadStalkerResponse from '../../queries/fixtures/set-dread-stalker.json'
+import dreadIslesCurseResponse from '../../queries/fixtures/set-the-legendary-dread-isles-curse.json'
 import etherealResponse from '../../queries/fixtures/set-ethereal.json'
 import emptySetResponse from '../../queries/fixtures/set-epic-elemental-evil-set.json'
 import { GALLERY_AUGMENT_DETAILS } from '../../dev/galleryItems'
@@ -84,13 +85,13 @@ const capturedAugment = apiFixture(capturedAugmentResponse)
 const groupedAugment = apiFixture(groupedAugmentResponse)
 const capturedSet = apiFixture(capturedSetResponse)
 const dreadStalker = apiFixture(dreadStalkerResponse)
+const dreadIslesCurse = apiFixture(dreadIslesCurseResponse)
 const ethereal = apiFixture(etherealResponse)
 const emptySet = apiFixture(emptySetResponse)
 const setsBySlug = new Map(
-  [capturedSet, capturedNullIconSet, dreadStalker, ethereal, emptySet].map((set) => [
-    set.slug,
-    set as ApiSetDetail,
-  ]),
+  [capturedSet, capturedNullIconSet, dreadStalker, dreadIslesCurse, ethereal, emptySet].map(
+    (set) => [set.slug, set as ApiSetDetail],
+  ),
 )
 const requestAugment = vi.fn((slug: Slug) =>
   Promise.resolve(GALLERY_AUGMENT_DETAILS.find((piece) => piece.slug === slug)),
@@ -435,7 +436,7 @@ const sectionKeysByKind: Record<string, string[]> = {
   augment: ['enchantments', 'damage', 'description'],
   bonus: ['stats', 'found-on'],
   quest: ['drops'],
-  set: ['pieces', 'set-bonuses'],
+  set: ['items', 'set-bonuses'],
   adventurePack: ['items'],
   questChain: ['quests', 'items'],
   saga: ['quests', 'items'],
@@ -698,48 +699,80 @@ it('shows a quest’s pack, raid flag, and unique loot item, then opens that ite
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
+function pieceNames(heading: 'Items' | 'Augments'): (string | null)[] {
+  const section = screen.getByRole('heading', { name: heading }).closest('section')!
+  return [...section.querySelectorAll('.resources-source-item-row')].map(
+    (row) => cardNameIn(row).textContent,
+  )
+}
+
+it('keeps the augment visible before and after opening the long item list in a set hover card', () => {
+  const { items, augments, slug } = dreadIslesCurse
+  expect(items.length).toBeGreaterThan(5)
+  const { container } = render(<SetHoverCard setSlug={slug} />)
+  expect(container.querySelector('.detail-card__fact')).toHaveTextContent(
+    `Pieces${items.length + augments.length}`,
+  )
+  const augment = screen.getByRole('button', { name: augments[0].name })
+  const itemNames = items.map((item) => item.name)
+  const augmentNames = augments.map((piece) => piece.name)
+  expect(pieceNames('Items')).toEqual(itemNames.slice(0, 5))
+  expect(pieceNames('Augments')).toEqual(augmentNames)
+  const itemSection = screen.getByRole('heading', { name: 'Items' }).closest('section')!
+  const more = within(itemSection).getByRole('button', { name: `+${items.length - 5} more` })
+  expect(more.compareDocumentPosition(augment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  fireEvent.click(more)
+  expect(pieceNames('Items')).toEqual(itemNames)
+  expect(pieceNames('Augments')).toEqual(augmentNames)
+  expect(requestAugment).not.toHaveBeenCalled()
+})
+
 for (const [variant, Card] of [
   ['pane', SetDetailCard],
   ['hover', SetHoverCard],
 ] as const) {
-  it(`counts and lists mixed set pieces in served order in the ${variant} card`, () => {
-    const { container } = render(<Card setSlug={dreadStalker.slug} />)
-    expect(container.querySelector('.detail-card__fact')).toHaveTextContent('Pieces6')
-    const section = screen.getByRole('heading', { name: 'Pieces' }).closest('section')!
-    const names = (): (string | null)[] =>
-      [...section.querySelectorAll('.resources-source-item-row')].map(
-        (row) => cardNameIn(row).textContent,
-      )
-    const items = dreadStalker.items.map((item) => item.name)
-    if (variant === 'hover') {
-      expect(names()).toEqual(items)
-      fireEvent.click(within(section).getByRole('button', { name: /\+1 more/ }))
-    }
-    const [augment] = dreadStalker.augments
-    expect(names()).toEqual([...items, augment.name])
-    const piece = within(section)
+  it(`counts both kinds and lists items before augments in the ${variant} set card`, () => {
+    const { items, augments, slug } = dreadStalker
+    const { container } = render(<Card setSlug={slug} />)
+    expect(container.querySelector('.detail-card__fact')).toHaveTextContent(
+      `Pieces${items.length + augments.length}`,
+    )
+    expect(
+      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual(['Items', 'Augments', 'Set bonuses'])
+    expect(pieceNames('Items')).toEqual(items.map((item) => item.name))
+    expect(pieceNames('Augments')).toEqual(augments.map((augment) => augment.name))
+    expect(screen.queryByRole('button', { name: /\+\d+ more/ })).toBeNull()
+    const [augment] = augments
+    const piece = screen
       .getByRole('button', { name: augment.name })
       .closest('.resources-source-item-row')!
-    expect([...piece.children].map((part) => part.textContent)).toEqual([augment.name, 'ML 31'])
+    expect([...piece.children].map((part) => part.textContent)).toEqual([
+      augment.name,
+      `ML ${augment.min_level}`,
+    ])
     expect(requestAugment).not.toHaveBeenCalled()
   })
 
-  it(`counts all 36 pieces of an augment-only set in the ${variant} card`, () => {
+  it(`counts and lists only augments for Ethereal in the ${variant} card`, () => {
     const { container } = render(<Card setSlug={ethereal.slug} />)
-    expect(container.querySelector('.detail-card__fact')).toHaveTextContent('Pieces36')
-    const more = screen.queryByRole('button', { name: /\+31 more/ })
-    if (variant === 'hover') fireEvent.click(more!)
-    const rows = container.querySelectorAll('.resources-source-item-row')
-    expect([...rows].map((row) => cardNameIn(row).textContent)).toEqual(
-      ethereal.augments.map((augment) => augment.name),
-    )
+    const names = ethereal.augments.map((augment) => augment.name)
+    expect(container.querySelector('.detail-card__fact')).toHaveTextContent(`Pieces${names.length}`)
+    expect(screen.queryByRole('heading', { name: 'Items' })).toBeNull()
+    if (variant === 'hover') {
+      expect(pieceNames('Augments')).toEqual(names.slice(0, 5))
+      fireEvent.click(screen.getByRole('button', { name: `+${names.length - 5} more` }))
+    }
+    expect(pieceNames('Augments')).toEqual(names)
     expect(requestAugment).not.toHaveBeenCalled()
   })
 
-  it(`shows a dash and omits an empty piece list in the ${variant} card`, () => {
+  it(`shows a dash and omits both empty piece lists in the ${variant} card`, () => {
     const { container } = render(<Card setSlug={emptySet.slug} />)
     expect(container.querySelector('.detail-card__fact')).toHaveTextContent('Pieces—')
-    expect(container.querySelector('[data-section-key="pieces"]')).toBeNull()
+    expect(
+      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual(['Set bonuses'])
   })
 
   it(`opens an augment piece only from its name in the ${variant} card`, () => {
@@ -905,7 +938,7 @@ it.each([
         <SetHoverCard setSlug={slugFromPathSegment('test-6')!} />,
       ),
     ['Pieces', 'Bonus tiers'],
-    ['Pieces', 'Set bonuses'],
+    ['Items', 'Set bonuses'],
   ],
   [
     'adventurePack',
@@ -1046,7 +1079,7 @@ const sectionEntryFields: Record<string, Record<string, string[]>> = {
   },
   quest: { drops: ['Storm Blade', 'Main Hand', 'ML 20'] },
   set: {
-    pieces: ['Devoted Goggles', 'Goggles', 'ML 1'],
+    items: ['Devoted Goggles', 'Goggles', 'ML 1'],
     'set-bonuses': ['Positive Spell Power', 'Equipment', '+36'],
   },
   adventurePack: {
@@ -1256,7 +1289,7 @@ const ITEM_LISTS: { place: string; heading: string; cards: CardPair }[] = [
   })),
   {
     place: 'a set',
-    heading: 'Pieces',
+    heading: 'Items',
     cards: {
       pane: (onOpenItem) => <SetDetailCard setSlug={capturedSet.slug} onOpenItem={onOpenItem} />,
       hover: (onOpenItem) => <SetHoverCard setSlug={capturedSet.slug} onOpenItem={onOpenItem} />,
