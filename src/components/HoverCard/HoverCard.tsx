@@ -33,6 +33,7 @@ interface CardEntry {
   pointerOffsetX: number | null
   isRow: boolean
   openedBy: 'pointer' | 'focus'
+  wasOpenedWithKeyboard: boolean
   isTappedOpen?: boolean
   placement?: 'beside'
   render: () => ReactNode
@@ -311,7 +312,7 @@ function CardLayer({
   isTopPinnedCard,
   closeCard,
 }: {
-  closeCard: (id: number) => void
+  closeCard: (id: number, depth: number) => void
   card: CardEntry
   isTopPinnedCard: boolean
 }): JSX.Element {
@@ -545,18 +546,20 @@ function CardLayer({
     }
   }, [card.anchorElement, card.isPinned])
   useLayoutEffect(() => {
-    if (!card.isReleased || (card.openedBy === 'focus' && card.anchorElement?.isConnected)) return
+    if (!card.isReleased) return
     const anchor = card.placementElement ?? card.anchorElement
     const hovered = [elementRef.current, anchor].find((element) => element?.matches(':hover'))
+    if (!hovered && card.wasOpenedWithKeyboard && card.anchorElement?.isConnected) return
     function closeOnExit(event: MouseEvent): void {
-      if (!hovered?.contains(event.target as Node)) closeCard(card.id)
+      if (!hovered?.contains(event.target as Node)) closeCard(card.id, card.depth)
     }
     document.addEventListener('mousemove', closeOnExit, true)
     return () => document.removeEventListener('mousemove', closeOnExit, true)
   }, [
     card.isReleased,
-    card.openedBy,
+    card.wasOpenedWithKeyboard,
     card.id,
+    card.depth,
     card.placementElement,
     card.anchorElement,
     closeCard,
@@ -788,9 +791,13 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
     [queueCard, showPendingCard, startPendingPrefetch],
   )
   const closeReleasedCard = useCallback(
-    (id: number) => {
-      if (pendingCard.current?.openedCardId === id) cancelPending()
-      setCards((current) => current.filter((card) => card.id !== id))
+    (id: number, depth: number) => {
+      const pending = pendingCard.current
+      if (pending && (pending.openedCardId === id || pending.entry.depth > depth)) cancelPending()
+      setCards((current) => {
+        const index = current.findIndex((card) => card.id === id)
+        return index < 0 ? current : current.slice(0, index)
+      })
     },
     [cancelPending],
   )
@@ -844,12 +851,13 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
       )
         cancelPending()
       setCards((current) => {
-        const isFocusOpenedCard = current.some(
+        const focusedCard = current.find(
           (card) => card.anchorId === anchorId && card.depth === depth && card.openedBy === 'focus',
         )
-        return isFocusOpenedCard
-          ? current.filter((card) => card.depth < depth || card.isPinned)
-          : current
+        if (!focusedCard) return current
+        if (focusedCard.isReleased && current.some((card) => card.isPinned && card.depth > depth))
+          return current
+        return current.filter((card) => card.depth < depth || card.isPinned)
       })
     },
     [cancelPending],
@@ -1107,9 +1115,9 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
       lastMousePosition = { x: event.clientX, y: event.clientY }
       const pending = pendingCard.current
       if (pending?.openedCardId !== null || !pending.entry.isReleased) return
-      const { openedBy, placementElement, anchorElement } = pending.entry
+      const { wasOpenedWithKeyboard, placementElement, anchorElement } = pending.entry
       if (
-        openedBy === 'pointer' &&
+        !wasOpenedWithKeyboard &&
         !(placementElement ?? anchorElement)?.contains(event.target as Node)
       )
         cancelPending()
@@ -1168,6 +1176,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
           anchorRect: anchor.getBoundingClientRect(),
           pointerOffsetX: null,
           isRow: false,
+          wasOpenedWithKeyboard: trigger === 'focus',
           openedBy:
             trigger === 'focus' || anchor.contains(document.activeElement) ? 'focus' : 'pointer',
           render: () => hint,
@@ -1334,6 +1343,7 @@ export function useHoverCard({
       pointerOffsetX: event.clientX - anchorRect.left,
       isRow,
       getBesideElement,
+      wasOpenedWithKeyboard: false,
       openedBy: anchor.contains(document.activeElement) ? 'focus' : 'pointer',
     }
   }
@@ -1348,6 +1358,7 @@ export function useHoverCard({
       anchorRect: name.getBoundingClientRect(),
       pointerOffsetX: null,
       isRow: false,
+      wasOpenedWithKeyboard: false,
       openedBy: focusElement.contains(document.activeElement) ? 'focus' : 'pointer',
     }
   }
@@ -1366,6 +1377,7 @@ export function useHoverCard({
       pointerOffsetX: null,
       isRow,
       getBesideElement,
+      wasOpenedWithKeyboard: true,
       openedBy: 'focus',
     }
   }
@@ -1488,6 +1500,7 @@ export function useHoverCardControl({
           getBesideElement,
           pointerOffsetX: null,
           isRow,
+          wasOpenedWithKeyboard: options.openedBy === 'focus',
           openedBy: options.openedBy,
           placement,
           render,
