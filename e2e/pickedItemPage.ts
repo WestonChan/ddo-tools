@@ -27,14 +27,13 @@ export async function openItemWithPick(
   })
   await page.goto(`/resources/items/${item.slug}`)
   const detail = page.getByRole('region', { name: 'Item details', exact: true })
-  await detail.locator(`[data-row-key="socket-${slotSortOrder}"]`).click()
+  await detail.locator(`[data-row-key="socket-${slotSortOrder}"]`).press('Enter')
   const picker = page.locator('.resources-socket-picker')
   await picker
     .locator('.resources-socket-choice')
     .filter({ has: page.getByText(choiceName, { exact: true }) })
-    .click()
+    .press('Enter')
   await expect(picker).toHaveCount(0)
-  await page.mouse.move(0, 0)
   await page.evaluate(() => document.fonts.ready)
   return detail
 }
