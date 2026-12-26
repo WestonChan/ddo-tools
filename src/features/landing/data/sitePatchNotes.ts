@@ -6,7 +6,10 @@ export interface PatchNote {
 export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
     date: '2026-12-26',
-    changes: ['Say in plain words which item, stat and clickie features are coming later'],
+    changes: [
+      'Say in plain words which item, stat and clickie features are coming later',
+      'Open a tooltip again when you point at a name, row or control after closing it with Escape',
+    ],
   },
   {
     date: '2026-12-25',
