@@ -42,6 +42,8 @@ import type { SocketChoice } from '../queries/socketChoices'
 
 import type { Note, NoteKind } from '../queries/notes'
 import tierOne from '../queries/fixtures/augments-legendary-greensteel-equipment-tier-one.json'
+import tierTwo from '../queries/fixtures/augments-legendary-greensteel-equipment-tier-two.json'
+import tierThree from '../queries/fixtures/augments-legendary-greensteel-equipment-tier-three.json'
 import escalation from '../queries/fixtures/set-escalation.json'
 import ethereal from '../queries/fixtures/set-ethereal.json'
 import { toSetDetail, type SetDetail } from '../queries/sets'
@@ -266,6 +268,22 @@ const STORMFORGED_SET = {
   name: 'Stormforged',
   icon: null,
 }
+const SET_BONUS_AUGMENT: AugmentDetail = {
+  matched: null,
+  notes: [],
+  slug: gallerySlug('augment-crafting-set'),
+  name: 'Stormforged Set Choice',
+  minimumLevel: 20,
+  slots: ['crafting: set bonus'],
+  recipes: [],
+  description: null,
+  effectDescription: null,
+  grantedSockets: [],
+  sets: [STORMFORGED_SET],
+  doesSuppressItemSets: false,
+  effects: [],
+  modifiers: [],
+}
 const MOONLIT_SET = { slug: gallerySlug('moonlit-guard'), name: 'Moonlit Guard', icon: null }
 const STORMFORGED_BONUS_EFFECTS = [
   galleryEffect('storm-resistance', 'Electric Resistance', 'Enhancement', 10, 0, {
@@ -281,6 +299,7 @@ export const GALLERY_SETS: readonly SetDetail[] = [
     notes: [],
     slug: STORMFORGED_SET.slug,
     name: STORMFORGED_SET.name,
+    augments: [SET_BONUS_AUGMENT],
     items: [
       {
         slug: gallerySlug('stormforged-helm'),
@@ -310,6 +329,7 @@ export const GALLERY_SETS: readonly SetDetail[] = [
     notes: [],
     slug: MOONLIT_SET.slug,
     name: MOONLIT_SET.name,
+    augments: [],
     items: [
       {
         slug: gallerySlug('stormforged-helm'),
@@ -398,22 +418,6 @@ const AUGMENT_SLOTS_EVERY_FAMILY: ItemSlot[] = [
     ],
   }),
 ]
-const SET_BONUS_AUGMENT: AugmentDetail = {
-  matched: null,
-  notes: [],
-  slug: gallerySlug('augment-crafting-set'),
-  name: 'Stormforged Set Choice',
-  minimumLevel: 20,
-  slots: ['crafting: set bonus'],
-  recipes: [],
-  description: null,
-  effectDescription: null,
-  grantedSockets: [],
-  sets: [STORMFORGED_SET],
-  doesSuppressItemSets: false,
-  effects: [],
-  modifiers: [],
-}
 const COLORLESS_AUGMENT: AugmentDetail = {
   matched: null,
   notes: [],
@@ -430,15 +434,21 @@ const COLORLESS_AUGMENT: AugmentDetail = {
   effects: [galleryEffect('augment-colorless-spot', 'Spot', 'Enhancement', 10, 0)],
   modifiers: [],
 }
-const charismaAugment = tierOne.augments.find(
+const setAugmentSlugs = new Set<string>(
+  GALLERY_SETS.flatMap((set) => set.augments.map(({ slug }) => slug)),
+)
+const greenSteelAugments = [tierOne, tierTwo, tierThree]
+  .flatMap((tier) => tier.augments)
+  .filter((augment) => setAugmentSlugs.has(augment.slug))
+  .map((augment): AugmentDetail => ({
+    ...toAugmentSummary(augment as unknown as ApiAugment),
+    notes: [],
+    modifiers: [],
+    effectDescription: augment.effect_description,
+  }))
+const GREEN_STEEL_AUGMENT = greenSteelAugments.find(
   (augment) => augment.slug === '22-charisma-skills-6-umd-151-spell-points',
 )!
-const GREEN_STEEL_AUGMENT: AugmentDetail = {
-  ...toAugmentSummary(charismaAugment as unknown as ApiAugment),
-  notes: [],
-  modifiers: [],
-  effectDescription: charismaAugment.effect_description,
-}
 export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
   {
     matched: null,
@@ -539,6 +549,11 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
   COLORLESS_AUGMENT,
   SET_BONUS_AUGMENT,
   toAugmentDetail(clawCapture as unknown as ApiAugmentDetail),
+]
+export const GALLERY_AUGMENT_DETAILS = [
+  ...new Map(
+    [...GALLERY_AUGMENTS, ...greenSteelAugments].map((augment) => [augment.slug, augment]),
+  ).values(),
 ]
 const GALLERY_LONG_COST_ITEM = galleryItem(
   'long-cost-item',

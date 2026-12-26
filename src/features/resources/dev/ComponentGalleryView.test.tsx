@@ -1,4 +1,4 @@
-import { itemSlots, type Item, type ItemSourceKind } from '../queries/items'
+import { itemSlots, type AugmentDetail, type Item, type ItemSourceKind } from '../queries/items'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
@@ -992,6 +992,13 @@ describe('gallery queries', () => {
       }
     for (const set of GALLERY_SETS) {
       for (const piece of set.items) requireItem(piece)
+      for (const piece of set.augments) {
+        const key = augmentDetailQueryOptions(piece.slug).queryKey
+        require('set augment', key)
+        const augment = queryClient.getQueryData<AugmentDetail>(key)
+        for (const effect of augment?.effects ?? [])
+          require('set augment effect', effectDetailQueryOptions(effect.slug).queryKey)
+      }
       for (const tier of set.tiers)
         for (const effect of tier.effects)
           require('set effect', effectDetailQueryOptions(effect.slug).queryKey)
