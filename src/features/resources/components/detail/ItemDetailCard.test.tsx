@@ -1655,7 +1655,7 @@ describe.each([
         .map((slot) => [`socket-${slot.sortOrder}`, pick]),
     )
     expect(picks.size).toBe(2)
-    const card = (sets: Item['sets']) => (
+    const card = (sets: Item['sets']): ReactElement => (
       <Card item={{ ...item, sets }} socketPicks={{ kind: 'readonly', picks: new Map(picks) }} />
     )
     const { container, rerender } = renderWithSets(card(own), GALLERY_SETS)
@@ -1675,7 +1675,7 @@ describe.each([
       ['socket-4/grant-0', suppressor],
       ['socket-1', shared],
     ])
-    const card = () => (
+    const card = (): ReactElement => (
       <Card item={item} socketPicks={{ kind: 'readonly', picks: new Map(picks) }} />
     )
     const { container, rerender } = renderWithSets(card(), GALLERY_SETS)
