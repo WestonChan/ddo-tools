@@ -770,9 +770,7 @@ function useItemDetailDefinition({
           Add to farm list
         </button>
       </div>
-      <p className="resources-detail-actions-note">
-        Actions arrive with the Gear and Farm checklist phases.
-      </p>
+      <p className="resources-detail-actions-note">These actions are coming later.</p>
     </footer>
   )
   return {

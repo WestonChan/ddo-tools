@@ -1563,11 +1563,9 @@ describe('ItemDetailCard action row', () => {
       expect(screen.getByRole('button', { name: label })).toBeDisabled()
     },
   )
-  it('explains when the actions arrive', () => {
+  it('says the actions are coming later', () => {
     renderItemDetailCard(plainItem)
-    expect(
-      screen.getByText('Actions arrive with the Gear and Farm checklist phases.'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('These actions are coming later.')).toBeInTheDocument()
   })
 })
 it.each(pricedItems)(
