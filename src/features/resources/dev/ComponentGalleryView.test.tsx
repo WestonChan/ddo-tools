@@ -1,4 +1,4 @@
-import { itemSlots, type Item, type ItemSourceKind } from '../queries/items'
+import { itemSlots, type AugmentDetail, type Item, type ItemSourceKind } from '../queries/items'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
@@ -35,6 +35,7 @@ import { COMPONENT_GALLERY_SECTIONS } from './componentGallerySections'
 import { ComponentGalleryView, GallerySections, ItemSpecimen } from './ComponentGalleryView'
 import {
   GALLERY_AUGMENTS,
+  GALLERY_CHOICE_SHAPES_ITEM,
   GALLERY_ITEMS,
   GALLERY_SETS,
   galleryItemBySlug,
@@ -206,6 +207,7 @@ it('seeds colour and crafting augments, fixed choices, multi-line choices and gr
     'itemSlug' in specimen && specimen.itemSlug
       ? [...(specimen.socketPicks ?? EMPTY_SOCKET_PICKS)].map(([key, pick]) => ({
           pick,
+          itemSlug: specimen.itemSlug,
           socket: itemSlots(galleryItemBySlug(specimen.itemSlug!)).find(
             (socket) => key === `socket-${socket.sortOrder}`,
           )!,
@@ -220,7 +222,7 @@ it('seeds colour and crafting augments, fixed choices, multi-line choices and gr
       ({ pick, socket }) =>
         socket.kind === 'crafting_slot' &&
         pick.kind === 'augment' &&
-        pick.augment.setBonusName &&
+        pick.augment.sets.length > 0 &&
         !pick.augment.effects.length,
     ),
     fixedSet: picks.some(
@@ -229,6 +231,11 @@ it('seeds colour and crafting augments, fixed choices, multi-line choices and gr
     ),
     multipleLines: picks.some(
       ({ pick }) => pick.kind === 'option' && pick.option.effects.length > 1,
+    ),
+    'a choice name of 96 characters or more': picks.some(
+      ({ pick, itemSlug }) =>
+        itemSlug === GALLERY_CHOICE_SHAPES_ITEM.slug &&
+        (pick.kind === 'option' ? pick.option : pick.augment).name.length >= 96,
     ),
     grantedSocket: picks.some(
       ({ pick }) => pick.kind === 'option' && pick.option.grantedSockets.length > 0,
@@ -295,6 +302,8 @@ it.each(
       if (pick.kind === 'augment') targets.set(key, { kind: 'augment', name: choice.name })
       for (const [position, effect] of choice.effects.entries())
         targets.set(`${key}/effect-${position}`, { kind: 'enchantment', name: effect.name })
+      for (const [position, set] of choice.sets.entries())
+        targets.set(`${key}/set-${position}`, { kind: 'set', name: set.name })
     }
     for (const rows of [variant === 'pane' ? paneRows : hoverRows])
       for (const row of rows) {
@@ -319,6 +328,33 @@ it.each(
   },
 )
 describe('gallery specimens', () => {
+  it('retries the failed set query from either card without fetching', async () => {
+    const specimen = GALLERY_SPECIMENS.find(
+      (specimen) => specimen.title === 'Set failed to load',
+    ) as GalleryItemSpecimen
+    const client = new GalleryQueryClient()
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('unseeded'))
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <ItemSpecimen specimen={specimen} />
+      </QueryClientProvider>,
+    )
+    const retries = await screen.findAllByRole('button', { name: 'Retry' })
+    expect(retries).toHaveLength(2)
+    const failed = client
+      .getQueryCache()
+      .findAll({ predicate: (query) => query.state.status === 'error' })
+    expect(failed).toHaveLength(1)
+    const [query] = failed
+    expect(query.state.error).toBeInstanceOf(ApiError)
+    for (const retry of retries) {
+      const count = query.state.errorUpdateCount
+      fireEvent.click(retry)
+      await waitFor(() => expect(query.state.errorUpdateCount).toBe(count + 1))
+    }
+    expect(container.querySelector('.resources-set-heading')).toBeNull()
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
   it('keeps both match legends on a picked set bonus in pane and hover', async () => {
     const { container } = renderWithQueryClient(
       <GallerySections
@@ -338,15 +374,21 @@ describe('gallery specimens', () => {
   })
   it('resets a seeded preview in both figures without fetching', () => {
     const specimen = GALLERY_SPECIMENS.find(
-      (specimen) => 'socketPicks' in specimen && specimen.socketPicks?.size,
-    )! as GalleryItemSpecimen
+      (specimen) => specimen.title === 'Filled socket choices',
+    ) as GalleryItemSpecimen
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    const { container } = renderWithQueryClient(<ItemSpecimen specimen={specimen} />)
+    const { container } = render(
+      <QueryClientProvider client={new GalleryQueryClient()}>
+        <ItemSpecimen specimen={specimen} />
+      </QueryClientProvider>,
+    )
+    expect(container.querySelectorAll('.resources-set-heading')).toHaveLength(2)
     const pane = container.querySelector<HTMLElement>('.detail-card--pane')!
     expect(
       pane.querySelectorAll('.resources-socket-name:not(.resources-socket-name--empty)').length,
     ).toBeGreaterThan(0)
     fireEvent.click(within(pane).getByRole('button', { name: 'Reset' }))
+    expect(container.querySelector('.resources-set-heading')).toBeNull()
     for (const variant of ['pane', 'hover'])
       expect(
         container.querySelector(
@@ -957,6 +999,13 @@ describe('gallery queries', () => {
       }
     for (const set of GALLERY_SETS) {
       for (const piece of set.items) requireItem(piece)
+      for (const piece of set.augments) {
+        const key = augmentDetailQueryOptions(piece.slug).queryKey
+        require('set augment', key)
+        const augment = queryClient.getQueryData<AugmentDetail>(key)
+        for (const effect of augment?.effects ?? [])
+          require('set augment effect', effectDetailQueryOptions(effect.slug).queryKey)
+      }
       for (const tier of set.tiers)
         for (const effect of tier.effects)
           require('set effect', effectDetailQueryOptions(effect.slug).queryKey)
@@ -1050,7 +1099,7 @@ describe('ComponentGalleryView', () => {
       }
     }
   })
-  it('shows one titled section per rail entry and a pane and tooltip per specimen', () => {
+  it('shows one titled section per rail entry and a pane and tooltip per specimen', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const { container } = renderWithQueryClient(
       <HoverCardProvider>
@@ -1069,6 +1118,11 @@ describe('ComponentGalleryView', () => {
       container.querySelectorAll(
         '.detail-card--hover:not(.component-gallery__scrolled-card .detail-card--hover)',
       ).length,
+    )
+    await waitFor(() =>
+      expect(
+        container.querySelector('.detail-card--pane [data-section-key="set-status"]'),
+      ).not.toBeNull(),
     )
     const shownSectionKeys = new Set(
       [...container.querySelectorAll('.detail-card--pane [data-section-key]')].map((section) =>

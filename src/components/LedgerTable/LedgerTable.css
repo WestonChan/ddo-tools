@@ -203,6 +203,10 @@
   cursor: pointer;
 }
 
+.ledger-row:has(+ .ledger-row--nested) {
+  border-bottom-color: transparent;
+}
+
 .ledger-table--disclosures .ledger-row:not(.ledger-row--actionable, .ledger-row--collapsible) {
   cursor: default;
 }

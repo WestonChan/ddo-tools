@@ -47,6 +47,7 @@ import gemOfManyFacetsResponse from './fixtures/item-gem-of-many-facets.json'
 import titanControlMatrixResponse from './fixtures/item-titan-control-matrix.json'
 import slaveLordsAugmentsResponse from './fixtures/augments-page-slavelords-set-bonus.json'
 import greensteelAugmentsResponse from './fixtures/augments-page-greensteel-charisma.json'
+import blueChoices from './fixtures/augments-picker-blue.json'
 import blueAugmentsResponse from './fixtures/augments-page-blue-defense.json'
 import purpleAugmentsResponse from './fixtures/augments-page-purple-socket.json'
 import raidsResponse from './fixtures/quests-page-raid-and-quest.json'
@@ -354,7 +355,7 @@ describe('mappers', () => {
             name: option.name,
             description: option.description,
             minimumLevel: option.min_level,
-            setNames: option.sets.map((set) => set.name),
+            sets: option.sets.map(({ slug, name }) => ({ slug, name })),
             noRecipeReason: option.no_recipe_reasons[0]?.no_recipe_reason ?? null,
             grantedSockets: option.grants_sockets.map((grant) => ({
               slotTypeSlug: grant.slot_type_slug,
@@ -735,13 +736,15 @@ describe('mappers', () => {
       ...slaveLordsAugmentsResponse.augments,
       ...greensteelAugmentsResponse.augments,
       ...blueAugmentsResponse.augments,
+      ...blueChoices.augments,
       ...purpleAugmentsResponse.augments,
     ].map(apiFixture),
   )('maps captured augment socket choices from $slug', (response) => {
     const augment = toAugmentSummary(response as ApiAugment)
     expect(augment).toMatchObject({
       description: response.description,
-      setBonusName: response.set_bonus,
+      sets: response.sets.map(({ slug, name }) => ({ slug, name })),
+      doesSuppressItemSets: response.suppress_set_bonus,
       grantedSockets: response.grants_sockets.map((socket) => ({
         slotTypeSlug: socket.slot_type_slug,
         label: socket.label,
@@ -762,7 +765,7 @@ describe('mappers', () => {
       response.crafting.map(({ option }) => option),
     )
   })
-  it.each(['description', 'effects', 'grants_sockets', 'set_bonus'])(
+  it.each(['description', 'effects', 'grants_sockets', 'sets', 'suppress_set_bonus'])(
     'rejects a captured augment without %s',
     (field) => {
       const response = apiFixture(structuredClone(blueAugmentsResponse.augments[0]))
@@ -787,7 +790,8 @@ describe('mappers', () => {
       ],
       crafting: [],
       grants_sockets: [],
-      set_bonus: null,
+      sets: [],
+      suppress_set_bonus: false,
     }
     expect(toAugmentSummary(a)).toMatchObject({
       slug: slugFromPathSegment('test-2')!,

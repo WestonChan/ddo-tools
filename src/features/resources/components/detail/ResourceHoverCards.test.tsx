@@ -49,6 +49,10 @@ import eventResponse from '../../queries/fixtures/event-treasure-of-crystal-cove
 import augmentResponse from '../../queries/fixtures/augment-martial--shocking-burst-stunning-10-heightened-awareness-4.json'
 import capturedAugmentResponse from '../../queries/fixtures/augment-solar-gem-of-physical-resistance-rating-heroic.json'
 import groupedAugmentResponse from '../../queries/fixtures/augment-eldritch-rune-of-skill--charisma.json'
+import dreadStalkerResponse from '../../queries/fixtures/set-dread-stalker.json'
+import etherealResponse from '../../queries/fixtures/set-ethereal.json'
+import emptySetResponse from '../../queries/fixtures/set-epic-elemental-evil-set.json'
+import { GALLERY_AUGMENT_DETAILS } from '../../dev/galleryItems'
 import capturedSetResponse from '../../queries/fixtures/set-devoted-heart.json'
 import riposteDetailResponse from '../../queries/fixtures/effect-riposte.json'
 import groupDetailResponse from '../../queries/fixtures/effect-charisma-skills.json'
@@ -79,6 +83,18 @@ const augment = apiFixture(augmentResponse)
 const capturedAugment = apiFixture(capturedAugmentResponse)
 const groupedAugment = apiFixture(groupedAugmentResponse)
 const capturedSet = apiFixture(capturedSetResponse)
+const dreadStalker = apiFixture(dreadStalkerResponse)
+const ethereal = apiFixture(etherealResponse)
+const emptySet = apiFixture(emptySetResponse)
+const setsBySlug = new Map(
+  [capturedSet, capturedNullIconSet, dreadStalker, ethereal, emptySet].map((set) => [
+    set.slug,
+    set as ApiSetDetail,
+  ]),
+)
+const requestAugment = vi.fn((slug: Slug) =>
+  Promise.resolve(GALLERY_AUGMENT_DETAILS.find((piece) => piece.slug === slug)),
+)
 const riposteDetail = apiFixture(riposteDetailResponse)
 const groupDetail = apiFixture(groupDetailResponse)
 const charismaDetail = apiFixture(charismaDetailResponse)
@@ -113,6 +129,10 @@ vi.mock('../../queries/useItems', () => ({
       (kind !== 'sources' || pendingHoverKind !== 'source')
     )
   },
+  augmentDetailQueryOptions: (slug: Slug) => ({
+    queryKey: ['augments', 'detail', slug],
+    queryFn: () => requestAugment(slug),
+  }),
   setDetailQueryOptions: (slug: Slug) => ({
     queryKey: ['sets', 'detail', slug],
     queryFn: () => new Promise(() => {}),
@@ -140,7 +160,7 @@ vi.mock('../../queries/useItems', () => ({
             modifiers: hasItemDamage ? [augment.modifiers[0]] : [],
           }),
   }),
-  useAugment: () => ({
+  useAugment: (slug: Slug) => ({
     isPending: pendingHoverKind === 'augment',
     error:
       failedHoverKind === 'augment'
@@ -150,13 +170,14 @@ vi.mock('../../queries/useItems', () => ({
     data:
       pendingHoverKind === 'augment' || failedHoverKind === 'augment'
         ? undefined
-        : toAugmentDetail({
+        : (GALLERY_AUGMENT_DETAILS.find((piece) => piece.slug === slug) ??
+          toAugmentDetail({
             ...(capturedAugment as ApiAugmentDetail),
             effects: (hasItemEffectInAugment
               ? [capturedItem.effects[0]]
               : capturedAugment.effects) as ApiEffect[],
             modifiers: augment.modifiers,
-          }),
+          })),
   }),
   useAdventurePack: () => ({
     isPending: pendingHoverKind === 'source',
@@ -263,11 +284,7 @@ vi.mock('../../queries/useItems', () => ({
     data:
       failedHoverKind === 'set' || pendingHoverKind === 'set'
         ? undefined
-        : toSetDetail(
-            (setSlug === capturedNullIconSet.slug
-              ? capturedNullIconSet
-              : capturedSet) as ApiSetDetail,
-          ),
+        : toSetDetail((setSlug && setsBySlug.get(setSlug)) ?? (capturedSet as ApiSetDetail)),
   }),
 }))
 
@@ -528,6 +545,7 @@ it.each([
 
 afterEach(() => {
   cleanup()
+  requestAugment.mockClear()
   hasItemDamage = false
   hasItemEffectInAugment = false
   failedHoverKind = null
@@ -679,6 +697,83 @@ it('shows a quest’s pack, raid flag, and unique loot item, then opens that ite
   expect(openItem).toHaveBeenCalledWith('test-11', 'Storm Blade')
   expect(screen.queryByRole('dialog')).toBeNull()
 })
+
+for (const [variant, Card] of [
+  ['pane', SetDetailCard],
+  ['hover', SetHoverCard],
+] as const) {
+  it(`counts and lists mixed set pieces in served order in the ${variant} card`, () => {
+    const { container } = render(<Card setSlug={dreadStalker.slug} />)
+    expect(container.querySelector('.detail-card__fact')).toHaveTextContent('Pieces6')
+    const section = screen.getByRole('heading', { name: 'Pieces' }).closest('section')!
+    const names = (): (string | null)[] =>
+      [...section.querySelectorAll('.resources-source-item-row')].map(
+        (row) => cardNameIn(row).textContent,
+      )
+    const items = dreadStalker.items.map((item) => item.name)
+    if (variant === 'hover') {
+      expect(names()).toEqual(items)
+      fireEvent.click(within(section).getByRole('button', { name: /\+1 more/ }))
+    }
+    const [augment] = dreadStalker.augments
+    expect(names()).toEqual([...items, augment.name])
+    const piece = within(section)
+      .getByRole('button', { name: augment.name })
+      .closest('.resources-source-item-row')!
+    expect([...piece.children].map((part) => part.textContent)).toEqual([augment.name, 'ML 31'])
+    expect(requestAugment).not.toHaveBeenCalled()
+  })
+
+  it(`counts all 36 pieces of an augment-only set in the ${variant} card`, () => {
+    const { container } = render(<Card setSlug={ethereal.slug} />)
+    expect(container.querySelector('.detail-card__fact')).toHaveTextContent('Pieces36')
+    const more = screen.queryByRole('button', { name: /\+31 more/ })
+    if (variant === 'hover') fireEvent.click(more!)
+    const rows = container.querySelectorAll('.resources-source-item-row')
+    expect([...rows].map((row) => cardNameIn(row).textContent)).toEqual(
+      ethereal.augments.map((augment) => augment.name),
+    )
+    expect(requestAugment).not.toHaveBeenCalled()
+  })
+
+  it(`shows a dash and omits an empty piece list in the ${variant} card`, () => {
+    const { container } = render(<Card setSlug={emptySet.slug} />)
+    expect(container.querySelector('.detail-card__fact')).toHaveTextContent('Pieces—')
+    expect(container.querySelector('[data-section-key="pieces"]')).toBeNull()
+  })
+
+  it(`opens an augment piece only from its name in the ${variant} card`, () => {
+    vi.useFakeTimers()
+    const openItem = vi.fn()
+    render(
+      <HoverCardProvider>
+        <Card setSlug={ethereal.slug} onOpenItem={openItem} />
+      </HoverCardProvider>,
+    )
+    const piece = ethereal.augments[0]
+    const name = screen.getByRole('button', { name: piece.name })
+    const row = name.closest('.resources-source-item-row')!
+    expect([...row.querySelectorAll('a, button, [tabindex]')]).toEqual([name])
+    for (const part of [row, ...row.querySelectorAll('*')]) {
+      if (name.contains(part)) continue
+      fireEvent.mouseOver(part)
+      act(() => vi.advanceTimersByTime(260))
+      fireEvent.click(part)
+      expect(screen.queryByRole('dialog')).toBeNull()
+      fireEvent.mouseOut(part)
+    }
+    expect(requestAugment).not.toHaveBeenCalled()
+    fireEvent.mouseOver(name)
+    act(() => vi.advanceTimersByTime(260))
+    expect(requestAugment).toHaveBeenCalledExactlyOnceWith(piece.slug)
+    expect(screen.getByRole('dialog')).toHaveTextContent(piece.name)
+    fireEvent.click(name)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(name)
+    expect(screen.getByRole('dialog')).toHaveTextContent(piece.name)
+    expect(openItem).not.toHaveBeenCalled()
+  })
+}
 
 it('shows captured set pieces and tier bonuses', () => {
   vi.useFakeTimers()

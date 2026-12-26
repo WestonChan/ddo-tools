@@ -10,7 +10,7 @@ import {
 } from '../../../lib/api'
 import { fetchFilterOptionPage } from '../filters/filterOptionRequests'
 import type { FilterOptionRequest } from '../filters/filterOptionSources'
-import { toEffect, type Effect } from './items'
+import { toEffect, type AugmentSummary, type Effect } from './items'
 import { toNotes, type Note } from './notes'
 import { detailBatchFetcher } from './fetchDetailBatch'
 
@@ -25,6 +25,7 @@ export interface SetDetail {
   name: string
   tiers: SetTier[]
   items: Array<{ slug: Slug; name: string; slot: string; minimumLevel: number | null }>
+  augments: Pick<AugmentSummary, 'slug' | 'name' | 'minimumLevel'>[]
 }
 
 export const SET_VOCABULARY_REQUEST = {
@@ -73,6 +74,7 @@ export function toSetDetail(
     slug: 'string',
     name: 'string',
     items: 'array',
+    augments: 'array',
     tiers: 'array',
   })
   apiSet.tiers.forEach((tier, index) => {
@@ -88,6 +90,11 @@ export function toSetDetail(
       slot: item.slot,
       minimumLevel: item.minimum_level,
     })),
+    augments: apiSet.augments.map((augment) => ({
+      slug: augment.slug,
+      name: augment.name,
+      minimumLevel: augment.min_level,
+    })),
     tiers: apiSet.tiers.map((tier, tierIndex) => ({
       equippedCount: tier.equipped_count,
       effects: tier.effects.map((effect, index) =>
@@ -99,7 +106,11 @@ export function toSetDetail(
 
 function invalidSetField(response: unknown): string | null {
   if (response === null || typeof response !== 'object' || Array.isArray(response)) return 'body'
-  const { tiers } = response as { tiers?: unknown }
+  const { items, augments, tiers } = response as Partial<
+    Record<'items' | 'augments' | 'tiers', unknown>
+  >
+  if (!Array.isArray(items)) return 'items'
+  if (!Array.isArray(augments)) return 'augments'
   if (!Array.isArray(tiers)) return 'tiers'
   const invalidTierIndex = tiers.findIndex(
     (tier) =>

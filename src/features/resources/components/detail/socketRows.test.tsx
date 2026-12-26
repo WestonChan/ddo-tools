@@ -8,7 +8,7 @@ import {
   type SlotOption,
 } from '../../queries/items'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -39,10 +39,12 @@ import scepterResponse from '../../queries/fixtures/item-magistrates-scepter-lev
 import untoldResponse from '../../queries/fixtures/item-untold-crack-in-the-sky.json'
 import gemResponse from '../../queries/fixtures/item-gem-of-many-facets.json'
 import eclipseResponse from '../../queries/fixtures/item-the-eclipse-itself.json'
+import endurance from '../../queries/fixtures/augments-slavelords-endurance.json'
+import constitution from '../../queries/fixtures/augments-slavelords-constitution.json'
 import setAugmentsResponse from '../../queries/fixtures/augments-page-slavelords-set-bonus.json'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
 import { slotName } from './slotName'
-import { itemSlotRows, itemEffectRows, setEffectRows } from './effectRows'
+import { effectRowMatchKinds, itemSlotRows, itemEffectRows, setEffectRows } from './effectRows'
 import { effectRowHoverCard } from './effectRowHoverCard'
 import {
   GALLERY_SLOT_EXAMPLES,
@@ -51,7 +53,13 @@ import {
   gallerySlug,
 } from '../../dev/galleryItems'
 import { GalleryQueryClient } from '../../dev/GalleryQueryClient'
-afterEach(cleanup)
+beforeEach(() => {
+  vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}))
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 it.each([
   ...GALLERY_SLOT_EXAMPLES,
@@ -111,6 +119,21 @@ it.each([
     }
   },
 )
+
+it.each([
+  { page: endurance, kind: 'set' },
+  { page: constitution, kind: 'bonus' },
+])('marks the picked set row for a $kind match', ({ page, kind }) => {
+  const augment = toAugmentSummary(apiFixture(page.augments[0]) as ApiAugment)
+  const item = toItem(apiFixture(slaveLordsResponse) as ApiItemDetail)
+  const slot = item.craftingSlots.find((slot) => augment.slots.includes(slot.label))!
+  const key = `socket-${slot.sortOrder}`
+  const picks = new Map([[key, { kind: 'augment' as const, augment, recipePosition: 0 }]])
+  const rows = itemSlotRows(item, picks, null, kind === 'bonus', new Map([[key, augment.matched]]))
+  const setRows = rows.filter((row) => row.choicePart === 'set')
+  expect(setRows.map(effectRowMatchKinds)).toEqual([[kind]])
+  expect(itemSlotRows(item, picks).flatMap(effectRowMatchKinds)).toEqual([])
+})
 
 it('takes own and set-tier highlights from served positions, independent of effect names', () => {
   const item = toItem(apiFixture(quarterstaff) as ApiItemDetail)
@@ -337,7 +360,7 @@ describe.each([
       container.querySelector(`[data-row-key="socket-${socket.sortOrder}"]`),
     ).toHaveTextContent(slotName(socket))
   })
-  it('shows a set-bonus augment without adding a set band', () => {
+  it('puts a set-only augment’s set below its name', () => {
     const item = capturedItems[1]
     const augment = toAugmentSummary(apiFixture(setAugmentsResponse).augments[0] as ApiAugment)
     const socket = itemSlots(item).find((socket) => augment.slots.includes(socket.label))!
@@ -354,8 +377,15 @@ describe.each([
         .getAllByRole('cell')
         .slice(1)
         .map((cell) => cell.textContent),
-    ).toEqual(['Set bonus', '—'])
-    expect(container.querySelector('.resources-set-heading')).toBeNull()
+    ).toEqual(['', ''])
+    const setRow = row.nextElementSibling as HTMLElement
+    expect(setRow).toHaveAttribute('data-row-key', `socket-${socket.sortOrder}/set-0`)
+    expect(setRow).toHaveAttribute('data-hover-card-kind', 'set')
+    expect(
+      within(setRow)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual([augment.sets[0].name, 'Set bonus', ''])
   })
   it.each([
     { grantCount: 1, item: capturedItems[3] },

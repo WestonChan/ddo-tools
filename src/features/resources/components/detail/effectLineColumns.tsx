@@ -1,4 +1,4 @@
-import type { JSX } from 'react'
+import type { CSSProperties, JSX } from 'react'
 import { FoldArrow, type LedgerCell, type LedgerColumn } from '../../../../components'
 import type { EffectRow } from './effectRows'
 import { DetailHintMark } from './DetailHintMark'
@@ -38,7 +38,9 @@ function effectName(row: EffectRow, nameProps: LedgerCell['nameProps']): JSX.Ele
     <span
       className={`resources-effect-name resources-socket-name${socket.isEmpty ? ' resources-socket-name--empty' : ''}`}
     >
-      <span className="resources-effect-name__text">
+      <span
+        className={`resources-effect-name__text${row.choicePart === 'name' ? ' resources-choice-heading' : ''}`}
+      >
         {label}
         {socket.description && (
           <span className="resources-socket-description">{socket.description}</span>
@@ -89,8 +91,7 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
     compact: { minWidth: 90, width: 90 },
     stacked: { render: effectType },
     sortValue: (row) => (row.socketKey ? null : (row.type ?? '')),
-    render: (row) =>
-      row.headingKind || (row.socket && !row.type) ? null : (effectType(row) ?? emptyBonusCell()),
+    render: (row) => (row.headingKind || row.socket ? null : (effectType(row) ?? emptyBonusCell())),
   },
   {
     key: 'value',
@@ -106,7 +107,7 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
         ? null
         : (row.enhancement?.amount ?? row.effect?.value ?? Number.NEGATIVE_INFINITY),
     render: (row) =>
-      row.headingKind || (row.socket && !row.type) ? null : !row.value ? (
+      row.headingKind || row.socket || row.choicePart === 'set' ? null : !row.value ? (
         emptyBonusCell()
       ) : (
         <span className="resources-effect-value num">
@@ -116,3 +117,14 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
       ),
   },
 ]
+
+export const EFFECT_LINE_WIDTHS: CSSProperties = Object.fromEntries(
+  EFFECT_LINE_COLUMNS.flatMap(({ key, width, compact }) =>
+    width === undefined
+      ? []
+      : [
+          [`--effect-${key}-width`, `${width}px`],
+          [`--effect-${key}-compact-width`, `${compact?.width ?? width}px`],
+        ],
+  ),
+)

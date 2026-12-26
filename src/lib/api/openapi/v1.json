@@ -108,7 +108,11 @@
           },
           "min_level": { "format": "int64", "type": ["integer", "null"] },
           "name": { "type": "string" },
-          "set_bonus": { "type": ["string", "null"] },
+          "sets": {
+            "description": "Sets this augment counts toward, ordered by name. Empty if it counts toward none.",
+            "items": { "$ref": "#/components/schemas/EntityReference" },
+            "type": "array"
+          },
           "slots": { "items": { "type": "string" }, "type": "array" },
           "slug": { "type": "string" },
           "suppress_set_bonus": { "type": "boolean" },
@@ -125,6 +129,7 @@
           "family",
           "slug",
           "name",
+          "sets",
           "slots",
           "suppress_set_bonus"
         ],
@@ -260,7 +265,11 @@
             "items": { "$ref": "#/components/schemas/AugmentsDetailResponseQuestsEntry" },
             "type": "array"
           },
-          "set_bonus": { "type": ["string", "null"] },
+          "sets": {
+            "description": "Sets this augment counts toward, ordered by name. Empty if it counts toward none.",
+            "items": { "$ref": "#/components/schemas/EntityReference" },
+            "type": "array"
+          },
           "slots": { "items": { "type": "string" }, "type": "array" },
           "slug": { "type": "string" },
           "sources": { "items": { "$ref": "#/components/schemas/LootSource" }, "type": "array" },
@@ -283,6 +292,7 @@
           "modifiers",
           "name",
           "quests",
+          "sets",
           "slots",
           "sources",
           "suppress_set_bonus"
@@ -7175,10 +7185,10 @@
     }
   },
   "info": {
-    "description": "Dungeons & Dragons Online game data, parsed from Maetrim's DDOBuilderV2 data files and served read-only. Items, augments, set bonuses, filigrees, sentient gems, feats, stances, guild and optional buffs, races, classes, enhancement trees, spells and clickies, plus the reference vocabularies they share, and the quest facts, quest chains, sagas, vendors, events and crafting recipes read from ddowiki.\n\n**Caching.** The dataset is rebuilt only when DDOBuilderV2 changes, so a response changes only with a new deployment. Each successful response carries a strong `ETag`, an `X-Dataset-Version` header naming the DDOBuilderV2 commit and `Cache-Control: public, max-age=0, must-revalidate`: revalidated on every use with `If-None-Match`, which answers 304 unless the dataset or the API build changed (the `ETag` hashes both). `Vercel-CDN-Cache-Control` and `Vercel-Cache-Tag` let Vercel's shared cache keep it for a day, then show it for up to seven more while it refreshes; every deploy clears that cache. `/v1/dump.sqlite` and the icons follow the same policy. Redirects carry the data cache policy and no `ETag`. `/v1/version` reports the current commit and carries `Cache-Control: no-cache`, so every use revalidates it. Error responses (every 4xx and 5xx, 429 included) carry `Cache-Control: no-store` and no `ETag`.\n\n**Shapes.** Entities are addressed by slugs unique within their kind. Effects, groups and stats share one slug space. Numeric ids remain accepted. Renamed slugs redirect with 308 for one year. Every list returns `{ total, limit, offset, <name>: [...] }`, and detail routes return an entity with its related collections. Booleans are JSON booleans, absent values are `null`, and unknown slugs or ids return 404.\n\n**Query parameters.** Different filters are AND-ed. On `/v1/items`, repeat `slot`, `category`, `pack`, `set`, `quest`, `quest_chain`, `saga`, `bonus`, `attack_ability`, `damage_ability`, `material`, `socket` or `crafting_system` for any matching value; comma-separated lists are never used. `pack_match`, `set_match`, `quest_match`, `quest_chain_match`, `saga_match`, `bonus_match`, `attack_ability_match`, `damage_ability_match`, `socket_match` and `crafting_system_match` accept `any` (default) or `all`; `slot_match`, `category_match` and `material_match` return 400 because an item has one slot, category and material. Filter vocabulary counts exclude legacy items and are independent of active item filters. `q` matches a case-insensitive name substring unless a route says otherwise. `limit` defaults to 100 and clamps to 1–10000, or 50 for full item, effect and set views; `offset` defaults to zero and clamps to nonnegative values; `total` counts before paging. Repeat `sort` keys in priority order and prefix `-` for descending; nulls sort last in either direction. Each route lists its sort fields, and invalid or unknown query keys return 400 naming the bad key and accepted keys. A repeatable key takes at most 100 values, blank and repeated ones included; more return 400 naming the key and the count. Unknown vocabulary filter values return 400 listing every accepted value; `bonus` and `item` errors name the rejected value without that list. On `/v1/items`, `/v1/effects` and `/v1/sets`, repeat `slug` to match any current or redirected slug or numeric id; unknown slugs contribute no row, blank values apply no filter, and results follow list sort order. These lists accept `view=full` for detail records; `summary` is the default. Effect full rows accept the same carrier limits, offsets and `include_legacy` as effect detail, applied to every row; summary rows ignore them. Carrier limits default to 100 and clamp to 0–10000; zero keeps totals and returns no carrier rows.\n\n**Effects and bonuses.** An effect is one line of equipment text; its owner link carries values and sometimes a bonus type, while its bonus rows derive zero or more typed bonuses from those amounts. Stats are effects identified by `is_stat`; direct stat links carry a value and type. Groups expand one level into member stats, with the group named on each derived bonus. Item, augment and set details render effect templates in owner order. Each line has a concise `name`, a displayed `verbose_name`, and a separate prose `description`; effect detail carriers include the same line under `line`. `/v1/effects` lists effects, groups and stats in one id space; each row's `kind` and `detail_path` identify the detail route. Its `q` also finds effects through aliases and granted stat names, never stats through effect names, and returns each effect once. Item `bonus` filters accept an effect, group, tier group or stat name, or an alias name or slug, and `stat:bonus type` narrows a stat to that type. Family and stat detail page items, augments and set tiers independently with their own limit and offset parameters; each owner is one row holding every one of its lines, so a `total` matches the vocabulary row's count. Effect lists and details include `aliases`. A line may choose alias wording while keeping its canonical effect slug and description. Alias slugs redirect to the canonical effect; member-stat aliases only change display wording. Effect lines and item, augment, set, feat and effect details add `notes` for game bugs and open verification questions. Notes appear on every affected line, or at the top level when no line is affected; game-bug notes come first.\n\n**Match evidence.** The same object appears on item rows, choice rows and each first choice. `effects` lists positions of own effects matching `bonus`. `sets` lists granted or member sets named by `set`, as id, slug and name references. With `include_set_bonuses=true`, `set_tiers` lists sets whose tier effects match `bonus`, with each set slug, tier and effect positions. Sets and set tiers are ordered by set name, then slug and tier; each set and each set-tier pair appears once, and a set can answer both filters. Item rows also carry their three slot collections.\n\n**Filter evidence.** Item list rows carry `matched` with own effect positions, member sets, matching set tiers and socket choice counts and first choices when `bonus` or `set` is present; otherwise it is null. Repeat `slug` on `/v1/items` to retrieve the same evidence independently of other filters or paging. `/v1/augments` lists fitting augment socket choices; `/v1/crafting-systems/{slug}/augments` and `/v1/crafting-systems/{slug}/options` list a system's crafting slot choices; `/v1/random-effects` lists rolled options. Use `slot` and, for options, `option_set` to address a slot. Without `bonus` or `set`, row evidence is null; with them each route returns only matching choices and their match evidence. Item evidence unions the contributors to each selected bonus and set; choice routes apply the request's match modes and require both filter groups. Query each selected bonus or set separately and union choice identities to reproduce an item's count and first choice. Use `sort=min_level` then `sort=name` for picker order, with nulls last and identity ties. Granted slots are not traversed for filter evidence.\n\n**Bulk.** Download `/v1/dump.sqlite` once instead of paging. Icons are at `/icons/{kind}/{icon}.png`, where `kind` is `items`, `augments`, `feats`, `enhancements`, `spells`, `classes`, `filigrees`, `sets`, `sentient-gems` or `ui` and `icon` is the row's `icon` field.\n\nRequests are rate limited per IP (5 per second, bursts of 100); a limited request gets 429 with `Retry-After` in seconds. A 503 with `Retry-After` means the API is busy: send the request again after that many seconds. A 503 whose `error` says the query was stopped carries no `Retry-After`: ask for less in one request. CORS allows any origin for GET, on error responses too, and exposes `Retry-After`.",
+    "description": "Dungeons & Dragons Online game data, parsed from Maetrim's DDOBuilderV2 data files and served read-only. Items, augments, set bonuses, filigrees, sentient gems, feats, stances, guild and optional buffs, races, classes, enhancement trees, spells and clickies, plus the reference vocabularies they share, and the quest facts, quest chains, sagas, vendors, events and crafting recipes read from ddowiki.\n\n**Caching.** The dataset is rebuilt only when DDOBuilderV2 changes, so a response changes only with a new deployment. Each successful response carries a strong `ETag`, an `X-Dataset-Version` header naming the DDOBuilderV2 commit and `Cache-Control: public, max-age=0, must-revalidate`: revalidated on every use with `If-None-Match`, which answers 304 unless the dataset or the API build changed (the `ETag` hashes both). `Vercel-CDN-Cache-Control` and `Vercel-Cache-Tag` let Vercel's shared cache keep it for a day, then show it for up to seven more while it refreshes; every deploy clears that cache. `/v1/dump.sqlite` and the icons follow the same policy. Redirects carry the data cache policy and no `ETag`. `/v1/version` reports the current commit and carries `Cache-Control: no-cache`, so every use revalidates it. Error responses (every 4xx and 5xx, 429 included) carry `Cache-Control: no-store` and no `ETag`.\n\n**Shapes.** Entities are addressed by slugs unique within their kind. Effects, groups and stats share one slug space. Numeric ids remain accepted. Renamed slugs redirect with 308 for one year. Every list returns `{ total, limit, offset, <name>: [...] }`, and detail routes return an entity with its related collections. Booleans are JSON booleans, absent values are `null`, and unknown slugs or ids return 404.\n\n**Query parameters.** Different filters are AND-ed. On `/v1/items`, repeat `slot`, `category`, `pack`, `set`, `quest`, `quest_chain`, `saga`, `bonus`, `attack_ability`, `damage_ability`, `material`, `socket` or `crafting_system` for any matching value; comma-separated lists are never used. `pack_match`, `set_match`, `quest_match`, `quest_chain_match`, `saga_match`, `bonus_match`, `attack_ability_match`, `damage_ability_match`, `socket_match` and `crafting_system_match` accept `any` (default) or `all`; `slot_match`, `category_match` and `material_match` return 400 because an item has one slot, category and material. Filter vocabulary counts exclude legacy items and are independent of active item filters. `q` finds the rows whose name holds every typed word, in any order and also inside a longer word, unless a route says otherwise. Case and punctuation are ignored, and a text without a letter or digit applies no search. Without `sort`, an exact name comes first, then names starting with the text, then the list's usual order. `q` takes at most 20 different words; more return 400. On `/v1/items`, `q` searches the words of the item's page: its name, slot, category, type, material, sets, packs, and its enchantments with the stats they give and their other names. The words may be on different lines; without `sort`, items with every word in the name follow the names starting with the text, then items where every word starts a word, then items with all the words on one line. `/v1/effects` ranks its rows the same way, over their names, aliases and granted stats. `limit` defaults to 100 and clamps to 1–10000, or 50 for full item, effect and set views; `offset` defaults to zero and clamps to nonnegative values; `total` counts before paging. Repeat `sort` keys in priority order and prefix `-` for descending; nulls sort last in either direction. Each route lists its sort fields, and invalid or unknown query keys return 400 naming the bad key and accepted keys. A repeatable key takes at most 100 values, blank and repeated ones included; more return 400 naming the key and the count. Unknown vocabulary filter values return 400 listing every accepted value; `bonus` and `item` errors name the rejected value without that list. On `/v1/items`, `/v1/effects` and `/v1/sets`, repeat `slug` to match any current or redirected slug or numeric id; unknown slugs contribute no row, blank values apply no filter, and results follow list sort order. These lists accept `view=full` for detail records; `summary` is the default. Effect full rows accept the same carrier limits, offsets and `include_legacy` as effect detail, applied to every row; summary rows ignore them. Carrier limits default to 100 and clamp to 0–10000; zero keeps totals and returns no carrier rows.\n\n**Effects and bonuses.** An effect is one line of equipment text; its owner link carries values and sometimes a bonus type, while its bonus rows derive zero or more typed bonuses from those amounts. Stats are effects identified by `is_stat`; direct stat links carry a value and type. Groups expand one level into member stats, with the group named on each derived bonus. Item, augment and set details render effect templates in owner order. Each line has a concise `name`, a displayed `verbose_name`, and a separate prose `description`; effect detail carriers include the same line under `line`. `/v1/effects` lists effects, groups and stats in one id space; each row's `kind` and `detail_path` identify the detail route. Its `q` also finds effects through aliases and granted stat names, never stats through effect names, and returns each effect once. Item `bonus` filters accept an effect, group, tier group or stat name, or an alias name or slug, and `stat:bonus type` narrows a stat to that type. Family and stat detail page items, augments and set tiers independently with their own limit and offset parameters; each owner is one row holding every one of its lines, so a `total` matches the vocabulary row's count. Effect lists and details include `aliases`. A line may choose alias wording while keeping its canonical effect slug and description. Alias slugs redirect to the canonical effect; member-stat aliases only change display wording. Effect lines and item, augment, set, feat and effect details add `notes` for game bugs and open verification questions. Notes appear on every affected line, or at the top level when no line is affected; game-bug notes come first.\n\n**Match evidence.** The same object appears on item rows, choice rows and each first choice. `effects` lists positions of own effects matching `bonus`. `sets` lists granted or member sets named by `set`, as id, slug and name references. With `include_set_bonuses=true`, `set_tiers` lists sets whose tier effects match `bonus`, with each set slug, tier and effect positions. Sets and set tiers are ordered by set name, then slug and tier; each set and each set-tier pair appears once, and a set can answer both filters. Item rows also carry their three slot collections.\n\n**Filter evidence.** Item list rows carry `matched` with own effect positions, member sets, matching set tiers and socket choice counts and first choices when `bonus` or `set` is present; otherwise it is null. Repeat `slug` on `/v1/items` to retrieve the same evidence independently of other filters or paging. `/v1/augments` lists fitting augment socket choices; `/v1/crafting-systems/{slug}/augments` and `/v1/crafting-systems/{slug}/options` list a system's crafting slot choices; `/v1/random-effects` lists rolled options. Use `slot` and, for options, `option_set` to address a slot. Without `bonus` or `set`, row evidence is null; with them each route returns only matching choices and their match evidence. Item evidence unions the contributors to each selected bonus and set; choice routes apply the request's match modes and require both filter groups. Query each selected bonus or set separately and union choice identities to reproduce an item's count and first choice. Use `sort=min_level` then `sort=name` for picker order, with nulls last and identity ties. Granted slots are not traversed for filter evidence.\n\n**Bulk.** Download `/v1/dump.sqlite` once instead of paging. Icons are at `/icons/{kind}/{icon}.png`, where `kind` is `items`, `augments`, `feats`, `enhancements`, `spells`, `classes`, `filigrees`, `sets`, `sentient-gems` or `ui` and `icon` is the row's `icon` field.\n\nRequests are rate limited per IP (5 per second, bursts of 100); a limited request gets 429 with `Retry-After` in seconds. A 503 with `Retry-After` means the API is busy: send the request again after that many seconds. A 503 whose `error` says the query was stopped carries no `Retry-After`: ask for less in one request. CORS allows any origin for GET, on error responses too, and exposes `Retry-After`.",
     "license": { "name": "MIT" },
     "title": "DDO Tools data API",
-    "version": "v1 · dataset dfd96c44a44167655e46c278db1b7d3ed76b281b"
+    "version": "v1 · dataset 61ae590068a4df2a311235ca1ec811751f99b3e6"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7188,7 +7198,7 @@
         "operationId": "adventure_packs",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -7319,7 +7329,7 @@
         "operationId": "augment_slot_types",
         "parameters": [
           {
-            "description": "Case-insensitive substring of the socket's display `label`; surrounding whitespace is trimmed and blank applies no search.",
+            "description": "Words to find in the socket's display `label`, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -7503,7 +7513,7 @@
                       "levels": null,
                       "min_level": 1,
                       "name": "Solar Gem of Abjuration (Heroic)",
-                      "set_bonus": null,
+                      "sets": [],
                       "slots": ["sun"],
                       "slug": "solar-gem-of-abjuration-heroic",
                       "suppress_set_bonus": false,
@@ -7553,7 +7563,7 @@
                       "levels": null,
                       "min_level": 30,
                       "name": "Solar Gem of Abjuration (Legendary)",
-                      "set_bonus": null,
+                      "sets": [],
                       "slots": ["sun"],
                       "slug": "solar-gem-of-abjuration-legendary",
                       "suppress_set_bonus": false,
@@ -7633,7 +7643,7 @@
                       "levels": null,
                       "min_level": 1,
                       "name": "Solar Gem of Alignment Absorption (Heroic)",
-                      "set_bonus": null,
+                      "sets": [],
                       "slots": ["sun"],
                       "slug": "solar-gem-of-alignment-absorption-heroic",
                       "suppress_set_bonus": false,
@@ -7672,11 +7682,11 @@
     },
     "/v1/augments": {
       "get": {
-        "description": "Lists augments with sockets, rendered effects and crafting recipes.",
+        "description": "Lists augments with sockets, rendered effects, the sets they count toward and crafting recipes.",
         "operationId": "augments",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -7697,7 +7707,7 @@
             "schema": { "format": "int64", "type": "integer" }
           },
           {
-            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, slug, id, min_level, family, adds_augment, choose_level, description, dual_values, effect_description, enter_value, grants_augment, icon, level_values, level_values2, levels, set_bonus, suppress_set_bonus, weapon_class, slot, max_level, set, bonus, crafting_system.",
+            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, slug, id, min_level, family, adds_augment, choose_level, description, dual_values, effect_description, enter_value, grants_augment, icon, level_values, level_values2, levels, suppress_set_bonus, weapon_class, slot, max_level, set, bonus, crafting_system.",
             "explode": true,
             "in": "query",
             "name": "sort",
@@ -7853,7 +7863,7 @@
                       "matched": { "effects": [0], "set_tiers": [], "sets": [] },
                       "min_level": null,
                       "name": "Sapphire of False Life",
-                      "set_bonus": null,
+                      "sets": [],
                       "slots": ["blue", "green", "purple"],
                       "slug": "sapphire-of-false-life",
                       "suppress_set_bonus": false,
@@ -7882,7 +7892,7 @@
     },
     "/v1/augments/{slug}": {
       "get": {
-        "description": "Returns an augment with effects, crafting recipes, modifiers and drop sources.",
+        "description": "Returns an augment with its effects, the sets it counts toward, crafting recipes, modifiers and drop sources.",
         "operationId": "augment_detail",
         "parameters": [
           {
@@ -8017,7 +8027,7 @@
                       "slug": "the-darkness-and-the-light"
                     }
                   ],
-                  "set_bonus": null,
+                  "sets": [],
                   "slots": ["sun"],
                   "slug": "solar-gem-of-physical-resistance-rating-heroic",
                   "sources": [
@@ -8093,7 +8103,7 @@
         "operationId": "bonus_types",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -8174,7 +8184,7 @@
         "operationId": "classes",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -8485,7 +8495,7 @@
         "operationId": "clickies",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -8575,7 +8585,7 @@
         "operationId": "crafting_systems",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -9018,7 +9028,7 @@
             "schema": { "type": "string" }
           },
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -9039,7 +9049,7 @@
             "schema": { "format": "int64", "type": "integer" }
           },
           {
-            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, slug, id, min_level, family, adds_augment, choose_level, description, dual_values, effect_description, enter_value, grants_augment, icon, level_values, level_values2, levels, set_bonus, suppress_set_bonus, weapon_class, slot, max_level, set, bonus, crafting_system.",
+            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, slug, id, min_level, family, adds_augment, choose_level, description, dual_values, effect_description, enter_value, grants_augment, icon, level_values, level_values2, levels, suppress_set_bonus, weapon_class, slot, max_level, set, bonus, crafting_system.",
             "explode": true,
             "in": "query",
             "name": "sort",
@@ -9198,7 +9208,7 @@
                       "matched": null,
                       "min_level": 31,
                       "name": "Claw: +10 Spell Penetration",
-                      "set_bonus": null,
+                      "sets": [],
                       "slots": ["isle of dread: artifact claw (accessory)"],
                       "slug": "claw--10-spell-penetration",
                       "suppress_set_bonus": false,
@@ -9283,7 +9293,7 @@
                       "matched": null,
                       "min_level": 31,
                       "name": "Claw: +17 Assassinate",
-                      "set_bonus": null,
+                      "sets": [],
                       "slots": ["isle of dread: artifact claw (accessory)"],
                       "slug": "claw--17-assassinate",
                       "suppress_set_bonus": false,
@@ -9330,7 +9340,7 @@
             "schema": { "type": "string" }
           },
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -9602,7 +9612,7 @@
         "operationId": "damage_types",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -9697,7 +9707,7 @@
         "operationId": "effects",
         "parameters": [
           {
-            "description": "Case-insensitive own-name, alias or granted-stat substring; without sort, own-name matches rank before alias and stat matches.",
+            "description": "Words to find in the name, aliases or granted stats, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -9822,7 +9832,7 @@
                       "effects": [
                         {
                           "aliases": [],
-                          "augments": { "augments": [], "limit": 0, "offset": 0, "total": 0 },
+                          "augments": { "augments": [], "limit": 0, "offset": 0, "total": 3 },
                           "bonuses": [],
                           "category": null,
                           "damage": [],
@@ -9842,7 +9852,7 @@
                         },
                         {
                           "aliases": [],
-                          "augments": { "augments": [], "limit": 0, "offset": 0, "total": 0 },
+                          "augments": { "augments": [], "limit": 0, "offset": 0, "total": 1 },
                           "bonuses": [],
                           "category": null,
                           "damage": [],
@@ -9919,7 +9929,7 @@
                       ],
                       "limit": 100,
                       "offset": 0,
-                      "total": 37
+                      "total": 38
                     }
                   }
                 },
@@ -10232,7 +10242,7 @@
                     ],
                     "limit": 100,
                     "offset": 0,
-                    "total": 51
+                    "total": 52
                   },
                   "bonuses": [],
                   "category": "ability",
@@ -10867,7 +10877,7 @@
         "operationId": "enhancement_trees",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -11015,7 +11025,7 @@
                       "duration_seconds": null,
                       "exclusions": [],
                       "follow_on_modifiers": [],
-                      "icon": "RavFuriousRage",
+                      "icon": "HalfElfImprovedDilettanteBarbarian",
                       "id": 5109574088493135,
                       "internal_name": "RavCore1",
                       "is_clickie": false,
@@ -11340,7 +11350,7 @@
         "operationId": "equipment_slots",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -11424,7 +11434,7 @@
         "operationId": "events",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -11575,7 +11585,7 @@
         "operationId": "feats",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -11846,7 +11856,7 @@
         "operationId": "filigrees",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -12098,7 +12108,7 @@
         "operationId": "guild_buffs",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -12338,7 +12348,7 @@
         "operationId": "item_materials",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -12404,7 +12414,7 @@
         "operationId": "items",
         "parameters": [
           {
-            "description": "Case-insensitive item or effect-name substring, including aliases, or exact slot, category or pack name; own names rank first without sort.",
+            "description": "Words to find in the name, slot, type, material, enchantments, sets or packs, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -13432,7 +13442,7 @@
                       "random_effects": [
                         {
                           "label": "crafting: variant",
-                          "not_crafting_reason": "A random roll of one effect per drop, not a crafting choice; modelled by ddo-data#76.",
+                          "not_crafting_reason": "A random roll of one effect per drop, not a crafting choice.",
                           "option_set_slug": "crafting-variant-stolen-necklace-level-25",
                           "options": [
                             {
@@ -13844,7 +13854,7 @@
         "operationId": "optional_buffs",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -14079,7 +14089,7 @@
                       "slug": "aura-of-good"
                     }
                   ],
-                  "total": 138
+                  "total": 139
                 },
                 "schema": { "$ref": "#/components/schemas/OptionalBuffsPageResponse" }
               }
@@ -14103,7 +14113,7 @@
         "operationId": "patrons",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -14181,7 +14191,7 @@
         "operationId": "quest_chains",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -14360,7 +14370,7 @@
         "operationId": "quests",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -14548,7 +14558,7 @@
         "operationId": "races",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -14736,7 +14746,7 @@
         "operationId": "random_effects",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -15030,7 +15040,7 @@
         "operationId": "sagas",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -15212,7 +15222,7 @@
         "operationId": "sentient_gems",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -15296,7 +15306,7 @@
         "operationId": "sets",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -16038,7 +16048,7 @@
         "operationId": "socket_option_sets",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -16112,7 +16122,7 @@
                       "variant": null
                     }
                   ],
-                  "total": 536
+                  "total": 528
                 },
                 "schema": { "$ref": "#/components/schemas/SocketOptionSetsResponse" }
               }
@@ -16284,7 +16294,7 @@
         "operationId": "spells",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -16346,17 +16356,6 @@
                   "spells": [
                     {
                       "cost": null,
-                      "description": "Creates a ball of Fire that detonates on impact, causing an explosion of flame that\ndoes 1d6+7 Fire damage per caster level (Maximum damage 20d6+140.) to targets\naround it. A successful Reflex save reduces the damage by half.",
-                      "icon": "DelayedBlastFireball",
-                      "id": 1309239757279999,
-                      "max_caster_level": 20,
-                      "metamagics": ["Embolden", "Empower", "Enlarge"],
-                      "name": "Delayed Blast Fireball",
-                      "schools": ["Evocation"],
-                      "slug": "delayed-blast-fireball"
-                    },
-                    {
-                      "cost": null,
                       "description": "Creates a ball of Fire dealing 1d6+3 per caster level (Maximum damage 10d6+30) Fire\ndamage, to targets around it. A successful Reflex save reduces the damage by half.",
                       "icon": "Fireball",
                       "id": 6770340119025125,
@@ -16365,6 +16364,17 @@
                       "name": "Fireball",
                       "schools": ["Evocation"],
                       "slug": "fireball"
+                    },
+                    {
+                      "cost": null,
+                      "description": "Creates a ball of Fire that detonates on impact, causing an explosion of flame that\ndoes 1d6+7 Fire damage per caster level (Maximum damage 20d6+140.) to targets\naround it. A successful Reflex save reduces the damage by half.",
+                      "icon": "DelayedBlastFireball",
+                      "id": 1309239757279999,
+                      "max_caster_level": 20,
+                      "metamagics": ["Embolden", "Empower", "Enlarge"],
+                      "name": "Delayed Blast Fireball",
+                      "schools": ["Evocation"],
+                      "slug": "delayed-blast-fireball"
                     }
                   ],
                   "total": 3
@@ -16487,7 +16497,7 @@
         "operationId": "stances",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -16561,7 +16571,7 @@
                     },
                     {
                       "auto_controlled": true,
-                      "description": "You are fighting with a single weapon in both hands",
+                      "description": "You are fighting with a single weapon in both hands or a Hand and a Half weapon.",
                       "group_name": "Auto",
                       "icon": "TwoHandedFighting",
                       "id": 6865120789121418,
@@ -16624,7 +16634,7 @@
         "operationId": "vendors",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -16817,62 +16827,62 @@
                 "example": {
                   "api_commit": "9dd551f2c0b1e8c4a7d6f5e4b3a2c1d0e9f8a7b6",
                   "counts": {
-                    "augment_effects": 1981,
-                    "augments": 2251,
+                    "augment_effects": 2304,
+                    "augments": 2270,
                     "challenge_rewards": 20,
                     "classes": 28,
                     "clickies": 219,
                     "crafting_ingredients": 417,
                     "crafting_recipe_groups": 240,
-                    "crafting_recipes": 3763,
+                    "crafting_recipes": 3751,
                     "crafting_stations": 97,
                     "crafting_system_sources": 1855,
                     "crafting_systems": 53,
-                    "effect_bonuses": 717,
-                    "effects": 2184,
+                    "effect_bonuses": 720,
+                    "effects": 2301,
                     "enhancement_trees": 114,
                     "enhancements": 3233,
-                    "event_items": 559,
+                    "event_items": 572,
                     "events": 9,
-                    "feat_effects": 923,
+                    "feat_effects": 924,
                     "feats": 1021,
                     "filigrees": 445,
                     "guild_buffs": 37,
-                    "item_effects": 28610,
-                    "items": 8738,
+                    "item_effects": 28660,
+                    "items": 8749,
                     "legacy_items": 686,
-                    "modifiers": 15044,
-                    "optional_buffs": 138,
+                    "modifiers": 15059,
+                    "optional_buffs": 139,
                     "pack_augment_loot": 0,
                     "pack_loot": 478,
-                    "quest_augment_loot": 589,
+                    "quest_augment_loot": 592,
                     "quest_chain_rewards": 244,
                     "quest_chains": 43,
                     "quest_loot": 4948,
                     "quests": 607,
                     "races": 30,
-                    "requirements": 9851,
+                    "requirements": 9864,
                     "saga_rewards": 51,
                     "sagas": 17,
                     "sentient_gems": 14,
                     "set_bonus_tier_effects": 990,
                     "set_bonuses": 328,
-                    "socket_option_effects": 936,
-                    "socket_option_sets": 536,
-                    "sources": 9503,
+                    "socket_option_effects": 938,
+                    "socket_option_sets": 528,
+                    "sources": 9517,
                     "spells": 710,
-                    "starter_items": 174,
+                    "starter_items": 172,
                     "vendor_items": 585,
                     "vendors": 13,
                     "wiki_augments": 4,
-                    "wiki_items": 154,
+                    "wiki_items": 137,
                     "wiki_quests": 4
                   },
                   "dataset": {
-                    "built_at": "2026-12-23T21:43:20Z",
-                    "upstream_sha": "dfd96c44a44167655e46c278db1b7d3ed76b281b"
+                    "built_at": "2026-12-26T01:54:21Z",
+                    "upstream_sha": "61ae590068a4df2a311235ca1ec811751f99b3e6"
                   },
-                  "schema_version": 53
+                  "schema_version": 54
                 },
                 "schema": { "$ref": "#/components/schemas/VersionReport" }
               }
@@ -16890,7 +16900,7 @@
         "operationId": "weapon_abilities",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -16930,16 +16940,16 @@
                   "total": 6,
                   "weapon_abilities": [
                     {
-                      "attack_item_count": 2832,
-                      "damage_item_count": 3056,
+                      "attack_item_count": 2854,
+                      "damage_item_count": 3080,
                       "id": 4051823190149989,
                       "name": "Strength",
                       "slug": "strength",
                       "sort_order": 0
                     },
                     {
-                      "attack_item_count": 767,
-                      "damage_item_count": 301,
+                      "attack_item_count": 776,
+                      "damage_item_count": 308,
                       "id": 677531331256551,
                       "name": "Dexterity",
                       "slug": "dexterity",
@@ -16977,7 +16987,7 @@
         "operationId": "weapon_types",
         "parameters": [
           {
-            "description": "Case-insensitive name substring after trimming; blank applies no search.",
+            "description": "Words to find in the name, in any order, ignoring case and punctuation, at most 20; without `sort`, exact names come first, then names starting with the text.",
             "in": "query",
             "name": "q",
             "required": false,

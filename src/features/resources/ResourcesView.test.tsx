@@ -280,6 +280,7 @@ function renderStackedResourcesView(): ReturnType<typeof render> {
     notes: [],
     slug: slugFromPathSegment('test-93')!,
     name: 'Stone Set',
+    augments: [],
     items: STACK_ITEMS.map((item) => ({
       slug: item.slug,
       name: item.name,

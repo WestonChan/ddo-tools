@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from '../../../../test/renderWithQueryClient'
 import { apiFixture } from '../../../../test/apiFixture'
 import { namedByFacts } from '../../../../test/matchingFacts'
@@ -29,6 +29,9 @@ import { useSocketPreview } from '../../hooks/useSocketPreview'
 import type { JSX } from 'react'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
+beforeEach(() => {
+  vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}))
+})
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
@@ -432,7 +435,6 @@ describe('every place that names a picked slot', () => {
       places: ['costHeading', 'recipeButton'],
     },
   ])('says the same for $pick', ({ itemCapture, sortOrder, augment, name, places }) => {
-    vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}))
     const key = `socket-${sortOrder}`
     function Preview(): JSX.Element {
       const input = useSocketPreview(

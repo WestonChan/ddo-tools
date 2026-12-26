@@ -6,6 +6,7 @@ it.each(['padding', 'margin', 'gap'])(
   async (property) => {
     for (const token of [
       '--detail-name-start',
+      '--detail-choice-line-indent',
       '--detail-end-gutter',
       '--detail-surface-bleed',
       '--detail-unknown-line',

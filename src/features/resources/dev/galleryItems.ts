@@ -3,6 +3,7 @@ import {
   itemSlotCollections,
   toItem,
   toAugmentDetail,
+  toAugmentSummary,
   toSlotOption,
   type AugmentDetail,
   type Effect,
@@ -25,6 +26,8 @@ import {
   type Slug,
   type ApiItemDetail,
   type ApiAugmentDetail,
+  type ApiAugment,
+  type ApiSetDetail,
   type ApiOptionRow,
   type ApiQueryParameters,
 } from '../../../lib/api'
@@ -38,7 +41,12 @@ import chimeMatchCapture from '../queries/fixtures/options-vaults-blasting-chime
 import type { SocketChoice } from '../queries/socketChoices'
 
 import type { Note, NoteKind } from '../queries/notes'
-import type { SetDetail } from '../queries/sets'
+import tierOne from '../queries/fixtures/augments-legendary-greensteel-equipment-tier-one.json'
+import tierTwo from '../queries/fixtures/augments-legendary-greensteel-equipment-tier-two.json'
+import tierThree from '../queries/fixtures/augments-legendary-greensteel-equipment-tier-three.json'
+import escalation from '../queries/fixtures/set-escalation.json'
+import ethereal from '../queries/fixtures/set-ethereal.json'
+import { toSetDetail, type SetDetail } from '../queries/sets'
 import type { SourceDetail, ItemListDefinition, ItemRuleDefinition } from '../queries/sources'
 import type { SocketPicks, SocketPick } from '../components/detail/socketPicks'
 export function gallerySlug(text: string): Slug {
@@ -260,6 +268,22 @@ const STORMFORGED_SET = {
   name: 'Stormforged',
   icon: null,
 }
+const SET_BONUS_AUGMENT: AugmentDetail = {
+  matched: null,
+  notes: [],
+  slug: gallerySlug('augment-crafting-set'),
+  name: 'Stormforged Set Choice',
+  minimumLevel: 20,
+  slots: ['crafting: set bonus'],
+  recipes: [],
+  description: null,
+  effectDescription: null,
+  grantedSockets: [],
+  sets: [STORMFORGED_SET],
+  doesSuppressItemSets: false,
+  effects: [],
+  modifiers: [],
+}
 const MOONLIT_SET = { slug: gallerySlug('moonlit-guard'), name: 'Moonlit Guard', icon: null }
 const STORMFORGED_BONUS_EFFECTS = [
   galleryEffect('storm-resistance', 'Electric Resistance', 'Enhancement', 10, 0, {
@@ -275,6 +299,7 @@ export const GALLERY_SETS: readonly SetDetail[] = [
     notes: [],
     slug: STORMFORGED_SET.slug,
     name: STORMFORGED_SET.name,
+    augments: [SET_BONUS_AUGMENT],
     items: [
       {
         slug: gallerySlug('stormforged-helm'),
@@ -304,6 +329,7 @@ export const GALLERY_SETS: readonly SetDetail[] = [
     notes: [],
     slug: MOONLIT_SET.slug,
     name: MOONLIT_SET.name,
+    augments: [],
     items: [
       {
         slug: gallerySlug('stormforged-helm'),
@@ -321,6 +347,8 @@ export const GALLERY_SETS: readonly SetDetail[] = [
       },
     ],
   },
+  toSetDetail(escalation as unknown as ApiSetDetail),
+  toSetDetail(ethereal as unknown as ApiSetDetail),
 ]
 const ENCHANTED_RING_EFFECTS: Effect[] = [
   galleryEffect('plain', 'Constitution', 'Enhancement', 6, 0),
@@ -358,12 +386,15 @@ function gallerySocketOption(name: string, overrides: Partial<SlotOption> = {}):
     minimumLevel: 20,
     effects: [],
     grantedSockets: [],
-    setNames: [],
+    sets: [],
     recipes: [],
     noRecipeReason: null,
     ...overrides,
   }
 }
+export const GALLERY_FAILED_SET_OPTION = gallerySocketOption('Moonstone Upgrade', {
+  sets: [{ slug: gallerySlug('moonstone'), name: 'Moonstone' }],
+})
 const AUGMENT_SLOTS_EVERY_FAMILY: ItemSlot[] = [
   gallerySlot(0, 'blue', 'standard'),
   gallerySlot(1, 'red', 'standard'),
@@ -387,21 +418,6 @@ const AUGMENT_SLOTS_EVERY_FAMILY: ItemSlot[] = [
     ],
   }),
 ]
-const SET_BONUS_AUGMENT: AugmentDetail = {
-  matched: null,
-  notes: [],
-  slug: gallerySlug('augment-crafting-set'),
-  name: 'Stormforged Set Choice',
-  minimumLevel: 20,
-  slots: ['crafting: set bonus'],
-  recipes: [],
-  description: null,
-  effectDescription: null,
-  grantedSockets: [],
-  setBonusName: STORMFORGED_SET.name,
-  effects: [],
-  modifiers: [],
-}
 const COLORLESS_AUGMENT: AugmentDetail = {
   matched: null,
   notes: [],
@@ -413,10 +429,26 @@ const COLORLESS_AUGMENT: AugmentDetail = {
   description: null,
   effectDescription: null,
   grantedSockets: [],
-  setBonusName: null,
+  sets: [],
+  doesSuppressItemSets: false,
   effects: [galleryEffect('augment-colorless-spot', 'Spot', 'Enhancement', 10, 0)],
   modifiers: [],
 }
+const setAugmentSlugs = new Set<string>(
+  GALLERY_SETS.flatMap((set) => set.augments.map(({ slug }) => slug)),
+)
+const greenSteelAugments = [tierOne, tierTwo, tierThree]
+  .flatMap((tier) => tier.augments)
+  .filter((augment) => setAugmentSlugs.has(augment.slug))
+  .map((augment): AugmentDetail => ({
+    ...toAugmentSummary(augment as unknown as ApiAugment),
+    notes: [],
+    modifiers: [],
+    effectDescription: augment.effect_description,
+  }))
+const GREEN_STEEL_AUGMENT = greenSteelAugments.find(
+  (augment) => augment.slug === '22-charisma-skills-6-umd-151-spell-points',
+)!
 export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
   {
     matched: null,
@@ -437,7 +469,8 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     description: null,
     effectDescription: null,
     grantedSockets: [],
-    setBonusName: null,
+    sets: [],
+    doesSuppressItemSets: false,
     effects: [
       galleryEffect('augment-noted-spot', 'Spot', 'Enhancement', 10, 0, {
         notes: [
@@ -463,7 +496,8 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     description: 'A cut gem that sharpens a skill.',
     effectDescription: null,
     grantedSockets: [],
-    setBonusName: null,
+    sets: [],
+    doesSuppressItemSets: false,
     effects: [galleryEffect('augment-skill', 'Spot', 'Enhancement', 10, 0)],
     modifiers: [],
   },
@@ -490,7 +524,8 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     description: null,
     effectDescription: 'Ward the wearer against energy.',
     grantedSockets: [],
-    setBonusName: null,
+    sets: [],
+    doesSuppressItemSets: false,
     effects: [],
     modifiers: [],
   },
@@ -505,13 +540,20 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     description: null,
     effectDescription: null,
     grantedSockets: [],
-    setBonusName: null,
+    sets: [],
+    doesSuppressItemSets: false,
     effects: [galleryEffect('augment-power', 'Melee Power', 'Enhancement', 8, 0)],
     modifiers: [],
   },
+  GREEN_STEEL_AUGMENT,
   COLORLESS_AUGMENT,
   SET_BONUS_AUGMENT,
   toAugmentDetail(clawCapture as unknown as ApiAugmentDetail),
+]
+export const GALLERY_AUGMENT_DETAILS = [
+  ...new Map(
+    [...GALLERY_AUGMENTS, ...greenSteelAugments].map((augment) => [augment.slug, augment]),
+  ).values(),
 ]
 const GALLERY_LONG_COST_ITEM = galleryItem(
   'long-cost-item',
@@ -729,26 +771,49 @@ const CHOICE_SHAPES = [
   },
   {
     shape: 'a set bonus only',
-    option: gallerySocketOption('Stormforged Upgrade', { setNames: [STORMFORGED_SET.name] }),
+    option: gallerySocketOption('Stormforged Upgrade', { sets: [STORMFORGED_SET] }),
   },
   { shape: 'no lines', option: gallerySocketOption('Plain Upgrade') },
+  { shape: 'an augment with three effects and two sets', augment: GREEN_STEEL_AUGMENT },
+  {
+    shape: 'a long choice name',
+    option: gallerySocketOption(
+      '+11 Orb Bonus, Insightful Spell Lore II, Intelligence +11, Charisma +11 and an Orange Augment slot',
+      {
+        effects: [
+          galleryEffect('shape-intelligence', 'Intelligence', 'Enhancement', 11, 0),
+          galleryEffect('shape-charisma', 'Charisma', 'Enhancement', 11, 1),
+        ],
+      },
+    ),
+  },
 ]
+const shapeOptions = CHOICE_SHAPES.flatMap(({ option }) => (option ? [option] : []))
 export const GALLERY_CHOICE_SHAPES_ITEM = galleryItem(
   'choice-shapes',
   'Gallery Trinket With Every Choice Shape',
   itemSlotCollections(
-    CHOICE_SHAPES.map((_, index) =>
-      gallerySlot(index, `crafting: shape ${index + 1}`, 'crafting', {
-        optionSetSlug: gallerySlug(`choice-shapes-${index + 1}`),
-        options: CHOICE_SHAPES.map(({ option }) => option),
-      }),
+    CHOICE_SHAPES.map(({ augment }, index) =>
+      augment
+        ? gallerySlot(index, augment.slots[0], 'crafting')
+        : gallerySlot(index, `crafting: shape ${index + 1}`, 'crafting', {
+            optionSetSlug: gallerySlug(`choice-shapes-${index + 1}`),
+            options: shapeOptions,
+          }),
     ),
   ),
 )
-export const GALLERY_CHOICE_SHAPES = CHOICE_SHAPES.map(({ shape, option }, position) => ({
+export const GALLERY_CHOICE_SHAPES = CHOICE_SHAPES.map(({ shape, option, augment }, position) => ({
   shape,
   socketKey: `socket-${position}`,
-  pick: { kind: 'option', position, option, recipePosition: 0 } satisfies SocketPick,
+  pick: (augment
+    ? { kind: 'augment', augment, recipePosition: 0 }
+    : {
+        kind: 'option',
+        position: shapeOptions.indexOf(option),
+        option,
+        recipePosition: 0,
+      }) satisfies SocketPick,
 }))
 export const GALLERY_CHOICE_SHAPES_PICKS: SocketPicks = new Map(
   GALLERY_CHOICE_SHAPES.map(({ socketKey, pick }) => [socketKey, pick]),
@@ -790,7 +855,7 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
           name: SET_BONUS_AUGMENT.name,
           matched: {
             effects: [],
-            sets: [{ slug: gallerySlug('stormforged'), name: SET_BONUS_AUGMENT.setBonusName! }],
+            sets: SET_BONUS_AUGMENT.sets,
             setTiers: [],
           },
         },
@@ -1235,6 +1300,16 @@ export const GALLERY_ITEMS: readonly Item[] = [
     minimumLevel: 24,
     sets: [STORMFORGED_SET, MOONLIT_SET],
     effects: [galleryEffect('plain', 'Constitution', 'Enhancement', 6, 0)],
+  }),
+  galleryItem('moonstone-gauntlets', 'Moonstone Gauntlets', {
+    equipmentSlot: 'Hands',
+    category: 'Gloves',
+    ...itemSlotCollections([
+      gallerySlot(0, 'crafting: upgrade', 'crafting', {
+        optionSetSlug: gallerySlug('moonstone-upgrades'),
+        options: [GALLERY_FAILED_SET_OPTION],
+      }),
+    ]),
   }),
   galleryItem('stormforged-gauntlets', 'Stormforged Gauntlets', {
     equipmentSlot: 'Hands',
