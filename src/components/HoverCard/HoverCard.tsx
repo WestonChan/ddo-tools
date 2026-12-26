@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import {
   createContext,
+  createRef,
   useCallback,
   useContext,
   useEffect,
@@ -11,6 +12,7 @@ import {
   useSyncExternalStore,
   type JSX,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
 import { useTabFocusWrap } from '../../hooks'
@@ -22,6 +24,7 @@ import './HoverCard.css'
 
 interface CardEntry {
   id: number
+  elementRef: RefObject<HTMLDivElement | null>
   anchorId: string | null
   anchorElement: HTMLElement | null
   placementElement?: HTMLElement
@@ -56,7 +59,7 @@ export interface HoverCardOptions {
   getFocusElement?: (name: HTMLElement) => HTMLElement | null
 }
 
-type RequestedCard = Omit<CardEntry, 'id' | 'isPinned' | 'isLoading'>
+type RequestedCard = Omit<CardEntry, 'id' | 'elementRef' | 'isPinned' | 'isLoading'>
 
 type CardOpenTrigger = 'mouseEnter' | 'focus' | 'pin' | 'control'
 
@@ -132,6 +135,17 @@ function isPinKeyPressedAlone(event: KeyboardEvent): boolean {
 
 function topPinnableCardIndex(cards: readonly CardEntry[]): number {
   return cards.reduce((index, card, cardIndex) => (card.kind === 'hint' ? index : cardIndex), -1)
+}
+
+function isInsideCardStack(
+  cards: readonly CardEntry[],
+  depth: number,
+  target: EventTarget | null,
+): boolean {
+  return (
+    target instanceof Node &&
+    cards.some((card) => card.depth >= depth && card.elementRef.current?.contains(target))
+  )
 }
 
 function hasPinAtOrBelowDepth(cards: readonly CardEntry[], depth: number): boolean {
@@ -314,9 +328,9 @@ export function HoverCardKeys({
 function CardLayer({
   card,
   isTopPinnedCard,
-  closeCard,
+  closeIfOutside,
 }: {
-  closeCard: (id: number, depth: number) => void
+  closeIfOutside: (id: number, depth: number, target: EventTarget | null) => void
   card: CardEntry
   isTopPinnedCard: boolean
 }): JSX.Element {
@@ -338,7 +352,7 @@ function CardLayer({
     event.preventDefault()
     openWikiCompareWindow(wikiPage)
   }
-  const elementRef = useRef<HTMLDivElement>(null)
+  const { elementRef } = card
   const contentRef = useRef<HTMLDivElement>(null)
   const width = useSyncExternalStore(
     subscribeToViewportResize,
@@ -433,7 +447,7 @@ function CardLayer({
       elementRef.current = element
       if (element) positionCard()
     },
-    [positionCard],
+    [elementRef, positionCard],
   )
   useLayoutEffect(() => {
     positionCard()
@@ -529,7 +543,7 @@ function CardLayer({
       window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', onViewportResize)
     }
-  }, [card, isFixed, positionCard])
+  }, [card, elementRef, isFixed, positionCard])
   useLayoutEffect(() => {
     if (!card.isPinned) {
       hasFocusedPinnedCard.current = false
@@ -540,7 +554,7 @@ function CardLayer({
     if (!cardElement) return
     cardElement.focus({ preventScroll: true })
     hasFocusedPinnedCard.current = true
-  }, [card.isPinned, position])
+  }, [card.isPinned, elementRef, position])
   useLayoutEffect(() => {
     if (!card.isPinned) return
     const cardElement = elementRef.current
@@ -548,17 +562,27 @@ function CardLayer({
       if (card.anchorElement?.isConnected && cardElement?.contains(document.activeElement))
         card.anchorElement.focus({ preventScroll: true })
     }
-  }, [card.anchorElement, card.isPinned])
+  }, [card.anchorElement, card.isPinned, elementRef])
   useLayoutEffect(() => {
     if (!card.isReleased) return
     const anchor = card.placementElement ?? card.anchorElement
-    const hovered = [elementRef.current, anchor].find((element) => element?.matches(':hover'))
-    if (!hovered && card.wasOpenedWithKeyboard && card.anchorElement?.isConnected) return
+    const hoveredAnchor = anchor?.matches(':hover') ? anchor : null
+    if (
+      card.wasOpenedWithKeyboard &&
+      card.anchorElement?.isConnected &&
+      !elementRef.current?.matches(':hover')
+    )
+      return
     function closeOnExit(event: MouseEvent): void {
-      if (!hovered?.contains(event.target as Node)) closeCard(card.id, card.depth)
+      if (!hoveredAnchor?.contains(event.target as Node))
+        closeIfOutside(card.id, card.depth, event.target)
     }
     document.addEventListener('mousemove', closeOnExit, true)
-    return () => document.removeEventListener('mousemove', closeOnExit, true)
+    document.documentElement.addEventListener('mouseleave', closeOnExit)
+    return () => {
+      document.removeEventListener('mousemove', closeOnExit, true)
+      document.documentElement.removeEventListener('mouseleave', closeOnExit)
+    }
   }, [
     card.isReleased,
     card.wasOpenedWithKeyboard,
@@ -566,7 +590,8 @@ function CardLayer({
     card.depth,
     card.placementElement,
     card.anchorElement,
-    closeCard,
+    elementRef,
+    closeIfOutside,
   ])
   return (
     <DepthContext.Provider value={card.depth + 1}>
@@ -668,6 +693,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
         const openedCard = {
           ...pending.entry,
           id: ++nextId.current,
+          elementRef: createRef<HTMLDivElement>(),
           isPinned: pending.isPinned,
           isLoading: !pending.isPrefetchSettled,
         }
@@ -795,8 +821,9 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
     },
     [queueCard, showPendingCard, startPendingPrefetch],
   )
-  const closeReleasedCard = useCallback(
-    (id: number, depth: number) => {
+  const closeReleasedCardIfOutside = useCallback(
+    (id: number, depth: number, target: EventTarget | null) => {
+      if (isInsideCardStack(cardsRef.current, depth, target)) return
       const pending = pendingCard.current
       if (pending && (pending.openedCardId === id || pending.entry.depth > depth)) cancelPending()
       setCards((current) => {
@@ -1143,12 +1170,14 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
     for (const type of hoverEvents) document.addEventListener(type, dropHoverOfUnmovedMouse, true)
     document.addEventListener('pointerup', closeTappedOpen, true)
     document.addEventListener('mousemove', noteMousePosition, true)
+    document.documentElement.addEventListener('mouseleave', noteMousePosition)
     return () => {
       for (const type of pointerEvents) document.removeEventListener(type, notePointer, true)
       for (const type of hoverEvents)
         document.removeEventListener(type, dropHoverOfUnmovedMouse, true)
       document.removeEventListener('pointerup', closeTappedOpen, true)
       document.removeEventListener('mousemove', noteMousePosition, true)
+      document.documentElement.removeEventListener('mouseleave', noteMousePosition)
     }
   }, [cancelPending])
 
@@ -1261,7 +1290,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
       {cards.map((card) =>
         createPortal(
           <CardLayer
-            closeCard={closeReleasedCard}
+            closeIfOutside={closeReleasedCardIfOutside}
             key={card.id}
             card={card}
             isTopPinnedCard={card.id === topPinnedCardId}

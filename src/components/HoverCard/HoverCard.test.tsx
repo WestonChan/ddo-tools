@@ -555,7 +555,7 @@ it.each(['loaded', 'loading'] as const)(
   },
 )
 
-it.each(['Escape', 'movement', 'movement after returning focus'])(
+it.each(['Escape', 'movement', 'movement after returning focus', 'window exit'])(
   'dismisses a released card on %s before its loading frame appears',
   async (dismissal) => {
     vi.useFakeTimers()
@@ -575,6 +575,7 @@ it.each(['Escape', 'movement', 'movement after returning focus'])(
     fireEvent.mouseLeave(anchor)
     tapPinKey(document)
     if (dismissal === 'Escape') fireEvent.keyDown(document, { key: 'Escape' })
+    else if (dismissal === 'window exit') fireEvent.mouseLeave(document.documentElement)
     else fireEvent.mouseMove(document.body)
     await act(async () => finish())
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -1500,6 +1501,7 @@ it.each(['Tab', 'Enter', 'Space', 'Alt'])(
     tapPinKey(card)
     expect(row).toHaveFocus()
     fireEvent.mouseMove(document.body)
+    fireEvent.mouseLeave(document.documentElement)
     expect(card).toBeInTheDocument()
     expect(card).toHaveTextContent('Alt to pin')
     act(() => row.blur())
@@ -1556,7 +1558,11 @@ it.each([true, false])(
     fireEvent.mouseEnter(screen.getByText('Nested anchor'))
     tapPinKey(anchor)
     expect(parent).toBeInTheDocument()
-    expect(screen.getByText('Nested facts').closest('[role=dialog]')).toHaveFocus()
+    const child = screen.getByText('Nested facts')
+    expect(child.closest('[role=dialog]')).toHaveFocus()
+    fireEvent.mouseMove(child)
+    expect(parent).toBeInTheDocument()
+    expect(child.closest('[role=dialog]')).toHaveFocus()
     fireEvent.mouseMove(document.body)
     expect(screen.queryAllByRole('dialog')).toHaveLength(0)
   },
