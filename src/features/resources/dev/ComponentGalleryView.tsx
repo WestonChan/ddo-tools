@@ -3,6 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import {
   ApiErrorNotice,
   HoverCardPreview,
+  HoverCardKeys,
   HoverCardProvider,
   PageSection,
 } from '../../../components'
@@ -197,6 +198,12 @@ export function GallerySections({
                       <GalleryFilterSpecimen specimen={specimen} />
                     ) : specimen.section === 'facts' ? (
                       <GalleryFactsSpecimen specimen={specimen} />
+                    ) : 'kind' in specimen && specimen.kind === 'card-keys' ? (
+                      <div className="component-gallery__facts">
+                        <HoverCardKeys isPinned={false} />
+                        <HoverCardKeys isPinned hasWikiPage />
+                        <HoverCardKeys isPinned />
+                      </div>
                     ) : 'kind' in specimen && specimen.kind === 'fold' ? (
                       <GalleryFoldSpecimen fold={specimen.fold} isScrolled={specimen.isScrolled} />
                     ) : 'kind' in specimen && specimen.kind === 'scrolled-enchantments' ? (

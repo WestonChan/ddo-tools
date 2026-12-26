@@ -851,6 +851,8 @@ describe('gallery specimens', () => {
       if (specimen.section === 'filters') expect(specimen.kind).toBe('item-filters')
       else if (specimen.section === 'facts') expect(specimen.kind).toBe('separated-facts')
       else if (specimen.section === 'source-cards') expect(specimen.kind).toBe('source-card')
+      else if (specimen.section === 'header' && 'kind' in specimen)
+        expect(specimen.kind).toBe('card-keys')
       else if ('kind' in specimen)
         expect(
           specimen.section === 'folds'
@@ -1074,6 +1076,10 @@ describe('ComponentGalleryView', () => {
       ),
     )
     expect([...ITEM_DETAIL_SECTION_KEYS].filter((key) => !shownSectionKeys.has(key))).toEqual([])
+    const keys = within(within(container).getByText('Hover card keys').closest('article')!)
+    expect(keys.getByText('Alt to pin')).toBeVisible()
+    expect(keys.getByText(matchingFacts('Alt unpin', 'Esc close'))).toBeVisible()
+    expect(keys.getByText(matchingFacts('W wiki', 'Alt unpin', 'Esc close'))).toBeVisible()
     expect(fetchSpy).not.toHaveBeenCalled()
   })
   it.each(COMPONENT_GALLERY_SECTIONS)(

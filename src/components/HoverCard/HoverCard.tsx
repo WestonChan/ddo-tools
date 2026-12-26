@@ -15,6 +15,8 @@ import {
 import { createPortal } from 'react-dom'
 import { useTabFocusWrap } from '../../hooks'
 import { altKeyLabel } from '../../lib/altKeyLabel'
+import { SeparatedFacts } from '../SeparatedFacts'
+import { openWikiCompareWindow } from '../../lib/wiki/pageLinks'
 import { isTypingTarget } from '../../lib/isTypingTarget'
 import './HoverCard.css'
 
@@ -73,6 +75,7 @@ interface CardController {
 
 const ControllerContext = createContext<CardController | null>(null)
 const DepthContext = createContext(0)
+const WikiPageContext = createContext<((url: string | null) => void) | null>(null)
 const NAVIGATION_KEYS = new Set([
   'Tab',
   'ArrowDown',
@@ -271,6 +274,38 @@ function nearestScrollContainer(element: HTMLElement): HTMLElement {
   return document.body
 }
 
+export function useHoverCardWikiPage(url: string | null): void {
+  const setWikiPage = useContext(WikiPageContext)
+  useLayoutEffect(() => {
+    if (!setWikiPage || !url) return
+    setWikiPage(url)
+    return () => setWikiPage(null)
+  }, [setWikiPage, url])
+}
+
+export function HoverCardKeys({
+  isPinned,
+  hasWikiPage = false,
+  className,
+}: {
+  isPinned: boolean
+  hasWikiPage?: boolean
+  className?: string
+}): JSX.Element {
+  const pinKey = altKeyLabel()
+  return (
+    <span
+      className={`hover-card-keys${isPinned ? ' hover-card-keys--pinned' : ''}${className ? ` ${className}` : ''}`}
+    >
+      {isPinned ? (
+        <SeparatedFacts facts={[hasWikiPage && 'W wiki', `${pinKey} unpin`, 'Esc close']} />
+      ) : (
+        `${pinKey} to pin`
+      )}
+    </span>
+  )
+}
+
 function CardLayer({
   card,
   isTopPinnedCard,
@@ -280,6 +315,24 @@ function CardLayer({
   card: CardEntry
   isTopPinnedCard: boolean
 }): JSX.Element {
+  const [wikiPage, setWikiPage] = useState<string | null>(null)
+  function openWikiOnKeyDown(event: React.KeyboardEvent<HTMLDivElement>): void {
+    if (
+      !isTopPinnedCard ||
+      !wikiPage ||
+      event.key.toLowerCase() !== 'w' ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.repeat ||
+      event.nativeEvent.isComposing ||
+      isTypingTarget(event.target) ||
+      !event.currentTarget.contains(document.activeElement)
+    )
+      return
+    event.preventDefault()
+    openWikiCompareWindow(wikiPage)
+  }
   const elementRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const width = useSyncExternalStore(
@@ -512,6 +565,7 @@ function CardLayer({
     <DepthContext.Provider value={card.depth + 1}>
       <div
         ref={positionElement}
+        onKeyDown={openWikiOnKeyDown}
         role={card.kind === 'hint' ? 'tooltip' : 'dialog'}
         tabIndex={card.isPinned ? -1 : undefined}
         data-hover-card=""
@@ -525,12 +579,14 @@ function CardLayer({
         }}
       >
         {card.kind !== 'hint' && (
-          <span className="hover-card__pin-status">
-            {card.isPinned ? 'Pinned (Esc)' : `${altKeyLabel()} to pin`}
-          </span>
+          <HoverCardKeys
+            className="hover-card__pin-status"
+            isPinned={card.isPinned}
+            hasWikiPage={Boolean(wikiPage)}
+          />
         )}
         <div ref={contentRef} className="hover-card__content">
-          {card.render()}
+          <WikiPageContext value={setWikiPage}>{card.render()}</WikiPageContext>
         </div>
       </div>
     </DepthContext.Provider>

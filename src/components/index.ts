@@ -9,6 +9,7 @@ export {
   HintAnchor,
   HintMark,
   HoverCardPreview,
+  HoverCardKeys,
   useHoverCard,
   useClearHoverCards,
   ROW_CARD_OPEN_DELAY_MS,

@@ -469,15 +469,15 @@ it('shows one rendered line for a single stat and its stat row on hover', () => 
   expect(screen.getByText('Matches your Bonuses filter')).toBeInTheDocument()
 })
 
-it('links the family name when its detail has a wiki URL', () => {
+it('keeps the family name plain when its detail has a wiki URL', () => {
   vi.useFakeTimers()
   effectWikiUrl = 'https://ddowiki.com/page/Charisma'
   renderEffects([itemEffect()])
   fireEvent.mouseEnter(cardNameIn(screen.getByRole('row', { name: /Charisma Enhancement \+8/ })))
   act(() => vi.advanceTimersByTime(120))
-  expect(
-    within(screen.getByRole('dialog')).getByRole('link', { name: 'Charisma' }),
-  ).toHaveAttribute('href', effectWikiUrl)
+  const card = screen.getByRole('dialog')
+  expect(within(card).getByRole('heading', { name: 'Charisma' })).toBeVisible()
+  expect(within(card).queryByRole('link')).toBeNull()
 })
 
 it('uses the detail kind for the hover card kicker', () => {

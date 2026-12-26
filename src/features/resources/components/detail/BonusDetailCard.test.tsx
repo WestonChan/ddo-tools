@@ -1,9 +1,13 @@
 import type { ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import type { FilterOption } from '../../../../components'
-import type { ApiEffectDetail } from '../../../../lib/api'
+import { HoverCardProvider, useHoverCard, type FilterOption } from '../../../../components'
+import { tapPinKey } from '../../../../test/tapPinKey'
+import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
+import { toItem } from '../../queries/items'
+import ringResponse from '../../queries/fixtures/item-adversion.json'
+import type { ApiEffectDetail, ApiItemDetail } from '../../../../lib/api'
 import { apiFixture } from '../../../../test/apiFixture'
 import { GalleryQueryClient } from '../../dev/GalleryQueryClient'
 import groupResponse from '../../queries/fixtures/effect-charisma-skills.json'
@@ -15,16 +19,83 @@ import { FILTER_OPTION_CARDS } from '../filterOptionCards'
 import { BonusDetailCard, BonusHoverCard } from './BonusDetailCard'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 const groupDetail = apiFixture(groupResponse) as ApiEffectDetail
 const matchedAlias = mightyResponse.effects[0].matched_alias
 
-function renderWithGroupDetail(card: ReactNode): HTMLElement {
+function renderWithGroupDetail(
+  card: ReactNode,
+  detail: ApiEffectDetail = groupDetail,
+): HTMLElement {
   const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
-  client.setQueryData(effectDetailQueryOptions(groupDetail.slug).queryKey, groupDetail)
+  client.setQueryData(effectDetailQueryOptions(detail.slug).queryKey, detail)
   return render(<QueryClientProvider client={client}>{card}</QueryClientProvider>).container
 }
+
+const ring = apiFixture(ringResponse) as ApiItemDetail
+const effectPage = 'https://ddowiki.com/page/Skills#Charisma'
+
+function WikiCardAnchor({
+  kind,
+  children,
+}: {
+  kind: string
+  children: ReactNode
+}): React.JSX.Element {
+  const anchor = useHoverCard({ kind, delayMs: 0, render: () => children })
+  return <button {...anchor.actingProps}>Open card</button>
+}
+
+it.each([
+  ...[ring.wiki_url, null].map((wikiUrl) => {
+    const item = toItem({ ...ring, wiki_url: wikiUrl })
+    return {
+      kind: 'item',
+      name: ring.name,
+      href: wikiUrl ?? `https://ddowiki.com/page/${ring.name.replaceAll(' ', '_')}`,
+      pane: <ItemDetailCard item={item} />,
+      hover: <ItemHoverCard item={item} />,
+      detail: groupDetail,
+    }
+  }),
+  ...[effectPage, null, undefined, ''].map((wikiUrl) => ({
+    kind: 'enchantment',
+    name: groupDetail.name,
+    href: wikiUrl || null,
+    pane: <BonusDetailCard detailSlug={groupDetail.slug} />,
+    hover: <BonusHoverCard detailSlug={groupDetail.slug} />,
+    detail: { ...groupDetail, wiki_url: wikiUrl },
+  })),
+])(
+  'agrees on the pane icon and W for $kind with page $href (case %#)',
+  async ({ kind, name, href, pane, hover, detail }) => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const container = renderWithGroupDetail(
+      <HoverCardProvider>
+        {pane}
+        <WikiCardAnchor kind={kind}>{hover}</WikiCardAnchor>
+      </HoverCardProvider>,
+      detail,
+    )
+    const heading = container.querySelector('.detail-card__name')!
+    expect(heading).toHaveTextContent(name)
+    expect(heading.querySelector('a')).toBeNull()
+    const icon = container.querySelector('.detail-card__name-row a')
+    expect(icon?.getAttribute('href') ?? null).toBe(href)
+    if (href) expect(icon).toHaveAccessibleName(`Open ${name} on DDO Wiki`)
+    fireEvent.mouseEnter(screen.getByText('Open card'))
+    const card = await screen.findByRole('dialog')
+    tapPinKey(document)
+    expect(card.querySelector('.detail-card__name-row a')).toBeNull()
+    expect(card.querySelector('.detail-card__name')).toHaveTextContent(name)
+    expect(fireEvent.keyDown(card, { key: 'w' })).toBe(!href)
+    expect(open.mock.calls.map(([url]) => url)).toEqual(icon ? [icon.getAttribute('href')] : [])
+  },
+)
 
 it('names the matched alias once in the pane and in the hover card', () => {
   const container = renderWithGroupDetail(

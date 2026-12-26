@@ -1,6 +1,8 @@
 import { useState, type JSX, type ReactNode } from 'react'
 import { Fold, foldedCountLabel } from '../Fold'
 import { FoldArrow } from '../FoldArrow'
+import { wikiLinkUrl } from '../../lib/wiki/pageLinks'
+import { useHoverCardWikiPage } from '../HoverCard'
 import { WikiLinkIcon } from '../WikiLinkIcon'
 import type {
   DetailCardDefinition,
@@ -45,6 +47,9 @@ export function StructuredDetailCard({
   cardFooter,
   afterHeader,
 }: DetailCardDefinition & { variant: DetailCardVariant }): JSX.Element {
+  const paneWikiLink = { pane: wikiLink, hover: undefined }[variant]
+  const hoverWikiLink = { pane: undefined, hover: wikiLink }[variant]
+  useHoverCardWikiPage(wikiLinkUrl(hoverWikiLink?.href, hoverWikiLink?.pageName))
   const actions = { pane: paneActions, hover: null }[variant]
   const footer = { pane: paneFooter, hover: null }[variant]
   return (
@@ -54,7 +59,7 @@ export function StructuredDetailCard({
         <DetailCardHeader
           kicker={kicker}
           name={name}
-          wikiLink={wikiLink}
+          wikiLink={paneWikiLink}
           titleId={{ pane: titleId, hover: undefined }[variant]}
           badges={badges}
           actions={actions}

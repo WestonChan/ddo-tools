@@ -8,7 +8,6 @@ import {
   type DetailCardFact,
   DetailValueRow,
   SeparatedFacts,
-  WikiLinkIcon,
 } from '../../../../components'
 import {
   type Effect,
@@ -243,19 +242,10 @@ function useBonusDetailDefinition({
       FullView: ResourceStatusView,
     }),
   ]
-  const cardName = detail?.wiki_url ? (
-    <WikiLinkIcon
-      href={detail.wiki_url}
-      pageName={name}
-      label={name}
-      className="resources-effect-wiki-name"
-    />
-  ) : (
-    name
-  )
   return {
     kicker: knownKind ? effectKindLabel(knownKind) : enhancement ? 'Enchantment' : '',
-    name: cardName,
+    name,
+    wikiLink: detail?.wiki_url ? { href: detail.wiki_url, pageName: name } : undefined,
     facts,
     sections,
     badges: (

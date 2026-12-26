@@ -37,6 +37,7 @@ export interface GalleryItemSpecimen {
 
 export type GallerySpecimen =
   | GalleryItemSpecimen
+  | { section: 'header'; kind: 'card-keys'; title: string; branch: string }
   | GalleryFactsRow
   | GalleryFoldSpecimenDefinition
   | {
@@ -174,6 +175,12 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     branch:
       'One marker and two markers on damage effects, with room for their rings before the first damage line in the pane and tooltip',
     itemSlug: gallerySlug('noted-damage'),
+  },
+  {
+    section: 'header',
+    kind: 'card-keys',
+    title: 'Hover card keys',
+    branch: 'Hovering, pinned with a wiki page and pinned without one',
   },
   {
     section: 'header',
