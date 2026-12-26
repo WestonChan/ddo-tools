@@ -67,7 +67,7 @@ interface CardController {
   open: (entry: RequestedCard, delayMs: number, trigger: CardOpenTrigger) => void
   toggle: (entry: RequestedCard, click: { detail: number }) => void
   closeFrom: (depth: number) => void
-  closeFocusOpenedFrom: (anchorId: string, depth: number) => void
+  closeFocusOpenedFrom: (anchorId: string, depth: number, nextFocus: EventTarget | null) => void
   removeAnchor: (anchorId: string) => void
   clear: () => void
   dismiss: (anchorId: string) => boolean
@@ -599,7 +599,11 @@ function CardLayer({
         ref={positionElement}
         onKeyDown={openWikiOnKeyDown}
         role={card.kind === 'hint' ? 'tooltip' : 'dialog'}
-        tabIndex={card.isPinned ? -1 : undefined}
+        tabIndex={isFixed ? -1 : undefined}
+        onBlur={(event) => {
+          if (card.isReleased && card.openedBy === 'focus')
+            closeIfOutside(card.id, card.depth, event.relatedTarget)
+        }}
         data-hover-card=""
         data-kind={card.kind}
         data-depth={card.depth}
@@ -875,7 +879,13 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
     [cancelPending],
   )
   const closeFocusOpenedFrom = useCallback(
-    (anchorId: string, depth: number) => {
+    (anchorId: string, depth: number, nextFocus: EventTarget | null) => {
+      const stack = cardsRef.current
+      if (
+        stack.some((card) => card.anchorId === anchorId && card.isReleased) &&
+        isInsideCardStack(stack, depth, nextFocus)
+      )
+        return
       if (
         pendingAnchorId.current === anchorId &&
         pendingOpenedBy.current === 'focus' &&
@@ -1319,7 +1329,7 @@ interface PinnedMark {
 
 interface CardFocusHandlers {
   onFocus: (event: React.FocusEvent<HTMLElement>) => void
-  onBlur: () => void
+  onBlur: (event: React.FocusEvent<HTMLElement>) => void
   onKeyUp: (event: React.KeyboardEvent<HTMLElement>) => void
 }
 
@@ -1426,7 +1436,7 @@ export function useHoverCard({
       if (controller?.isNavigationFocus(event.target))
         controller.open(cardAtFocus(event), delayMs, 'focus')
     },
-    onBlur: () => controller?.closeFocusOpenedFrom(anchorId, depth),
+    onBlur: (event) => controller?.closeFocusOpenedFrom(anchorId, depth, event.relatedTarget),
     onKeyUp: (event) => {
       if (event.target !== event.currentTarget || kind === 'hint') return
       if (!controller?.isPinKeyTap(event.nativeEvent)) return

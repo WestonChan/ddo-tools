@@ -160,6 +160,62 @@ for (const opening of ['hover', 'keyboard'] as const) {
   })
 }
 
+for (const opening of ['hover', 'keyboard'] as const) {
+  test(`More details receives the first press in a released ${opening} card`, async ({ page }) => {
+    const card = await releaseOnCardAfterFocusReturns(page, opening)
+    const more = card.getByRole('button', { name: 'More details', exact: true })
+    await expect(more).toHaveAttribute('aria-expanded', 'false')
+    await more.click()
+    await expect(card.locator('.detail-extras__entry')).toContainText([capturedRing.material])
+    await page.getByRole('columnheader').first().focus()
+    await expect(card).toHaveCount(0)
+  })
+}
+
+test('plain text receives a press in a released card without closing it', async ({ page }) => {
+  const card = await releaseOnCardAfterFocusReturns(page, 'hover')
+  const title = card.locator('.detail-card__name')
+  await title.evaluate((element) => {
+    element.addEventListener('click', () => element.setAttribute('data-clicked', ''))
+  })
+  await title.click()
+  await expect(title).toHaveAttribute('data-clicked', '')
+  await expect(card.getByText(/^(Alt|Option) to pin$/)).toBeVisible()
+  await page.mouse.move(3, 3)
+  await expect(card).toHaveCount(0)
+})
+
+test('an enchantment name receives the first press in a released card', async ({ page }) => {
+  const card = await releaseOnCardAfterFocusReturns(page, 'hover')
+  const name = card.locator('.resources-effect-ledger .resources-hover-anchor').first()
+  const child = page.locator('.hover-card[data-kind="enchantment"]')
+  await name.hover()
+  await expect(child).toBeVisible()
+  await name.click()
+  await expect(child).toHaveCount(0)
+  await expect(card).toBeVisible()
+  await name.click()
+  await expect(child).toBeVisible()
+})
+
+test('the source wiki link receives the first press in a released card', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.open = (url) => {
+      document.body.dataset.sourcePage = String(url)
+      return null
+    }
+  })
+  const card = await releaseOnCardAfterFocusReturns(page, 'hover')
+  const link = card.getByRole('link', { name: 'Open Mad Tea Party on DDO Wiki' })
+  await expect(link).toHaveAttribute('href', capturedRing.sources[0].wiki_url)
+  await link.click()
+  await expect(page.locator('body')).toHaveAttribute(
+    'data-source-page',
+    capturedRing.sources[0].wiki_url,
+  )
+  await expect(card).toBeVisible()
+})
+
 test('leaving a released item also closes a pinned enchantment inside it', async ({ page }) => {
   const card = await releaseOnCardAfterFocusReturns(page, 'hover')
   await card.locator('.resources-effect-ledger .resources-hover-anchor').first().hover()

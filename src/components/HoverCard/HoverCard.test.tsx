@@ -1509,6 +1509,29 @@ it.each(['Tab', 'Enter', 'Space', 'Alt'])(
   },
 )
 
+it('keeps a keyboard-opened card while focus moves inside it and closes on exit', async () => {
+  render(
+    <HoverCardProvider>
+      <CardHarness />
+      <button>Outside</button>
+    </HoverCardProvider>,
+  )
+  const anchor = screen.getByText('Item anchor')
+  anchor.focus()
+  tapPinKey(anchor)
+  const card = await screen.findByRole('dialog')
+  tapPinKey(card)
+  expect(anchor).toHaveFocus()
+  const action = within(card).getByText('Card action')
+  await userEvent.click(action)
+  expect(action).toHaveFocus()
+  const next = within(card).getByText('Hint anchor')
+  act(() => next.focus())
+  expect(next).toHaveFocus()
+  act(() => screen.getByText('Outside').focus())
+  expect(card).not.toBeInTheDocument()
+})
+
 it('keeps a pending neighbor when movement closes a released card', () => {
   const { name, other } = renderNamesInRow()
   fireEvent.mouseEnter(name)
