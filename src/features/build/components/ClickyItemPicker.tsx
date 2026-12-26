@@ -7,7 +7,7 @@ import {
 } from '../data/placeholderClickyItems'
 import './ClickyItemPicker.css'
 
-const UNWIRED_FILTER_TITLE = 'Arrives with Phase 12'
+const UNWIRED_FILTER_TITLE = 'This filter is coming later'
 
 function formattedCount(count: number): string {
   return count.toLocaleString('en-US')

@@ -72,7 +72,7 @@ function StatBreakdown({ id, stat }: StatBreakdownProps): JSX.Element {
         ))
       ) : (
         <li className="stats-panel-ledger-row stats-panel-ledger-row--note">
-          Breakdown by bonus type, wired in Phase 6
+          A breakdown by bonus type is coming later
         </li>
       )}
     </ul>

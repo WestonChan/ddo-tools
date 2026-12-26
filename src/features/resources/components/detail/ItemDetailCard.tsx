@@ -755,28 +755,18 @@ function useItemDetailDefinition({
         </button>
       )}
       <div className="resources-detail-action-buttons">
-        <button
-          type="button"
-          className="btn-primary"
-          disabled
-          title="Compare list arrives with Phase 8"
-        >
+        <button type="button" className="btn-primary" disabled title="Compare list is coming later">
           Add to compare
         </button>
         <button
           type="button"
           className="btn-ghost"
           disabled
-          title="Gear comparison arrives with Phase 8"
+          title="Gear comparison is coming later"
         >
           Compare in Gear
         </button>
-        <button
-          type="button"
-          className="btn-ghost"
-          disabled
-          title="Farm checklist arrives with Phase 10"
-        >
+        <button type="button" className="btn-ghost" disabled title="Farm checklist is coming later">
           Add to farm list
         </button>
       </div>
