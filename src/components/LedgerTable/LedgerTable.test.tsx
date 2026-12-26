@@ -334,7 +334,7 @@ describe('LedgerTable', () => {
       /\.ledger-row--selected \.ledger-cell--primary\s*\{([^}]+)\}/,
     )?.[1]
     const focusedRule = globalStyles.match(
-      /\.focus-ring-row:is\(([\s\S]*?)\)::before\s*\{([^}]+)\}/,
+      /\.focus-ring-row:is\(([^{]+)\)\s*\{\s*&::before\s*\{([^}]+)\}/,
     )
     const focusedStyle = focusedRule?.[2]
     const globalFocusStyle = globalStyles.match(
