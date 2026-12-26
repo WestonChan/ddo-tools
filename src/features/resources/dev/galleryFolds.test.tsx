@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent } from '@testing-library/react'
+import { act, cleanup, fireEvent } from '@testing-library/react'
 import { HoverCardProvider } from '../../../components'
 import { render } from '../../../test/renderWithQueryClient'
 import { COMPONENT_GALLERY_SECTIONS } from './componentGallerySections'
@@ -8,6 +8,7 @@ import { GallerySections } from './ComponentGalleryView'
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -152,6 +153,46 @@ it.each(COMPONENT_GALLERY_SECTIONS)(
         .map((control) => `${control.className}: ${control.textContent}`),
     ).toEqual([])
     expect(container.querySelector('.fold__rest .fold__rest .fold__rest')).toBeNull()
+  },
+)
+
+const TOOLTIP_OPENERS = [
+  '.resources-hover-anchor',
+  THINGS_THAT_ACT.noteBadge,
+  THINGS_THAT_ACT.calculatedHint,
+  THINGS_THAT_ACT.levelHint,
+  '.ledger-row--actionable',
+  '.ledger-row--collapsible',
+  '[data-tip]',
+].join()
+
+const LONGEST_TOOLTIP_WAIT_MS = 1000
+
+function strayTooltipOpeners(container: Element): Element[] {
+  const openers: Element[] = []
+  for (const part of container.querySelectorAll('.detail-card *')) {
+    if (part.closest(TOOLTIP_OPENERS) || openers.some((opener) => opener.contains(part))) continue
+    part.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+    if (vi.getTimerCount() === 0) continue
+    act(() => vi.advanceTimersByTime(LONGEST_TOOLTIP_WAIT_MS))
+    if (openCards().length > 0) openers.push(part)
+    fireEvent.mouseLeave(part)
+    act(() => vi.runAllTimers())
+  }
+  return openers
+}
+
+it.each(COMPONENT_GALLERY_SECTIONS)(
+  'opens a tooltip in a card of $label only from a name, a mark, a hinted control or a row that acts',
+  ({ id }) => {
+    const container = renderCards([id])
+    openEveryFold(container)
+    vi.useFakeTimers()
+    expect(
+      strayTooltipOpeners(container).map(
+        (opener) => `${opener.tagName} ${opener.className}: ${opener.textContent}`,
+      ),
+    ).toEqual([])
   },
 )
 
