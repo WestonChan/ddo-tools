@@ -639,6 +639,7 @@ function useItemDetailDefinition({
     Boolean(matchParameters.bonus),
     pickedMatches,
     matchParameters,
+    onOpenItem,
   )
   const enchantments = [
     ...itemEffectRows({

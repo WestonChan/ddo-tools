@@ -1,6 +1,6 @@
 import { useId, type JSX, type RefObject } from 'react'
 import { Search } from 'lucide-react'
-import { AnchoredMenu, ApiErrorNotice, SeparatedFacts } from '../../../../components'
+import { AnchoredMenu, ApiErrorNotice } from '../../../../components'
 import { HintMarkContext } from '../../contexts/HintMarkContext'
 import type { SocketPicksInput } from './socketPicks'
 import { socketChoiceKey, type SocketChoice } from '../../queries/socketChoices'
@@ -128,9 +128,7 @@ function SocketChoiceContents({ choice }: { choice: SocketChoice }): JSX.Element
     <>
       <span className="resources-socket-choice__name" data-choice-part={nameRow.choicePart}>
         <span className="resources-choice-heading">{nameRow.name}</span>
-        <span className="resources-socket-choice__details">
-          <SeparatedFacts facts={[nameRow.type, level]} />
-        </span>
+        <span className="resources-socket-choice__details">{level}</span>
       </span>
       <HintMarkContext value="insideButton">
         {lineRows.map((lineRow) => (

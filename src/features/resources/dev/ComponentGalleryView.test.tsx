@@ -295,6 +295,8 @@ it.each(
       if (pick.kind === 'augment') targets.set(key, { kind: 'augment', name: choice.name })
       for (const [position, effect] of choice.effects.entries())
         targets.set(`${key}/effect-${position}`, { kind: 'enchantment', name: effect.name })
+      for (const [position, set] of choice.sets.entries())
+        targets.set(`${key}/set-${position}`, { kind: 'set', name: set.name })
     }
     for (const rows of [variant === 'pane' ? paneRows : hoverRows])
       for (const row of rows) {

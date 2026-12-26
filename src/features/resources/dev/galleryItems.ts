@@ -3,6 +3,7 @@ import {
   itemSlotCollections,
   toItem,
   toAugmentDetail,
+  toAugmentSummary,
   toSlotOption,
   type AugmentDetail,
   type Effect,
@@ -25,6 +26,8 @@ import {
   type Slug,
   type ApiItemDetail,
   type ApiAugmentDetail,
+  type ApiAugment,
+  type ApiSetDetail,
   type ApiOptionRow,
   type ApiQueryParameters,
 } from '../../../lib/api'
@@ -38,7 +41,10 @@ import chimeMatchCapture from '../queries/fixtures/options-vaults-blasting-chime
 import type { SocketChoice } from '../queries/socketChoices'
 
 import type { Note, NoteKind } from '../queries/notes'
-import type { SetDetail } from '../queries/sets'
+import tierOne from '../queries/fixtures/augments-legendary-greensteel-equipment-tier-one.json'
+import escalation from '../queries/fixtures/set-escalation.json'
+import ethereal from '../queries/fixtures/set-ethereal.json'
+import { toSetDetail, type SetDetail } from '../queries/sets'
 import type { SourceDetail, ItemListDefinition, ItemRuleDefinition } from '../queries/sources'
 import type { SocketPicks, SocketPick } from '../components/detail/socketPicks'
 export function gallerySlug(text: string): Slug {
@@ -321,6 +327,8 @@ export const GALLERY_SETS: readonly SetDetail[] = [
       },
     ],
   },
+  toSetDetail(escalation as unknown as ApiSetDetail),
+  toSetDetail(ethereal as unknown as ApiSetDetail),
 ]
 const ENCHANTED_RING_EFFECTS: Effect[] = [
   galleryEffect('plain', 'Constitution', 'Enhancement', 6, 0),
@@ -419,17 +427,14 @@ const COLORLESS_AUGMENT: AugmentDetail = {
   effects: [galleryEffect('augment-colorless-spot', 'Spot', 'Enhancement', 10, 0)],
   modifiers: [],
 }
+const charismaAugment = tierOne.augments.find(
+  (augment) => augment.slug === '22-charisma-skills-6-umd-151-spell-points',
+)!
 const GREEN_STEEL_AUGMENT: AugmentDetail = {
-  ...COLORLESS_AUGMENT,
-  slug: gallerySlug('green-steel-air'),
-  name: 'Green Steel Augment (Equipment, Tier 1, air escalation ethereal)',
-  slots: ['crafting: green steel'],
-  minimumLevel: null,
-  effects: [
-    galleryEffect('shape-air-power', 'Electric Spell Power', 'Enhancement', 120, 0),
-    galleryEffect('shape-air-save', 'Reflex Saves', 'Insight', 6, 1),
-    galleryEffect('shape-air-resistance', 'Electric Resistance', 'Equipment', 30, 2),
-  ],
+  ...toAugmentSummary(charismaAugment as unknown as ApiAugment),
+  notes: [],
+  modifiers: [],
+  effectDescription: charismaAugment.effect_description,
 }
 export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
   {
@@ -751,7 +756,7 @@ const CHOICE_SHAPES = [
     option: gallerySocketOption('Stormforged Upgrade', { sets: [STORMFORGED_SET] }),
   },
   { shape: 'no lines', option: gallerySocketOption('Plain Upgrade') },
-  { shape: 'a three-line augment', augment: GREEN_STEEL_AUGMENT },
+  { shape: 'an augment with three effects and two sets', augment: GREEN_STEEL_AUGMENT },
 ]
 const shapeOptions = CHOICE_SHAPES.flatMap(({ option }) => (option ? [option] : []))
 export const GALLERY_CHOICE_SHAPES_ITEM = galleryItem(
