@@ -33,6 +33,10 @@
   pointer-events: auto;
 }
 
+.hover-card--released {
+  pointer-events: auto;
+}
+
 .hover-card--pinned {
   border-color: var(--border-accent);
   pointer-events: auto;
