@@ -17,7 +17,8 @@ import {
   GALLERY_CHOICE_SHAPES,
   GALLERY_CHOICE_SHAPES_ITEM,
 } from '../../dev/galleryItems'
-import { ItemDetailCard } from './ItemDetailCard'
+import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
+import { isChoiceLine } from './effectRows'
 import { EFFECT_LINE_COLUMNS } from './effectLineColumns'
 import collectiveResponse from '../../queries/fixtures/item-legendary-collective-sight.json'
 import strengthResponse from '../../queries/fixtures/augments-picker-blue-strength.json'
@@ -200,46 +201,91 @@ it('shows loading, retry, and the distinct unfiltered and searched empty states'
   )
   expect(screen.getByText('Nothing matches that filter.')).toBeVisible()
 })
+it('covers both kinds of socket choice', () => {
+  expect(new Set(GALLERY_CHOICE_SHAPES.map(({ pick }) => pick.kind))).toEqual(
+    new Set(['option', 'augment']),
+  )
+})
+
 it.each(GALLERY_CHOICE_SHAPES)(
-  'draws a choice with $shape alike as a picked row and in the list',
+  'draws the same rows and levels for $shape in the pane, hover card and list',
   ({ socketKey, pick }) => {
     for (const column of EFFECT_LINE_COLUMNS) {
       const render = column.render
       vi.spyOn(column, 'render').mockImplementation((row, heading) => (
-        <span data-line-probe={column.key}>{render(row, heading)}</span>
+        <span
+          data-line-probe={column.key}
+          data-choice-part={row.choicePart}
+          data-line={isChoiceLine(row)}
+        >
+          {render(row, heading)}
+        </span>
       ))
     }
+    const socketPicks = { kind: 'readonly', picks: new Map([[socketKey, pick]]) } as const
     const { container } = render(
       <>
-        <ItemDetailCard
-          item={GALLERY_CHOICE_SHAPES_ITEM}
-          socketPicks={{ kind: 'readonly', picks: new Map([[socketKey, pick]]) }}
+        <div data-card="">
+          <ItemDetailCard item={GALLERY_CHOICE_SHAPES_ITEM} socketPicks={socketPicks} />
+        </div>
+        <div data-card="">
+          <ItemHoverCard item={GALLERY_CHOICE_SHAPES_ITEM} socketPicks={socketPicks} />
+        </div>
+        <Picker
+          {...pickerProps()}
+          socketKey={socketKey}
+          choiceKind={pick.kind}
+          state={{ kind: 'ready', choices: [pick], total: 1 }}
         />
-        <Picker {...pickerProps()} state={{ kind: 'ready', choices: [pick], total: 1 }} />
       </>,
     )
-    const { name, minimumLevel, effects, setNames } = pick.option
-    const cells = (element: Element): (string | null)[] =>
-      [...element.querySelectorAll('[data-line-probe]')].map((cell) => cell.textContent)
-    const pickedRow = container.querySelector(`[data-row-key="${socketKey}"]`)!
-    const pickedLines = [...container.querySelectorAll(`[data-row-key^="${socketKey}/effect-"]`)]
+    const { name, minimumLevel, effects } = pick.kind === 'option' ? pick.option : pick.augment
+    const hasSet =
+      pick.kind === 'option' ? pick.option.setNames.length > 0 : pick.augment.setBonusName !== null
+    const label = effects.length === 0 && hasSet ? 'Set bonus' : ''
+    const cells = (row: Element): (string | null)[] =>
+      [...row.querySelectorAll('[data-line-probe]')].map((cell) => cell.textContent)
     const choice = document.querySelector('.resources-socket-choice')!
-    const choiceLines = [...choice.querySelectorAll('.resources-effect-line')]
-    const expectedLines = effects.map((effect) => [
-      effect.name,
-      effect.bonusType ?? '—',
-      effect.value === null ? '—' : `+${effect.value}`,
-    ])
-    expect(pickedLines.map(cells)).toEqual(expectedLines)
-    expect(choiceLines.map(cells)).toEqual(expectedLines)
-
-    const label = effects.length === 0 && setNames.length > 0 ? 'Set bonus' : ''
-    const [pickedName, pickedType, pickedValue] = cells(pickedRow)
-    expect(pickedName).toContain(name)
-    expect([pickedType, pickedValue]).toEqual([label, label && '—'])
-    expect(choice.querySelector('.resources-socket-choice__name')).toHaveTextContent(name)
+    const listRows = [...choice.children].map((row) => {
+      if (row.matches('.resources-socket-choice__name'))
+        return [row.getAttribute('data-choice-part'), row.firstElementChild?.textContent]
+      return [
+        row.querySelector('[data-line-probe]')?.getAttribute('data-choice-part'),
+        ...cells(row),
+      ]
+    })
     expect(choice.querySelector('.resources-socket-choice__details')?.textContent).toBe(
-      [label, `ML ${minimumLevel}`].filter(Boolean).join(', '),
+      [label, minimumLevel === null ? null : `ML ${minimumLevel}`].filter(Boolean).join(', '),
     )
+    const expected = [
+      ['name', name],
+      ...effects.map((effect) => [
+        'effect',
+        effect.name,
+        effect.bonusType ?? '—',
+        effect.value === null ? '—' : `+${effect.value}`,
+      ]),
+    ]
+    for (const card of container.querySelectorAll('[data-card]')) {
+      const rows = [
+        ...card.querySelectorAll(
+          `[data-row-key="${socketKey}"], [data-row-key^="${socketKey}/effect-"]`,
+        ),
+      ]
+      const cardRows = rows.map((row) => {
+        const probe = row.querySelector('[data-line-probe]')!
+        expect(probe.getAttribute('data-line')).toBe(
+          String(row.getAttribute('data-row-key') !== socketKey),
+        )
+        const part = probe.getAttribute('data-choice-part')
+        if (row.getAttribute('data-row-key') !== socketKey) return [part, ...cells(row)]
+        const [text, type, value] = cells(row)
+        expect([type, value]).toEqual([label, label && '—'])
+        const description = row.querySelector('.resources-socket-description')?.textContent
+        return [part, description ? text?.slice(0, -description.length) : text]
+      })
+      expect(cardRows).toEqual(expected)
+      expect(cardRows).toEqual(listRows)
+    }
   },
 )

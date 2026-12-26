@@ -22,7 +22,15 @@ import { EMPTY_SOCKET_PICKS, type SocketPicks } from './socketPicks'
 import { slotName } from './slotName'
 import type { MatchKind } from './MatchLegend'
 import { matchEvidenceKinds } from './matchKinds'
+const CHOICE_LEVELS = { name: 'heading', effect: 'line' } as const
+type ChoicePart = keyof typeof CHOICE_LEVELS
+type ChoiceLinePart = {
+  [Part in ChoicePart]: (typeof CHOICE_LEVELS)[Part] extends 'line' ? Part : never
+}[ChoicePart]
+export type ChoiceLineRow = EffectRow & { choicePart: ChoiceLinePart }
+
 export interface EffectRow {
+  choicePart: ChoicePart | null
   notes: readonly Note[]
   itemName: string
   modifiers: ResourceModifier[]
@@ -51,6 +59,10 @@ export interface EffectRow {
   bonusCount?: number
   isMatch: boolean
 }
+export function isChoiceLine(row: EffectRow): row is ChoiceLineRow {
+  return row.choicePart !== null && CHOICE_LEVELS[row.choicePart] === 'line'
+}
+
 export function effectRowMatchKinds(row: EffectRow): readonly MatchKind[] {
   if (!row.isMatch) return []
   if (row.socket?.isEmpty) return ['available']
@@ -92,17 +104,25 @@ export const SLOT_ROW_DECLARATIONS = {
 export function socketChoiceRows(
   choice: SocketChoice,
   matched: MatchEvidence | null,
-): { nameRowType: string | null; lineRows: EffectRow[] } {
-  const { effects } = choice.kind === 'option' ? choice.option : choice.augment
+): {
+  nameRow: { choicePart: Exclude<ChoicePart, ChoiceLinePart>; name: string; type: string | null }
+  lineRows: ChoiceLineRow[]
+} {
+  const { name, effects } = choice.kind === 'option' ? choice.option : choice.augment
   const hasSetBonus =
     choice.kind === 'option'
       ? choice.option.setNames.length > 0
       : choice.augment.setBonusName !== null
   return {
-    nameRowType: effects.length === 0 && hasSetBonus ? 'Set bonus' : null,
-    lineRows: effects.map((effect, position) =>
-      toEffectRow(effect, Boolean(matched?.effects.includes(position))),
-    ),
+    nameRow: {
+      choicePart: 'name',
+      name,
+      type: effects.length === 0 && hasSetBonus ? 'Set bonus' : null,
+    },
+    lineRows: effects.map((effect, position) => ({
+      ...toEffectRow(effect, Boolean(matched?.effects.includes(position))),
+      choicePart: 'effect',
+    })),
   }
 }
 
@@ -115,6 +135,7 @@ export function itemSlotRows(
   matchParameters: ApiQueryParameters = {},
 ): EffectRow[] {
   const baseRow: EffectRow = {
+    choicePart: null,
     notes: [],
     itemName: item.name,
     modifiers: [],
@@ -158,9 +179,8 @@ export function itemSlotRows(
       headingKind: null,
       isMatch: Boolean(matchedSlot) || matchKinds.length > 0,
       matchKinds,
-      name:
-        choice?.name ?? (socket.kind === 'augment_socket' ? `Empty ${displayName}` : displayName),
-      type: choiceRows?.nameRowType ?? null,
+      name: socket.kind === 'augment_socket' ? `Empty ${displayName}` : displayName,
+      ...choiceRows?.nameRow,
       socket: {
         matchParameters,
         definition: socket,
@@ -218,6 +238,7 @@ export function itemSlotRows(
 
 function toEffectRow(effect: Effect, isMatch: boolean, prefix = ''): EffectRow {
   return {
+    choicePart: null,
     notes: effect.notes,
     key: `${prefix}effect-${effect.slug}-${effect.sortOrder}`,
     itemName: '',
@@ -238,6 +259,7 @@ function toEffectRow(effect: Effect, isMatch: boolean, prefix = ''): EffectRow {
 function setRows(setDetail: SetDetail, itemMatch: ItemMatch | null): EffectRow[] {
   const rows: EffectRow[] = [
     {
+      choicePart: null,
       key: `set-${setDetail.slug}`,
       notes: [],
       itemName: '',
@@ -256,6 +278,7 @@ function setRows(setDetail: SetDetail, itemMatch: ItemMatch | null): EffectRow[]
   ]
   for (const tier of setDetail.tiers) {
     rows.push({
+      choicePart: null,
       key: `set-${setDetail.slug}-tier-${tier.equippedCount}`,
       notes: [],
       itemName: '',
@@ -311,6 +334,7 @@ export function itemEffectRows({
     enhancement && item
       ? [
           {
+            choicePart: null,
             key: `item-enhancement-${item.slug}`,
             notes: [],
             name: enhancement.name,
