@@ -35,6 +35,7 @@ import { COMPONENT_GALLERY_SECTIONS } from './componentGallerySections'
 import { ComponentGalleryView, GallerySections, ItemSpecimen } from './ComponentGalleryView'
 import {
   GALLERY_AUGMENTS,
+  GALLERY_CHOICE_SHAPES_ITEM,
   GALLERY_ITEMS,
   GALLERY_SETS,
   galleryItemBySlug,
@@ -206,6 +207,7 @@ it('seeds colour and crafting augments, fixed choices, multi-line choices and gr
     'itemSlug' in specimen && specimen.itemSlug
       ? [...(specimen.socketPicks ?? EMPTY_SOCKET_PICKS)].map(([key, pick]) => ({
           pick,
+          itemSlug: specimen.itemSlug,
           socket: itemSlots(galleryItemBySlug(specimen.itemSlug!)).find(
             (socket) => key === `socket-${socket.sortOrder}`,
           )!,
@@ -229,6 +231,11 @@ it('seeds colour and crafting augments, fixed choices, multi-line choices and gr
     ),
     multipleLines: picks.some(
       ({ pick }) => pick.kind === 'option' && pick.option.effects.length > 1,
+    ),
+    'a choice name of 96 characters or more': picks.some(
+      ({ pick, itemSlug }) =>
+        itemSlug === GALLERY_CHOICE_SHAPES_ITEM.slug &&
+        (pick.kind === 'option' ? pick.option : pick.augment).name.length >= 96,
     ),
     grantedSocket: picks.some(
       ({ pick }) => pick.kind === 'option' && pick.option.grantedSockets.length > 0,

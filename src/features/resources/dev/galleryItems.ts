@@ -775,6 +775,18 @@ const CHOICE_SHAPES = [
   },
   { shape: 'no lines', option: gallerySocketOption('Plain Upgrade') },
   { shape: 'an augment with three effects and two sets', augment: GREEN_STEEL_AUGMENT },
+  {
+    shape: 'a long choice name',
+    option: gallerySocketOption(
+      '+11 Orb Bonus, Insightful Spell Lore II, Intelligence +11, Charisma +11 and an Orange Augment slot',
+      {
+        effects: [
+          galleryEffect('shape-intelligence', 'Intelligence', 'Enhancement', 11, 0),
+          galleryEffect('shape-charisma', 'Charisma', 'Enhancement', 11, 1),
+        ],
+      },
+    ),
+  },
 ]
 const shapeOptions = CHOICE_SHAPES.flatMap(({ option }) => (option ? [option] : []))
 export const GALLERY_CHOICE_SHAPES_ITEM = galleryItem(
