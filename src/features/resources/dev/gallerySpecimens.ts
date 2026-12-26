@@ -286,7 +286,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     section: 'augments',
     title: 'Every choice shape',
     branch:
-      'A choice with one line, several, a line with no type or value, a set bonus only, and none: each is drawn alike on the card and in the list its slot opens',
+      'Options with one line, several, a line with no type or value, a set bonus only or none, and a long augment with three lines appear on the card and in the lists their slots open',
     itemSlug: GALLERY_CHOICE_SHAPES_ITEM.slug,
     socketPicks: GALLERY_CHOICE_SHAPES_PICKS,
   },
