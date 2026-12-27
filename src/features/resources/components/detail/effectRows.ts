@@ -242,6 +242,13 @@ export function itemSlotRows(
         ...matchedBonusValues(itemMatch).filter((value) => isNamePrinted(value, printedChoice)),
       )
     }
+    const searchCoversFilter =
+      searchSlot?.words.length &&
+      filters.length > 0 &&
+      filters.every((value) => {
+        const { words } = searchText(value)
+        return searchSlot.words.every((word) => words.includes(word))
+      })
     const row: EffectRow = {
       ...baseRow,
       key,
@@ -263,7 +270,7 @@ export function itemSlotRows(
         isEmpty: !choice,
         augmentSlug: pick?.kind === 'augment' ? pick.augment.slug : null,
         description:
-          slotDescription(matchedSlot, searchSlot) ??
+          slotDescription(searchCoversFilter ? undefined : matchedSlot, searchSlot) ??
           (choice
             ? displayName
             : (options?.notCraftingReason ??

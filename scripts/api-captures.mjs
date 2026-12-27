@@ -120,6 +120,12 @@ export const manifest = {
     '/v1/items?slug=cesti&q=knuckle&limit=1',
   'src/features/resources/queries/fixtures/search-multiline-details.json':
     '/v1/items?slug=amulet-of-the-makers&slug=grave-wrappings&slug=sever&slug=cesti&limit=4&view=full',
+  'src/features/resources/queries/fixtures/search-chieftain-wisdom-bonus.json':
+    '/v1/items?slug=chieftain&q=chieftain%20wisdom&bonus=Wisdom&include_color_augments=true&view=full&limit=1',
+  'src/features/resources/queries/fixtures/search-chieftain-strength-bonus.json':
+    '/v1/items?slug=chieftain&q=chieftain%20wisdom&bonus=Strength&include_color_augments=true&view=full&limit=1',
+  'src/features/resources/queries/fixtures/search-chieftain-festive-bonus.json':
+    '/v1/items?slug=chieftain&q=chieftain%20festive%20wisdom&bonus=Wisdom&include_color_augments=true&view=full&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-linked.json':
     '/v1/items?slug=chieftain&q=ring%20wisdom%20graveyard&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-diplomacy-notes.json':

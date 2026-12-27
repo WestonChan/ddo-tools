@@ -24,6 +24,9 @@ import type {
   ApiItemMatch,
 } from '../../../../lib/api'
 
+import wisdomBonus from '../../queries/fixtures/search-chieftain-wisdom-bonus.json'
+import strengthBonus from '../../queries/fixtures/search-chieftain-strength-bonus.json'
+import festiveBonus from '../../queries/fixtures/search-chieftain-festive-bonus.json'
 import chieftainBonuses from '../../queries/fixtures/items-match-chieftain-bonuses.json'
 import collectiveMatch from '../../queries/fixtures/items-match-collective-sight-crafting.json'
 import strengthMatch from '../../queries/fixtures/items-match-strength-page.json'
@@ -201,6 +204,32 @@ describe.each([
           `can take ${firstLabel}${socket.count > 1 ? ` and ${socket.count - 1} more` : ''}`,
         )
       }
+    },
+  )
+  it.each([
+    ['same words', wisdomBonus, true],
+    ['different words', strengthBonus, false],
+    ['partial overlap', festiveBonus, false],
+  ] as const)(
+    'combines slot explanations only when covered by the search (%s)',
+    (_, response, covered) => {
+      const captured = response.items[0]
+      const item = toItem(apiFixture(captured) as ApiItemDetail)
+      const itemMatch = toItemMatch(apiFixture(captured.matched) as ApiItemMatch)
+      const { container } = render(<Card item={item} itemMatch={itemMatch} />)
+      const search = captured.matched.search.augment_sockets[0]
+      const filter = captured.matched.augment_sockets[0]
+      const description = container.querySelector(
+        `[data-row-key="socket-${search.sort_order}"] .resources-socket-description`,
+      )
+      const expected = [
+        search.first.name + (search.count > 1 ? ` and ${search.count - 1} more` : ''),
+      ]
+      if (!covered)
+        expected.push(
+          `${filter.first.name}: ${filter.first.matching_names.join(', ')} and ${filter.count - 1} more`,
+        )
+      expect(description?.textContent).toBe(`can take ${expected.join(', ')}`)
     },
   )
   it('marks only the bonuses supplied by the first choice even when the item also grants them', () => {
