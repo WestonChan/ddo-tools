@@ -241,8 +241,6 @@ it.each(GALLERY_CHOICE_SHAPES)(
     )
     const { name, minimumLevel, effects, sets } =
       pick.kind === 'option' ? pick.option : pick.augment
-    const hasSet = sets.length > 0
-    const label = effects.length === 0 && hasSet ? 'Set bonus' : ''
     const cells = (row: Element): (string | null)[] =>
       [...row.querySelectorAll('[data-line-probe]')].map((cell) => cell.textContent)
     const choice = document.querySelector('.resources-socket-choice')!
@@ -255,7 +253,7 @@ it.each(GALLERY_CHOICE_SHAPES)(
       ]
     })
     expect(choice.querySelector('.resources-socket-choice__details')?.textContent).toBe(
-      [label, minimumLevel === null ? null : `ML ${minimumLevel}`].filter(Boolean).join(', '),
+      minimumLevel === null ? '' : `ML ${minimumLevel}`,
     )
     const expected = [
       ['name', name],
@@ -265,11 +263,12 @@ it.each(GALLERY_CHOICE_SHAPES)(
         effect.bonusType ?? '—',
         effect.value === null ? '—' : `+${effect.value}`,
       ]),
+      ...sets.map((set) => ['set', set.name, 'Set bonus', '']),
     ]
     for (const card of container.querySelectorAll('[data-card]')) {
       const rows = [
         ...card.querySelectorAll(
-          `[data-row-key="${socketKey}"], [data-row-key^="${socketKey}/effect-"]`,
+          `[data-row-key="${socketKey}"], [data-row-key^="${socketKey}/effect-"], [data-row-key^="${socketKey}/set-"]`,
         ),
       ]
       const cardRows = rows.map((row) => {
@@ -280,7 +279,7 @@ it.each(GALLERY_CHOICE_SHAPES)(
         const part = probe.getAttribute('data-choice-part')
         if (row.getAttribute('data-row-key') !== socketKey) return [part, ...cells(row)]
         const [text, type, value] = cells(row)
-        expect([type, value]).toEqual([label, label && '—'])
+        expect([type, value]).toEqual(['', ''])
         const description = row.querySelector('.resources-socket-description')?.textContent
         return [part, description ? text?.slice(0, -description.length) : text]
       })

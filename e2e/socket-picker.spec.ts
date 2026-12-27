@@ -299,7 +299,9 @@ function choiceGroupIssues(
       ? [...group.querySelectorAll('.resources-effect-line')]
       : [
           ...group.parentElement!.querySelectorAll(
-            `[data-row-key^="${group.getAttribute('data-row-key')}/effect-"]`,
+            ['effect', 'set']
+              .map((part) => `[data-row-key^="${group.getAttribute('data-row-key')}/${part}-"]`)
+              .join(),
           ),
         ]
     if (!isList) {
@@ -387,6 +389,9 @@ for (const width of [1440, 375]) {
       test(`a matched choice has uninterrupted tint and accent in the ${variant} card`, async () => {
         const card = page.locator(
           `.component-gallery__specimen:has(h3:text-is("Picked choice matching Bonuses and Set")) .detail-card--${variant}`,
+        )
+        await expect(card.locator('[data-row-key="socket-1/set-0"]')).toHaveClass(
+          /ledger-row--highlighted/,
         )
         const rows = card.locator('[data-row-key="socket-3"], [data-row-key^="socket-3/effect-"]')
         await expect(rows).toHaveCount(3)

@@ -167,7 +167,8 @@ export function auditDetailLines(surfaces: (HTMLElement | SVGElement)[]): {
     let typeStart = inlineType?.getBoundingClientRect().left
     const linedMarks = marks.filter((mark) => !isBetweenLines(mark))
     for (const mark of linedMarks) {
-      if (inlineLayout && mark.owner.matches('.resources-effect-type')) {
+      const isInlineType = inlineLayout && mark.owner.matches('.resources-effect-type')
+      if (isInlineType) {
         typeStart ??= mark.left
         if (Math.abs(mark.left - typeStart) > tolerance)
           report(
@@ -203,7 +204,7 @@ export function auditDetailLines(surfaces: (HTMLElement | SVGElement)[]): {
       if (line[0] === mark) {
         linedSurfaces.add(surfaceName)
         const expectedStart = mark.owner.closest(
-          '[data-row-key*="/effect-"], .resources-effect-line',
+          '[data-row-key*="/effect-"], [data-row-key*="/set-"], .resources-effect-line',
         )
           ? choiceLineStart
           : mark.owner.closest(nameLineSelector)
@@ -216,7 +217,8 @@ export function auditDetailLines(surfaces: (HTMLElement | SVGElement)[]): {
       const isLastText =
         line.filter((other) => !other.isArrow && !other.isSeparator).at(-1) === mark
       const isColumnHeading = !!mark.owner.closest('.ledger-header-row')
-      if (run === runs[0] || isColumnHeading || !(mark.isArrow || isLastText)) continue
+      if (run === runs[0] || isColumnHeading || isInlineType || !(mark.isArrow || isLastText))
+        continue
       const isRunAtValueLine = Math.abs(spaceAfterRun - valueEndGutter) <= tolerance
       if (!isRunAtEndLine && !(isRunAtValueLine && mark.owner.closest(valueRowSelector)))
         report(mark, `ends ${spaceAfterRun.toFixed(2)} before the end line`)
