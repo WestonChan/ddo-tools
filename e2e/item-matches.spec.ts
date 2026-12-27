@@ -5,13 +5,12 @@ import options from '../src/features/resources/queries/fixtures/random-facets-ab
 import legendary from '../src/features/resources/queries/fixtures/random-facets-level.json' with { type: 'json' }
 import allOptions from '../src/features/resources/queries/fixtures/random-facets-all.json' with { type: 'json' }
 import wisdom from '../src/features/resources/queries/fixtures/augments-picker-blue-wisdom.json' with { type: 'json' }
-import level from '../src/features/resources/queries/fixtures/augments-picker-blue-30.json' with { type: 'json' }
 import ringFull from '../src/features/resources/queries/fixtures/data-build-search-details.json' with { type: 'json' }
 import ring from '../src/features/resources/queries/fixtures/data-build-search-ring.json' with { type: 'json' }
 import base from '../src/features/resources/queries/fixtures/data-build-search-base.json' with { type: 'json' }
 import blue from '../src/features/resources/queries/fixtures/augments-picker-blue.json' with { type: 'json' }
 import defense from '../src/features/resources/queries/fixtures/augments-picker-blue-defense.json' with { type: 'json' }
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import effectsNamedConstitution from '../src/features/resources/queries/fixtures/effects-page-constitution.json' with { type: 'json' }
 import collectiveDetail from '../src/features/resources/queries/fixtures/item-legendary-collective-sight.json' with { type: 'json' }
 import collectiveWithoutCrafting from '../src/features/resources/queries/fixtures/items-match-collective-sight-no-crafting.json' with { type: 'json' }
@@ -68,6 +67,15 @@ test('crafting matches highlight the open item sockets and change the list resul
   await expect(list.getByText(captured.name, { exact: true })).toHaveCount(0)
 })
 
+function recordPickerQueries(page: Page, path: string): (string | null)[] {
+  const queries: (string | null)[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname === path) queries.push(url.searchParams.get('q'))
+  })
+  return queries
+}
+
 test('search follows the row into hover, selection and replacement, with independent picker and direct links', async ({
   page,
 }) => {
@@ -83,14 +91,7 @@ test('search follows the row into hover, selection and replacement, with indepen
     if (slugs.length) requests.push(params.toString())
     return route.fulfill({ json: params.has('q') ? ring : base })
   })
-  const queries: (string | null)[] = []
-  await page.route('**/v1/augments?*', (route) => {
-    const query = new URL(route.request().url()).searchParams.get('q')
-    queries.push(query)
-    return route.fulfill({
-      json: query === 'wisdom' ? wisdom : query === '30' ? level : query ? defense : blue,
-    })
-  })
+  const queries = recordPickerQueries(page, '/v1/augments')
   await page.goto('/resources/items')
   const search = page.getByRole('searchbox', { name: 'Search items', exact: true })
   await search.fill('ring wisdom')
@@ -127,7 +128,8 @@ test('search follows the row into hover, selection and replacement, with indepen
   ).toBe('wisdom')
   await expect(choices).toHaveCount(wisdom.total)
   expect(wisdom.total).toBe(socket.count)
-  await expect(choices.first()).toContainText(socket.first.name)
+  expect(wisdom.augments[0].slug).toBe(socket.first.slug)
+  await expect(choices.first().locator('.resources-choice-heading')).toHaveText(socket.first.name)
   expect(queries).toEqual(['wisdom'])
   await page.keyboard.type('30')
   await expect(input).toHaveValue('30')
@@ -218,12 +220,7 @@ test('a narrowed option picker marks levels and preserves a pick outside the sea
     })
   })
   await page.route('**/v1/sets/epic-might-of-the-abishai', (route) => route.fulfill({ json: epic }))
-  const queries: (string | null)[] = []
-  await page.route('**/v1/random-effects?*', (route) => {
-    const q = new URL(route.request().url()).searchParams.get('q')
-    queries.push(q)
-    return route.fulfill({ json: q === 'abishai' ? options : q === '30' ? legendary : allOptions })
-  })
+  const queries = recordPickerQueries(page, '/v1/random-effects')
   await page.goto('/resources/items')
   await page.getByRole('searchbox', { name: 'Search items', exact: true }).fill('abishai facets')
   const list = page.getByRole('table', { name: 'items list', exact: true })
@@ -236,7 +233,11 @@ test('a narrowed option picker marks levels and preserves a pick outside the sea
   const input = picker.getByRole('searchbox')
   await expect(input).toHaveValue('abishai')
   const choices = picker.locator('.resources-socket-choice')
-  await expect(choices).toHaveCount(gem.items[0].matched.search.random_effects[0].count)
+  const socket = gem.items[0].matched.search.random_effects[0]
+  await expect(choices).toHaveCount(socket.count)
+  expect(options.random_effects[0].option_set.slug).toBe(socket.first.option_set_slug)
+  expect(options.random_effects[0].position).toBe(socket.first.position)
+  await expect(choices.first().locator('.resources-choice-heading')).toHaveText(socket.first.name)
   expect(queries).toEqual(['abishai'])
   await choices.filter({ hasText: epic.name }).click()
   await expect(picker).toHaveCount(0)

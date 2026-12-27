@@ -167,11 +167,11 @@ export const manifest = {
   'src/features/resources/queries/fixtures/set-epic-soul-of-the-red-dragon.json':
     '/v1/sets/epic-soul-of-the-red-dragon',
   'src/features/resources/queries/fixtures/random-facets-level.json':
-    '/v1/random-effects?option_set=crafting-set-bonus-1-epic-gem-of-many-facets&item=gem-of-many-facets&sort=min_level&sort=name&q=30&limit=10000',
+    '/v1/random-effects?option_set=crafting-set-bonus-1-epic-gem-of-many-facets&item=gem-of-many-facets&q=30&limit=10000',
   'src/features/resources/queries/fixtures/random-facets-all.json':
     '/v1/random-effects?option_set=crafting-set-bonus-1-epic-gem-of-many-facets&item=gem-of-many-facets&sort=min_level&sort=name&limit=10000',
   'src/features/resources/queries/fixtures/random-facets-abishai.json':
-    '/v1/random-effects?option_set=crafting-set-bonus-1-epic-gem-of-many-facets&item=gem-of-many-facets&sort=min_level&sort=name&q=abishai&limit=10000',
+    '/v1/random-effects?option_set=crafting-set-bonus-1-epic-gem-of-many-facets&item=gem-of-many-facets&q=abishai&limit=10000',
   'src/features/resources/queries/fixtures/data-build-search-facets.json':
     '/v1/items?slug=gem-of-many-facets&q=abishai%20facets&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-seasons-summary.json':
@@ -231,11 +231,11 @@ export const manifest = {
   'src/features/resources/queries/fixtures/augments-picker-blue.json':
     '/v1/augments?slot=blue&sort=min_level&sort=name&limit=10000',
   'src/features/resources/queries/fixtures/augments-picker-blue-wisdom.json':
-    '/v1/augments?slot=blue&sort=min_level&sort=name&q=wisdom&limit=10000',
+    '/v1/augments?slot=blue&q=wisdom&limit=10000',
   'src/features/resources/queries/fixtures/augments-picker-blue-30.json':
-    '/v1/augments?slot=blue&sort=min_level&sort=name&q=30&limit=10000',
+    '/v1/augments?slot=blue&q=30&limit=10000',
   'src/features/resources/queries/fixtures/augments-picker-blue-defense.json':
-    '/v1/augments?slot=blue&sort=min_level&sort=name&q=Defense&limit=10000',
+    '/v1/augments?slot=blue&q=Defense&limit=10000',
   'src/features/resources/queries/fixtures/augments-picker-purple.json':
     '/v1/augments?slot=purple&sort=min_level&sort=name&limit=10000',
   'src/features/resources/queries/fixtures/items-match-chieftain-bonuses.json':

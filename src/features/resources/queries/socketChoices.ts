@@ -53,6 +53,7 @@ export function socketChoiceRequest(
   searchQuery = '',
   parameters: ApiQueryParameters = {},
 ): { path: string; parameters: ApiQueryParameters } {
+  const query = searchQuery.trim() || undefined
   const path = address.systemSlug
     ? `${apiDetailPath('crafting-systems', address.systemSlug)}/${address.kind === 'augment' ? 'augments' : 'options'}`
     : address.kind === 'augment'
@@ -64,8 +65,8 @@ export function socketChoiceRequest(
       slot: address.kind === 'augment' || address.systemSlug ? address.slotLabel : undefined,
       option_set: address.kind === 'option' ? address.optionSetSlug : undefined,
       item: address.kind === 'option' ? address.itemSlug : undefined,
-      sort: ['min_level', 'name'],
-      q: searchQuery.trim() || undefined,
+      sort: query ? undefined : ['min_level', 'name'],
+      q: query,
       limit: WHOLE_LIST_PAGE_LIMIT,
       ...parameters,
     },
