@@ -113,7 +113,7 @@ function toSearchSlot(slot: ApiSearchSlot, prefix: string): SearchSlot {
 
 function matchingNames(value: { matching_names: string[] }, prefix: string): string[] {
   assertApiResponseFields(value, path, { matching_names: 'array' }, prefix)
-  return strings(value.matching_names, prefix + 'matching_names')
+  return [...new Set(strings(value.matching_names, prefix + 'matching_names'))]
 }
 
 export function toEffectNames(values: ApiEffectNames[], prefix: string): EffectNames[] {

@@ -33,7 +33,7 @@ export function itemMatchReasons(
   return [...reasons].map(([key, reason]) => ({
     key,
     text: reason.text,
-    names: [...new Set(reason.matchingNames)].join(', '),
+    names: reason.matchingNames.join(', '),
     words: reason.filters.length
       ? [...words, ...searchText(reason.filters.map((filter) => filter.value).join(' ')).words]
       : words,

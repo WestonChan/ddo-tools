@@ -75,6 +75,23 @@ const EMPTY_ITEMS: ItemSummary[] = []
 
 const ITEM_LIST_SCOPE = { canListWeapons: true }
 
+function noteFits(note: HTMLElement): boolean {
+  const range = document.createRange()
+  for (const part of note.children) {
+    if (part.nextElementSibling?.classList.contains('resources-item-reason-names')) continue
+    const edge = Math.min(part.getBoundingClientRect().right, note.getBoundingClientRect().right)
+    range.selectNodeContents(part)
+    if (range.getBoundingClientRect().right <= edge + 0.5) continue
+    if (part.classList.contains('resources-item-reason-names')) return false
+    const mark = part.querySelector('mark:last-of-type')
+    if (!mark) return false
+    const context = document.createElement('canvas').getContext('2d')!
+    context.font = getComputedStyle(part).font
+    if (mark.getBoundingClientRect().right + context.measureText('…').width > edge) return false
+  }
+  return true
+}
+
 const ItemName = memo(function ItemName({
   item,
   columns,
@@ -84,13 +101,29 @@ const ItemName = memo(function ItemName({
 }): JSX.Element {
   const words = item.matched?.search?.words
   const reasons = itemMatchReasons(item, columns)
+  const noteRef = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const note = noteRef.current
+    if (!note || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      note.style.visibility = noteFits(note) ? '' : 'hidden'
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(note)
+    for (const part of note.children) observer.observe(part)
+    document.fonts?.addEventListener('loadingdone', measure)
+    return () => {
+      observer.disconnect()
+      document.fonts?.removeEventListener('loadingdone', measure)
+    }
+  }, [item, columns])
   return (
     <span className="resources-item-summary">
       <span className="resources-item-name">
         <SearchText text={item.name} words={words} />
       </span>
       {reasons.length > 0 && (
-        <span className="resources-item-reasons">
+        <span ref={noteRef} className="resources-item-reasons">
           {reasons.map(({ key, text, names, words }, index) => (
             <Fragment key={key}>
               {index > 0 && ', '}
