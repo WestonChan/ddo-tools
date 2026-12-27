@@ -516,6 +516,7 @@ function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): 
         return (
           <SourceRow
             key={entry.key}
+            sourceKey={entry.key}
             title={<ItemSourceName entry={entry} />}
             wikiPageName={entry.hasWikiPage ? entry.name : undefined}
             wikiUrl={entry.wikiUrl}

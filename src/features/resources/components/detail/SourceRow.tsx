@@ -2,6 +2,7 @@ import type { JSX, ReactNode } from 'react'
 import { CostLineList, type CostLineListEntry, Fold, WikiLinkIcon } from '../../../../components'
 
 export function SourceRow({
+  sourceKey,
   hasCostMatch,
   title,
   wikiPageName,
@@ -12,6 +13,7 @@ export function SourceRow({
   costLines,
   noRecipeReason,
 }: {
+  sourceKey?: string
   hasCostMatch?: boolean
   title: ReactNode
   wikiPageName?: string
@@ -33,7 +35,10 @@ export function SourceRow({
         <>
           <div className="resources-item-source-head">
             <div className="resources-item-source-name">
-              <span className="resources-item-source-title focus-ring-proxy focus-ring-proxy--container">
+              <span
+                data-source-key={sourceKey}
+                className="resources-item-source-title focus-ring-proxy focus-ring-proxy--container"
+              >
                 {title}
               </span>
               {wikiPageName && (

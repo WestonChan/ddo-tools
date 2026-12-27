@@ -141,18 +141,67 @@ const fieldTargets: Record<string, string> = {
   '/sources/N/chest': '.resources-item-source-chest,.resources-item-source-descriptor',
   '/sources/N/is_rare': '.resources-item-source-rare',
   '/sources/N/tier': '.resources-item-source-descriptor',
-  '/sources/N/price/N/name': '.resources-item-source-price',
-  '/sources/N/recipes/N/cost/N/name': '.resources-item-source-price',
   '/sources/N/recipes/N/system': '.resources-item-source-title',
   '/quests/N/pack': '.resources-item-source-location',
   '/packs/N': '.resources-item-source-location,.resources-item-source-title',
 }
-function fieldHasMark(card: HTMLElement, item: Item, path: string): boolean {
+function sourceKey(source: ApiItemDetail['sources'][number]): string {
+  if (source.kind === 'saga') return `saga-${source.slug}-${source.tier}`
+  if (source.kind === 'starter') return `starter-${source.character_level}`
+  const kinds = {
+    quest: 'quest',
+    quest_chain: 'chain',
+    adventure_pack: 'adventurePack',
+    challenge: 'challengePack',
+    crafting_system: 'craftingSystem',
+    vendor: 'vendor',
+    event: 'event',
+  }
+  return `${kinds[source.kind]}-${source.slug}`
+}
+
+function fieldHasMark(card: HTMLElement, item: Item, path: string, raw: ApiItemDetail): boolean {
   const key = path.replace(/\/\d+/g, '/N')
-  const index = Number(path.split('/')[2])
+  const parts = path.split('/')
+  const index = Number(parts[2])
   const marked = (selector: string): boolean =>
     [...card.querySelectorAll(selector)].some((element) => element.querySelector('mark'))
   switch (key) {
+    case '/sources/N/name':
+    case '/sources/N/price/N/name':
+    case '/sources/N/recipes/N/cost/N/name':
+    case '/sources/N/recipes/N/system':
+    case '/sources/N/tier':
+    case '/sources/N/chest':
+    case '/sources/N/is_rare':
+    case '/quests/N/pack': {
+      const source = raw.sources[index]
+      const id = key === '/quests/N/pack' ? `quest-${item.quests[index].slug}` : sourceKey(source)
+      const rows = [...card.querySelectorAll('.resources-item-source-row')].filter((row) => {
+        const identity = row.querySelector('[data-source-key]')?.getAttribute('data-source-key')
+        return (
+          identity === id ||
+          identity?.startsWith(id + '/price-') ||
+          (source?.kind === 'adventure_pack' && identity?.startsWith(id + '-'))
+        )
+      })
+      if (parts[3] === 'price' || parts[5] === 'cost') {
+        const line =
+          parts[3] === 'price'
+            ? source.price[Number(parts[4])]
+            : source.recipes![Number(parts[4])].cost[Number(parts[6])]
+        return rows.some((row) =>
+          [...row.querySelectorAll('.cost-line__name')].some(
+            (node) => node.textContent === line.name && node.querySelector('mark'),
+          ),
+        )
+      }
+      return rows.some((row) =>
+        [...row.querySelectorAll(fieldTargets[key])].some((element) =>
+          element.querySelector('mark'),
+        ),
+      )
+    }
     case '/sources/N/loot_type':
     case '/sources/N/recipes/N/recipe_group':
     case '/sources/N/recipes/N/option':
@@ -227,7 +276,8 @@ describe.each([
   ['hover', ItemHoverCard],
 ] as const)('search evidence in %s', (variant, Card) => {
   it.each(cases)('accounts for every served match on $slug', (raw) => {
-    const item = toItem(apiFixture(raw) as unknown as ApiItemDetail)
+    const detail = apiFixture(raw) as unknown as ApiItemDetail
+    const item = toItem(detail)
     const match = toItemMatch(apiFixture(raw.matched) as unknown as ApiItemMatch)!
     const sets = [
       seasons,
@@ -270,7 +320,7 @@ describe.each([
     for (const fold of card.querySelectorAll('.fold__control'))
       if (/match/i.test(fold.textContent!)) fireEvent.click(fold)
     for (const path of match.search?.fields ?? [])
-      if (!fieldHasMark(card, item, path)) missing.push(path)
+      if (!fieldHasMark(card, item, path, detail)) missing.push(path)
     for (const evidence of [match, match.search]) {
       if (!evidence) continue
       for (const position of evidence.effects)
