@@ -8,7 +8,6 @@ import {
   type LedgerRowDisclosure,
 } from '../../../../components'
 import { isChoiceLine, type EffectRow } from './effectRows'
-import { MatchLegend, SEARCH_MATCH_LABEL } from './MatchLegend'
 import { EFFECT_LINE_COLUMNS } from './effectLineColumns'
 import { effectRowHoverCard } from './effectRowHoverCard'
 import { useSocketPicker } from './useSocketPicker'
@@ -47,22 +46,16 @@ function EffectLedger({
       isDense
       hasColumnHeaders={hasColumnHeaders}
       label="Enchantments"
-      isHighlighted={(row) => row.matchKinds.length > 0}
       hoverCard={(row) => effectRowHoverCard(row, queryClient)}
       insertedLine={insertedLine}
     />
   )
 }
 
-function EffectMatchLegend({ entries }: { entries: readonly EffectRow[] }): JSX.Element {
-  return <MatchLegend matches={entries.flatMap((row) => row.matchKinds)} />
-}
-
 export function EffectListFullView({ entries }: { entries: readonly EffectRow[] }): JSX.Element {
   const { ledgerRef, rowDisclosure, picker } = useSocketPicker(entries)
   return (
     <>
-      <EffectMatchLegend entries={entries} />
       <div className="resources-effect-ledger" ref={ledgerRef}>
         <EffectLedger entries={entries} rowDisclosure={rowDisclosure} />
       </div>
@@ -79,11 +72,7 @@ function FoldedItemEffects({ rows }: { rows: readonly EffectRow[] }): JSX.Elemen
   return (
     <Fold
       className="resources-effect-ledger"
-      closedLabel={
-        hidden.some((row) => row.matchKinds.includes('search'))
-          ? `${label}, ${SEARCH_MATCH_LABEL}`
-          : label
-      }
+      closedLabel={hidden.some((row) => row.hasMatch) ? `${label}, Contains a match` : label}
     >
       {({ isExpanded, control }) => (
         <EffectLedger
@@ -104,7 +93,6 @@ export function EffectListBriefView({ entries }: { entries: readonly EffectRow[]
   const sectionRows = headingIndex === -1 ? [] : entries.slice(headingIndex)
   return (
     <>
-      <EffectMatchLegend entries={entries} />
       {itemRows.length > 0 && <FoldedItemEffects rows={itemRows} />}
       {sectionRows.length > 0 && (
         <div className="resources-effect-ledger">

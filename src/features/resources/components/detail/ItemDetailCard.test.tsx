@@ -1,3 +1,8 @@
+import command from '../../queries/fixtures/data-build-search-command.json'
+import diplomacy from '../../queries/fixtures/data-build-search-diplomacy.json'
+import baphomet from '../../queries/fixtures/data-build-search-baphomet.json'
+import insightful from '../../queries/fixtures/data-build-search-insightful.json'
+import typed from '../../queries/fixtures/data-build-search-typed.json'
 import docent from '../../queries/fixtures/item-docent-of-shadow-level-8.json'
 import docentSearch from '../../queries/fixtures/data-build-search-docent.json'
 import ringSearch from '../../queries/fixtures/data-build-search-ring-full.json'
@@ -94,12 +99,45 @@ describe.each([
   ['pane', ItemDetailCard],
   ['hover', ItemHoverCard],
 ] as const)('search evidence in %s', (variant, Card) => {
+  it.each([command, diplomacy, baphomet])(
+    'marks the absent name beside its link on $items.0.name',
+    (page) => {
+      const row = page.items[0]
+      const item = toItem(apiFixture(row) as unknown as ApiItemDetail)
+      const match = toItemMatch(apiFixture(row.matched) as unknown as ApiItemMatch)!
+      const { container } = render(<Card item={item} itemMatch={match} />)
+      const reason = match.reasons.find((reason) => reason.source.kind === 'effect')!
+      if (reason.source.kind !== 'effect') throw new Error('Expected an effect')
+      const effect = item.effects[reason.source.position]
+      const cell = container.querySelector(
+        `[data-row-key="effect-${effect.slug}-${effect.sortOrder}"] .resources-effect-name`,
+      )!
+      expect(cell.textContent).toBe(`${effect.name}: ${reason.matchingNames.join(', ')}`)
+      expect(cell.querySelector('mark')).toHaveTextContent(reason.matchingNames[0])
+      expect(cell.querySelector('.resources-hover-anchor')?.textContent).toBe(effect.name)
+    },
+  )
+  it.each([insightful, typed])('marks the short type and the stat for $items.0.name', (page) => {
+    const row = page.items[0]
+    const item = toItem(apiFixture(row) as unknown as ApiItemDetail)
+    const { container } = render(
+      <Card
+        item={item}
+        itemMatch={toItemMatch(apiFixture(row.matched) as unknown as ApiItemMatch)}
+      />,
+    )
+    const effect = item.effects[0]
+    const line = container.querySelector(
+      `[data-row-key="effect-${effect.slug}-${effect.sortOrder}"]`,
+    )!
+    expect(line.querySelector('.resources-effect-name mark')).toHaveTextContent(effect.name)
+    expect(line.querySelector('.resources-effect-type mark')).toHaveTextContent(effect.bonusType!)
+  })
   it.each(ringSearch.items)('shows all matching effects and compatible choices on $name', (row) => {
     const item = toItem(apiFixture(row) as unknown as ApiItemDetail)
     const match = toItemMatch(apiFixture(row.matched) as ApiItemMatch)!
     const { container } = render(<Card item={item} itemMatch={match} />)
     const search = row.matched.search
-    expect(container).toHaveTextContent('Matches your search')
     expect(container.querySelector('.detail-card__facts mark')).toHaveTextContent(row.slot)
     if (search.fields.includes('/description'))
       expect(container.querySelector('.resources-detail-description mark')).toBeInTheDocument()
@@ -107,18 +145,16 @@ describe.each([
       const element = container.querySelector(
         `[data-row-key="effect-${effect.slug}-${effect.sortOrder}"]`,
       )!
-      expect(element.classList.contains('ledger-row--highlighted')).toBe(
-        search.effects.includes(index),
-      )
+      expect(!!element.querySelector('mark')).toBe(search.effects.includes(index))
     }
     for (const slot of [...search.augment_sockets, ...search.crafting_slots]) {
       const element = container.querySelector(`[data-row-key="socket-${slot.sort_order}"]`)
-      expect(element).toHaveClass('ledger-row--highlighted')
+      expect(element?.querySelector('mark')).not.toBeNull()
       expect(element).toHaveTextContent(`can take ${slot.first.name}`)
       if (slot.count > 1) expect(element).toHaveTextContent(`and ${slot.count - 1} more`)
     }
   })
-  it('keeps both legends for one row', () => {
+  it('marks the same word once when both search and filter match', () => {
     const row = mixedSearch.items[0]
     const item = toItem(
       apiFixture(
@@ -128,8 +164,9 @@ describe.each([
     const { container } = render(
       <Card item={item} itemMatch={toItemMatch(apiFixture(row.matched) as ApiItemMatch)} />,
     )
-    expect(container).toHaveTextContent('Matches your Bonuses filter')
-    expect(container).toHaveTextContent('Matches your search')
+    expect(
+      container.querySelectorAll('[data-row-key^="effect-"] .resources-effect-name mark'),
+    ).toHaveLength(1)
   })
   it.each([
     [randomItem, randomSearch],
@@ -138,12 +175,11 @@ describe.each([
     const item = toItem(apiFixture(detail) as unknown as ApiItemDetail)
     const match = toItemMatch(apiFixture(page.items[0].matched) as unknown as ApiItemMatch)!
     const { container, rerender } = render(<Card item={item} itemMatch={match} />)
-    expect(container).toHaveTextContent('Matches your search')
     const slots = [...match.search!.randomEffects, ...match.search!.craftingSlots]
     expect(slots.length).toBeGreaterThan(0)
     for (const slot of slots) {
       const element = container.querySelector(`[data-row-key="socket-${slot.sortOrder}"]`)!
-      expect(element).toHaveClass('ledger-row--highlighted')
+      expect(element?.querySelector('mark')).not.toBeNull()
       expect(element.textContent!.split(slot.first.name)).toHaveLength(2)
     }
     const slot = slots[0]
@@ -168,9 +204,7 @@ describe.each([
           socketPicks={{ kind: 'readonly', picks: new Map([[key, pick]]) }}
         />,
       )
-      expect(container.querySelector(`[data-row-key="${key}"]`)).not.toHaveClass(
-        'ledger-row--highlighted',
-      )
+      expect(container.querySelector(`[data-row-key="${key}"]`)?.querySelector('mark')).toBeNull()
     }
   })
   it('points to collapsed matching tiers and uses each equipped count and position', () => {
@@ -181,14 +215,14 @@ describe.each([
       [set],
     )
     const heading = container.querySelector(`[data-row-key="set-${set.slug}"]`)!
-    expect(heading).toHaveTextContent('Matches your search')
+    expect(heading).toHaveTextContent('Contains a match')
     fireEvent.click(heading)
     for (const tier of set.tiers)
       for (const [index, effect] of tier.effects.entries()) {
         const row = container.querySelector(
           `[data-row-key="set-${set.slug}-tier-${tier.equippedCount}-effect-${effect.slug}-${effect.sortOrder}"]`,
         )!
-        expect(row.classList.contains('ledger-row--highlighted')).toBe(
+        expect(!!row.querySelector('mark')).toBe(
           tierSearch.items[0].matched.search.set_tiers.some(
             (hit) =>
               hit.set_slug === set.slug &&
@@ -242,8 +276,8 @@ describe.each([
       />,
     )
     if (variant === 'hover')
-      fireEvent.click(screen.getByRole('button', { name: /more.*Matches your search/ }))
-    expect(container.querySelector('.ledger-row--highlighted')).toHaveTextContent(
+      fireEvent.click(screen.getByRole('button', { name: /more.*Contains a match/ }))
+    expect(container.querySelector('.ledger-row:has(mark)')).toHaveTextContent(
       capturedRuneArm.effects[5].name,
     )
     rerender(
@@ -829,7 +863,7 @@ describe('ItemDetailCard details', () => {
     expect(setBand).toHaveAttribute('aria-expanded', 'false')
     expect(enchantments.querySelector('.fold__control')).toBeNull()
   })
-  it('shows the hover legend only while its set band has matched rows', async () => {
+  it('marks hover words only while its set band has matched rows', async () => {
     const item = toCapturedItem(capturedRing)
     const setDetail = toSetDetail(capturedSet as ApiSetDetail)
     const { container, rerender } = renderWithSets(
@@ -837,7 +871,7 @@ describe('ItemDetailCard details', () => {
       [setDetail],
     )
     expect(container.querySelector('.resources-effect-ledger .ledger-row--heading')).toBeVisible()
-    expect(container.querySelector('.resources-effect-legend')).toBeNull()
+    expect(container.querySelector('.resources-effect-ledger mark')).toBeNull()
     rerender(
       <ItemHoverCard
         item={item}
@@ -847,8 +881,7 @@ describe('ItemDetailCard details', () => {
       />,
     )
     await userEvent.click(container.querySelector<HTMLElement>('.ledger-row--heading')!)
-    expect(container.querySelector('.ledger-row--highlighted')).not.toBeNull()
-    expect(container).toHaveTextContent('Matches your Bonuses filter')
+    expect(container.querySelector('.ledger-row:has(mark)')).not.toBeNull()
   })
   it('shows shield primary rows and reserves the remaining shield stats for its toggle', async () => {
     const item = toCapturedItem(capturedShield)
@@ -1964,7 +1997,7 @@ describe.each([
       onOpenItem.mockClear()
     }
   })
-  it('tints just the picked set tier effects named by the matching choice', async () => {
+  it('marks just the picked set tier effects named by the matching choice', async () => {
     const specimen = GALLERY_SPECIMENS.find(
       (specimen) => specimen.title === 'Picked choice matching Bonuses and Set',
     ) as GalleryItemSpecimen
@@ -1998,7 +2031,7 @@ describe.each([
     expect(
       [
         ...container.querySelectorAll(`[data-row-key^="${storm}-tier-"] .resources-effect-name`),
-      ].map((name) => !!name.closest('.ledger-row--highlighted')),
+      ].map((name) => !!name.querySelector('mark')),
     ).toEqual(expected)
   })
 })

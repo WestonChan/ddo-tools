@@ -39,7 +39,7 @@ test('crafting matches highlight the open item sockets and change the list resul
   ).toBeChecked()
   for (const socket of captured.matched.crafting_slots) {
     const row = pane.locator(`[data-row-key="socket-${socket.sort_order}"]`)
-    await expect(row).toHaveClass(/ledger-row--highlighted/)
+    await expect(row.locator('mark')).toHaveText('Constitution')
     await expect(row).toContainText(`can take ${socket.first.name}`)
   }
   const list = page.getByRole('table', { name: 'items list', exact: true })
@@ -56,7 +56,7 @@ test('crafting matches highlight the open item sockets and change the list resul
   await page.getByRole('checkbox', { name: 'Include crafting options', exact: true }).uncheck()
   const emptyPage = (await (await withoutCrafting).json()) as { total: number }
   expect(emptyPage.total).toBe(0)
-  await expect(pane.locator('.ledger-row--highlighted')).toHaveCount(0)
+  await expect(pane.locator('.resources-effect-ledger .ledger-row:has(mark)')).toHaveCount(0)
   await expect(list.getByText(captured.name, { exact: true })).toHaveCount(0)
 })
 
@@ -91,12 +91,12 @@ test('search follows the row into hover, selection and replacement, with indepen
     const row = table.getByText(item.name, { exact: true })
     await row.hover()
     const hover = page.locator('.hover-card[data-kind="item"]')
-    await expect(hover).toContainText('Matches your search')
-    const count = await hover.locator('.ledger-row--highlighted').count()
+    await expect(hover.locator('.resources-effect-name mark').first()).toBeVisible()
+    const count = await hover.locator('.resources-effect-ledger .ledger-row:has(mark)').count()
     expect(count).toBeGreaterThan(0)
     await row.click()
     await expect(pane.locator('.detail-card__name')).toHaveText(item.name)
-    await expect(pane.locator('.ledger-row--highlighted')).toHaveCount(count)
+    await expect(pane.locator('.resources-effect-ledger .ledger-row:has(mark)')).toHaveCount(count)
   }
   expect(requests).toEqual([])
   const choiceItem = ring.items.find((item) => item.matched.search.augment_sockets.length)!
@@ -115,12 +115,12 @@ test('search follows the row into hover, selection and replacement, with indepen
   await page.keyboard.press('Escape')
   await expect(picker).toHaveCount(0)
   await search.clear()
-  await expect(pane.locator('.ledger-row--highlighted,mark')).toHaveCount(0)
+  await expect(pane.locator('mark')).toHaveCount(0)
   await search.fill('ring wisdom')
-  await expect(pane).toContainText('Matches your search')
+  await expect(pane.locator('.resources-effect-name mark').first()).toBeVisible()
   await page.setViewportSize({ width: 390, height: 850 })
   await expect(table).toHaveCount(0)
-  await expect(pane).toContainText('Matches your search')
+  await expect(pane.locator('.resources-effect-name mark').first()).toBeVisible()
   await page.getByRole('button', { name: 'Back to items', exact: true }).click()
   await expect(search).toHaveValue('ring wisdom')
   await expect(table.locator('.resources-item-reasons mark')).toHaveCount(ring.total)
@@ -130,5 +130,5 @@ test('search follows the row into hover, selection and replacement, with indepen
   await page.goto(`/resources/items/${direct.slug}`)
   await expect(search).toHaveValue('ring wisdom')
   await expect(pane.locator('.detail-card__name')).toHaveText(direct.name)
-  await expect(pane.locator('.ledger-row--highlighted,mark')).toHaveCount(0)
+  await expect(pane.locator('mark')).toHaveCount(0)
 })

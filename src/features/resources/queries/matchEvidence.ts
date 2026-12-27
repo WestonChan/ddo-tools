@@ -8,6 +8,7 @@ import {
 import { toEntityReference, type EntityReference } from './entityReferences'
 
 export interface MatchEvidence {
+  bonuses?: { value: string; effects: number[]; setTiers: MatchEvidence['setTiers'] }[]
   effects: number[]
   sets: EntityReference[]
   setTiers: { setSlug: Slug; tier: number; effects: number[] }[]
@@ -30,6 +31,9 @@ export function mergedMatchEvidence(evidence: readonly MatchEvidence[]): MatchEv
   return {
     effects: [...new Set(evidence.flatMap((match) => match.effects))].sort((a, b) => a - b),
     sets: [...sets.values()],
+    ...(evidence.some((match) => match.bonuses)
+      ? { bonuses: evidence.flatMap((match) => match.bonuses ?? []) }
+      : {}),
     setTiers: [...tiers.values()],
   }
 }

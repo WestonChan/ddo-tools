@@ -299,7 +299,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
   {
     section: 'enchantments',
     title: 'Bonuses filter active',
-    branch: 'Rows matching the Bonuses filter are highlighted and the legend appears',
+    branch: 'The Bonuses filter marks the requested words',
     itemSlug: gallerySlug('enchanted-ring'),
     matchParameters: { bonus: ['Constitution', 'Spell Power'] },
     itemMatch: {
@@ -372,7 +372,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
   {
     section: 'augments',
     title: 'Sockets matching Bonuses',
-    branch: 'Served own-line and empty socket matches, with both legend entries',
+    branch: 'Matching words on the item and in empty socket descriptions',
     itemSlug: gallerySlug('filled-sockets'),
     matchParameters: { bonus: ['Constitution', 'Strength'], include_crafting: true },
     itemMatch: GALLERY_SOCKET_MATCHES.bonus,

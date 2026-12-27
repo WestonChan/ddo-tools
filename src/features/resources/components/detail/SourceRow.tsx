@@ -1,5 +1,4 @@
 import type { JSX, ReactNode } from 'react'
-import { SEARCH_MATCH_LABEL } from './MatchLegend'
 import { CostLineList, type CostLineListEntry, Fold, WikiLinkIcon } from '../../../../components'
 
 export function SourceRow({
@@ -28,7 +27,7 @@ export function SourceRow({
     <Fold
       element="li"
       className="resources-item-source-row"
-      closedLabel={hasCostFold ? (hasCostMatch ? `Show, ${SEARCH_MATCH_LABEL}` : 'Show') : null}
+      closedLabel={hasCostFold ? (hasCostMatch ? `Show, Matches your search` : 'Show') : null}
       besideControl={`${costLines.length} ingredients`}
       first={
         <>

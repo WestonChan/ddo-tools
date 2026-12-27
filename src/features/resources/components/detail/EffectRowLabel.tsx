@@ -7,13 +7,11 @@ export function EffectRowLabel({
   name,
   notes,
   words,
-  noteWords = words,
   nameProps,
 }: {
   name: string
   notes: readonly Note[]
   words?: readonly string[]
-  noteWords?: readonly string[]
   nameProps?: HoverCardAnchor['nameProps']
 }): JSX.Element {
   if (notes.length === 0)
@@ -35,7 +33,7 @@ export function EffectRowLabel({
           {notes.map((note, index) => (
             <Fragment key={index}>
               {' '}
-              <NoteMarker note={note} words={noteWords} />
+              <NoteMarker note={note} words={words} />
             </Fragment>
           ))}
         </span>

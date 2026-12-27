@@ -1153,8 +1153,7 @@ for (const partition of Array.from({ length: pickerPartitionCount }, (_, index) 
           slot.kind === 'augment' ? 1 : 0,
         )
         if (slot.title === 'Picked matching choice' && slot.isPicked) {
-          await expect(picker.locator('.resources-socket-choice--matched')).toHaveCount(1)
-          await expect(picker.locator('.resources-effect-legend')).toBeVisible()
+          await expect(picker.locator('.resources-socket-choice:has(mark)')).toHaveCount(1)
         }
         if (searchKind !== 'initial') {
           const names = await picker

@@ -17,18 +17,22 @@ it.each([...ring.items, ...mixed.items])(
   'leaves the visible slot out of $name and answers Wisdom once',
   (row) => {
     const item = toItemSummary(apiFixture(row) as ApiItemRow)
-    expect(itemMatchReasons(item, columns)).toBe(
-      row.matched.reasons.find((reason) => reason.words.includes('wisdom'))!.text,
-    )
+    expect(
+      itemMatchReasons(item, columns)
+        .map((reason) => reason.text)
+        .join(', '),
+    ).toBe(row.matched.reasons.find((reason) => reason.words.includes('wisdom'))!.text)
   },
 )
 it.each([...tiers.items, ...choice.items, ...bonus.items, ...setMatch.items])(
   'keeps the served order of hidden reasons on $name',
   (row) => {
     const item = toItemSummary(apiFixture(row) as ApiItemRow)
-    expect(itemMatchReasons(item, columns)).toBe(
-      row.matched.reasons.map((reason) => reason.text).join(', '),
-    )
+    expect(
+      itemMatchReasons(item, columns)
+        .map((reason) => reason.text)
+        .join(', '),
+    ).toBe(row.matched.reasons.map((reason) => reason.text).join(', '))
   },
 )
 it('keeps the second pack once when the first pack shows only one of its words', () => {
@@ -36,12 +40,20 @@ it('keeps the second pack once when the first pack shows only one of its words',
   const item = toItemSummary(apiFixture(row) as ApiItemRow)
   const [reason] = row.matched.reasons
   expect(reason.words.map((word) => row.pack.toLowerCase().includes(word))).toEqual([false, true])
-  expect(itemMatchReasons(item, columns)).toBe(reason.text)
+  expect(
+    itemMatchReasons(item, columns)
+      .map((reason) => reason.text)
+      .join(', '),
+  ).toBe(reason.text)
 })
 
 it('counts the displayed pack only while shown', () => {
   const row = pack.items[0]
   const item = toItemSummary(apiFixture(row) as ApiItemRow)
-  expect(itemMatchReasons(item, columns)).toBe('')
-  expect(itemMatchReasons(item, ['name', 'slot'])).toBe(row.matched.reasons[0].text)
+  expect(
+    itemMatchReasons(item, columns)
+      .map((reason) => reason.text)
+      .join(', '),
+  ).toBe('')
+  expect(itemMatchReasons(item, ['name', 'slot'])[0].text).toBe(row.matched.reasons[0].text)
 })

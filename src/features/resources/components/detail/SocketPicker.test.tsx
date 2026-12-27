@@ -138,7 +138,7 @@ it('shows a line’s note in the list without a second tab stop inside the choic
   expect(choice.querySelector('.resources-note-marker')).toHaveTextContent('Bug')
   expect(choice.querySelector('[tabindex]')).toBeNull()
 })
-it('uses the served evidence for picker tints and the legend together', () => {
+it('uses the served evidence for word marks in the picker', () => {
   const choices = sonic.options.map((row) => ({
     kind: 'option' as const,
     position: row.position,
@@ -148,14 +148,12 @@ it('uses the served evidence for picker tints and the legend together', () => {
   const { container, rerender } = render(
     <Picker {...props} state={{ kind: 'ready', choices, total: choices.length }} />,
   )
-  expect(screen.getByText('Matches your Bonuses filter')).toBeVisible()
-  expect(container.querySelectorAll('.resources-socket-choice--matched')).toHaveLength(
+  expect(container.querySelectorAll('.resources-socket-choice:has(mark)')).toHaveLength(
     sonic.options.filter((row) => row.matched.effects.length || row.matched.set_tiers.length)
       .length,
   )
   rerender(<Picker {...props} />)
-  expect(container.querySelector('.resources-socket-choice--matched')).toBeNull()
-  expect(screen.queryByText('Matches your Bonuses filter')).toBeNull()
+  expect(container.querySelector('.resources-socket-choice:has(mark)')).toBeNull()
 })
 it('searches augments without a Remove button and returns focus on Escape', async () => {
   const props = pickerProps()

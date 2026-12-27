@@ -1,5 +1,4 @@
 import { searchRanges } from '../../../../lib/searchWords'
-import { SEARCH_MATCH_LABEL } from './MatchLegend'
 import { useQueries } from '@tanstack/react-query'
 import { socketChoicesQueryOptions } from '../../queries/useSocketChoices'
 import { socketChoiceKey, socketMatchRequests } from '../../queries/socketChoices'
@@ -580,7 +579,7 @@ function ItemDescriptionBriefView({
       closedLabel={
         hasOverflow || isExpanded
           ? searchRanges(descriptionText, words).length
-            ? `Show more, ${SEARCH_MATCH_LABEL}`
+            ? `Show more, Matches your search`
             : 'Show more'
           : null
       }
@@ -774,7 +773,7 @@ function useItemDetailDefinition({
     }),
     ...slotRows,
     ...setQueries.flatMap(({ data }) =>
-      data ? setEffectRows(data, matched, onOpenItem, setMatch?.search) : [],
+      data ? setEffectRows(data, matched, onOpenItem, setMatch?.search, setMatch) : [],
     ),
   ]
   const sources = itemSourceEntries(item, words, onOpenItem).map((entry) => ({ ...entry, words }))
