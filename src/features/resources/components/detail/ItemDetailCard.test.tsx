@@ -139,6 +139,7 @@ const fieldTargets: Record<string, string> = {
   '/weapon/dr_bypass/N': '.detail-dr-bypass',
   '/sources/N/name': '.resources-item-source-title',
   '/sources/N/chest': '.resources-item-source-chest,.resources-item-source-descriptor',
+  '/sources/N/loot_type': '.resources-item-source-raid',
   '/sources/N/is_rare': '.resources-item-source-rare',
   '/sources/N/tier': '.resources-item-source-descriptor',
   '/sources/N/recipes/N/system': '.resources-item-source-title',
@@ -173,6 +174,7 @@ function fieldHasMark(card: HTMLElement, item: Item, path: string, raw: ApiItemD
     case '/sources/N/recipes/N/system':
     case '/sources/N/tier':
     case '/sources/N/chest':
+    case '/sources/N/loot_type':
     case '/sources/N/is_rare':
     case '/quests/N/pack': {
       const source = raw.sources[index]
@@ -202,16 +204,10 @@ function fieldHasMark(card: HTMLElement, item: Item, path: string, raw: ApiItemD
         ),
       )
     }
-    case '/sources/N/loot_type':
-    case '/sources/N/recipes/N/recipe_group':
-    case '/sources/N/recipes/N/option':
-      return true
     case '/packs/N':
       if (!item.quests.some((quest) => quest.pack) && !item.adventurePackDrops.length) return true
       break
     case '/crafting_slots/N/label':
-      if (item.craftingSlots[index].name) return true
-      return marked(`[data-row-key="socket-${item.craftingSlots[index].sortOrder}"]`)
     case '/crafting_slots/N/name':
       return marked(`[data-row-key="socket-${item.craftingSlots[index].sortOrder}"]`)
     case '/crafting_slots/N/crafting_system/name':
@@ -234,10 +230,6 @@ function fieldHasMark(card: HTMLElement, item: Item, path: string, raw: ApiItemD
     case '/category':
       if (!item.type) return marked('.detail-card__kicker-row')
       break
-    case '/weapon/attack_abilities/N':
-    case '/weapon/damage_abilities/N':
-    case '/weapon/handedness':
-      if (item.category === 'Shield') return true
   }
   if (fieldStats[key])
     return [...card.querySelectorAll('.detail-extras__entry,.detail-fact-grid__cell')].some(
