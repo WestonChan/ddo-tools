@@ -124,8 +124,7 @@ export function RecipeAdds({ recipe }: RecipeRowProps): JSX.Element | null {
         text={sockets
           .map(({ socket }) => {
             const name = slotName(socket)
-            const slot =
-              socket.kind === 'augment_socket' ? name : `$<SearchText text={name} /> socket`
+            const slot = socket.kind === 'augment_socket' ? name : `${name} socket`
             return `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${slot}`
           })
           .join(', ')}
