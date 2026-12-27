@@ -243,11 +243,13 @@ export function useItemPage(
   matchSources: ItemMatchSources,
   sort: ItemListSort | null = null,
   scope: ItemListScope = { canListWeapons: true },
-): UseInfiniteQueryResult<InfiniteData<ItemPage, number>> {
+): UseInfiniteQueryResult<InfiniteData<ItemPage & { searchQuery: string }, number>> {
   return useInfiniteQuery({
     queryKey: resourceQueryKeys.itemPage(filters, searchQuery, matchSources, sort, scope),
-    queryFn: ({ pageParam }) =>
-      fetchItemPage(filters, searchQuery, matchSources, pageParam, sort, scope),
+    queryFn: async ({ pageParam }) => ({
+      ...(await fetchItemPage(filters, searchQuery, matchSources, pageParam, sort, scope)),
+      searchQuery,
+    }),
     initialPageParam: 0,
     getNextPageParam: (lastPage, pages) => {
       const loadedCount = pages.reduce((count, page) => count + page.items.length, 0)
@@ -276,29 +278,40 @@ export function useItemMatch(
   parameters: ApiQueryParameters,
 ): UseQueryResult<ItemMatch | null> {
   const queryClient = useQueryClient()
+  const hasFilters = !!(parameters.bonus || parameters.set)
+  const hasSearch = typeof parameters.q === 'string' && searchText(parameters.q).words.length > 0
+  function readMatch(
+    slug: Slug,
+    parameters: ApiQueryParameters,
+  ): Promise<ItemMatch | null> | ItemMatch | null {
+    for (const [key, pages] of queryClient.getQueriesData<InfiniteData<ItemPage>>({
+      queryKey: ['items', 'page'],
+    })) {
+      const pageParameters = key[2] as ApiQueryParameters
+      const matchParameters = Object.fromEntries(
+        ITEM_MATCH_PARAMETER_NAMES.map((name) => [name, pageParameters[name]]),
+      )
+      if (hashKey([matchParameters]) !== hashKey([parameters])) continue
+      const row = pages?.pages.flatMap((page) => page.items).find((item) => item.slug === slug)
+      if (row) return row.matched
+    }
+    return fetchItemMatch(slug, parameters)
+  }
   return useQuery({
     queryKey: ['items', 'match', slug, parameters],
     queryFn:
-      !slug ||
-      (!parameters.bonus &&
-        !parameters.set &&
-        !(typeof parameters.q === 'string' && searchText(parameters.q).words.length))
+      !slug || (!hasFilters && !hasSearch)
         ? skipToken
         : async () => {
-            for (const [key, pages] of queryClient.getQueriesData<InfiniteData<ItemPage>>({
-              queryKey: ['items', 'page'],
-            })) {
-              const pageParameters = key[2] as ApiQueryParameters
-              const matchParameters = Object.fromEntries(
-                ITEM_MATCH_PARAMETER_NAMES.map((name) => [name, pageParameters[name]]),
-              )
-              if (hashKey([matchParameters]) !== hashKey([parameters])) continue
-              const row = pages?.pages
-                .flatMap((page) => page.items)
-                .find((item) => item.slug === slug)
-              if (row) return row.matched
-            }
-            return fetchItemMatch(slug, parameters)
+            const match = await readMatch(slug, parameters)
+            if (match || !hasSearch || !hasFilters) return match
+            const filters = { ...parameters, q: undefined }
+            return queryClient.fetchQuery({
+              queryKey: ['items', 'match', slug, filters],
+              queryFn: () => readMatch(slug, filters),
+              ...NEVER_STALE_QUERY_OPTIONS,
+              retry: false,
+            })
           },
     retry: false,
     ...NEVER_STALE_QUERY_OPTIONS,

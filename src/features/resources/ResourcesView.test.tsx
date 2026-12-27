@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react'
 import {
   itemSlotCollections,
   type Effect,
@@ -45,7 +46,11 @@ function render(
     total: capture.total,
   })
   function Wrapper({ children }: { children: React.ReactNode }): React.JSX.Element {
-    return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    return (
+      <QueryClientProvider client={client}>
+        <ItemLoaded value={isItemDetailLoaded}>{children}</ItemLoaded>
+      </QueryClientProvider>
+    )
   }
   return renderComponent(component, { ...options, wrapper: Wrapper })
 }
@@ -54,7 +59,8 @@ const navigateMock = vi.fn()
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigateMock,
   useParams: () => mockRouteParams,
-  useLocation: () => ({ state: {} }),
+  useLocation: ({ select }: { select: (location: { state: Record<string, never> }) => unknown }) =>
+    select({ state: {} }),
 }))
 const ITEM_SUMMARIES: ItemSummary[] = [
   {
@@ -116,6 +122,7 @@ let itemPageQueryState: {
   isFetching: false,
   error: null,
 }
+const ItemLoaded = createContext(true)
 let isItemDetailLoaded = true
 let itemEffects: Effect[] = []
 const STRENGTH_EFFECT: Effect = {
@@ -156,10 +163,11 @@ vi.mock('./queries/useItems', async (importOriginal) => ({
     }
   },
   useItem: (slug: Slug | null) => {
+    const loaded = useContext(ItemLoaded)
     const selectedItem = itemPageQueryState.data?.items.find((item) => item.slug === slug)
     return {
       data:
-        selectedItem && isItemDetailLoaded
+        selectedItem && loaded
           ? {
               ...BLOODSTONE_ITEM,
               slug: selectedItem.slug,
@@ -171,7 +179,7 @@ vi.mock('./queries/useItems', async (importOriginal) => ({
                 : [],
             }
           : undefined,
-      isPending: !isItemDetailLoaded,
+      isPending: !loaded,
       error: null,
     }
   },

@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 import { searchRanges } from '../lib/searchWords'
 import './SearchText.css'
 
@@ -10,7 +10,7 @@ interface SearchTextProps {
   end?: number
 }
 
-export function SearchText({
+export const SearchText = memo(function SearchText({
   text,
   hint,
   words = [],
@@ -34,4 +34,4 @@ export function SearchText({
   if (!parts.length) return text.slice(start, end)
   if (cursor < end) parts.push(text.slice(cursor, end))
   return parts
-}
+})

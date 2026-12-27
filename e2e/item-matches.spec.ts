@@ -161,3 +161,42 @@ test('search follows the row into hover, selection and replacement, with indepen
   await expect(pane.locator('.detail-card__name')).toHaveText(direct.name)
   await expect(pane.locator('mark')).toHaveCount(0)
 })
+
+test('an old row keeps its own search when opened while a replacement page loads', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/v1/items?*', async (route) => {
+    const params = new URL(route.request().url()).searchParams
+    if (params.get('view') === 'full') return route.fulfill({ json: ringFull })
+    if (params.get('q') === 'sword') {
+      if (!params.has('slug')) {
+        await pending
+      }
+      return route.fulfill({ json: { ...ring, items: [], total: 0 } })
+    }
+    return route.fulfill({ json: params.has('q') ? ring : base })
+  })
+  await page.goto('/resources/items')
+  const search = page.getByRole('searchbox', { name: 'Search items', exact: true })
+  await search.fill('ring wisdom')
+  const list = page.getByRole('table', { name: 'items list' })
+  await expect(list.locator('.resources-item-reasons mark')).toHaveCount(ring.total)
+  const requested = page.waitForRequest(
+    (request) => new URL(request.url()).searchParams.get('q') === 'sword',
+  )
+  await search.fill('sword')
+  await requested
+  await list.getByText('Chieftain', { exact: true }).click()
+  const pane = page.locator('.detail-card--pane')
+  await expect(pane.locator('.detail-card__name')).toHaveText('Chieftain')
+  release()
+  await expect(list.getByText('Chieftain', { exact: true })).toHaveCount(0)
+  await expect(pane.locator('[data-row-key^="effect-"] mark')).toHaveText(['Wisdom', 'Wisdom'])
+  await search.clear()
+  await expect(pane.locator('mark')).toHaveCount(0)
+})
