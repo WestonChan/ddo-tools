@@ -11,6 +11,7 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
       'Open a tooltip again when you point at a name, row or control after closing it with Escape',
       'Press W on a pinned item card to open its wiki page, in place of the wiki icon beside its name',
       'Press Alt (Option on a Mac) again on a pinned card to unpin it',
+      'Set a crafting or augment choice’s effects in under its name, on the item card and in its list of choices, so they no longer look like more choices',
     ],
   },
   {
