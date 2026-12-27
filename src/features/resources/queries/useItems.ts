@@ -1,3 +1,5 @@
+import { useDebouncedValue } from '../../../hooks'
+import { searchText } from '../../../lib/searchWords'
 import {
   keepPreviousData,
   queryOptions,
@@ -229,6 +231,12 @@ export function isEffectReady(queryClient: QueryClient, slug: Slug): boolean {
   return isDetailQueryReady(queryClient, effectDetailQueryOptions(slug))
 }
 
+export function useItemSearchQuery(searchQuery: string): string {
+  const trimmed = searchQuery.trim()
+  const debounced = useDebouncedValue(trimmed, 250)
+  return trimmed ? debounced : ''
+}
+
 export function useItemPage(
   filters: ItemListFilters,
   searchQuery: string,
@@ -271,7 +279,10 @@ export function useItemMatch(
   return useQuery({
     queryKey: ['items', 'match', slug, parameters],
     queryFn:
-      !slug || (!parameters.bonus && !parameters.set)
+      !slug ||
+      (!parameters.bonus &&
+        !parameters.set &&
+        !(typeof parameters.q === 'string' && searchText(parameters.q).words.length))
         ? skipToken
         : async () => {
             for (const [key, pages] of queryClient.getQueriesData<InfiniteData<ItemPage>>({

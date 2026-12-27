@@ -42,8 +42,11 @@ import strengthResponse from '../queries/fixtures/effects-page-strength.json'
 import spellsightResponse from '../queries/fixtures/effects-page-spellsight.json'
 import { HoverCardProvider } from '../../../components'
 import { slotName } from './detail/slotName'
+import ringPage from '../queries/fixtures/data-build-search-ring.json'
+import type { ApiItemRow } from '../../../lib/api'
+import { useItemSearchQuery } from '../queries/useItems'
 import { ItemPicker } from './ItemPicker'
-import { type EffectVocabularyRow, type ItemSummary } from '../queries/items'
+import { toItemSummary, type EffectVocabularyRow, type ItemSummary } from '../queries/items'
 import { resetPersistedStateForTests } from '../../../lib/persistedState'
 import { useResourceListState } from '../resourceListState'
 import { matchingFacts, namedByFacts } from '../../../test/matchingFacts'
@@ -262,7 +265,8 @@ function renderItemPicker(): void {
 }
 
 function ItemPickerHarness(): React.JSX.Element {
-  return <ItemPicker category="items" selectedItemSlug={null} />
+  const query = useItemSearchQuery(useResourceListState('items').searchQuery)
+  return <ItemPicker category="items" activeSearchQuery={query} selectedItemSlug={null} />
 }
 
 function latestFilters(): ItemListFilters {
@@ -274,6 +278,28 @@ function resourceResultCount(): HTMLElement {
 }
 
 describe('ItemPicker server-backed filters', () => {
+  it('marks returned slots and reasons through a delayed search and clears them immediately', async () => {
+    renderItemPicker()
+    const search = screen.getByRole('searchbox', { name: 'Search items' })
+    pageState.data = {
+      total: ringPage.total,
+      items: ringPage.items.map((row) => toItemSummary(apiFixture(row) as ApiItemRow)),
+    }
+    fireEvent.change(search, { target: { value: 'ring wisdom' } })
+    await waitFor(() => expect(useItemPageMock.mock.lastCall?.[1]).toBe('ring wisdom'))
+    const marks = (): (string | undefined)[] =>
+      Array.from(document.querySelectorAll('.ledger-row mark'), (mark) =>
+        mark.textContent?.toLowerCase(),
+      )
+    expect(marks()).toEqual(ringPage.items.flatMap(() => ['wisdom', 'ring']))
+    pageState.isPlaceholderData = true
+    fireEvent.change(search, { target: { value: 'cloak' } })
+    await waitFor(() => expect(useItemPageMock.mock.lastCall?.[1]).toBe('cloak'))
+    expect(marks()).toContain('wisdom')
+    fireEvent.change(search, { target: { value: '' } })
+    expect(marks()).toEqual([])
+    expect(document.querySelector('.resources-item-reasons')).toBeNull()
+  })
   it('shows chips and the response total', () => {
     renderItemPicker()
     const chipRow = document.querySelector('.filter-chip-row') as HTMLElement
@@ -528,7 +554,7 @@ describe('ItemPicker server-backed filters', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     render(
       <HoverCardProvider>
-        <ItemPicker category="items" selectedItemSlug={null} />
+        <ItemPickerHarness />
       </HoverCardProvider>,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Socket' }))

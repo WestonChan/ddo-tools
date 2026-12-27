@@ -114,6 +114,12 @@ export const manifest = {
     '/v1/items?slug=bittersnow&slug=silverthread-cloak&q=wisdom%20fortification&limit=2',
   'src/features/resources/queries/fixtures/data-build-search-mixed.json':
     '/v1/items?slug=amaras-band&q=ring%20wisdom&bonus=Wisdom&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-first.json':
+    '/v1/items?q=wisdom&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-name.json':
+    '/v1/items?slug=amaras-band&q=amaras&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-base.json':
+    '/v1/items?slug=amaras-band&slug=chieftain&limit=2',
   'src/features/resources/queries/fixtures/data-build-search-late.json':
     '/v1/items?q=wisdom&offset=200&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-pack.json':
