@@ -126,6 +126,12 @@ export const manifest = {
     '/v1/items?slug=chieftain&q=chieftain%20wisdom&bonus=Strength&include_color_augments=true&view=full&limit=1',
   'src/features/resources/queries/fixtures/search-chieftain-festive-bonus.json':
     '/v1/items?slug=chieftain&q=chieftain%20festive%20wisdom&bonus=Wisdom&include_color_augments=true&view=full&limit=1',
+  'src/features/resources/queries/fixtures/search-chieftain-insight-bonus.json':
+    '/v1/items?slug=chieftain&q=chieftain%20wisdom&bonus=Wisdom%3AInsight&include_color_augments=true&view=full&limit=1',
+  'src/features/resources/queries/fixtures/search-chieftain-melee-power-bonus.json':
+    '/v1/items?slug=chieftain&q=chieftain%20power&bonus=Melee%20Power&include_set_bonuses=true&include_color_augments=true&view=full&limit=1',
+  'src/features/resources/queries/fixtures/search-chieftain-future-set.json':
+    '/v1/items?slug=chieftain&q=chieftain%20of&set=Visions%20of%20the%20Future&include_color_augments=true&view=full&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-linked.json':
     '/v1/items?slug=chieftain&q=ring%20wisdom%20graveyard&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-diplomacy-notes.json':

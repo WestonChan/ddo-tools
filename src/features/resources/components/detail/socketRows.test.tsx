@@ -27,6 +27,9 @@ import type {
 import wisdomBonus from '../../queries/fixtures/search-chieftain-wisdom-bonus.json'
 import strengthBonus from '../../queries/fixtures/search-chieftain-strength-bonus.json'
 import festiveBonus from '../../queries/fixtures/search-chieftain-festive-bonus.json'
+import insightBonus from '../../queries/fixtures/search-chieftain-insight-bonus.json'
+import meleePowerBonus from '../../queries/fixtures/search-chieftain-melee-power-bonus.json'
+import futureSet from '../../queries/fixtures/search-chieftain-future-set.json'
 import chieftainBonuses from '../../queries/fixtures/items-match-chieftain-bonuses.json'
 import collectiveMatch from '../../queries/fixtures/items-match-collective-sight-crafting.json'
 import strengthMatch from '../../queries/fixtures/items-match-strength-page.json'
@@ -210,9 +213,12 @@ describe.each([
     ['same words', wisdomBonus, true],
     ['different words', strengthBonus, false],
     ['partial overlap', festiveBonus, false],
+    ['a bonus type the named choice lacks', insightBonus, false],
+    ['a longer stat name', meleePowerBonus, false],
+    ['a set name', futureSet, false],
   ] as const)(
-    'combines slot explanations only when covered by the search (%s)',
-    (_, response, isCovered) => {
+    'leaves out a filter’s part only when the search’s choice explains it (%s)',
+    (_, response, isExplained) => {
       const captured = response.items[0]
       const item = toItem(apiFixture(captured) as ApiItemDetail)
       const itemMatch = toItemMatch(apiFixture(captured.matched) as ApiItemMatch)
@@ -225,9 +231,10 @@ describe.each([
       const expected = [
         search.first.name + (search.count > 1 ? ` and ${search.count - 1} more` : ''),
       ]
-      if (!isCovered)
+      if (!isExplained)
         expected.push(
-          `${filter.first.name}: ${filter.first.matching_names.join(', ')} and ${filter.count - 1} more`,
+          [filter.first.name, filter.first.matching_names.join(', ')].filter(Boolean).join(': ') +
+            (filter.count > 1 ? ` and ${filter.count - 1} more` : ''),
         )
       expect(description?.textContent).toBe(`can take ${expected.join(', ')}`)
     },
