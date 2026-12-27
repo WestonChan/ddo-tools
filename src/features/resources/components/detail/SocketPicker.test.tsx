@@ -26,7 +26,6 @@ import { isChoiceLine } from './effectRows'
 import { EFFECT_LINE_COLUMNS } from './effectLineColumns'
 import collectiveResponse from '../../queries/fixtures/item-legendary-collective-sight.json'
 import strengthResponse from '../../queries/fixtures/augments-picker-blue-strength.json'
-import augmentResponse from '../../queries/fixtures/augments-page-blue-defense.json'
 import { SocketPicker, type SocketPickerProps } from './SocketPicker'
 import type { SocketChoice } from '../../queries/socketChoices'
 import type { ApiOptionRow } from '../../../../lib/api'
@@ -46,10 +45,6 @@ const fixedChoices: SocketChoice[] = fixedSocket.options.map((option, position) 
   option,
 }))
 const strengthChoices: SocketChoice[] = strengthResponse.augments.map((augment) => ({
-  kind: 'augment',
-  augment: toAugmentSummary(apiFixture(augment) as ApiAugment),
-}))
-const augmentChoices: SocketChoice[] = augmentResponse.augments.map((augment) => ({
   kind: 'augment',
   augment: toAugmentSummary(apiFixture(augment) as ApiAugment),
 }))
@@ -182,14 +177,16 @@ it('searches augments without a Remove button and returns focus on Escape', asyn
   props.slotName = slotName(colorSocket)
   props.choiceKind = 'augment'
   props.socketKey = `socket-${colorSocket.sortOrder}`
-  props.state = { kind: 'ready', choices: augmentChoices, total: augmentChoices.length }
-  props.input.picks = new Map([[props.socketKey, { ...augmentChoices[0], recipePosition: 0 }]])
+  props.state = { kind: 'ready', choices: strengthChoices, total: strengthChoices.length }
+  props.input.picks = new Map([[props.socketKey, { ...strengthChoices[0], recipePosition: 0 }]])
   render(<Picker {...props} />)
   const search = screen.getByRole('searchbox')
-  fireEvent.change(search, { target: { value: 'Defense' } })
-  expect(props.onSearchQueryChange).toHaveBeenCalledWith('Defense')
+  fireEvent.change(search, { target: { value: 'Strength' } })
+  expect(props.onSearchQueryChange).toHaveBeenCalledWith('Strength')
   expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
-  search.focus()
+  expect(search).toHaveFocus()
+  await userEvent.keyboard('{ArrowUp}')
+  expect(screen.getAllByRole('button', { pressed: false }).at(-1)).toHaveFocus()
   await userEvent.keyboard('{Escape}')
   await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce())
   expect(screen.getByRole('button', { name: 'Socket row' })).toHaveFocus()

@@ -39,6 +39,8 @@ export function SocketPicker({
 }: SocketPickerProps): JSX.Element {
   const id = useId()
   const selected = input.picks.get(socketKey)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const optionsRef = useRef<HTMLDivElement>(null)
   const selectOnOpen = useRef(Boolean(searchQuery))
   const choices = state.kind === 'ready' ? state.choices : []
   const showSelected =
@@ -64,6 +66,7 @@ export function SocketPicker({
         <label className="search-well combobox-search focus-ring-proxy focus-ring-proxy--container">
           <Search size={14} aria-hidden />
           <input
+            ref={searchRef}
             type="search"
             className="search-well-input"
             aria-label={`Search ${slotName} choices`}
@@ -72,19 +75,32 @@ export function SocketPicker({
               if (selectOnOpen.current) event.currentTarget.select()
               selectOnOpen.current = false
             }}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey)
+                return
+              if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+              const buttons = optionsRef.current?.querySelectorAll('button')
+              if (!buttons?.length) return
+              event.preventDefault()
+              event.stopPropagation()
+              buttons[event.key === 'ArrowDown' ? 0 : buttons.length - 1].focus()
+            }}
             value={searchQuery}
             onChange={(event) => onSearchQueryChange(event.target.value)}
           />
         </label>
       </div>
-      <div className="resources-socket-options">
+      <div ref={optionsRef} className="resources-socket-options">
         {state.kind === 'loading' ? (
           <p role="status">Loading choices…</p>
         ) : state.kind === 'failed' ? (
           <ApiErrorNotice
             error={state.error}
             path={state.path}
-            onRetry={state.retry}
+            onRetry={() => {
+              searchRef.current?.focus()
+              state.retry()
+            }}
             missingResourceName="socket choices"
             isCompact
           />

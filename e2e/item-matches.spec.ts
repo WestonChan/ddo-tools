@@ -10,7 +10,7 @@ import ring from '../src/features/resources/queries/fixtures/data-build-search-r
 import base from '../src/features/resources/queries/fixtures/data-build-search-base.json' with { type: 'json' }
 import blue from '../src/features/resources/queries/fixtures/augments-picker-blue.json' with { type: 'json' }
 import defense from '../src/features/resources/queries/fixtures/augments-picker-blue-defense.json' with { type: 'json' }
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import effectsNamedConstitution from '../src/features/resources/queries/fixtures/effects-page-constitution.json' with { type: 'json' }
 import collectiveDetail from '../src/features/resources/queries/fixtures/item-legendary-collective-sight.json' with { type: 'json' }
 import collectiveWithoutCrafting from '../src/features/resources/queries/fixtures/items-match-collective-sight-no-crafting.json' with { type: 'json' }
@@ -76,6 +76,16 @@ function recordPickerQueries(page: Page, path: string): (string | null)[] {
   return queries
 }
 
+async function expectSelectedQuery(input: Locator, query: string): Promise<void> {
+  await expect(input).toHaveValue(query)
+  await expect(input).toBeFocused()
+  expect(
+    await input.evaluate((el: HTMLInputElement) =>
+      el.value.slice(el.selectionStart!, el.selectionEnd!),
+    ),
+  ).toBe(query)
+}
+
 test('search follows the row into hover, selection and replacement, with independent picker and direct links', async ({
   page,
 }) => {
@@ -119,13 +129,7 @@ test('search follows the row into hover, selection and replacement, with indepen
   const picker = page.locator('.resources-socket-picker')
   const input = picker.getByRole('searchbox')
   const choices = picker.locator('.resources-socket-choice')
-  await expect(input).toHaveValue('wisdom')
-  await expect(input).toBeFocused()
-  expect(
-    await input.evaluate((el: HTMLInputElement) =>
-      el.value.slice(el.selectionStart!, el.selectionEnd!),
-    ),
-  ).toBe('wisdom')
+  await expectSelectedQuery(input, socket.words.join(' '))
   await expect(choices).toHaveCount(wisdom.total)
   expect(wisdom.total).toBe(socket.count)
   expect(wisdom.augments[0].slug).toBe(socket.first.slug)
@@ -231,20 +235,22 @@ test('a narrowed option picker marks levels and preserves a pick outside the sea
   await slot.click()
   const picker = page.locator('.resources-socket-picker')
   const input = picker.getByRole('searchbox')
-  await expect(input).toHaveValue('abishai')
-  const choices = picker.locator('.resources-socket-choice')
   const socket = gem.items[0].matched.search.random_effects[0]
+  await expectSelectedQuery(input, socket.words.join(' '))
+  const choices = picker.locator('.resources-socket-choice')
   await expect(choices).toHaveCount(socket.count)
   expect(options.random_effects[0].option_set.slug).toBe(socket.first.option_set_slug)
   expect(options.random_effects[0].position).toBe(socket.first.position)
   await expect(choices.first().locator('.resources-choice-heading')).toHaveText(socket.first.name)
   expect(queries).toEqual(['abishai'])
+  await page.keyboard.press('ArrowDown')
+  await expect(choices.first()).toBeFocused()
   await choices.filter({ hasText: epic.name }).click()
   await expect(picker).toHaveCount(0)
   await expect(slot.locator('mark')).toHaveText('Abishai')
   await expect(pane.locator(`[data-row-key="set-${epic.slug}"] mark`)).toHaveText('Abishai')
   await slot.click()
-  await expect(input).toHaveValue('abishai')
+  await expectSelectedQuery(input, socket.words.join(' '))
   await page.keyboard.type('30')
   await expect(choices.locator('.resources-socket-choice__details mark')).toHaveCount(
     legendary.total,
