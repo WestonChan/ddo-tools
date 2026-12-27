@@ -5,6 +5,7 @@ import { toItemSummary } from '../queries/items'
 import ring from '../queries/fixtures/data-build-search-ring.json'
 import mixed from '../queries/fixtures/data-build-search-mixed.json'
 import tiers from '../queries/fixtures/data-build-search-tiers.json'
+import packs from '../queries/fixtures/data-build-search-packs.json'
 import pack from '../queries/fixtures/data-build-search-pack.json'
 import choice from '../queries/fixtures/data-build-search-choice.json'
 import bonus from '../queries/fixtures/items-match-strength-page.json'
@@ -30,7 +31,15 @@ it.each([...tiers.items, ...choice.items, ...bonus.items, ...setMatch.items])(
     )
   },
 )
-it('counts only the first pack and only while shown', () => {
+it('keeps the second pack once when the first pack shows only one of its words', () => {
+  const row = packs.items[0]
+  const item = toItemSummary(apiFixture(row) as ApiItemRow)
+  const [reason] = row.matched.reasons
+  expect(reason.words.map((word) => row.pack.toLowerCase().includes(word))).toEqual([false, true])
+  expect(itemMatchReasons(item, columns)).toBe(reason.text)
+})
+
+it('counts the displayed pack only while shown', () => {
   const row = pack.items[0]
   const item = toItemSummary(apiFixture(row) as ApiItemRow)
   expect(itemMatchReasons(item, columns)).toBe('')
