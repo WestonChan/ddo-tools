@@ -63,7 +63,7 @@ function ResourcesView(): JSX.Element {
   const listState = useResourceListState('items')
   const { filters } = listState
   const activeSearchQuery = useItemSearchQuery(listState.searchQuery)
-  const { state } = useLocation()
+  const itemSearchOrigin = useLocation({ select: ({ state }) => state.itemSearchOrigin })
   const [itemToFocus, setItemToFocus] = useState<Slug | null>(null)
   const [rowToFocusSlug, setRowToFocusSlug] = useState<Slug | null>(null)
   const [isSingleColumn, setIsSingleColumn] = useState(true)
@@ -205,7 +205,7 @@ function ResourcesView(): JSX.Element {
             key={listSelectionCount}
             resourceInUrl={resourceInUrl}
             pickerCategory={category}
-            searchQuery={state.itemSearchOrigin === selectedResourceSlug ? activeSearchQuery : ''}
+            searchQuery={itemSearchOrigin === selectedResourceSlug ? activeSearchQuery : ''}
             filters={filters}
             matchSources={listState}
             focusItemSlug={itemToFocus}
