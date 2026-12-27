@@ -10,9 +10,10 @@ export function recipeCostLines(
   recipe: Recipe,
   owner: ItemDefinitionOwner | null,
   onOpenItem?: OpenItem,
+  words?: readonly string[],
 ): CostLineListEntry[] {
   return [
-    ...resourceCostLines(recipe.costLines, owner, onOpenItem),
+    ...resourceCostLines(recipe.costLines, owner, onOpenItem, words),
     ...(recipe.consumedOutputs
       ? [
           {

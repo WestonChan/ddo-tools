@@ -108,6 +108,7 @@ export interface ItemAttributes {
 }
 
 export interface ItemWeaponStats {
+  damage?: string | null
   critical: string | null
   baseDiceCount: number | null
   baseDiceSides: number | null
@@ -124,6 +125,8 @@ export interface ItemWeaponStats {
 }
 
 export interface ItemArmorStats {
+  adamantineBody?: number | null
+  mithralBody?: number | null
   armorType: string
   armorBonus: number | null
   maximumDexterityBonus: number | null
@@ -596,6 +599,7 @@ export function toItem(
     isLegacy: apiItemDetail.is_legacy,
     weaponStats: apiItemDetail.weapon
       ? {
+          damage: apiItemDetail.weapon.damage,
           critical: apiItemDetail.weapon.critical,
           baseDiceCount: apiItemDetail.weapon.base_dice_count,
           baseDiceSides: apiItemDetail.weapon.base_dice_sides,
@@ -614,6 +618,8 @@ export function toItem(
     armorStats: apiItemDetail.armor
       ? {
           armorType: apiItemDetail.armor.armor_type,
+          adamantineBody: apiItemDetail.armor.adamantine_body,
+          mithralBody: apiItemDetail.armor.mithral_body,
           armorBonus: apiItemDetail.armor.armor_bonus,
           maximumDexterityBonus: apiItemDetail.armor.max_dex_bonus,
           arcaneSpellFailurePercent: apiItemDetail.armor.arcane_spell_failure,

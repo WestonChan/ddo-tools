@@ -7,8 +7,8 @@ import {
   LedgerTable,
   type LedgerRowDisclosure,
 } from '../../../../components'
-import { effectRowMatchKinds, isChoiceLine, type EffectRow } from './effectRows'
-import { MatchLegend } from './MatchLegend'
+import { isChoiceLine, type EffectRow } from './effectRows'
+import { MatchLegend, SEARCH_MATCH_LABEL } from './MatchLegend'
 import { EFFECT_LINE_COLUMNS } from './effectLineColumns'
 import { effectRowHoverCard } from './effectRowHoverCard'
 import { useSocketPicker } from './useSocketPicker'
@@ -47,7 +47,7 @@ function EffectLedger({
       isDense
       hasColumnHeaders={hasColumnHeaders}
       label="Enchantments"
-      isHighlighted={(row) => effectRowMatchKinds(row).length > 0}
+      isHighlighted={(row) => row.matchKinds.length > 0}
       hoverCard={(row) => effectRowHoverCard(row, queryClient)}
       insertedLine={insertedLine}
     />
@@ -55,7 +55,7 @@ function EffectLedger({
 }
 
 function EffectMatchLegend({ entries }: { entries: readonly EffectRow[] }): JSX.Element {
-  return <MatchLegend matches={entries.flatMap(effectRowMatchKinds)} />
+  return <MatchLegend matches={entries.flatMap((row) => row.matchKinds)} />
 }
 
 export function EffectListFullView({ entries }: { entries: readonly EffectRow[] }): JSX.Element {
@@ -74,10 +74,16 @@ export function EffectListFullView({ entries }: { entries: readonly EffectRow[] 
 const VISIBLE_ITEM_ROW_COUNT = 5
 
 function FoldedItemEffects({ rows }: { rows: readonly EffectRow[] }): JSX.Element {
+  const hidden = rows.slice(VISIBLE_ITEM_ROW_COUNT)
+  const label = foldedCountLabel(hidden.length)
   return (
     <Fold
       className="resources-effect-ledger"
-      closedLabel={foldedCountLabel(rows.length - VISIBLE_ITEM_ROW_COUNT)}
+      closedLabel={
+        hidden.some((row) => row.matchKinds.includes('search'))
+          ? `${label}, ${SEARCH_MATCH_LABEL}`
+          : label
+      }
     >
       {({ isExpanded, control }) => (
         <EffectLedger

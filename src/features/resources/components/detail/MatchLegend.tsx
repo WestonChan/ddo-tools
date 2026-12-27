@@ -1,6 +1,8 @@
 import type { JSX } from 'react'
 
+export const SEARCH_MATCH_LABEL = 'Matches your search'
 const MATCH_LABELS = {
+  search: SEARCH_MATCH_LABEL,
   bonus: 'Matches your Bonuses filter',
   set: 'Matches your Set filter',
   available: 'Can take a match',
