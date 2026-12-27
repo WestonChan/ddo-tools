@@ -29,7 +29,7 @@ export interface ChoiceSlot {
   first: SearchChoice & { matchingNames: string[] }
 }
 
-export interface SearchSlot extends ChoiceSlot {
+interface SearchSlot extends ChoiceSlot {
   words: string[]
 }
 

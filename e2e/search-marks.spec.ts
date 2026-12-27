@@ -137,7 +137,11 @@ test('note space goes to marked names first without moving the baseline or chang
         const note = summary.querySelector<HTMLElement>('.resources-item-reasons')!
         const source = note.querySelector('.resources-item-reason-source')!
         const suffix = note.querySelector('.resources-item-reason-names')
-        function textBounds(element: Element) {
+        function textBounds(element: Element): {
+          baseline: number
+          textWidth: number
+          width: number
+        } {
           const probe = document.createElement('span')
           probe.style.display = 'inline-block'
           element.append(probe)
