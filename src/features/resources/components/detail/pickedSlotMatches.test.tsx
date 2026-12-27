@@ -23,7 +23,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-it('keeps the picker Bonus and Set legends after choosing in both item cards', async () => {
+it('keeps the picker Bonus and Set marks after choosing in both item cards', async () => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const parameters = new URL(String(input)).searchParams
     return new Response(
@@ -70,16 +70,18 @@ it('keeps the picker Bonus and Set legends after choosing in both item cards', a
     screen.getByTestId('pane').querySelector(`[data-row-key="socket-${slot.sortOrder}"]`)!,
   )
   const picker = await screen.findByRole('group', { name: /choices$/ })
-  await waitFor(() => expect(within(picker).getByText('Matches your Bonuses filter')).toBeVisible())
-  expect(within(picker).getByText('Matches your Set filter')).toBeVisible()
+  await waitFor(() => expect(picker.querySelector('mark')).toBeVisible())
+  expect(within(picker).getAllByText('Constitution', { selector: 'mark' }).length).toBeGreaterThan(
+    0,
+  )
   await userEvent.click(within(picker).getByRole('button', { name: new RegExp(captured.name) }))
   await waitFor(() => expect(container.querySelector('.resources-socket-picker')).toBeNull())
   for (const variant of ['pane', 'hover']) {
     const card = screen.getByTestId(variant)
-    await waitFor(() => expect(within(card).getByText('Matches your Bonuses filter')).toBeVisible())
-    expect(within(card).getByText('Matches your Set filter')).toBeVisible()
-    expect(card.querySelector(`[data-row-key="socket-${slot.sortOrder}"]`)).toHaveClass(
-      'ledger-row--highlighted',
+    const set = `[data-row-key="socket-${slot.sortOrder}/set-0"]`
+    await waitFor(() => expect(card.querySelector(`${set} mark`)).toBeVisible())
+    expect(card.querySelector(set)).toHaveTextContent(
+      `${captured.matched.sets[0].name}: Constitution`,
     )
   }
 })
@@ -112,12 +114,12 @@ it.each([ItemDetailCard, ItemHoverCard])(
     const { container, rerender } = render(
       <Card {...props} matchParameters={{ bonus: ['Sonic Spell Lore'], include_crafting: true }} />,
     )
-    await waitFor(() => expect(container).toHaveTextContent('Matches your Bonuses filter'))
+    await waitFor(() =>
+      expect(container.querySelector('.resources-effect-name mark')).toBeVisible(),
+    )
     for (let position = 0; position < captured.effects.length; position++) {
       const row = container.querySelector(`[data-row-key="${key}/effect-${position}"]`)!
-      expect(row.classList.contains('ledger-row--highlighted')).toBe(
-        captured.matched.effects.includes(position),
-      )
+      expect(!!row.querySelector('mark')).toBe(captured.matched.effects.includes(position))
     }
     expect(fetch).toHaveBeenCalledTimes(2)
     rerender(
@@ -126,8 +128,7 @@ it.each([ItemDetailCard, ItemHoverCard])(
         matchParameters={{ bonus: ['Sonic Spell Lore'], include_crafting: false }}
       />,
     )
-    expect(container.querySelector('.ledger-row--highlighted')).toBeNull()
-    expect(container).not.toHaveTextContent('Matches your Bonuses filter')
+    expect(container.querySelector('.ledger-row:has(mark)')).toBeNull()
     expect(fetch).toHaveBeenCalledTimes(2)
   },
 )

@@ -122,6 +122,8 @@ export const manifest = {
     '/v1/items?slug=belt-of-the-red-abishai&q=insightful%20wisdom&limit=1&view=full',
   'src/features/resources/queries/fixtures/data-build-search-typed.json':
     '/v1/items?slug=belt-of-the-red-abishai&bonus=Wisdom%3AInsight&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-seasons-summary.json':
+    '/v1/items?slug=bittersnow&q=seasons%20wisdom&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-seasons.json':
     '/v1/items?slug=bittersnow&q=seasons%20wisdom&limit=1&view=full',
   'src/features/resources/queries/fixtures/data-build-search-ring.json':

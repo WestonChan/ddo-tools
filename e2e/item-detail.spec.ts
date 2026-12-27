@@ -85,7 +85,7 @@ for (const width of [1440, 375]) {
         title: 'Picked choice matching Bonuses and Set',
         slots: [
           { key: 'socket-0', listPart: '[type="search"]' },
-          { key: 'socket-1', listPart: '.resources-effect-legend' },
+          { key: 'socket-1', listPart: '.resources-socket-choice mark' },
           { key: 'socket-3', listPart: '.resources-effect-line' },
         ],
       },

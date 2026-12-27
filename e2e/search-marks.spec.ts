@@ -1,3 +1,4 @@
+import seasons from '../src/features/resources/queries/fixtures/data-build-search-seasons-summary.json' with { type: 'json' }
 import { ALL_APPEARANCES, chooseAppearance, contrastRatio, tokenColor } from './appearance'
 import { expectWholeRowRing } from './scrolledRowRing'
 import linked from '../src/features/resources/queries/fixtures/data-build-search-linked.json' with { type: 'json' }
@@ -58,13 +59,15 @@ test('the name keeps its space and the note follows the actual Pack column', asy
     const query = new URL(route.request().url()).searchParams.get('q')
     return route.fulfill({
       json:
-        query === 'ring wisdom'
-          ? ring
-          : query === 'amaras'
-            ? byName
-            : query === 'feywild'
-              ? pack
-              : initial,
+        query === 'seasons wisdom'
+          ? seasons
+          : query === 'ring wisdom'
+            ? ring
+            : query === 'amaras'
+              ? byName
+              : query === 'feywild'
+                ? pack
+                : initial,
     })
   })
   await page.goto('/resources/items')
@@ -90,8 +93,17 @@ test('the name keeps its space and the note follows the actual Pack column', asy
   await expect(list.locator('.resources-item-reasons')).toHaveText(
     pack.items[0].matched.reasons[0].text,
   )
-  const note = list.locator('.resources-item-reasons')
+  const note = list.locator('.resources-item-reason-source')
   await expect(note).toHaveCSS('text-overflow', 'ellipsis')
+  expect(await note.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+  await page.setViewportSize({ width: 375, height: 850 })
+  await search.fill('seasons wisdom')
+  const suffix = list.locator('.resources-item-reason-names mark')
+  await expect(suffix).toHaveText('Wisdom')
+  await expect(list.locator('.resources-item-reasons')).toHaveText(
+    'set Seasons of the Feywild: Wisdom',
+  )
+  await expect(suffix).toBeInViewport({ ratio: 1 })
   expect(await note.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
   const itemName = list.locator('.resources-item-name')
   expect(await itemName.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)

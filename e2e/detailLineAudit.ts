@@ -25,7 +25,6 @@ export function auditDetailLines(surfaces: (HTMLElement | SVGElement)[]): {
     '.ledger-header-row',
     '.ledger-row:not(.ledger-row--heading, .ledger-row--subheading)',
     '.cost-line',
-    '.resources-effect-legend',
     '.resources-socket-picker',
   ].join()
   const betweenLinesSelector = '.ledger-start-gutter, .cost-line__quantity, .cost-line__separator'

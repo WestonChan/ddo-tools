@@ -138,11 +138,36 @@
   text-overflow: ellipsis;
 }
 
+.resources-item-reason,
 .resources-item-reasons {
-  margin-inline-start: var(--space-3-5);
+  display: flex;
+  white-space: pre;
   min-width: 0;
+}
+
+.resources-item-reason:first-child::before {
+  content: '';
+  flex: 0 1 var(--space-3-5);
+  min-width: var(--space-1);
+}
+
+.resources-item-reason-source {
+  flex-shrink: 10;
+}
+
+.resources-item-reason-source,
+.resources-item-reason-names {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.resources-item-reason-names {
+  flex: none;
+  max-width: 100%;
+}
+
+.resources-item-reasons {
+  overflow: hidden;
   font-size: var(--fs-label);
   font-weight: var(--fw-regular);
   color: var(--text-muted);
@@ -625,48 +650,6 @@
   font-size: var(--fs-label);
 }
 
-.resources-effect-legend {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  padding-left: calc(var(--detail-name-start) - var(--space-3-5));
-  margin-bottom: calc(var(--space-px) * 1.5);
-  color: var(--text-faint);
-  font-size: var(--fs-label);
-}
-
-.resources-effect-legend > span {
-  width: 8px;
-  height: 8px;
-  background: var(--gold-400);
-  border-radius: var(--radius-xs);
-}
-
-.resources-effect-legend + .resources-effect-ledger .ledger-header-cell {
-  --focus-ring-proxy-top: calc(-1 * (var(--space-0-5) - var(--space-px) / 2));
-  --focus-ring-proxy-bottom: calc(var(--space-0-5) + var(--space-px) / 2);
-}
-
-.resources-effect-legend
-  + .resources-effect-ledger
-  .ledger-table
-  > :first-child
-  > .ledger-row:first-child {
-  --focus-ring-proxy-top: calc(-1 * var(--space-px));
-}
-
-.resources-effect-ledger .ledger-row--highlighted,
-.resources-hover-effect-row--highlighted {
-  --focus-ring-row-fill: var(--surface-selected);
-
-  box-shadow: var(--inset-mark-accent);
-}
-
-.resources-socket-choice--matched {
-  background: var(--surface-selected);
-  box-shadow: var(--inset-mark-accent);
-}
-
 .resources-wiki-chip {
   display: inline-flex;
   align-items: center;
@@ -1134,14 +1117,10 @@ button.resources-hover-anchor {
   padding: var(--space-1) 0;
 }
 
-.resources-socket-options > :is(p, .resources-effect-legend, .status-notice) {
+.resources-socket-options > :is(p, .status-notice) {
   margin-inline: 0;
   padding-left: calc(var(--detail-name-start) - var(--space-px));
   padding-right: calc(var(--detail-end-gutter) + var(--space-1) - var(--space-px));
-}
-
-.resources-socket-options > .resources-effect-legend {
-  padding-left: calc(var(--detail-name-start) - var(--space-px) - var(--space-3-5));
 }
 
 .resources-socket-options > .status-notice {

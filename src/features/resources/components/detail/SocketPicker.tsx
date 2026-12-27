@@ -4,8 +4,6 @@ import { SearchText, AnchoredMenu, ApiErrorNotice } from '../../../../components
 import { HintMarkContext } from '../../contexts/HintMarkContext'
 import type { SocketPicksInput } from './socketPicks'
 import { socketChoiceKey, type SocketChoice } from '../../queries/socketChoices'
-import { MatchLegend } from './MatchLegend'
-import { matchEvidenceKinds } from './matchKinds'
 import { socketChoiceRows } from './effectRows'
 import { EffectLine } from './EffectLine'
 
@@ -41,13 +39,6 @@ export function SocketPicker({
 }: SocketPickerProps): JSX.Element {
   const id = useId()
   const selected = input.picks.get(socketKey)
-  const rows =
-    state.kind === 'ready'
-      ? state.choices.map((pick) => {
-          const choice = pick.kind === 'option' ? pick.option : pick.augment
-          return { pick, matches: matchEvidenceKinds(choice.matched) }
-        })
-      : []
   function closeAndFocusSocket(): void {
     onClose()
     anchorRef.current?.focus()
@@ -90,21 +81,19 @@ export function SocketPicker({
           />
         ) : (
           <>
-            <MatchLegend matches={rows.flatMap((row) => row.matches)} />
             {state.choices.length === 0 && (
               <p role="status">
                 {searchQuery ? 'Nothing matches that filter.' : 'No choices served'}
               </p>
             )}
-            {rows.map(({ pick, matches }) => {
+            {state.choices.map((pick) => {
               const isSelected =
                 selected !== undefined && socketChoiceKey(selected) === socketChoiceKey(pick)
               return (
                 <button
                   key={socketChoiceKey(pick)}
                   type="button"
-                  className={`anchored-menu-row resources-socket-choice focus-ring-proxy${isSelected ? ' anchored-menu-row--selected' : ''}${matches.length ? ' resources-socket-choice--matched' : ''}`}
-                  data-match-kinds={matches.join(' ')}
+                  className={`anchored-menu-row resources-socket-choice focus-ring-proxy${isSelected ? ' anchored-menu-row--selected' : ''}`}
                   aria-pressed={isSelected}
                   onClick={() => {
                     input.choose(socketKey, { ...pick, recipePosition: 0 })
@@ -129,20 +118,22 @@ function SocketChoiceContents({
   choice: SocketChoice
   words?: readonly string[]
 }): JSX.Element {
-  const { minimumLevel } = choice.kind === 'option' ? choice.option : choice.augment
-  const { nameRow, lineRows } = socketChoiceRows(choice, null)
+  const { minimumLevel, matched } = choice.kind === 'option' ? choice.option : choice.augment
+  const { nameRow, lineRows } = socketChoiceRows(choice, matched, words)
   const level = minimumLevel === null ? null : `ML ${minimumLevel}`
   return (
     <>
       <span className="resources-socket-choice__name" data-choice-part={nameRow.choicePart}>
         <span className="resources-choice-heading">
-          <SearchText text={nameRow.name} words={words} />
+          <SearchText text={nameRow.name} words={nameRow.searchWords} />
         </span>
-        <span className="resources-socket-choice__details">{level}</span>
+        <span className="resources-socket-choice__details">
+          {level && <SearchText text={level} words={words} />}
+        </span>
       </span>
       <HintMarkContext value="insideButton">
         {lineRows.map((lineRow) => (
-          <EffectLine row={{ ...lineRow, searchWords: words }} key={lineRow.key} />
+          <EffectLine row={lineRow} key={lineRow.key} />
         ))}
       </HintMarkContext>
     </>

@@ -77,7 +77,6 @@ interface LedgerTableProps<Row> extends Partial<LedgerColumnLayout> {
   label?: string
   hoverCard?: (row: Row) => HoverCardOptions | null
   isNestedRow?: (row: Row) => boolean
-  isHighlighted?: (row: Row) => boolean
   isSortedExternally?: boolean
   onNearEnd?: () => void
 }
@@ -131,7 +130,6 @@ interface LedgerRowProps<Row> {
   onToggleHeading: (key: string | number) => void
   hoverCard?: (row: Row) => HoverCardOptions | null
   isNestedRow?: (row: Row) => boolean
-  isHighlighted?: (row: Row) => boolean
 }
 
 function columnStyle<Row>(
@@ -173,7 +171,6 @@ function LedgerRow<Row>({
   onToggleHeading,
   hoverCard,
   isNestedRow,
-  isHighlighted,
 }: LedgerRowProps<Row> & {
   index: number
   style?: CSSProperties
@@ -193,7 +190,6 @@ function LedgerRow<Row>({
   const isNavigable = kind === 'row' || isCollapsibleHeading
   const isExpanded = expandedHeadingKeys.has(rowKey(row))
   const isSelected = rowKey(row) === selectedRowKey
-  const isHighlightedRow = isHighlighted?.(row) ?? false
   const disclosure = isHeading ? null : rowDisclosure?.(row)
   const isActionable = !isHeading && (!!onRowActivate || !!disclosure)
   const doesRowAct = isActionable || isCollapsibleHeading
@@ -214,10 +210,7 @@ function LedgerRow<Row>({
         (disclosure?.isExpanded ? ' ledger-row--open' : '') +
         (isSelected ? ' ledger-row--selected' : '') +
         (isNestedRow?.(row) ? ' ledger-row--nested focus-ring-row--nested' : '') +
-        (isHighlightedRow ? ' ledger-row--highlighted' : '') +
-        (isSelected || isHighlightedRow || disclosure?.isExpanded
-          ? ' focus-ring-row--selected'
-          : '') +
+        (isSelected || disclosure?.isExpanded ? ' focus-ring-row--selected' : '') +
         (isHeading
           ? ` ledger-row--${isCollapsibleHeading ? 'heading ledger-row--collapsible' : kind}`
           : '')
@@ -530,7 +523,6 @@ export function LedgerTable<Row>({
   label = 'Ledger table',
   hoverCard,
   isNestedRow,
-  isHighlighted,
   isSortedExternally = false,
   onNearEnd,
 }: LedgerTableProps<Row> & LedgerRowInteraction<Row> & LedgerBody): JSX.Element {
@@ -932,7 +924,6 @@ export function LedgerTable<Row>({
     onToggleHeading: toggleHeading,
     hoverCard,
     isNestedRow,
-    isHighlighted,
   }
   const rowHeight = isDense ? 30 : 32
   const virtualRowKey = useCallback(

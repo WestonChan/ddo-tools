@@ -88,9 +88,21 @@ const ITEM_COLUMNS = [
           <span className="resources-item-name">
             <SearchText text={item.name} words={words} />
           </span>
-          {reasons && (
+          {reasons.length > 0 && (
             <span className="resources-item-reasons">
-              <SearchText text={reasons} words={words} />
+              {reasons.map(({ key, text, names, words }, index) => (
+                <span className="resources-item-reason" key={key}>
+                  {index > 0 && ', '}
+                  <span className="resources-item-reason-source">
+                    <SearchText text={text} words={words} />
+                  </span>
+                  {names && (
+                    <span className="resources-item-reason-names">
+                      : <SearchText text={names} words={words} />
+                    </span>
+                  )}
+                </span>
+              ))}
             </span>
           )}
         </span>
