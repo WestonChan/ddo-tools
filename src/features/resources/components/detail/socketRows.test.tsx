@@ -212,7 +212,7 @@ describe.each([
     ['partial overlap', festiveBonus, false],
   ] as const)(
     'combines slot explanations only when covered by the search (%s)',
-    (_, response, covered) => {
+    (_, response, isCovered) => {
       const captured = response.items[0]
       const item = toItem(apiFixture(captured) as ApiItemDetail)
       const itemMatch = toItemMatch(apiFixture(captured.matched) as ApiItemMatch)
@@ -225,7 +225,7 @@ describe.each([
       const expected = [
         search.first.name + (search.count > 1 ? ` and ${search.count - 1} more` : ''),
       ]
-      if (!covered)
+      if (!isCovered)
         expected.push(
           `${filter.first.name}: ${filter.first.matching_names.join(', ')} and ${filter.count - 1} more`,
         )
