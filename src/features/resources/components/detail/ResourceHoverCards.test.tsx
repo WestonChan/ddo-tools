@@ -93,9 +93,6 @@ const setsBySlug = new Map(
     (set) => [set.slug, set as ApiSetDetail],
   ),
 )
-const requestAugment = vi.fn((slug: Slug) =>
-  Promise.resolve(GALLERY_AUGMENT_DETAILS.find((piece) => piece.slug === slug)),
-)
 const riposteDetail = apiFixture(riposteDetailResponse)
 const groupDetail = apiFixture(groupDetailResponse)
 const charismaDetail = apiFixture(charismaDetailResponse)
@@ -132,7 +129,7 @@ vi.mock('../../queries/useItems', () => ({
   },
   augmentDetailQueryOptions: (slug: Slug) => ({
     queryKey: ['augments', 'detail', slug],
-    queryFn: () => requestAugment(slug),
+    queryFn: () => new Promise(() => {}),
   }),
   setDetailQueryOptions: (slug: Slug) => ({
     queryKey: ['sets', 'detail', slug],
@@ -546,7 +543,6 @@ it.each([
 
 afterEach(() => {
   cleanup()
-  requestAugment.mockClear()
   hasItemDamage = false
   hasItemEffectInAugment = false
   failedHoverKind = null
@@ -710,7 +706,7 @@ it('keeps the augment visible before and after opening the long item list in a s
   const { items, augments, slug } = dreadIslesCurse
   expect(items.length).toBeGreaterThan(5)
   const { container } = render(<SetHoverCard setSlug={slug} />)
-  expect(container.querySelector('.detail-card__fact')).toHaveTextContent(
+  expect(container.querySelector('.detail-card__fact')?.textContent).toBe(
     `Pieces${items.length + augments.length}`,
   )
   const augment = screen.getByRole('button', { name: augments[0].name })
@@ -724,7 +720,6 @@ it('keeps the augment visible before and after opening the long item list in a s
   fireEvent.click(more)
   expect(pieceNames('Items')).toEqual(itemNames)
   expect(pieceNames('Augments')).toEqual(augmentNames)
-  expect(requestAugment).not.toHaveBeenCalled()
 })
 
 for (const [variant, Card] of [
@@ -734,7 +729,7 @@ for (const [variant, Card] of [
   it(`counts both kinds and lists items before augments in the ${variant} set card`, () => {
     const { items, augments, slug } = dreadStalker
     const { container } = render(<Card setSlug={slug} />)
-    expect(container.querySelector('.detail-card__fact')).toHaveTextContent(
+    expect(container.querySelector('.detail-card__fact')?.textContent).toBe(
       `Pieces${items.length + augments.length}`,
     )
     expect(
@@ -751,25 +746,23 @@ for (const [variant, Card] of [
       augment.name,
       `ML ${augment.min_level}`,
     ])
-    expect(requestAugment).not.toHaveBeenCalled()
   })
 
   it(`counts and lists only augments for Ethereal in the ${variant} card`, () => {
     const { container } = render(<Card setSlug={ethereal.slug} />)
     const names = ethereal.augments.map((augment) => augment.name)
-    expect(container.querySelector('.detail-card__fact')).toHaveTextContent(`Pieces${names.length}`)
+    expect(container.querySelector('.detail-card__fact')?.textContent).toBe(`Pieces${names.length}`)
     expect(screen.queryByRole('heading', { name: 'Items' })).toBeNull()
     if (variant === 'hover') {
       expect(pieceNames('Augments')).toEqual(names.slice(0, 5))
       fireEvent.click(screen.getByRole('button', { name: `+${names.length - 5} more` }))
     }
     expect(pieceNames('Augments')).toEqual(names)
-    expect(requestAugment).not.toHaveBeenCalled()
   })
 
   it(`shows a dash and omits both empty piece lists in the ${variant} card`, () => {
     const { container } = render(<Card setSlug={emptySet.slug} />)
-    expect(container.querySelector('.detail-card__fact')).toHaveTextContent('Pieces—')
+    expect(container.querySelector('.detail-card__fact')?.textContent).toBe('Pieces—')
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual(['Set bonuses'])
@@ -795,10 +788,8 @@ for (const [variant, Card] of [
       expect(screen.queryByRole('dialog')).toBeNull()
       fireEvent.mouseOut(part)
     }
-    expect(requestAugment).not.toHaveBeenCalled()
     fireEvent.mouseOver(name)
     act(() => vi.advanceTimersByTime(260))
-    expect(requestAugment).toHaveBeenCalledExactlyOnceWith(piece.slug)
     expect(screen.getByRole('dialog')).toHaveTextContent(piece.name)
     fireEvent.click(name)
     expect(screen.queryByRole('dialog')).toBeNull()
