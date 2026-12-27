@@ -133,7 +133,7 @@ it.each([
   const rows = itemSlotRows(item, picks, null, new Map([[key, augment.matched]]))
   const setRows = rows.filter((row) => row.choicePart === 'set')
   expect(setRows.map((row) => row.hasMatch)).toEqual([true])
-  expect(itemSlotRows(item, picks).flatMap((row) => row.searchWords ?? [])).toEqual([])
+  expect(itemSlotRows(item, picks).flatMap((row) => row.filterValues ?? [])).toEqual([])
 })
 
 it('takes own and set-tier highlights from served positions, independent of effect names', () => {

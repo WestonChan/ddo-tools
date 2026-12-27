@@ -1,3 +1,4 @@
+import { SearchText } from '../../../../components'
 import { useId, useRef, useState, type JSX, type RefObject } from 'react'
 import { AnchoredMenu, FoldArrow, SeparatedFacts, useClearHoverCards } from '../../../../components'
 import { recipeDifferences, type RecipeAlternative } from './recipeAlternatives'
@@ -7,7 +8,10 @@ const RECIPE_LIST_WIDTH_PX = 360
 export function RecipeCount({ index, count }: { index: number; count: number }): JSX.Element {
   return (
     <span className="resources-recipe-count">
-      Recipe {index + 1} <span className="resources-recipe-count__total">of {count}</span>
+      <SearchText text={`Recipe ${index + 1} `} />
+      <span className="resources-recipe-count__total">
+        <SearchText text={`of ${count}`} />
+      </span>
     </span>
   )
 }

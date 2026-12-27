@@ -1,10 +1,11 @@
+import { SearchText } from '../SearchText'
 import type { JSX, ReactNode } from 'react'
 import './DetailCard.css'
 
 function DetailTypeTag({ type }: { type: string }): JSX.Element {
   return (
     <span className="detail-type-tag" data-type={type.toLowerCase()}>
-      {type}
+      <SearchText text={type} />
     </span>
   )
 }
@@ -30,12 +31,16 @@ export function DetailValueRow({
 }): JSX.Element {
   return (
     <div className={`detail-value-row${className ? ` ${className}` : ''}`} data-tone={tone}>
-      <span className="detail-value-row__label">{label}</span>
+      <span className="detail-value-row__label">
+        <SearchText text={label} />
+      </span>
       {type && typePresentation === 'plain' && (
-        <span className="detail-value-row__type">{type}</span>
+        <span className="detail-value-row__type">
+          <SearchText text={type} />
+        </span>
       )}
       <span className={`detail-value-row__value${isNumeric ? ' num' : ''}`}>
-        {value}
+        <SearchText text={value} />
         {valueMarker}
       </span>
       {type && typePresentation === 'tag' && <DetailTypeTag type={type} />}

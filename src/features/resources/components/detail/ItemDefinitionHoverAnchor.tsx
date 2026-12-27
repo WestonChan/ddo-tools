@@ -1,10 +1,6 @@
 import type { JSX } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  SearchText,
-  NESTED_CARD_OPEN_DELAY_MS,
-  type HoverCardOptions,
-} from '../../../../components'
+import { NESTED_CARD_OPEN_DELAY_MS, type HoverCardOptions } from '../../../../components'
 import { apiDetailPath, type Slug } from '../../../../lib/api'
 import { sourceDetailQueryOptions, isDetailQueryReady } from '../../queries/useItems'
 import type { OpenItem } from './useOpenItemFromCard'
@@ -25,9 +21,8 @@ type ItemDefinitionAnchorProps = {
 
 export function ItemDefinitionHoverAnchor({
   hasInlineText,
-  words,
   ...props
-}: ItemDefinitionAnchorProps & { hasInlineText: boolean; words?: readonly string[] }): JSX.Element {
+}: ItemDefinitionAnchorProps & { hasInlineText: boolean }): JSX.Element {
   const queryClient = useQueryClient()
   const card: HoverCardOptions = {
     kind: props.target,
@@ -40,7 +35,7 @@ export function ItemDefinitionHoverAnchor({
   }
   return (
     <ResourceHoverAnchor card={card} hasInlineText={hasInlineText}>
-      <SearchText text={props.name} words={words} />
+      {props.name}
     </ResourceHoverAnchor>
   )
 }

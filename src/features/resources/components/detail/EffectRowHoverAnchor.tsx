@@ -1,3 +1,4 @@
+import { SearchText } from '../../../../components'
 import type { JSX } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { effectRowHoverCard } from './effectRowHoverCard'
@@ -11,6 +12,6 @@ export function EffectRowHoverAnchor({ row }: { row: EffectRow }): JSX.Element {
       {row.name}
     </ResourceHoverAnchor>
   ) : (
-    <>{row.name}</>
+    <SearchText text={row.name} />
   )
 }

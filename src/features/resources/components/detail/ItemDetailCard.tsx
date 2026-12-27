@@ -8,6 +8,7 @@ import {
   ApiErrorNotice,
   StructuredDetailCard,
   SearchText,
+  useSearchWords,
   type DetailCardDefinition,
   type DetailCardFact,
   DetailStats,
@@ -195,7 +196,6 @@ function toExtraWeaponStats(weaponStats: ItemWeaponStats): DetailStat[] {
 }
 
 interface ItemStatSection {
-  words?: readonly string[]
   itemSlug: Slug
   primaryStats: DetailStat[]
   extraStats: DetailStat[]
@@ -299,7 +299,6 @@ function toLabeledArmorStats(armorStats: ItemArmorStats): DetailStat[] {
 }
 
 interface ItemSourceEntry {
-  words?: readonly string[]
   hasCostMatch?: boolean
   key: string
   name: string
@@ -334,12 +333,12 @@ function itemSourceEntries(
     const costAlternatives =
       source.kind === 'craftingSystem'
         ? recipeAlternatives(source.recipes).map(({ recipes }) => ({
-            lines: recipeCostLines(recipes[0], owner, onOpenItem, words),
+            lines: recipeCostLines(recipes[0], owner, onOpenItem),
             costs: recipes[0].costLines,
           }))
         : [
             {
-              lines: resourceCostLines(source.price, owner, onOpenItem, words),
+              lines: resourceCostLines(source.price, owner, onOpenItem),
               costs: source.price,
             },
           ]
@@ -444,7 +443,7 @@ function itemSourceEntries(
 }
 
 function ItemSourceName({ entry }: { entry: ItemSourceEntry }): JSX.Element {
-  const name = <SearchText text={entry.name} words={entry.words} />
+  const name = <SearchText text={entry.name} />
   if (entry.questSlug !== null)
     return (
       <QuestHoverAnchor questSlug={entry.questSlug} onOpenItem={entry.onOpenItem}>
@@ -469,13 +468,12 @@ function ItemSourceName({ entry }: { entry: ItemSourceEntry }): JSX.Element {
 function SourceLevel({
   level,
   epicLevel,
-  words,
-}: Pick<ItemSourceEntry, 'level' | 'epicLevel' | 'words'>): JSX.Element {
+}: Pick<ItemSourceEntry, 'level' | 'epicLevel'>): JSX.Element {
   const className = 'resources-item-source-level'
   const levels = [level, epicLevel].filter((level) => level !== null).join(' / ')
-  const label = <SearchText text={`Level ${levels}`} words={words} />
+  const label = <SearchText text={`Level ${levels}`} />
   return level !== null && epicLevel !== null ? (
-    <DetailHintMark className={className} text={`Heroic ${level}, epic ${epicLevel}`} words={words}>
+    <DetailHintMark className={className} text={`Heroic ${level}, epic ${epicLevel}`}>
       {label}
     </DetailHintMark>
   ) : (
@@ -493,10 +491,10 @@ function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): 
           <span className="resources-item-source-descriptor">
             {entry.chests.includes(part) ? (
               <span className="resources-item-source-chest">
-                <SearchText text={part} words={entry.words} />
+                <SearchText text={part} />
               </span>
             ) : (
-              <SearchText text={part} words={entry.words} />
+              <SearchText text={part} />
             )}
           </span>
         ))
@@ -504,13 +502,13 @@ function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): 
           descriptors.push(
             <span className="resources-item-source-raid">
               {' '}
-              <SearchText text="Raid" words={entry.words} />
+              <SearchText text="Raid" />
             </span>,
           )
         if (entry.isRareLoot)
           descriptors.push(
             <span className="resources-item-source-rare">
-              <SearchText text="Rare" words={entry.words} />
+              <SearchText text="Rare" />
             </span>,
           )
         return (
@@ -520,13 +518,9 @@ function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): 
             title={<ItemSourceName entry={entry} />}
             wikiPageName={entry.hasWikiPage ? entry.name : undefined}
             wikiUrl={entry.wikiUrl}
-            fact={
-              hasLevel ? (
-                <SourceLevel words={entry.words} level={entry.level} epicLevel={entry.epicLevel} />
-              ) : null
-            }
+            fact={hasLevel ? <SourceLevel level={entry.level} epicLevel={entry.epicLevel} /> : null}
             hasCostMatch={entry.hasCostMatch}
-            breadcrumb={breadcrumb ? <SearchText text={breadcrumb} words={entry.words} /> : null}
+            breadcrumb={breadcrumb ? <SearchText text={breadcrumb} /> : null}
             details={descriptors.length > 0 ? <SeparatedFacts facts={descriptors} /> : null}
             costLines={entry.costLines}
             noRecipeReason={entry.noRecipeReason}
@@ -537,16 +531,12 @@ function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): 
   )
 }
 
-interface ItemDescription {
-  text: string
-  words: readonly string[]
-}
-function ItemDescriptionView({ entries }: { entries: readonly ItemDescription[] }): JSX.Element {
+function ItemDescriptionView({ entries }: { entries: readonly string[] }): JSX.Element {
   return (
     <>
       {entries.map((description, index) => (
         <p key={index} className="resources-detail-description">
-          <SearchText {...description} />
+          <SearchText text={description} />
         </p>
       ))}
     </>
@@ -555,12 +545,9 @@ function ItemDescriptionView({ entries }: { entries: readonly ItemDescription[] 
 
 const DESCRIPTION_OVERFLOW_TOLERANCE_PX = 1
 
-function ItemDescriptionBriefView({
-  entries,
-}: {
-  entries: readonly ItemDescription[]
-}): JSX.Element {
-  const { text: descriptionText, words } = entries[0]
+function ItemDescriptionBriefView({ entries }: { entries: readonly string[] }): JSX.Element {
+  const [descriptionText] = entries
+  const words = useSearchWords()
   const descriptionRef = useRef<HTMLParagraphElement | null>(null)
   const expansion = useState(false)
   const [isExpanded] = expansion
@@ -606,7 +593,7 @@ function ItemDescriptionBriefView({
           ref={descriptionRef}
           className={`resources-detail-description resources-detail-description--brief${isExpanded ? ' resources-detail-description--expanded' : ''}`}
         >
-          <SearchText text={descriptionText} words={words} />
+          <SearchText text={descriptionText} />
         </p>
       }
       rest={null}
@@ -617,10 +604,9 @@ function ItemDescriptionBriefView({
 function ItemStatsView({ entries }: { entries: readonly ItemStatSection[] }): JSX.Element {
   return (
     <>
-      {entries.map(({ itemSlug, words, primaryStats, extraStats, damageReductionBypasses }) => (
+      {entries.map(({ itemSlug, primaryStats, extraStats, damageReductionBypasses }) => (
         <DetailStats
           key={itemSlug}
-          words={words}
           primaryStats={primaryStats}
           extraStats={extraStats}
           damageReductionBypasses={damageReductionBypasses}
@@ -630,21 +616,17 @@ function ItemStatsView({ entries }: { entries: readonly ItemStatSection[] }): JS
   )
 }
 
-function ItemClickiesView({
-  entries,
-}: {
-  entries: readonly (ItemClickie & { words: readonly string[] })[]
-}): JSX.Element {
+function ItemClickiesView({ entries }: { entries: readonly ItemClickie[] }): JSX.Element {
   return (
     <ul className="resources-clicky-list">
       {entries.map((clickie) => (
         <li key={clickie.name} className="resources-clicky-row">
           <span className="resources-clicky-name">
-            <SearchText text={clickie.name} words={clickie.words} />
+            <SearchText text={clickie.name} />
           </span>
           {clickie.description && (
             <p className="resources-bonus-description">
-              <SearchText text={clickie.description} words={clickie.words} />
+              <SearchText text={clickie.description} />
             </p>
           )}
         </li>
@@ -690,7 +672,6 @@ function useItemDetailDefinition({
   status,
 }: ItemDetailCardProps): DetailCardDefinition {
   const words = itemMatch?.search?.words ?? []
-  const marked = (text: string): ReactNode => <SearchText text={text} words={words} />
   const totalExpansion = useState(false)
   const pickedRows = item
     ? itemSlotRows(item, socketPicks.picks).filter((row) => {
@@ -738,12 +719,12 @@ function useItemDetailDefinition({
       value:
         item?.minimumLevel == null ? null : (
           <span className="num" title={levelHint}>
-            <SearchText text={String(item.minimumLevel)} words={words} hint={levelHint} />
+            <SearchText text={String(item.minimumLevel)} hint={levelHint} />
           </span>
         ),
     },
-    { label: 'Gear slot', value: item?.equipmentSlot.trim() ? marked(item.equipmentSlot) : null },
-    { label: 'Raid', value: item?.quests.some((quest) => quest.isRaid) ? marked('Yes') : null },
+    { label: 'Gear slot', value: item?.equipmentSlot.trim() ? item.equipmentSlot : null },
+    { label: 'Raid', value: item?.quests.some((quest) => quest.isRaid) ? 'Yes' : null },
     {
       label: 'Rare',
       value:
@@ -752,7 +733,7 @@ function useItemDetailDefinition({
         item?.sourcesBeyondQuests.some((source) => source.isRareLoot) ||
         item?.questChains.some((chain) => chain.isRareLoot) ||
         item?.sagas.some((saga) => saga.isRareLoot)
-          ? marked('Yes')
+          ? 'Yes'
           : null,
     },
   ]
@@ -794,7 +775,7 @@ function useItemDetailDefinition({
       data ? setEffectRows(data, matched, onOpenItem, itemMatch?.search, setMatch) : [],
     ),
   ]
-  const sources = itemSourceEntries(item, words, onOpenItem).map((entry) => ({ ...entry, words }))
+  const sources = itemSourceEntries(item, words, onOpenItem)
   const hasHiddenSource = sources
     .slice(3)
     .some(
@@ -812,7 +793,7 @@ function useItemDetailDefinition({
   const sections = [
     itemDetailSection({
       key: 'description',
-      entries: item.description ? [{ text: item.description, words }] : [],
+      entries: item.description ? [item.description] : [],
       FullView: ItemDescriptionView,
       BriefView: ItemDescriptionBriefView,
     }),
@@ -822,7 +803,7 @@ function useItemDetailDefinition({
         statSection.primaryStats.length ||
         statSection.extraStats.length ||
         statSection.damageReductionBypasses.length
-          ? [{ ...statSection, words }]
+          ? [statSection]
           : [],
       FullView: ItemStatsView,
     }),
@@ -835,7 +816,7 @@ function useItemDetailDefinition({
     itemDetailSection({
       key: 'clickies',
       heading: 'Clickies',
-      entries: item.clickies.map((clickie) => ({ ...clickie, words })),
+      entries: item.clickies,
       FullView: ItemClickiesView,
     }),
     itemDetailSection({
@@ -848,8 +829,7 @@ function useItemDetailDefinition({
     itemDetailSection({
       key: 'source-location',
       heading: 'Obtained from',
-      entries:
-        sources.length === 0 && item.dropLocation ? [{ text: item.dropLocation, words }] : [],
+      entries: sources.length === 0 && item.dropLocation ? [item.dropLocation] : [],
       FullView: ItemDescriptionView,
     }),
     itemDetailSection({
@@ -885,18 +865,20 @@ function useItemDetailDefinition({
   )
   const badges = (
     <>
-      <NoteBadges words={words} notes={item.notes} />
+      <NoteBadges notes={item.notes} />
       {item.isMinorArtifact && itemMatch?.search?.fields.includes('/is_minor_artifact') && (
-        <span className="resources-chip">{marked('Minor artifact')}</span>
+        <span className="resources-chip">
+          <SearchText text="Minor artifact" />
+        </span>
       )}
       {item.isLegacy && (
         <span className="resources-chip" data-kind="legacy">
-          {marked('Legacy')}
+          <SearchText text="Legacy" />
         </span>
       )}
       {item.sourcesBeyondQuests.some((source) => source.kind === 'craftingSystem') && (
         <span className="resources-chip" data-kind="craftable">
-          {marked('Craftable')}
+          <SearchText text="Craftable" />
         </span>
       )}
     </>
@@ -904,16 +886,18 @@ function useItemDetailDefinition({
   const paneFooter = (
     <footer className="resources-detail-actions">
       {SOCKET_PICKS_NOTICES[socketPicks.kind] && (
-        <p className="resources-detail-actions-note">{SOCKET_PICKS_NOTICES[socketPicks.kind]}</p>
+        <p className="resources-detail-actions-note">
+          <SearchText text={SOCKET_PICKS_NOTICES[socketPicks.kind]} />
+        </p>
       )}
       {socketPicks.kind === 'preview' && socketPicks.picks.size > 0 && (
         <button type="button" className="btn-ghost" onClick={socketPicks.clearAll}>
-          Reset
+          <SearchText text="Reset" />
         </button>
       )}
       <div className="resources-detail-action-buttons">
         <button type="button" className="btn-primary" disabled title="Compare list is coming later">
-          Add to compare
+          <SearchText text="Add to compare" />
         </button>
         <button
           type="button"
@@ -921,22 +905,21 @@ function useItemDetailDefinition({
           disabled
           title="Gear comparison is coming later"
         >
-          Compare in Gear
+          <SearchText text="Compare in Gear" />
         </button>
         <button type="button" className="btn-ghost" disabled title="Farm checklist is coming later">
-          Add to farm list
+          <SearchText text="Add to farm list" />
         </button>
       </div>
-      <p className="resources-detail-actions-note">These actions are coming later.</p>
+      <p className="resources-detail-actions-note">
+        <SearchText text="These actions are coming later." />
+      </p>
     </footer>
   )
   return {
-    kicker: item.type ? (
-      <SeparatedFacts facts={[marked(item.equipmentSlot), marked(item.type)]} />
-    ) : (
-      marked(item.category)
-    ),
-    name: marked(item.name),
+    search: itemMatch?.search,
+    kicker: item.type ? <SeparatedFacts facts={[item.equipmentSlot, item.type]} /> : item.category,
+    name: item.name,
     wikiLink: { href: item.wikiUrl, pageName: item.name },
     titleId: DETAIL_TITLE_ID,
     badges,

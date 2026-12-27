@@ -1,3 +1,4 @@
+import { SearchText } from '../../../../components'
 import type { JSX } from 'react'
 import { apiDetailPath, type Slug } from '../../../../lib/api'
 import {
@@ -67,10 +68,12 @@ function EffectBonusRows({
         <div key={key} className="resources-effect-bonus-group">
           {numberWithPlusSign(members[0].value) === effectValue(effect) &&
           members[0].bonusType === effect.bonusType ? (
-            <div className="resources-hover-row hover-card-row">{members[0].group!.name}</div>
+            <div className="resources-hover-row hover-card-row">
+              <SearchText text={members[0].group!.name} />
+            </div>
           ) : (
             <DetailValueRow
-              label={members[0].group!.name}
+              label=<SearchText text={members[0].group!.name} />
               value={numberWithPlusSign(members[0].value)}
               type={members[0].bonusType}
               className="hover-card-row"
@@ -80,7 +83,9 @@ function EffectBonusRows({
             const calculation = effectBonusCalculation(effect, bonus, detail)
             return (
               <div key={`${bonus.statName}-${index}`} className="resources-effect-group-member">
-                <span>{bonus.statName}</span>
+                <span>
+                  <SearchText text={bonus.statName} />
+                </span>
                 {calculation && (
                   <span className="resources-effect-calculation">
                     <SeparatedFacts facts={['Calculated', calculation]} />
@@ -101,7 +106,9 @@ function EffectBonusRows({
             className="resources-effect-ungrouped-bonus"
           >
             {isHeaderValue ? (
-              <div className="resources-hover-row hover-card-row">{bonus.statName}</div>
+              <div className="resources-hover-row hover-card-row">
+                <SearchText text={bonus.statName} />
+              </div>
             ) : (
               <DetailValueRow
                 label={bonus.statName}
@@ -294,7 +301,7 @@ function OriginView({ entries }: { entries: readonly string[] }): JSX.Element {
     <>
       {entries.map((name, index) => (
         <p key={index} className="resources-hover-origin">
-          From {name}
+          <SearchText text={`From ${name}`} />
         </p>
       ))}
     </>

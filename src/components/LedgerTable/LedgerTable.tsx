@@ -1,3 +1,4 @@
+import { SearchText } from '../SearchText'
 import {
   useCallback,
   useEffect,
@@ -483,7 +484,9 @@ function HeaderCell<Row>({
         </span>
       )}
       <span className="ledger-header-label">
-        <span className="ledger-header-label__text">{column.label}</span>
+        <span className="ledger-header-label__text">
+          <SearchText text={column.label} />
+        </span>
         {isSorted &&
           (sortDirection === 'asc' ? (
             <ChevronUp size={11} aria-hidden />

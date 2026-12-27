@@ -1,6 +1,13 @@
 import { memo, useId, useRef, type JSX, type RefObject } from 'react'
 import { Search } from 'lucide-react'
-import { SearchText, AnchoredMenu, ApiErrorNotice } from '../../../../components'
+import {
+  SearchText,
+  SearchFilters,
+  SearchWords,
+  useSearchWords,
+  AnchoredMenu,
+  ApiErrorNotice,
+} from '../../../../components'
 import { HintMarkContext } from '../../contexts/HintMarkContext'
 import type { SocketPicksInput } from './socketPicks'
 import { socketChoiceKey, type SocketChoice } from '../../queries/socketChoices'
@@ -26,7 +33,7 @@ export interface SocketPickerProps {
 }
 
 export function SocketPicker({
-  words,
+  words = [],
   slotName,
   socketKey,
   choiceKind,
@@ -91,46 +98,48 @@ export function SocketPicker({
         </label>
       </div>
       <div ref={optionsRef} className="resources-socket-options">
-        {state.kind === 'loading' ? (
-          <p role="status">Loading choices…</p>
-        ) : state.kind === 'failed' ? (
-          <ApiErrorNotice
-            error={state.error}
-            path={state.path}
-            onRetry={() => {
-              searchRef.current?.focus()
-              state.retry()
-            }}
-            missingResourceName="socket choices"
-            isCompact
-          />
-        ) : (
-          <>
-            {state.choices.length === 0 && (
-              <p role="status">
-                {searchQuery ? 'Nothing matches that filter.' : 'No choices served'}
-              </p>
-            )}
-            {rows.map((pick) => {
-              const isSelected =
-                selected !== undefined && socketChoiceKey(selected) === socketChoiceKey(pick)
-              return (
-                <button
-                  key={socketChoiceKey(pick)}
-                  type="button"
-                  className={`anchored-menu-row resources-socket-choice focus-ring-proxy${isSelected ? ' anchored-menu-row--selected' : ''}`}
-                  aria-pressed={isSelected}
-                  onClick={() => {
-                    input.choose(socketKey, { ...pick, recipePosition: 0 })
-                    closeAndFocusSocket()
-                  }}
-                >
-                  <SocketChoiceContents choice={pick} words={words} />
-                </button>
-              )
-            })}
-          </>
-        )}
+        <SearchWords value={words}>
+          {state.kind === 'loading' ? (
+            <p role="status">Loading choices…</p>
+          ) : state.kind === 'failed' ? (
+            <ApiErrorNotice
+              error={state.error}
+              path={state.path}
+              onRetry={() => {
+                searchRef.current?.focus()
+                state.retry()
+              }}
+              missingResourceName="socket choices"
+              isCompact
+            />
+          ) : (
+            <>
+              {state.choices.length === 0 && (
+                <p role="status">
+                  {searchQuery ? 'Nothing matches that filter.' : 'No choices served'}
+                </p>
+              )}
+              {rows.map((pick) => {
+                const isSelected =
+                  selected !== undefined && socketChoiceKey(selected) === socketChoiceKey(pick)
+                return (
+                  <button
+                    key={socketChoiceKey(pick)}
+                    type="button"
+                    className={`anchored-menu-row resources-socket-choice focus-ring-proxy${isSelected ? ' anchored-menu-row--selected' : ''}`}
+                    aria-pressed={isSelected}
+                    onClick={() => {
+                      input.choose(socketKey, { ...pick, recipePosition: 0 })
+                      closeAndFocusSocket()
+                    }}
+                  >
+                    <SocketChoiceContents choice={pick} />
+                  </button>
+                )
+              })}
+            </>
+          )}
+        </SearchWords>
       </div>
     </AnchoredMenu>
   )
@@ -138,11 +147,10 @@ export function SocketPicker({
 
 const SocketChoiceContents = memo(function SocketChoiceContents({
   choice,
-  words,
 }: {
   choice: SocketChoice
-  words?: readonly string[]
 }): JSX.Element {
+  const words = useSearchWords()
   const { minimumLevel, matched } = choice.kind === 'option' ? choice.option : choice.augment
   const { nameRow, lineRows } = socketChoiceRows(choice, matched, words)
   const level = minimumLevel === null ? null : `ML ${minimumLevel}`
@@ -150,10 +158,12 @@ const SocketChoiceContents = memo(function SocketChoiceContents({
     <>
       <span className="resources-socket-choice__name" data-choice-part={nameRow.choicePart}>
         <span className="resources-choice-heading">
-          <SearchText text={nameRow.name} words={nameRow.searchWords} />
+          <SearchFilters values={nameRow.filterValues}>
+            <SearchText text={nameRow.name} />
+          </SearchFilters>
         </span>
         <span className="resources-socket-choice__details">
-          {level && <SearchText text={level} words={words} />}
+          {level && <SearchText text={level} />}
         </span>
       </span>
       <HintMarkContext value="insideButton">

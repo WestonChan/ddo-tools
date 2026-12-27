@@ -63,7 +63,7 @@ export interface EffectRow {
   }
   matchingNames?: string[]
   hasMatch?: boolean
-  searchWords?: readonly string[]
+  filterValues?: readonly string[]
   hasMatchingTier?: boolean
   bonusCount?: number
 }
@@ -77,10 +77,6 @@ function matchedBonusValues(match?: ItemMatch | null): string[] {
       reason.filters.flatMap((filter) => (filter.filter === 'bonus' ? [filter.value] : [])),
     ) ?? []
   )
-}
-
-function wordsWithFilters(words: readonly string[] = [], values: string[]): readonly string[] {
-  return values.length ? [...words, ...searchText(values.join(' ')).words] : words
 }
 
 function isNamePrinted(name: string, normalizedText: string): boolean {
@@ -152,7 +148,7 @@ export function socketChoiceRows(
   nameRow: {
     choicePart: Exclude<ChoicePart, ChoiceLinePart>
     name: string
-    searchWords: readonly string[]
+    filterValues: readonly string[]
   }
   lineRows: ChoiceLineRow[]
 } {
@@ -161,7 +157,7 @@ export function socketChoiceRows(
     nameRow: {
       choicePart: 'name',
       name,
-      searchWords: wordsWithFilters(words, matched?.bonuses?.map((hit) => hit.value) ?? []),
+      filterValues: matched?.bonuses?.map((hit) => hit.value) ?? [],
     },
     lineRows: [
       ...effects.map((effect, position): ChoiceLineRow => ({
@@ -182,10 +178,10 @@ export function socketChoiceRows(
           choicePart: 'set',
           type: 'Set bonus',
           hasMatch,
-          searchWords: wordsWithFilters(words, [
+          filterValues: [
             ...(hasMatch && (isDirect || !bonuses.length) ? [set.name] : []),
             ...bonuses,
-          ]),
+          ],
           matchingNames: hiddenNames(bonuses, set.name),
         }
       }),
@@ -251,7 +247,7 @@ export function itemSlotRows(
       key,
       socketKey: key,
       headingKind: null,
-      searchWords: wordsWithFilters(search?.words, filters),
+      filterValues: filters,
       name: socket.kind === 'augment_socket' ? `Empty ${displayName}` : displayName,
       ...choiceRows?.nameRow,
       socket: {
@@ -302,7 +298,7 @@ export function itemSlotRows(
       groups.set(key, group)
     }
     return [...groups].flatMap(([key, group]) => [
-      { ...baseRow, key: `slots-${key}`, name: group.name, searchWords: itemMatch?.search?.words },
+      { ...baseRow, key: `slots-${key}`, name: group.name },
       ...group.slots.flatMap((slot) =>
         slotRows(slot, `socket-${slot.sortOrder}`, group.name, slot),
       ),
@@ -364,7 +360,6 @@ function toEffectRow(
     )
     if (!bonusValues.length && !hiddenFilterNames.length) bonusValues.push(effect.name)
   }
-  const searchWords = wordsWithFilters(words, [...bonusValues, ...hiddenFilterNames])
   const aliases = [
     ...effectMatchNames(search),
     ...hiddenFilterNames,
@@ -409,7 +404,7 @@ function toEffectRow(
     enhancement: null,
     headingKind: null,
     matchingNames,
-    searchWords,
+    filterValues: [...bonusValues, ...hiddenFilterNames],
     hasMatch:
       matchesEffect(matched) ||
       matchesEffect(search) ||
@@ -446,10 +441,9 @@ function setRows(
     {
       ...baseRow,
       headingKind: 'set',
-      searchWords: wordsWithFilters(
-        search?.words,
-        matched?.sets.some((set) => set.slug === setDetail.slug) ? [setDetail.name] : [],
-      ),
+      filterValues: matched?.sets.some((set) => set.slug === setDetail.slug)
+        ? [setDetail.name]
+        : [],
       bonusCount: setDetail.tiers.reduce((count, tier) => count + tier.effects.length, 0),
     },
   ]
@@ -504,7 +498,6 @@ export function itemEffectRows({
             effect: null,
             enhancement,
             headingKind: null,
-            searchWords: itemMatch?.search?.words,
             hasMatch: itemMatch?.search?.fields.includes('/enhancement_bonus'),
             itemName,
             modifiers,

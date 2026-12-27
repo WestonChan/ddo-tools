@@ -6,18 +6,16 @@ import { NoteMarker } from './NoteMarker'
 export function EffectRowLabel({
   name,
   notes,
-  words,
   nameProps,
 }: {
   name: string
   notes: readonly Note[]
-  words?: readonly string[]
   nameProps?: HoverCardAnchor['nameProps']
 }): JSX.Element {
   if (notes.length === 0)
     return (
       <CardName nameProps={nameProps}>
-        <SearchText text={name} words={words} />
+        <SearchText text={name} />
       </CardName>
     )
   const lastWordStart = name.search(/\S+\s*$/)
@@ -25,15 +23,15 @@ export function EffectRowLabel({
   return (
     <span className="resources-noted-label">
       <CardName nameProps={nameProps}>
-        <SearchText text={name} words={words} end={split} />
+        <SearchText text={name} end={split} />
         <span className="resources-noted-label__last-word">
           <span>
-            <SearchText text={name} words={words} start={split} />
+            <SearchText text={name} start={split} />
           </span>
           {notes.map((note, index) => (
             <Fragment key={index}>
               {' '}
-              <NoteMarker note={note} words={words} />
+              <NoteMarker note={note} />
             </Fragment>
           ))}
         </span>

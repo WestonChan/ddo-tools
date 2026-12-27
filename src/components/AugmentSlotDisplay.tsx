@@ -1,3 +1,4 @@
+import { SearchText } from './SearchText'
 import type { JSX } from 'react'
 import { augmentSlotSymbol } from '../lib/augmentSlotSymbol'
 import './AugmentSlotDisplay.css'
@@ -27,9 +28,13 @@ export function AugmentSlotDisplay({
       title={name}
     >
       {symbol ? (
-        <span aria-hidden="true">{symbol.letter}</span>
+        <span aria-hidden="true">
+          <SearchText text={symbol.letter} />
+        </span>
       ) : (
-        <span className="augment-slot-word-label">{name}</span>
+        <span className="augment-slot-word-label">
+          <SearchText text={name} />
+        </span>
       )}
     </span>
   )

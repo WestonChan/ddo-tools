@@ -9,11 +9,10 @@ export function resourceCostLines(
   costs: readonly CostLine[],
   owner: ItemDefinitionOwner | null,
   onOpenItem?: OpenItem,
-  words?: readonly string[],
 ): CostLineListEntry[] {
   return costs.map((line, index) => ({
     key: index,
     quantity: line.quantity,
-    name: createElement(ResourceCostLineName, { line, owner, onOpenItem, words }),
+    name: createElement(ResourceCostLineName, { line, owner, onOpenItem }),
   }))
 }

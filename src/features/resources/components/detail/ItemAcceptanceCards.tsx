@@ -1,3 +1,4 @@
+import { SearchText } from '../../../../components'
 import type { JSX, ReactNode } from 'react'
 import type { ItemListDefinition, ItemRuleDefinition } from '../../queries/sources'
 import type { Slug } from '../../../../lib/api'
@@ -92,7 +93,7 @@ function RuleAlternativesView({ entries }: { entries: readonly string[] }): JSX.
           key={index}
           className="resources-hover-row hover-card-row resources-item-rule-alternative"
         >
-          {alternative}
+          <SearchText text={alternative} />
         </div>
       ))}
     </div>

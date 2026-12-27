@@ -1,3 +1,4 @@
+import { SearchText } from './SearchText'
 import type { Key, ReactNode } from 'react'
 import './CostLineList.css'
 
@@ -20,10 +21,14 @@ export function CostLineList({
       {lines.map((line) => (
         <span key={line.key} className="cost-line">
           <span className="cost-line__quantity">
-            <span className="cost-line__digits">{line.quantity}</span>
+            <span className="cost-line__digits">
+              <SearchText text={line.quantity} />
+            </span>
           </span>
           <span className="cost-line__separator"> × </span>
-          <span className="cost-line__name">{line.name}</span>
+          <span className="cost-line__name">
+            <SearchText text={line.name} />
+          </span>
         </span>
       ))}
     </span>

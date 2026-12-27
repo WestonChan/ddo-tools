@@ -1,3 +1,4 @@
+import { SearchText } from '../../../../components'
 import {
   useLayoutEffect,
   useMemo,
@@ -50,7 +51,9 @@ function CraftingPick({
   })
   return (
     <div className="resources-craft-pick">
-      <div className="section-label">{displayName}</div>
+      <div className="section-label">
+        <SearchText text={displayName} />
+      </div>
       <div ref={titleLineRef} className="resources-craft-pick-line">
         <span className="resources-craft-pick-title">
           <EffectRowHoverAnchor row={row} />
@@ -81,12 +84,16 @@ function CraftingPick({
               aria-hidden={position !== index}
             >
               {hasPlaceBeyondHeading && (
-                <div className="resources-craft-recipe-place">{recipe.systemName}</div>
+                <div className="resources-craft-recipe-place">
+                  <SearchText text={recipe.systemName} />
+                </div>
               )}
               {costLines.length ? (
                 <CostLineList lines={costLines} hasDetailLines />
               ) : (
-                <span>No cost listed</span>
+                <span>
+                  <SearchText text="No cost listed" />
+                </span>
               )}
             </div>
           )
@@ -176,8 +183,9 @@ function CraftingPicks({
           <CraftingPick key={pick.row.key} pick={pick} input={input} onOpenItem={onOpenItem} />
         ) : (
           <p key={pick.row.key} className="resources-craft-cost-note">
-            {pick.row.socket!.displayName}, {pick.choice.name}:{' '}
-            {pick.noRecipeReason ?? 'No cost listed.'}
+            <SearchText text={pick.row.socket!.displayName} />,{' '}
+            <SearchText text={pick.choice.name} />:{' '}
+            <SearchText text={pick.noRecipeReason ?? 'No cost listed.'} />
           </p>
         ),
       )}
@@ -213,7 +221,9 @@ export function CostToCraft({ entries }: { entries: readonly CostToCraftEntry[] 
           }
           first={
             <>
-              <div className="resources-craft-pick-title">Total</div>
+              <div className="resources-craft-pick-title">
+                <SearchText text="Total" />
+              </div>
               <div className="resources-craft-total-lines" style={{ minHeight: heights.first }}>
                 <CostLineList lines={totalLines.slice(0, FIRST_TOTAL_LINE_COUNT)} hasDetailLines />
               </div>

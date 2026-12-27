@@ -1,3 +1,6 @@
+import { createRef } from 'react'
+import { CardSearch, SearchText } from '../SearchText'
+import { AnchoredMenu } from '../AnchoredMenu'
 import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { StructuredDetailCard } from './DetailCard'
@@ -35,4 +38,40 @@ it('keeps the wiki icon in the pane alone even without a hover frame', () => {
   rerender(<StructuredDetailCard variant="hover" {...definition} />)
   expect(screen.queryByRole('link')).toBeNull()
   expect(screen.getByRole('heading')).toHaveTextContent('A ring')
+})
+
+it('keeps card search inside its card and outside nested cards and menus', () => {
+  const definition = { kicker: 'Quest', name: 'Storm Ring', facts: [], sections: [] }
+  const anchorRef = createRef<HTMLButtonElement>()
+  const { container } = render(
+    <CardSearch value={['storm']}>
+      <StructuredDetailCard
+        variant="pane"
+        {...definition}
+        cardFooter={
+          <>
+            <StructuredDetailCard variant="hover" {...definition} />
+            <CardSearch value={['ring']}>
+              <StructuredDetailCard variant="hover" {...definition} />
+            </CardSearch>
+            <button ref={anchorRef}>Open</button>
+            <AnchoredMenu
+              id="menu"
+              label="Menu"
+              placement="below"
+              widthPx="anchor"
+              anchorRef={anchorRef}
+              onClose={() => {}}
+            >
+              <SearchText text={definition.name} />
+            </AnchoredMenu>
+          </>
+        }
+      />
+    </CardSearch>,
+  )
+  expect(Array.from(container.querySelectorAll('mark'), (mark) => mark.textContent)).toEqual([
+    'Storm',
+    'Ring',
+  ])
 })

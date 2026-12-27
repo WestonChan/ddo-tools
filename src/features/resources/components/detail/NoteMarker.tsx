@@ -9,13 +9,7 @@ const NOTE_PRESENTATION: Record<NoteKind, { label: string; symbol: string }> = {
   unverified: { label: 'Unverified', symbol: '?' },
 }
 
-export function NoteMarker({
-  note,
-  words = [],
-}: {
-  note: Note
-  words?: readonly string[]
-}): JSX.Element {
+export function NoteMarker({ note }: { note: Note }): JSX.Element {
   const { label, symbol } = NOTE_PRESENTATION[note.kind]
   const marker = `${symbol} ${label}`
   const value = note.kind === 'game_bug' ? note.intended : note.assumed
@@ -26,28 +20,22 @@ export function NoteMarker({
       <DetailHintMark
         className="resources-note-marker focus-ring-proxy"
         text={`${note.text}\n${valueLabel}: ${valueText}`}
-        words={words}
+
         hasTabStop
         data-note-kind={note.kind}
       >
-        <SearchText text={marker} hint={note.text} words={words} />
+        <SearchText text={marker} hint={note.text} />
       </DetailHintMark>
     </span>
   )
 }
 
-export function NoteBadges({
-  notes,
-  words,
-}: {
-  notes: readonly Note[]
-  words?: readonly string[]
-}): JSX.Element {
+export function NoteBadges({ notes }: { notes: readonly Note[] }): JSX.Element {
   return (
     <>
       {notes.map((note, index) => (
         <span key={index} className="resources-chip">
-          <NoteMarker note={note} words={words} />
+          <NoteMarker note={note} />
         </span>
       ))}
     </>

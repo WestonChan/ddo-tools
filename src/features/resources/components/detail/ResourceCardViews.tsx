@@ -1,3 +1,4 @@
+import { SearchText } from '../../../../components'
 import type { JSX } from 'react'
 import { DetailValueRow } from '../../../../components'
 
@@ -22,7 +23,7 @@ export function DescriptionView({ entries }: { entries: readonly string[] }): JS
     <>
       {entries.map((description, index) => (
         <p key={index} className="resources-hover-definition">
-          {description}
+          <SearchText text={description} />
         </p>
       ))}
     </>
