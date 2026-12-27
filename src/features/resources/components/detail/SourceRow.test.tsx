@@ -3,6 +3,8 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { render } from '../../../../test/renderWithQueryClient'
 import { galleryItemBySlug, gallerySlug } from '../../dev/galleryItems'
 import { resourceCostLines } from './resourceCostLines'
+import { CardSearch, StructuredDetailCard } from '../../../../components'
+import { searchText } from '../../../../lib/searchWords'
 import { SourceRow } from './SourceRow'
 
 afterEach(() => {
@@ -36,6 +38,24 @@ it.each([3, 4])('folds %i cost lines until Show and folds them again with Show l
   )
   fireEvent.click(toggle)
   expect(container.querySelector('.cost-line-list')).toBeNull()
+})
+
+it('announces matching linked costs from the card search alone', () => {
+  const words = searchText(prices[0].name).words
+  const { container } = render(
+    <CardSearch value={words}>
+      <StructuredDetailCard
+        variant="pane"
+        name="Merchant"
+        kicker="Vendor"
+        facts={[]}
+        sections={[]}
+        cardFooter={<SourceRow title="Merchant" costLines={resourceCostLines(prices, null)} />}
+      />
+    </CardSearch>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: /ingredients Show, Matches your search/ }))
+  expect(container.querySelector('.cost-line__name mark')).toBeVisible()
 })
 
 it('keeps an unpriced recipe in its own row', () => {

@@ -2,14 +2,15 @@ import type { JSX, ReactNode } from 'react'
 import {
   SearchText,
   CostLineList,
-  type CostLineListEntry,
+  useSearchWords,
   Fold,
   WikiLinkIcon,
 } from '../../../../components'
 
+import { hasMatchingCost, type ResourceCostLine } from './resourceCostLines'
+
 export function SourceRow({
   sourceKey,
-  hasCostMatch,
   title,
   wikiPageName,
   wikiUrl,
@@ -20,22 +21,28 @@ export function SourceRow({
   noRecipeReason,
 }: {
   sourceKey?: string
-  hasCostMatch?: boolean
   title: ReactNode
   wikiPageName?: string
   wikiUrl?: string | null
   fact?: ReactNode
   details?: ReactNode
   breadcrumb?: ReactNode
-  costLines: readonly CostLineListEntry[]
+  costLines: readonly ResourceCostLine[]
   noRecipeReason?: string | null
 }): JSX.Element {
+  const words = useSearchWords()
   const hasCostFold = costLines.length > 2
   return (
     <Fold
       element="li"
       className="resources-item-source-row"
-      closedLabel={hasCostFold ? (hasCostMatch ? `Show, Matches your search` : 'Show') : null}
+      closedLabel={
+        hasCostFold
+          ? hasMatchingCost(costLines, words)
+            ? `Show, Matches your search`
+            : 'Show'
+          : null
+      }
       besideControl={`${costLines.length} ingredients`}
       first={
         <>

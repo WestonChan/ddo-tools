@@ -16,7 +16,6 @@ import {
   Fold,
   SeparatedFacts,
   type DetailStat,
-  type CostLineListEntry,
 } from '../../../../components'
 import { ItemHeaderActions } from './ItemHeaderActions'
 import { itemDetailSection } from './itemDetailSections'
@@ -39,7 +38,7 @@ import type {
   ItemClickie,
   ItemWeaponStats,
 } from '../../queries/items'
-import { resourceCostLines } from './resourceCostLines'
+import { hasMatchingCost, resourceCostLines, type ResourceCostLine } from './resourceCostLines'
 import { recipeCostLines } from './recipeCostLines'
 import { DetailHintMark } from './DetailHintMark'
 import { CostToCraft } from './CostToCraft'
@@ -267,11 +266,10 @@ function armorStat(path: keyof typeof ITEM_FIELDS, value: number | null): Detail
 }
 
 interface ItemSourceEntry {
-  hasCostMatch?: boolean
   key: string
   name: string
   descriptorParts: string[]
-  costLines: CostLineListEntry[]
+  costLines: ResourceCostLine[]
   noRecipeReason?: string | null
   chests: string[]
   hasWikiPage: boolean
@@ -290,7 +288,6 @@ interface ItemSourceEntry {
 
 function itemSourceEntries(
   item: Item,
-  words: readonly string[],
   onOpenItem?: (slug: Slug, name: string) => void,
 ): ItemSourceEntry[] {
   const sourceEntries = (source: ItemSource): ItemSourceEntry[] => {
@@ -300,16 +297,10 @@ function itemSourceEntries(
         : null
     const costAlternatives =
       source.kind === 'craftingSystem'
-        ? recipeAlternatives(source.recipes).map(({ recipes }) => ({
-            lines: recipeCostLines(recipes[0], owner, onOpenItem),
-            costs: recipes[0].costLines,
-          }))
-        : [
-            {
-              lines: resourceCostLines(source.price, owner, onOpenItem),
-              costs: source.price,
-            },
-          ]
+        ? recipeAlternatives(source.recipes).map(({ recipes }) =>
+            recipeCostLines(recipes[0], owner, onOpenItem),
+          )
+        : [resourceCostLines(source.price, owner, onOpenItem)]
     const entry: ItemSourceEntry = {
       key: source.key,
       name: source.name,
@@ -332,8 +323,7 @@ function itemSourceEntries(
       onOpenItem,
     }
     return costAlternatives.length > 0
-      ? costAlternatives.map(({ lines, costs }, index) => ({
-          hasCostMatch: costs.some((cost) => searchRanges(cost.name, words).length > 0),
+      ? costAlternatives.map((lines, index) => ({
           ...entry,
           key: `${entry.key}/price-${index}`,
           costLines: lines,
@@ -490,7 +480,6 @@ function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): 
             wikiPageName={entry.hasWikiPage ? entry.name : undefined}
             wikiUrl={entry.wikiUrl}
             fact={hasLevel ? <SourceLevel level={entry.level} epicLevel={entry.epicLevel} /> : null}
-            hasCostMatch={entry.hasCostMatch}
             breadcrumb={breadcrumb ? <SearchText text={breadcrumb} /> : null}
             details={descriptors.length > 0 ? <SeparatedFacts facts={descriptors} /> : null}
             costLines={entry.costLines}
@@ -742,12 +731,12 @@ function useItemDetailDefinition({
       data ? setEffectRows(data, matched, onOpenItem, itemMatch?.search, setMatch) : [],
     ),
   ]
-  const sources = itemSourceEntries(item, words, onOpenItem)
+  const sources = itemSourceEntries(item, onOpenItem)
   const hasHiddenSource = sources
     .slice(3)
     .some(
       (entry) =>
-        entry.hasCostMatch ||
+        hasMatchingCost(entry.costLines, words) ||
         [
           entry.name,
           entry.pack,
