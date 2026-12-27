@@ -1,10 +1,10 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { NESTED_CARD_OPEN_DELAY_MS, type HoverCardOptions } from '../../../../components'
 import type { EffectRow } from './effectRows'
-import { SetHoverCard, AugmentHoverCard } from './ResourceHoverCards'
+import { augmentHoverCardOptions } from './augmentHoverCardOptions'
+import { SetHoverCard } from './ResourceHoverCards'
 import { BonusHoverCard } from './BonusDetailCard'
 import {
-  augmentDetailQueryOptions,
   prefetchEffect,
   isEffectReady,
   isDetailQueryReady,
@@ -16,14 +16,7 @@ export function effectRowHoverCard(
   queryClient: QueryClient,
 ): HoverCardOptions | null {
   const augmentSlug = row.socket?.augmentSlug
-  if (augmentSlug)
-    return {
-      kind: 'augment',
-      delayMs: NESTED_CARD_OPEN_DELAY_MS,
-      prefetch: () => queryClient.ensureQueryData(augmentDetailQueryOptions(augmentSlug)),
-      isReady: () => isDetailQueryReady(queryClient, augmentDetailQueryOptions(augmentSlug)),
-      render: () => <AugmentHoverCard augmentSlug={augmentSlug} />,
-    }
+  if (augmentSlug) return augmentHoverCardOptions(queryClient, augmentSlug)
   return row.headingKind === 'set' || row.choicePart === 'set'
     ? {
         kind: 'set',

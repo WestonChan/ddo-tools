@@ -670,6 +670,7 @@ export interface ApiSetDetail {
     slot: string
     minimum_level: number | null
   }>
+  augments: Array<ApiEntityReference & { min_level: number | null }>
 }
 
 export interface ApiQuestDetail {

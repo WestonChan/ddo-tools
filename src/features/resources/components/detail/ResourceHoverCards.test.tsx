@@ -49,6 +49,11 @@ import eventResponse from '../../queries/fixtures/event-treasure-of-crystal-cove
 import augmentResponse from '../../queries/fixtures/augment-martial--shocking-burst-stunning-10-heightened-awareness-4.json'
 import capturedAugmentResponse from '../../queries/fixtures/augment-solar-gem-of-physical-resistance-rating-heroic.json'
 import groupedAugmentResponse from '../../queries/fixtures/augment-eldritch-rune-of-skill--charisma.json'
+import dreadStalkerResponse from '../../queries/fixtures/set-dread-stalker.json'
+import dreadIslesCurseResponse from '../../queries/fixtures/set-the-legendary-dread-isles-curse.json'
+import etherealResponse from '../../queries/fixtures/set-ethereal.json'
+import emptySetResponse from '../../queries/fixtures/set-epic-elemental-evil-set.json'
+import { GALLERY_AUGMENT_DETAILS } from '../../dev/galleryItems'
 import capturedSetResponse from '../../queries/fixtures/set-devoted-heart.json'
 import riposteDetailResponse from '../../queries/fixtures/effect-riposte.json'
 import groupDetailResponse from '../../queries/fixtures/effect-charisma-skills.json'
@@ -79,6 +84,15 @@ const augment = apiFixture(augmentResponse)
 const capturedAugment = apiFixture(capturedAugmentResponse)
 const groupedAugment = apiFixture(groupedAugmentResponse)
 const capturedSet = apiFixture(capturedSetResponse)
+const dreadStalker = apiFixture(dreadStalkerResponse)
+const dreadIslesCurse = apiFixture(dreadIslesCurseResponse)
+const ethereal = apiFixture(etherealResponse)
+const emptySet = apiFixture(emptySetResponse)
+const setsBySlug = new Map(
+  [capturedSet, capturedNullIconSet, dreadStalker, dreadIslesCurse, ethereal, emptySet].map(
+    (set) => [set.slug, set as ApiSetDetail],
+  ),
+)
 const riposteDetail = apiFixture(riposteDetailResponse)
 const groupDetail = apiFixture(groupDetailResponse)
 const charismaDetail = apiFixture(charismaDetailResponse)
@@ -113,6 +127,10 @@ vi.mock('../../queries/useItems', () => ({
       (kind !== 'sources' || pendingHoverKind !== 'source')
     )
   },
+  augmentDetailQueryOptions: (slug: Slug) => ({
+    queryKey: ['augments', 'detail', slug],
+    queryFn: () => new Promise(() => {}),
+  }),
   setDetailQueryOptions: (slug: Slug) => ({
     queryKey: ['sets', 'detail', slug],
     queryFn: () => new Promise(() => {}),
@@ -140,7 +158,7 @@ vi.mock('../../queries/useItems', () => ({
             modifiers: hasItemDamage ? [augment.modifiers[0]] : [],
           }),
   }),
-  useAugment: () => ({
+  useAugment: (slug: Slug) => ({
     isPending: pendingHoverKind === 'augment',
     error:
       failedHoverKind === 'augment'
@@ -150,13 +168,14 @@ vi.mock('../../queries/useItems', () => ({
     data:
       pendingHoverKind === 'augment' || failedHoverKind === 'augment'
         ? undefined
-        : toAugmentDetail({
+        : (GALLERY_AUGMENT_DETAILS.find((piece) => piece.slug === slug) ??
+          toAugmentDetail({
             ...(capturedAugment as ApiAugmentDetail),
             effects: (hasItemEffectInAugment
               ? [capturedItem.effects[0]]
               : capturedAugment.effects) as ApiEffect[],
             modifiers: augment.modifiers,
-          }),
+          })),
   }),
   useAdventurePack: () => ({
     isPending: pendingHoverKind === 'source',
@@ -263,11 +282,7 @@ vi.mock('../../queries/useItems', () => ({
     data:
       failedHoverKind === 'set' || pendingHoverKind === 'set'
         ? undefined
-        : toSetDetail(
-            (setSlug === capturedNullIconSet.slug
-              ? capturedNullIconSet
-              : capturedSet) as ApiSetDetail,
-          ),
+        : toSetDetail((setSlug && setsBySlug.get(setSlug)) ?? (capturedSet as ApiSetDetail)),
   }),
 }))
 
@@ -418,7 +433,7 @@ const sectionKeysByKind: Record<string, string[]> = {
   augment: ['enchantments', 'damage', 'description'],
   bonus: ['stats', 'found-on'],
   quest: ['drops'],
-  set: ['pieces', 'set-bonuses'],
+  set: ['items', 'set-bonuses'],
   adventurePack: ['items'],
   questChain: ['quests', 'items'],
   saga: ['quests', 'items'],
@@ -680,6 +695,110 @@ it('shows a quest’s pack, raid flag, and unique loot item, then opens that ite
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
+function pieceNames(heading: 'Items' | 'Augments'): (string | null)[] {
+  const section = screen.getByRole('heading', { name: heading }).closest('section')!
+  return [...section.querySelectorAll('.resources-source-item-row')].map(
+    (row) => cardNameIn(row).textContent,
+  )
+}
+
+it('keeps the augment visible before and after opening the long item list in a set hover card', () => {
+  const { items, augments, slug } = dreadIslesCurse
+  expect(items.length).toBeGreaterThan(5)
+  const { container } = render(<SetHoverCard setSlug={slug} />)
+  expect(container.querySelector('.detail-card__fact')?.textContent).toBe(
+    `Pieces${items.length + augments.length}`,
+  )
+  const augment = screen.getByRole('button', { name: augments[0].name })
+  const itemNames = items.map((item) => item.name)
+  const augmentNames = augments.map((piece) => piece.name)
+  expect(pieceNames('Items')).toEqual(itemNames.slice(0, 5))
+  expect(pieceNames('Augments')).toEqual(augmentNames)
+  const itemSection = screen.getByRole('heading', { name: 'Items' }).closest('section')!
+  const more = within(itemSection).getByRole('button', { name: `+${items.length - 5} more` })
+  expect(more.compareDocumentPosition(augment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  fireEvent.click(more)
+  expect(pieceNames('Items')).toEqual(itemNames)
+  expect(pieceNames('Augments')).toEqual(augmentNames)
+})
+
+for (const [variant, Card] of [
+  ['pane', SetDetailCard],
+  ['hover', SetHoverCard],
+] as const) {
+  it(`counts both kinds and lists items before augments in the ${variant} set card`, () => {
+    const { items, augments, slug } = dreadStalker
+    const { container } = render(<Card setSlug={slug} />)
+    expect(container.querySelector('.detail-card__fact')?.textContent).toBe(
+      `Pieces${items.length + augments.length}`,
+    )
+    expect(
+      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual(['Items', 'Augments', 'Set bonuses'])
+    expect(pieceNames('Items')).toEqual(items.map((item) => item.name))
+    expect(pieceNames('Augments')).toEqual(augments.map((augment) => augment.name))
+    expect(screen.queryByRole('button', { name: /\+\d+ more/ })).toBeNull()
+    const [augment] = augments
+    const piece = screen
+      .getByRole('button', { name: augment.name })
+      .closest('.resources-source-item-row')!
+    expect([...piece.children].map((part) => part.textContent)).toEqual([
+      augment.name,
+      `ML ${augment.min_level}`,
+    ])
+  })
+
+  it(`counts and lists only augments for Ethereal in the ${variant} card`, () => {
+    const { container } = render(<Card setSlug={ethereal.slug} />)
+    const names = ethereal.augments.map((augment) => augment.name)
+    expect(container.querySelector('.detail-card__fact')?.textContent).toBe(`Pieces${names.length}`)
+    expect(screen.queryByRole('heading', { name: 'Items' })).toBeNull()
+    if (variant === 'hover') {
+      expect(pieceNames('Augments')).toEqual(names.slice(0, 5))
+      fireEvent.click(screen.getByRole('button', { name: `+${names.length - 5} more` }))
+    }
+    expect(pieceNames('Augments')).toEqual(names)
+  })
+
+  it(`shows a dash and omits both empty piece lists in the ${variant} card`, () => {
+    const { container } = render(<Card setSlug={emptySet.slug} />)
+    expect(container.querySelector('.detail-card__fact')?.textContent).toBe('Pieces—')
+    expect(
+      screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
+    ).toEqual(['Set bonuses'])
+  })
+
+  it(`opens an augment piece only from its name in the ${variant} card`, () => {
+    vi.useFakeTimers()
+    const openItem = vi.fn()
+    render(
+      <HoverCardProvider>
+        <Card setSlug={ethereal.slug} onOpenItem={openItem} />
+      </HoverCardProvider>,
+    )
+    const piece = ethereal.augments[0]
+    const name = screen.getByRole('button', { name: piece.name })
+    const row = name.closest('.resources-source-item-row')!
+    expect([...row.querySelectorAll('a, button, [tabindex]')]).toEqual([name])
+    for (const part of [row, ...row.querySelectorAll('*')]) {
+      if (name.contains(part)) continue
+      fireEvent.mouseOver(part)
+      act(() => vi.advanceTimersByTime(260))
+      fireEvent.click(part)
+      expect(screen.queryByRole('dialog')).toBeNull()
+      fireEvent.mouseOut(part)
+    }
+    fireEvent.mouseOver(name)
+    act(() => vi.advanceTimersByTime(260))
+    expect(screen.getByRole('dialog')).toHaveTextContent(piece.name)
+    fireEvent.click(name)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(name)
+    expect(screen.getByRole('dialog')).toHaveTextContent(piece.name)
+    expect(openItem).not.toHaveBeenCalled()
+  })
+}
+
 it('shows captured set pieces and tier bonuses', () => {
   vi.useFakeTimers()
   const openItem = vi.fn()
@@ -810,7 +929,7 @@ it.each([
         <SetHoverCard setSlug={slugFromPathSegment('test-6')!} />,
       ),
     ['Pieces', 'Bonus tiers'],
-    ['Pieces', 'Set bonuses'],
+    ['Items', 'Set bonuses'],
   ],
   [
     'adventurePack',
@@ -951,7 +1070,7 @@ const sectionEntryFields: Record<string, Record<string, string[]>> = {
   },
   quest: { drops: ['Storm Blade', 'Main Hand', 'ML 20'] },
   set: {
-    pieces: ['Devoted Goggles', 'Goggles', 'ML 1'],
+    items: ['Devoted Goggles', 'Goggles', 'ML 1'],
     'set-bonuses': ['Positive Spell Power', 'Equipment', '+36'],
   },
   adventurePack: {
@@ -1161,7 +1280,7 @@ const ITEM_LISTS: { place: string; heading: string; cards: CardPair }[] = [
   })),
   {
     place: 'a set',
-    heading: 'Pieces',
+    heading: 'Items',
     cards: {
       pane: (onOpenItem) => <SetDetailCard setSlug={capturedSet.slug} onOpenItem={onOpenItem} />,
       hover: (onOpenItem) => <SetHoverCard setSlug={capturedSet.slug} onOpenItem={onOpenItem} />,

@@ -24,6 +24,7 @@ import {
 } from '../queries/useItems'
 import {
   GALLERY_AUGMENTS,
+  GALLERY_AUGMENT_DETAILS,
   GALLERY_FAILED_SET_OPTION,
   GALLERY_SLOT_EXAMPLES,
   GALLERY_ITEMS,
@@ -107,7 +108,7 @@ function allGalleryEffects(): Effect[] {
       itemSlots(item).flatMap((socket) => socket.options.flatMap((option) => option.effects)),
     ),
     ...GALLERY_SETS.flatMap((set) => set.tiers.flatMap((tier) => tier.effects)),
-    ...GALLERY_AUGMENTS.flatMap((augment) => augment.effects),
+    ...GALLERY_AUGMENT_DETAILS.flatMap((augment) => augment.effects),
   ]
 }
 function questDetailFor(quest: Item['quests'][number]): QuestDetail {
@@ -232,7 +233,7 @@ function galleryQueryEntries(): GalleryQueryEntry[] {
           ]
         : [],
     ),
-    ...GALLERY_AUGMENTS.map((augment) => ({
+    ...GALLERY_AUGMENT_DETAILS.map((augment) => ({
       queryKey: augmentDetailQueryOptions(augment.slug).queryKey,
       data: augment,
     })),
