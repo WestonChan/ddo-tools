@@ -186,7 +186,6 @@ function renderedDetailBody(
         <ItemPreviewCard
           key={`${topEntry.category}-${itemCard.item.slug}`}
           item={itemCard.item}
-          setDetails={itemCard.setDetails}
           status={itemCard.status}
           itemMatch={itemMatch}
           matchParameters={matchParameters}

@@ -63,8 +63,8 @@ export function ItemHoverContent({
   onOpenItem?: OpenItem
 }): JSX.Element {
   const openItem = useOpenItemFromCard(onOpenItem)
-  const { item, setDetails, status } = useItemCardContent(itemSlug)
-  return <ItemHoverCard item={item} setDetails={setDetails} onOpenItem={openItem} status={status} />
+  const { item, status } = useItemCardContent(itemSlug)
+  return <ItemHoverCard item={item} onOpenItem={openItem} status={status} />
 }
 
 function useAugmentDetailDefinition(augmentSlug: Slug): DetailCardDefinition {

@@ -290,7 +290,7 @@ function setRow(set: EntityReference): EffectRow {
   }
 }
 
-function setRows(setDetail: SetDetail, itemMatch: ItemMatch | null): EffectRow[] {
+function setRows(setDetail: SetDetail, matched: MatchEvidence | null): EffectRow[] {
   const baseRow = setRow(setDetail)
   const rows: EffectRow[] = [
     {
@@ -311,7 +311,7 @@ function setRows(setDetail: SetDetail, itemMatch: ItemMatch | null): EffectRow[]
         toEffectRow(
           effect,
           Boolean(
-            itemMatch?.setTiers.some(
+            matched?.setTiers.some(
               (match) =>
                 match.setSlug === setDetail.slug &&
                 match.tier === tier.equippedCount &&
@@ -379,11 +379,11 @@ export function itemEffectRows({
 }
 export function setEffectRows(
   setDetail: SetDetail,
-  itemMatch: ItemMatch | null = null,
+  matched: MatchEvidence | null = null,
   onOpenItem?: (slug: Slug, name: string) => void,
   hasBonusFilter = false,
 ): EffectRow[] {
-  return setRows(setDetail, itemMatch).map((row) => ({
+  return setRows(setDetail, matched).map((row) => ({
     ...row,
     itemName: setDetail.name,
     modifiers: [],
