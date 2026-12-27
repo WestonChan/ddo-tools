@@ -254,8 +254,10 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
       augmentSockets: [],
       randomEffects: [],
       craftingSlots: [],
+      effectNames: [],
       reasons: [],
       search: {
+        effectNames: [],
         words: ['keepers', 'sunset', 'adamantine', 'observed', 'strength', 'forge', 'greataxe'],
         fields: [
           '/name',
@@ -272,9 +274,11 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
         randomEffects: [],
         craftingSlots: galleryItemBySlug(gallerySlug('largest-folds')).craftingSlots.map(
           (slot) => ({
+            words: ['strength'],
             sortOrder: slot.sortOrder,
             count: 1,
             first: {
+              matchingNames: [],
               kind: 'option',
               optionSetSlug: slot.optionSetSlug!,
               position: 0,
@@ -302,6 +306,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
       effects: [0, 5],
       sets: [],
       setTiers: [],
+      effectNames: [],
       reasons: [],
       search: null,
       augmentSockets: [],

@@ -156,6 +156,7 @@ function renderEffects(effects: Effect[], matchedEffects: number[] = []): void {
                 effects: matchedEffects,
                 sets: [],
                 setTiers: [],
+                effectNames: [],
                 reasons: [],
                 search: null,
                 augmentSockets: [],
@@ -284,6 +285,7 @@ it('puts a weapon enhancement first, sorts it with effects, and never marks it a
           effects: [],
           sets: [],
           setTiers: [],
+          effectNames: [],
           reasons: [],
           search: null,
           augmentSockets: [],
@@ -388,6 +390,7 @@ it('folds set tiers by default, then shows the matching effect line when opened'
         itemMatch={{
           effects: [],
           sets: [],
+          effectNames: [],
           reasons: [],
           search: null,
           augmentSockets: [],
@@ -737,6 +740,7 @@ it('bands set tier effect lines after the item and keeps the value column sortab
         itemMatch={{
           effects: [],
           sets: [],
+          effectNames: [],
           reasons: [],
           search: null,
           augmentSockets: [],

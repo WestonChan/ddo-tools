@@ -35,16 +35,30 @@ describe('item match evidence', () => {
     expect(ring.items.length).toBeGreaterThan(0)
     for (const row of ring.items) {
       const { matched } = toItemSummary(apiFixture(row) as ApiItemRow)
-      expect(matched?.reasons).toEqual(row.matched.reasons)
+      expect(matched?.reasons).toEqual(
+        row.matched.reasons.map(({ matching_names, ...reason }) => ({
+          ...reason,
+          matchingNames: matching_names,
+        })),
+      )
+      expect(matched?.search?.effectNames).toEqual(
+        row.matched.search.effect_names.map(({ matching_names, ...effect }) => ({
+          ...effect,
+          matchingNames: matching_names,
+        })),
+      )
       const { words, fields, effects, crafting_slots } = row.matched.search
       expect(matched?.search).toMatchObject({
         words,
         fields,
         effects,
-        craftingSlots: crafting_slots.map(({ sort_order, ...slot }) => ({
-          ...slot,
-          sortOrder: sort_order,
-        })),
+        craftingSlots: crafting_slots.map(
+          ({ sort_order, first: { matching_names, ...choice }, ...slot }) => ({
+            ...slot,
+            first: { ...choice, matchingNames: matching_names },
+            sortOrder: sort_order,
+          }),
+        ),
       })
       expect(matched).toEqual(
         toItemMatch(
@@ -61,6 +75,13 @@ describe('item match evidence', () => {
     for (const corrupt of [
       (match: ApiItemMatch) => Reflect.deleteProperty(match, 'reasons'),
       (match: ApiItemMatch) => Reflect.deleteProperty(match, 'search'),
+      (match: ApiItemMatch) => Reflect.deleteProperty(match, 'effect_names'),
+      (match: ApiItemMatch) => Reflect.deleteProperty(match.reasons[0], 'matching_names'),
+      (match: ApiItemMatch) => Reflect.set(match.effect_names[0], 'kind', 'unknown'),
+      (match: ApiItemMatch) => Reflect.set(match.search!.effect_names[0], 'position', -1),
+      (match: ApiItemMatch) =>
+        Reflect.set(match.search!.crafting_slots[0].first, 'matching_names', [null]),
+      (match: ApiItemMatch) => Reflect.set(match.search!.crafting_slots[0], 'words', []),
       (match: ApiItemMatch) => Reflect.set(match.reasons[0].source, 'kind', 'unknown'),
       (match: ApiItemMatch) =>
         Reflect.set(match.reasons.flatMap((reason) => reason.filters)[0], 'filter', 'unknown'),
