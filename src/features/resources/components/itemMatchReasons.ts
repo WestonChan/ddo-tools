@@ -19,7 +19,10 @@ function reasonKey(source: ItemReason['source']): string {
   }
 }
 
-export function itemMatchReasons(item: ItemSummary, columns: readonly string[]) {
+export function itemMatchReasons(
+  item: ItemSummary,
+  columns: readonly string[],
+): { key: string; text: string; names: string; words: readonly string[] }[] {
   if (!item.matched) return []
   const cells = [item.name]
   if (columns.includes('slot')) cells.push(item.equipmentSlot)

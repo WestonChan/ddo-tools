@@ -163,11 +163,11 @@ vi.mock('./queries/useItems', async (importOriginal) => ({
     }
   },
   useItem: (slug: Slug | null) => {
-    const loaded = useContext(ItemLoaded)
+    const isLoaded = useContext(ItemLoaded)
     const selectedItem = itemPageQueryState.data?.items.find((item) => item.slug === slug)
     return {
       data:
-        selectedItem && loaded
+        selectedItem && isLoaded
           ? {
               ...BLOODSTONE_ITEM,
               slug: selectedItem.slug,
@@ -179,7 +179,7 @@ vi.mock('./queries/useItems', async (importOriginal) => ({
                 : [],
             }
           : undefined,
-      isPending: !loaded,
+      isPending: !isLoaded,
       error: null,
     }
   },

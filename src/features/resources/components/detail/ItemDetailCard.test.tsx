@@ -1,3 +1,12 @@
+import might from '../../queries/fixtures/set-might-of-the-abishai.json'
+import nights from '../../queries/fixtures/set-the-epic-deserts-starless-nights.json'
+import alluring from '../../queries/fixtures/augment-alluring-elocution.json'
+import alluringSet from '../../queries/fixtures/set-alluring-elocution.json'
+import abishai from '../../queries/fixtures/set-epic-might-of-the-abishai.json'
+import seasons from '../../queries/fixtures/set-seasons-of-the-feywild.json'
+import seasonSearch from '../../queries/fixtures/data-build-search-seasons.json'
+import saltmarsh from '../../queries/fixtures/set-legendary-saltmarsh-explorer.json'
+import dragon from '../../queries/fixtures/set-epic-soul-of-the-red-dragon.json'
 import command from '../../queries/fixtures/data-build-search-command.json'
 import diplomacy from '../../queries/fixtures/data-build-search-diplomacy.json'
 import baphomet from '../../queries/fixtures/data-build-search-baphomet.json'
@@ -95,10 +104,212 @@ import type { SocketPick, SocketPicksInput } from './socketPicks'
 
 import * as itemDetailSections from './itemDetailSections'
 
+const fieldStats: Record<string, string> = {
+  '/material': 'Material',
+  '/category': 'Category',
+  '/race_required': 'Race',
+  '/armor/armor_bonus': 'Armor bonus',
+  '/armor/armor_type': 'Armor type',
+  '/armor/shield_bonus': 'Shield bonus',
+  '/armor/max_dex_bonus': 'Max Dex bonus',
+  '/armor/damage_reduction': 'DR',
+  '/armor/armor_check_penalty': 'Check penalty',
+  '/armor/arcane_spell_failure': 'Spell failure',
+  '/armor/adamantine_body': 'Adamantine body',
+  '/armor/mithral_body': 'Mithral body',
+  '/weapon/weapon_type': 'Type',
+  '/weapon/handedness': 'Handedness',
+  '/weapon/proficiency': 'Proficiency',
+  '/weapon/attack_abilities/N': 'Attack mod',
+  '/weapon/damage_abilities/N': 'Damage mod',
+  '/weapon/damage': 'Damage',
+  '/weapon/critical': 'Crit range',
+}
+const fieldTargets: Record<string, string> = {
+  '/name': '.detail-card__name',
+  '/slot': '.detail-card__facts',
+  '/minimum_level': '.detail-card__fact:first-child',
+  '/item_type': '.detail-card__kicker-row',
+  '/enhancement_bonus': '[data-row-key^="item-enhancement-"]',
+  '/description': '[data-section-key="description"]',
+  '/drop_location': '[data-section-key="source-location"]',
+  '/notes/N/text': '.detail-card__header .resources-note-marker',
+  '/is_legacy': '[data-kind="legacy"]',
+  '/is_minor_artifact': '.resources-chip',
+  '/weapon/dr_bypass/N': '.detail-dr-bypass',
+  '/sources/N/name': '.resources-item-source-title',
+  '/sources/N/chest': '.resources-item-source-chest,.resources-item-source-descriptor',
+  '/sources/N/is_rare': '.resources-item-source-rare',
+  '/sources/N/tier': '.resources-item-source-descriptor',
+  '/sources/N/price/N/name': '.resources-item-source-price',
+  '/sources/N/recipes/N/cost/N/name': '.resources-item-source-price',
+  '/sources/N/recipes/N/system': '.resources-item-source-title',
+  '/quests/N/pack': '.resources-item-source-location',
+  '/packs/N': '.resources-item-source-location,.resources-item-source-title',
+}
+function fieldHasMark(card: HTMLElement, item: Item, path: string): boolean {
+  const key = path.replace(/\/\d+/g, '/N')
+  const index = Number(path.split('/')[2])
+  const marked = (selector: string): boolean =>
+    [...card.querySelectorAll(selector)].some((element) => element.querySelector('mark'))
+  switch (key) {
+    case '/sources/N/loot_type':
+    case '/sources/N/recipes/N/recipe_group':
+    case '/sources/N/recipes/N/option':
+      return true
+    case '/packs/N':
+      if (!item.quests.some((quest) => quest.pack) && !item.adventurePackDrops.length) return true
+      break
+    case '/crafting_slots/N/label':
+      if (item.craftingSlots[index].name) return true
+      return marked(`[data-row-key="socket-${item.craftingSlots[index].sortOrder}"]`)
+    case '/crafting_slots/N/name':
+      return marked(`[data-row-key="socket-${item.craftingSlots[index].sortOrder}"]`)
+    case '/crafting_slots/N/crafting_system/name':
+      return marked(`[data-row-key="slots-${item.craftingSlots[index].craftingSystem!.slug}"]`)
+    case '/augment_sockets/N/label':
+      return marked(`[data-row-key="socket-${item.augmentSockets[index].sortOrder}"]`)
+    case '/random_effects/N/label':
+      return marked(`[data-row-key="socket-${item.randomEffects[index].sortOrder}"]`)
+    case '/effects/N/notes/N/text':
+      return marked(
+        `[data-row-key="effect-${item.effects[index].slug}-${index}"] .resources-note-marker`,
+      )
+    case '/clickies/N/name':
+      return marked(`.resources-clicky-row:nth-child(${index + 1}) .resources-clicky-name`)
+    case '/clickies/N/description':
+      return marked(`.resources-clicky-row:nth-child(${index + 1}) .resources-bonus-description`)
+    case '/armor/armor_type':
+      if (item.armorStats?.armorType === item.type) return marked('.detail-card__kicker-row')
+      break
+    case '/category':
+      if (!item.type) return marked('.detail-card__kicker-row')
+      break
+    case '/weapon/attack_abilities/N':
+    case '/weapon/damage_abilities/N':
+    case '/weapon/handedness':
+      if (item.category === 'Shield') return true
+  }
+  if (fieldStats[key])
+    return [...card.querySelectorAll('.detail-extras__entry,.detail-fact-grid__cell')].some(
+      (stat) =>
+        stat.firstElementChild?.textContent === fieldStats[key] && stat.querySelector('mark'),
+    )
+  return !!fieldTargets[key] && marked(fieldTargets[key])
+}
+
+const cardCaptures = import.meta.glob<{ items: (ApiItemDetail & { matched: ApiItemMatch })[] }>(
+  '../../queries/fixtures/data-build-search-card-*.json',
+  { eager: true, import: 'default' },
+)
+const cases = [
+  ...Object.values(cardCaptures).flatMap((page) => page.items),
+  ...ringSearch.items,
+  ...[command, diplomacy, insightful, typed, baphomet, seasonSearch].flatMap(
+    (page) => page.items as unknown as (ApiItemDetail & { matched: ApiItemMatch })[],
+  ),
+  ...[
+    [tierSearch, capturedRingResponse],
+    [weaponSearch, pricedItemResponse],
+    [costSearch, costItem],
+    [sourceSearch, sourceItem],
+    [foldSearch, capturedRuneArmResponse],
+    [noteSearch, smallbladeResponse],
+    [craftSearch, craftItem],
+  ].map(([page, detail]) => {
+    if (!('items' in page) || !('slug' in detail) || page.items[0].slug !== detail.slug)
+      throw new Error('Unpaired item match')
+    return { ...detail, matched: page.items[0].matched }
+  }),
+]
 describe.each([
   ['pane', ItemDetailCard],
   ['hover', ItemHoverCard],
 ] as const)('search evidence in %s', (variant, Card) => {
+  it.each(cases)('accounts for every served match on $slug', (raw) => {
+    const item = toItem(apiFixture(raw) as unknown as ApiItemDetail)
+    const match = toItemMatch(apiFixture(raw.matched) as unknown as ApiItemMatch)!
+    const sets = [
+      seasons,
+      alluringSet,
+      abishai,
+      might,
+      nights,
+      saltmarsh,
+      dragon,
+      capturedSetResponse,
+    ].map((set) => toSetDetail(apiFixture(set) as ApiSetDetail))
+    const picks = new Map<string, SocketPick>()
+    if (item.slug === 'gem-of-many-facets') {
+      const slot = item.randomEffects[0]
+      const position = slot.options.findIndex((option) =>
+        option.sets.some((set) => set.slug === abishai.slug),
+      )
+      picks.set(`socket-${slot.sortOrder}`, {
+        kind: 'option',
+        position,
+        recipePosition: 0,
+        option: slot.options[position],
+      })
+    }
+    if (item.slug === 'bittersnow' && match.search?.words.includes('alluring'))
+      picks.set(`socket-${item.augmentSockets[0].sortOrder}`, {
+        kind: 'augment',
+        recipePosition: 0,
+        augment: toAugmentSummary(apiFixture(alluring) as ApiAugment),
+      })
+    const { container: card, rerender } = renderWithSets(
+      <Card item={item} itemMatch={match} />,
+      sets,
+    )
+    const missing: string[] = []
+    const line = (key: string): Element | null => card.querySelector(`[data-row-key="${key}"]`)
+    function check(key: string): void {
+      if (!line(key)?.querySelector('mark')) missing.push(key)
+    }
+    for (const fold of card.querySelectorAll('.fold__control'))
+      if (/match/i.test(fold.textContent!)) fireEvent.click(fold)
+    for (const path of match.search?.fields ?? [])
+      if (!fieldHasMark(card, item, path)) missing.push(path)
+    for (const evidence of [match, match.search]) {
+      if (!evidence) continue
+      for (const position of evidence.effects)
+        check(`effect-${item.effects[position].slug}-${position}`)
+      for (const collection of ['augmentSockets', 'craftingSlots', 'randomEffects'] as const)
+        for (const slot of evidence[collection]) {
+          const key = `socket-${slot.sortOrder}`
+          if (!line(key)?.querySelector('.resources-socket-description mark'))
+            missing.push(collection + '/' + key)
+        }
+      for (const set of evidence.sets) {
+        const key = `set-${set.slug}`
+        if (!evidence.setTiers.some((tier) => tier.setSlug === set.slug)) check(key)
+      }
+      for (const tier of evidence.setTiers) {
+        const heading = line(`set-${tier.setSlug}`)!
+        if (heading.getAttribute('aria-expanded') !== 'true') {
+          if (!heading.textContent?.includes('Contains a match'))
+            missing.push(`closed ${tier.setSlug}`)
+          fireEvent.click(heading)
+        }
+        const effects = sets
+          .find((set) => set.slug === tier.setSlug)!
+          .tiers.find((entry) => entry.equippedCount === tier.tier)!.effects
+        for (const pos of tier.effects)
+          check(`set-${tier.setSlug}-tier-${tier.tier}-effect-${effects[pos].slug}-${pos}`)
+      }
+    }
+    if (picks.size) {
+      rerender(<Card item={item} itemMatch={match} socketPicks={{ kind: 'readonly', picks }} />)
+      for (const [key, pick] of picks) {
+        const choice = pick.kind === 'augment' ? pick.augment : pick.option
+        check(key)
+        check(key + '/set-0')
+        check('set-' + choice.sets[0].slug)
+      }
+    }
+    expect(missing, `${variant} ${item.slug} ${match.search?.words.join(' ')}`).toEqual([])
+  })
   it.each([command, diplomacy, baphomet])(
     'marks the absent name beside its link on $items.0.name',
     (page) => {

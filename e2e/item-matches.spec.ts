@@ -1,3 +1,9 @@
+import gem from '../src/features/resources/queries/fixtures/data-build-search-facets.json' with { type: 'json' }
+import gemFull from '../src/features/resources/queries/fixtures/data-build-search-card-abishai.json' with { type: 'json' }
+import epic from '../src/features/resources/queries/fixtures/set-epic-might-of-the-abishai.json' with { type: 'json' }
+import options from '../src/features/resources/queries/fixtures/random-facets-abishai.json' with { type: 'json' }
+import legendary from '../src/features/resources/queries/fixtures/random-facets-level.json' with { type: 'json' }
+import allOptions from '../src/features/resources/queries/fixtures/random-facets-all.json' with { type: 'json' }
 import wisdom from '../src/features/resources/queries/fixtures/augments-picker-blue-wisdom.json' with { type: 'json' }
 import level from '../src/features/resources/queries/fixtures/augments-picker-blue-30.json' with { type: 'json' }
 import ringFull from '../src/features/resources/queries/fixtures/data-build-search-details.json' with { type: 'json' }
@@ -184,7 +190,7 @@ test('an old row keeps its own search when opened while a replacement page loads
   await page.goto('/resources/items')
   const search = page.getByRole('searchbox', { name: 'Search items', exact: true })
   await search.fill('ring wisdom')
-  const list = page.getByRole('table', { name: 'items list' })
+  const list = page.getByRole('table', { name: 'items list', exact: true })
   await expect(list.locator('.resources-item-reasons mark')).toHaveCount(ring.total)
   const requested = page.waitForRequest(
     (request) => new URL(request.url()).searchParams.get('q') === 'sword',
@@ -199,4 +205,56 @@ test('an old row keeps its own search when opened while a replacement page loads
   await expect(pane.locator('[data-row-key^="effect-"] mark')).toHaveText(['Wisdom', 'Wisdom'])
   await search.clear()
   await expect(pane.locator('mark')).toHaveCount(0)
+})
+
+test('a narrowed option picker marks levels and preserves a pick outside the search', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 850 })
+  await page.route('**/v1/items?*', (route) => {
+    const params = new URL(route.request().url()).searchParams
+    return route.fulfill({
+      json: params.get('view') === 'full' ? gemFull : params.has('q') ? gem : base,
+    })
+  })
+  await page.route('**/v1/sets/epic-might-of-the-abishai', (route) => route.fulfill({ json: epic }))
+  const queries: (string | null)[] = []
+  await page.route('**/v1/random-effects?*', (route) => {
+    const q = new URL(route.request().url()).searchParams.get('q')
+    queries.push(q)
+    return route.fulfill({ json: q === 'abishai' ? options : q === '30' ? legendary : allOptions })
+  })
+  await page.goto('/resources/items')
+  await page.getByRole('searchbox', { name: 'Search items', exact: true }).fill('abishai facets')
+  const list = page.getByRole('table', { name: 'items list', exact: true })
+  await expect(list.locator('.resources-item-reasons mark')).toHaveText('Abishai')
+  await list.locator('.resources-item-name').click()
+  const pane = page.locator('.detail-card--pane')
+  const slot = pane.locator('[data-row-key="socket-0"]')
+  await slot.click()
+  const picker = page.locator('.resources-socket-picker')
+  const input = picker.getByRole('searchbox')
+  await expect(input).toHaveValue('abishai')
+  const choices = picker.locator('.resources-socket-choice')
+  await expect(choices).toHaveCount(gem.items[0].matched.search.random_effects[0].count)
+  expect(queries).toEqual(['abishai'])
+  await choices.filter({ hasText: epic.name }).click()
+  await expect(picker).toHaveCount(0)
+  await expect(slot.locator('mark')).toHaveText('Abishai')
+  await expect(pane.locator(`[data-row-key="set-${epic.slug}"] mark`)).toHaveText('Abishai')
+  await slot.click()
+  await expect(input).toHaveValue('abishai')
+  await page.keyboard.type('30')
+  await expect(choices.locator('.resources-socket-choice__details mark')).toHaveCount(
+    legendary.total,
+  )
+  await expect(choices).toHaveCount(legendary.total + 1)
+  await expect(picker.locator('[aria-pressed=true] .resources-choice-heading')).toHaveText(
+    epic.name,
+  )
+  await input.clear()
+  await expect(choices).toHaveCount(allOptions.total)
+  await expect(picker.locator('[aria-pressed=true] .resources-choice-heading')).toHaveText(
+    epic.name,
+  )
 })

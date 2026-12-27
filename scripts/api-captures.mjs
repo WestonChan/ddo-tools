@@ -122,6 +122,54 @@ export const manifest = {
     '/v1/items?slug=belt-of-the-red-abishai&q=insightful%20wisdom&limit=1&view=full',
   'src/features/resources/queries/fixtures/data-build-search-typed.json':
     '/v1/items?slug=belt-of-the-red-abishai&bonus=Wisdom%3AInsight&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-card-shield.json':
+    '/v1/items?slug=legendary-cataclysmic-buckler&q=shield%20arcane%20armor%20dex%20reduction%20wood%20enhancement%20minimum%20orange%20strength&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-card-slots.json':
+    '/v1/items?slug=legendary-cataclysmic-buckler&q=woeful%20lamordia%20viktranium%20chill%20quarters%20bleak%20raid%20creation&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-card-legacy.json':
+    '/v1/items?slug=giantcrafted-docent&q=legacy%20construct%20giantcraft%20target%20shield%20adamantine%20mithral%20armor%20docent&limit=1&view=full&include_legacy=true',
+  'src/features/resources/queries/fixtures/data-build-search-card-saga.json':
+    '/v1/items?slug=black-pearl-ring&q=epic%20minor%20saltmarsh%20ring&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-card-randomslot.json':
+    '/v1/items?slug=5-engraved-cormyrian-leather-armor&q=random%20chest&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-card-effectnote.json':
+    '/v1/items?slug=barnacled-buckler&q=competence&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-card-abishai.json':
+    '/v1/items?slug=gem-of-many-facets&q=abishai%20facets&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-card-alluring.json':
+    '/v1/items?slug=bittersnow&q=alluring&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-card-option.json':
+    '/v1/items?slug=bastard-sword-of-the-oozing-hunger&q=other&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-card-group.json':
+    '/v1/items?slug=abyssal-compass&q=upgrade%20demogorgon&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-card-loot.json':
+    '/v1/items?slug=5-cormyrian-engraved-breastplate&q=chest&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-card-ability.json':
+    '/v1/items?slug=1-ember-repeating-light-crossbow&q=dexterity%20repeating%20handed%2019%20damage%20pierce%20x2&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-card-knuckles.json':
+    '/v1/items?slug=adamantine-knuckles-level-12&q=simple%20rare%20strength%20damage%20critical%20magic%20handed&limit=1&view=full',
+  'src/features/resources/queries/fixtures/set-might-of-the-abishai.json':
+    '/v1/sets/might-of-the-abishai',
+  'src/features/resources/queries/fixtures/set-the-epic-deserts-starless-nights.json':
+    '/v1/sets/the-epic-deserts-starless-nights',
+  'src/features/resources/queries/fixtures/set-epic-might-of-the-abishai.json':
+    '/v1/sets/epic-might-of-the-abishai',
+  'src/features/resources/queries/fixtures/set-seasons-of-the-feywild.json':
+    '/v1/sets/seasons-of-the-feywild',
+  'src/features/resources/queries/fixtures/set-alluring-elocution.json':
+    '/v1/sets/alluring-elocution',
+  'src/features/resources/queries/fixtures/set-legendary-saltmarsh-explorer.json':
+    '/v1/sets/legendary-saltmarsh-explorer',
+  'src/features/resources/queries/fixtures/set-epic-soul-of-the-red-dragon.json':
+    '/v1/sets/epic-soul-of-the-red-dragon',
+  'src/features/resources/queries/fixtures/random-facets-level.json':
+    '/v1/random-effects?option_set=crafting-set-bonus-1-epic-gem-of-many-facets&item=gem-of-many-facets&sort=min_level&sort=name&q=30&limit=10000',
+  'src/features/resources/queries/fixtures/random-facets-all.json':
+    '/v1/random-effects?option_set=crafting-set-bonus-1-epic-gem-of-many-facets&item=gem-of-many-facets&sort=min_level&sort=name&limit=10000',
+  'src/features/resources/queries/fixtures/random-facets-abishai.json':
+    '/v1/random-effects?option_set=crafting-set-bonus-1-epic-gem-of-many-facets&item=gem-of-many-facets&sort=min_level&sort=name&q=abishai&limit=10000',
+  'src/features/resources/queries/fixtures/data-build-search-facets.json':
+    '/v1/items?slug=gem-of-many-facets&q=abishai%20facets&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-seasons-summary.json':
     '/v1/items?slug=bittersnow&q=seasons%20wisdom&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-seasons.json':
