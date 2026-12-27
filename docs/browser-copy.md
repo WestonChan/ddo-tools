@@ -61,7 +61,7 @@ The [Published Copy](../.github/workflows/published-copy.yml) workflow opens the
 
 ## Working on it
 
-- `npm run dev` downloads the copy once per address, about 7 MB, so once for each new port. To start clean, delete the site's storage in the browser's developer tools.
+- `npm run dev` downloads the copy once per address, about 9 MB, so once for each new port. To start clean, delete the site's storage in the browser's developer tools.
 - `npm run test:e2e` never uses the copy: its server answers `/v1/` from the captures and refuses any address they do not hold, so no browser test can reach the live site.
 - `npm run test:e2e:copy` opens the built site with a small stand-in pair ([`e2e/standInPair.ts`](../e2e/standInPair.ts)), with every other address blocked.
 - `npx playwright test --config playwright.browser-copy.config.ts --project=published-chromium` is the daily check on this machine.

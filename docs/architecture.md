@@ -2300,7 +2300,7 @@ A single-machine deploy means a few seconds of downtime; accepted.
 
 #### Game data answered in the browser (2026-12-25)
 
-[ddo-tools#92](https://github.com/WestonChan/ddo-tools/issues/92). The site downloads the API, compiled to WebAssembly, and a trimmed database, about 7 MB, once. A worker opens them and answers every request the site would have sent. How it behaves and how to work on it is in [browser-copy.md](browser-copy.md); how it is built and published is in `ddo-data`'s `docs/browser-api.md`.
+[ddo-tools#92](https://github.com/WestonChan/ddo-tools/issues/92). The site downloads the API, compiled to WebAssembly, and a trimmed database, about 9 MB, once. A worker opens them and answers every request the site would have sent. How it behaves and how to work on it is in [browser-copy.md](browser-copy.md); how it is built and published is in `ddo-data`'s `docs/browser-api.md`.
 
 - **The same API, not a second one.** Both builds come from one set of routes, and `ddo-data`'s CI sends the same requests to both and compares the answers. The alternative, queries written again in TypeScript over the database, would have been a second source of truth for every filter.
 - **On for everyone at once** (the maintainer, 2026-12-25: there are no users yet). A trial address with a readout was planned and dropped.
