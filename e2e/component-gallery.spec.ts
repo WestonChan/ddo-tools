@@ -1096,17 +1096,19 @@ for (const width of [1440, 375]) {
 const pickerPartitionCount = 8
 
 for (const partition of Array.from({ length: pickerPartitionCount }, (_, index) => index)) {
-  for (const searchKind of ['initial', 'arbitrary', 'case variant', 'empty'] as const) {
-    test(`every gallery slot picker uses seeded choices for ${searchKind} in part ${partition + 1}`, async ({
-      page,
-    }) => {
-      const requests: string[] = []
+  test.describe(`gallery picker partition ${partition + 1}`, () => {
+    test.describe.configure({ mode: 'default' })
+    let page: Page
+    let slots: { title: string; key: string; isPicked: boolean }[]
+    const requests: string[] = []
+    test.beforeAll(async ({ browser }) => {
+      page = await browser.newPage()
       await page.route('**/v1/**', async (route) => {
         requests.push(route.request().url())
         await route.fulfill({ status: 500, body: 'Unexpected gallery API request' })
       })
       await page.goto('/dev/components')
-      const slots = await page.evaluate(async () => {
+      slots = await page.evaluate(async () => {
         const itemsPath = '/src/features/resources/dev/galleryItems.ts'
         const specimensPath = '/src/features/resources/dev/gallerySpecimens.ts'
         const rowsPath = '/src/features/resources/components/detail/effectRows.ts'
@@ -1128,7 +1130,6 @@ for (const partition of Array.from({ length: pickerPartitionCount }, (_, index) 
                         {
                           title: specimen.title,
                           key: row.key,
-                          kind: row.socket.choiceAddress.kind,
                           isPicked: specimen.socketPicks?.has(row.key) ?? false,
                         },
                       ]
@@ -1138,51 +1139,62 @@ for (const partition of Array.from({ length: pickerPartitionCount }, (_, index) 
         )
       })
       expect(slots.length).toBeGreaterThan(0)
-      for (const [index, slot] of slots.entries()) {
-        if (index % pickerPartitionCount !== partition) continue
-        const specimen = page
-          .locator('.component-gallery__specimen')
-          .filter({ has: page.getByRole('heading', { name: slot.title, exact: true }) })
-        const row = specimen.locator(`.detail-card--pane [data-row-key="${slot.key}"]`)
-        await row.click()
-        const picker = page.locator('.resources-socket-picker')
-        await expect(picker).toBeVisible()
-        await expect(picker.getByText('Loading choices…')).toHaveCount(0)
-        await expect(picker.getByRole('searchbox')).toBeFocused()
-        if (slot.title === 'Picked matching choice' && slot.isPicked) {
-          await expect(picker.locator('.resources-socket-choice:has(mark)')).toHaveCount(1)
-        }
-        if (searchKind !== 'initial') {
-          const names = await picker
-            .locator('.resources-socket-choice__name > span:first-child')
-            .allTextContents()
-          const query =
-            searchKind === 'arbitrary'
-              ? 'Defense'
-              : searchKind === 'empty'
-                ? 'no seeded choice 3491'
-                : (names[0]?.slice(0, 4).toUpperCase() ?? 'UNSEEDED')
-          const selected = await picker
-            .locator('[aria-pressed=true] .resources-choice-heading')
-            .allTextContents()
-          await picker.getByRole('searchbox').fill(query)
-          const expected = names.filter((name) => name.toLowerCase().includes(query.toLowerCase()))
-          const isEmpty = expected.length === 0
-          if (selected.length && !expected.includes(selected[0])) expected.unshift(selected[0])
-          await expect(
-            picker.locator('.resources-socket-choice__name > span:first-child'),
-          ).toHaveText(expected)
-          if (isEmpty) await expect(picker.getByText('Nothing matches that filter.')).toBeVisible()
-          expect(requests, `${slot.title}: ${slot.key}: ${query}`).toEqual([])
-        }
-        expect(requests, `${slot.title}: ${slot.key}`).toEqual([])
-        await page.keyboard.press('Escape')
-        await expect(picker).toHaveCount(0)
-        await expect(row).toBeFocused()
-      }
-      expect(requests).toEqual([])
     })
-  }
+    test.afterAll(async () => page.close())
+    for (const searchKind of ['initial', 'arbitrary', 'case variant', 'empty'] as const) {
+      test(`every gallery slot picker uses seeded choices for ${searchKind} in part ${partition + 1}`, async () => {
+        for (const [index, slot] of slots.entries()) {
+          if (index % pickerPartitionCount !== partition) continue
+          const specimen = page.locator(
+            `.component-gallery__specimen:has(h3:text-is(${JSON.stringify(slot.title)}))`,
+          )
+          const row = specimen.locator(`.detail-card--pane [data-row-key="${slot.key}"]`)
+          await row.click()
+          const picker = page.locator('.resources-socket-picker')
+          const { names, selected, marked } = await picker
+            .filter({
+              visible: true,
+              hasNotText: 'Loading choices…',
+              has: page.getByRole('searchbox').and(page.locator(':focus')),
+            })
+            .evaluate((menu) => ({
+              names: Array.from(
+                menu.querySelectorAll('.resources-socket-choice__name > span:first-child'),
+                (el) => el.textContent ?? '',
+              ),
+              selected: menu.querySelector('[aria-pressed=true] .resources-choice-heading')
+                ?.textContent,
+              marked: menu.querySelectorAll('.resources-socket-choice:has(mark)').length,
+            }))
+          if (slot.title === 'Picked matching choice' && slot.isPicked) expect(marked).toBe(1)
+          if (searchKind !== 'initial') {
+            const query =
+              searchKind === 'arbitrary'
+                ? 'Defense'
+                : searchKind === 'empty'
+                  ? 'no seeded choice 3491'
+                  : (names[0]?.slice(0, 4).toUpperCase() ?? 'UNSEEDED')
+            await picker.getByRole('searchbox').fill(query)
+            const expected = names.filter((name) =>
+              name.toLowerCase().includes(query.toLowerCase()),
+            )
+            const isEmpty = expected.length === 0
+            if (selected && !expected.includes(selected)) expected.unshift(selected)
+            await expect(
+              picker.locator('.resources-socket-choice__name > span:first-child'),
+            ).toHaveText(expected)
+            if (isEmpty)
+              await expect(picker.getByText('Nothing matches that filter.')).toBeVisible()
+            expect(requests, `${slot.title}: ${slot.key}: ${query}`).toEqual([])
+          }
+          expect(requests, `${slot.title}: ${slot.key}`).toEqual([])
+          await page.keyboard.press('Escape')
+          await expect(page.locator('body').filter({ hasNot: picker }).locator(row)).toBeFocused()
+        }
+        expect(requests).toEqual([])
+      })
+    }
+  })
 }
 
 for (const cardState of ['ordinary', 'pinned']) {
