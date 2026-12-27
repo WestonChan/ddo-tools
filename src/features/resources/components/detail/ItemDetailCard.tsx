@@ -2,8 +2,9 @@ import { useQueries } from '@tanstack/react-query'
 import { socketChoicesQueryOptions } from '../../queries/useSocketChoices'
 import { socketChoiceKey, socketMatchRequests } from '../../queries/socketChoices'
 import { useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react'
-import type { Slug, ApiQueryParameters } from '../../../../lib/api'
+import { apiDetailPath, type Slug, type ApiQueryParameters } from '../../../../lib/api'
 import {
+  ApiErrorNotice,
   StructuredDetailCard,
   type DetailCardDefinition,
   type DetailCardFact,
@@ -18,10 +19,11 @@ import { itemDetailSection } from './itemDetailSections'
 import { DETAIL_TITLE_ID } from '../../resourceCategories'
 import { EffectListBriefView, EffectListFullView } from './EffectList'
 import { NoteBadges } from './NoteMarker'
-import { itemEffectRows, itemSlotRows, setEffectRows } from './effectRows'
+import { itemEffectRows, itemSlotRows, setEffectRows, type EffectRow } from './effectRows'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
 import { ResourceStatusView } from './ResourceStatusView'
-import type { SetDetail } from '../../queries/sets'
+import { useSets } from '../../queries/useItems'
+import { mergedMatchEvidence } from '../../queries/matchEvidence'
 import { sentenceCased } from './sentenceCased'
 import { SourceRow } from './SourceRow'
 import { QuestHoverAnchor, SourceHoverAnchor, type SourceHoverKind } from './ResourceHoverCards'
@@ -46,6 +48,7 @@ import { SocketPicksContext } from '../../contexts/SocketPicksContext'
 import {
   EMPTY_SOCKET_PICKS_INPUT,
   SOCKET_PICKS_NOTICES,
+  type SocketPicks,
   type SocketPicksInput,
 } from './socketPicks'
 
@@ -561,9 +564,18 @@ export interface ItemDetailCardProps {
   itemMatch?: ItemMatch | null
   matchParameters?: ApiQueryParameters
   socketPicks?: SocketPicksInput
-  setDetails?: SetDetail[]
   onOpenItem?: (slug: Slug, name: string) => void
   status?: ReactNode
+}
+
+function itemCardSetSlugs(item: Item, slotRows: readonly EffectRow[], picks: SocketPicks): Slug[] {
+  const hasSuppressor = slotRows.some((row) => {
+    const pick = row.socket && picks.get(row.key)
+    return pick?.kind === 'augment' && pick.augment.doesSuppressItemSets
+  })
+  const slugs = new Set(hasSuppressor ? [] : item.sets.map((set) => set.slug))
+  for (const row of slotRows) if (row.choicePart === 'set' && row.setSlug) slugs.add(row.setSlug)
+  return [...slugs]
 }
 
 function useItemDetailDefinition({
@@ -571,7 +583,6 @@ function useItemDetailDefinition({
   itemMatch = null,
   matchParameters = {},
   socketPicks = EMPTY_SOCKET_PICKS_INPUT,
-  setDetails = [],
   onOpenItem,
   status,
 }: ItemDetailCardProps): DetailCardDefinition {
@@ -604,6 +615,19 @@ function useItemDetailDefinition({
       ] as const
     }),
   )
+  const slotRows = item
+    ? itemSlotRows(
+        item,
+        socketPicks.picks,
+        itemMatch,
+        Boolean(matchParameters.bonus),
+        pickedMatches,
+        matchParameters,
+        onOpenItem,
+      )
+    : []
+  const setSlugs = item ? itemCardSetSlugs(item, slotRows, socketPicks.picks) : []
+  const setQueries = useSets(setSlugs)
   const facts: DetailCardFact[] = [
     {
       label: 'ML',
@@ -632,14 +656,20 @@ function useItemDetailDefinition({
     })
   const detailKind = itemDetailKind(item)
   const statSection = itemStatSection(item, detailKind)
-  const slotRows = itemSlotRows(
-    item,
-    socketPicks.picks,
-    itemMatch,
-    Boolean(matchParameters.bonus),
-    pickedMatches,
-    matchParameters,
-    onOpenItem,
+  const failedSetIndex = setQueries.findIndex((query) => query.error)
+  const failedSetQuery = setQueries[failedSetIndex]
+  const setStatus =
+    status ??
+    (failedSetQuery?.error ? (
+      <ApiErrorNotice
+        error={failedSetQuery.error}
+        path={apiDetailPath('sets', setSlugs[failedSetIndex])}
+        missingResourceName="set"
+        onRetry={() => void failedSetQuery.refetch()}
+      />
+    ) : null)
+  const matched = mergedMatchEvidence(
+    [itemMatch, ...pickedMatches.values()].filter((match) => match !== null),
   )
   const enchantments = [
     ...itemEffectRows({
@@ -652,8 +682,8 @@ function useItemDetailDefinition({
       onOpenItem,
     }),
     ...slotRows,
-    ...setDetails.flatMap((set) =>
-      setEffectRows(set, itemMatch, onOpenItem, Boolean(matchParameters.bonus)),
+    ...setQueries.flatMap(({ data }) =>
+      data ? setEffectRows(data, matched, onOpenItem, Boolean(matchParameters.bonus)) : [],
     ),
   ]
   const sources = itemSourceEntries(item, onOpenItem)
@@ -701,7 +731,7 @@ function useItemDetailDefinition({
     }),
     itemDetailSection({
       key: 'set-status',
-      entries: status ? [status] : [],
+      entries: setStatus ? [setStatus] : [],
       FullView: ResourceStatusView,
     }),
   ]

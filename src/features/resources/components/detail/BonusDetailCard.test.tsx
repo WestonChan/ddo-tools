@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { HoverCardProvider, useHoverCard, type FilterOption } from '../../../../components'
@@ -19,6 +19,9 @@ import { FILTER_OPTION_CARDS } from '../filterOptionCards'
 import { BonusDetailCard, BonusHoverCard } from './BonusDetailCard'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
+beforeEach(() => {
+  vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}))
+})
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()

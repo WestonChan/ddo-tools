@@ -1,5 +1,5 @@
 import { cleanup, fireEvent } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { render } from '../../../../test/renderWithQueryClient'
 import { apiFixture } from '../../../../test/apiFixture'
 import type { ApiItemDetail } from '../../../../lib/api'
@@ -13,7 +13,13 @@ import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
 import { galleryItemBySlug, gallerySlug } from '../../dev/galleryItems'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
-afterEach(cleanup)
+beforeEach(() => {
+  vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}))
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 const captures = [
   pendantResponse,

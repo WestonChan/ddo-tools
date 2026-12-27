@@ -1,6 +1,6 @@
 import { cleanup, fireEvent } from '@testing-library/react'
 import { render } from '../../../../test/renderWithQueryClient'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { apiFixture } from '../../../../test/apiFixture'
 import type { ApiItemDetail } from '../../../../lib/api'
 import { toItem } from '../../queries/items'
@@ -14,7 +14,13 @@ import openapi from '../../../../lib/api/openapi/v1.json'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 
-afterEach(cleanup)
+beforeEach(() => {
+  vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}))
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 const itemCaptures = Object.entries(
   import.meta.glob<Record<string, unknown>>('../../queries/fixtures/item-*.json', {

@@ -8,6 +8,10 @@ import { tokenColor } from './appearance'
 import { auditDetailOverflow } from './detailLineAudit'
 import { expectWholeRowRing } from './scrolledRowRing'
 import { openItemWithPick } from './pickedItemPage'
+import bracers from '../src/features/resources/queries/fixtures/item-legendary-green-steel-bracers.json' with { type: 'json' }
+import tierOne from '../src/features/resources/queries/fixtures/augments-legendary-greensteel-equipment-tier-one.json' with { type: 'json' }
+import tierTwo from '../src/features/resources/queries/fixtures/augments-legendary-greensteel-equipment-tier-two.json' with { type: 'json' }
+import tierThree from '../src/features/resources/queries/fixtures/augments-legendary-greensteel-equipment-tier-three.json' with { type: 'json' }
 import capturedWrath from '../src/features/resources/queries/fixtures/item-legendary-stygian-wrath.json' with { type: 'json' }
 import wrathOptions from '../src/features/resources/queries/fixtures/options-nearly-finished-legendary-stygian-wrath.json' with { type: 'json' }
 import everyItemOptions from '../src/features/resources/queries/fixtures/options-nearly-finished-legendary-resplendant-fury-every-item.json' with { type: 'json' }
@@ -569,6 +573,49 @@ for (const width of [1440, 375]) {
     expect(apiRequests).toEqual([])
   })
 }
+
+test('Green Steel bracers show five folded sets from three picks in slot order', async ({
+  page,
+}) => {
+  await page.goto(`/resources/items/${bracers.slug}`)
+  const detail = page.getByRole('region', { name: 'Item details', exact: true })
+  const picker = page.locator('.resources-socket-picker')
+  const choices = [
+    tierOne.augments.find(
+      (augment) => augment.slug === '22-charisma-skills-6-umd-151-spell-points',
+    )!,
+    tierTwo.augments.find((augment) => augment.slug === 'acid-damage-on-being-hit-10d6')!,
+    tierThree.augments.find((augment) => augment.slug === '2-will-save-quality')!,
+  ]
+  for (const choice of [...choices].reverse()) {
+    const slot = bracers.crafting_slots.find((slot) => choice.slots.includes(slot.label))!
+    const key = `socket-${slot.sort_order}`
+    const row = detail.locator(`[data-row-key="${key}"]`)
+    await row.press('Enter')
+    await expect(row).toHaveAttribute('aria-expanded', 'true')
+    await picker.getByText(choice.name, { exact: true }).click()
+    await expect(picker).toHaveCount(0)
+    await expect(row).toContainText(choice.name)
+    await expect(detail.locator(`[data-row-key^="${key}/set-"] .resources-effect-name`)).toHaveText(
+      choice.sets.map((set) => set.name),
+    )
+  }
+  const sets = new Map(
+    choices.flatMap((choice) => choice.sets.map((set) => [set.slug, set.name] as const)),
+  )
+  expect(sets.size).toBe(5)
+  const bands = detail.locator('.ledger-row--heading')
+  await expect(bands.locator('.resources-set-name')).toHaveText([...sets.values()])
+  await expect(bands.and(page.locator('[aria-expanded="false"]'))).toHaveCount(5)
+  await bands.first().click()
+  await expect(bands.first()).toHaveAttribute('aria-expanded', 'true')
+  await expect(
+    detail
+      .locator('.resources-set-tier-heading')
+      .filter({ hasText: /pieces/ })
+      .first(),
+  ).toBeVisible()
+})
 
 test('a pick whose choices another item shares costs only this item’s recipe', async ({ page }) => {
   const slot = capturedWrath.crafting_slots[0]

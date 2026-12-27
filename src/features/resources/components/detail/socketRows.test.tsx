@@ -8,7 +8,7 @@ import {
   type SlotOption,
 } from '../../queries/items'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -53,7 +53,13 @@ import {
   gallerySlug,
 } from '../../dev/galleryItems'
 import { GalleryQueryClient } from '../../dev/GalleryQueryClient'
-afterEach(cleanup)
+beforeEach(() => {
+  vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}))
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 it.each([
   ...GALLERY_SLOT_EXAMPLES,
