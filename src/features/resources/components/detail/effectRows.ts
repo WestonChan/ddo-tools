@@ -16,7 +16,11 @@ import {
   type SocketChoiceAddress,
 } from '../../queries/socketChoices'
 import type { EntityReference } from '../../queries/entityReferences'
-import type { ItemSearchEvidence, SearchSlot, ChoiceSlot } from '../../queries/itemSearchEvidence'
+import {
+  itemChoiceKey,
+  type ItemSearchEvidence,
+  type SearchSlot,
+} from '../../queries/itemSearchEvidence'
 import type { MatchEvidence } from '../../queries/matchEvidence'
 import type { Note } from '../../queries/notes'
 import { effectValue, itemEnhancementRow, type ItemEnhancementRow } from './structuredRows'
@@ -67,7 +71,7 @@ export function isChoiceLine(row: EffectRow): row is ChoiceLineRow {
   return row.choicePart !== null && CHOICE_LEVELS[row.choicePart] === 'line'
 }
 
-function bonusFilters(match?: ItemMatch | null): string[] {
+function matchedBonusValues(match?: ItemMatch | null): string[] {
   return (
     match?.reasons.flatMap((reason) =>
       reason.filters.flatMap((filter) => (filter.filter === 'bonus' ? [filter.value] : [])),
@@ -75,7 +79,7 @@ function bonusFilters(match?: ItemMatch | null): string[] {
   )
 }
 
-function withFilters(words: readonly string[] = [], values: string[]): readonly string[] {
+function wordsWithFilters(words: readonly string[] = [], values: string[]): readonly string[] {
   return values.length ? [...words, ...searchText(values.join(' ')).words] : words
 }
 
@@ -85,14 +89,6 @@ function hiddenNames(names: string[], text: string): string[] {
   return [...new Set(names)].filter((name) =>
     searchText(name).words.some((word) => !shown.includes(word)),
   )
-}
-
-function sameChoice(first: ChoiceSlot['first'], second: ChoiceSlot['first']): boolean {
-  return first.kind === 'augment'
-    ? second.kind === 'augment' && first.slug === second.slug
-    : second.kind === 'option' &&
-        first.optionSetSlug === second.optionSetSlug &&
-        first.position === second.position
 }
 
 function slotDescription(
@@ -106,7 +102,7 @@ function slotDescription(
   }
   const names = search?.first.matchingNames ?? []
   const more = (count: number): string => (count > 1 ? ` and ${count - 1} more` : '')
-  if (filter && search && sameChoice(filter.first, search.first)) {
+  if (filter && search && itemChoiceKey(filter.first) === itemChoiceKey(search.first)) {
     const counts =
       filter.count === search.count
         ? more(filter.count)
@@ -169,7 +165,7 @@ export function socketChoiceRows(
     nameRow: {
       choicePart: 'name',
       name,
-      searchWords: withFilters(words, matched?.bonuses?.map((hit) => hit.value) ?? []),
+      searchWords: wordsWithFilters(words, matched?.bonuses?.map((hit) => hit.value) ?? []),
     },
     lineRows: [
       ...effects.map((effect, position): ChoiceLineRow => ({
@@ -190,7 +186,7 @@ export function socketChoiceRows(
           choicePart: 'set',
           type: 'Set bonus',
           hasMatch,
-          searchWords: withFilters(words, [
+          searchWords: wordsWithFilters(words, [
             ...(hasMatch && (isDirect || !bonuses.length) ? [set.name] : []),
             ...bonuses,
           ]),
@@ -249,12 +245,13 @@ export function itemSlotRows(
       const { first } = matchedSlot
       filters.push(...first.matched.sets.map((set) => set.name))
       if (first.matched.effects.length || first.matched.setTiers.length) {
-        const bonuses = bonusFilters(itemMatch)
+        const bonuses = matchedBonusValues(itemMatch)
         filters.push(
           ...(bonuses.length === 1
             ? bonuses
             : itemMatch!.reasons.flatMap((reason) =>
-                reason.source.kind === 'choice' && sameChoice(reason.source.choice, first)
+                reason.source.kind === 'choice' &&
+                itemChoiceKey(reason.source.choice) === itemChoiceKey(first)
                   ? reason.filters.map((filter) => filter.value)
                   : [],
               )),
@@ -266,7 +263,7 @@ export function itemSlotRows(
       key,
       socketKey: key,
       headingKind: null,
-      searchWords: withFilters(search?.words, filters),
+      searchWords: wordsWithFilters(search?.words, filters),
       name: socket.kind === 'augment_socket' ? `Empty ${displayName}` : displayName,
       ...choiceRows?.nameRow,
       socket: {
@@ -347,7 +344,7 @@ function toEffectRow(
   }: EffectContext,
 ): EffectRow {
   const prefix = tier ? `set-${tier.setSlug}-tier-${tier.count}-` : ''
-  const includes = (
+  const matchesEffect = (
     evidence?: Pick<MatchEvidence, 'effects' | 'setTiers'> | null,
   ): boolean | undefined =>
     tier
@@ -358,7 +355,7 @@ function toEffectRow(
             hit.effects.includes(position),
         )
       : evidence?.effects.includes(position)
-  const names = (evidence?: Pick<ItemMatch, 'effectNames'> | null): string[] =>
+  const effectMatchNames = (evidence?: Pick<ItemMatch, 'effectNames'> | null): string[] =>
     evidence?.effectNames.find(
       (hit) =>
         hit.position === position &&
@@ -368,26 +365,30 @@ function toEffectRow(
     effect.bonusType ??
     ([...new Set(effect.bonuses.map((bonus) => bonus.bonusType))].join(', ') || null)
   const value = effectValue(effect) ?? ''
-  const shown = `${effect.name} ${type ?? ''} ${value}`
-  const filters = matched?.bonuses?.filter(includes).map((hit) => hit.value) ?? []
-  const hidden = names(itemMatch)
-  if (includes(matched)) {
-    filters.push(
-      ...bonusFilters(itemMatch).filter(
-        (filter) => searchRanges(shown, searchText(filter.split(':')[0]).words).length,
+  const printedLine = `${effect.name} ${type ?? ''} ${value}`
+  const bonusValues = matched?.bonuses?.filter(matchesEffect).map((hit) => hit.value) ?? []
+  const hiddenFilterNames = effectMatchNames(itemMatch)
+  if (matchesEffect(matched)) {
+    bonusValues.push(
+      ...matchedBonusValues(itemMatch).filter(
+        (filter) => searchRanges(printedLine, searchText(filter.split(':')[0]).words).length,
       ),
     )
-    if (!filters.length && !hidden.length) filters.push(effect.name)
+    if (!bonusValues.length && !hiddenFilterNames.length) bonusValues.push(effect.name)
   }
-  const query = withFilters(words, [...filters, ...hidden])
-  const aliases = [...names(search), ...hidden, ...(!itemMatch?.effectNames.length ? filters : [])]
+  const searchWords = wordsWithFilters(words, [...bonusValues, ...hiddenFilterNames])
+  const aliases = [
+    ...effectMatchNames(search),
+    ...hiddenFilterNames,
+    ...(!itemMatch?.effectNames.length ? bonusValues : []),
+  ]
   if (isChoice)
     for (const bonus of effect.bonuses) {
       if (searchRanges(bonus.statName, words).length) aliases.push(bonus.statName)
     }
   let typeHint: string | undefined
-  if (words.length && (isChoice || includes(search))) {
-    const visible = searchText(shown).normalized
+  if (words.length && (isChoice || matchesEffect(search))) {
+    const visible = searchText(printedLine).normalized
     const missing = words.filter((word) => !visible.includes(word))
     if (missing.length) {
       const verbose = searchText(effect.verboseName).words
@@ -404,7 +405,7 @@ function toEffectRow(
         aliases.push(effect.verboseName)
     }
   }
-  const matchingNames = hiddenNames(aliases, shown)
+  const matchingNames = hiddenNames(aliases, printedLine)
   return {
     choicePart: null,
     notes: effect.notes,
@@ -420,13 +421,13 @@ function toEffectRow(
     enhancement: null,
     headingKind: null,
     matchingNames,
-    searchWords: query,
+    searchWords,
     hasMatch:
-      includes(matched) ||
-      includes(search) ||
+      matchesEffect(matched) ||
+      matchesEffect(search) ||
       !!matchingNames.length ||
       !!typeHint ||
-      !!searchRanges(shown, words).length,
+      !!searchRanges(printedLine, words).length,
   }
 }
 function setRow(set: EntityReference): EffectRow {
@@ -457,7 +458,7 @@ function setRows(
     {
       ...baseRow,
       headingKind: 'set',
-      searchWords: withFilters(
+      searchWords: wordsWithFilters(
         search?.words,
         matched?.sets.some((set) => set.slug === setDetail.slug) ? [setDetail.name] : [],
       ),

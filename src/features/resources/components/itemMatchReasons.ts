@@ -1,6 +1,6 @@
 import { searchText } from '../../../lib/searchWords'
 import type { ItemSummary } from '../queries/items'
-import type { ItemReason } from '../queries/itemSearchEvidence'
+import { itemChoiceKey, type ItemReason } from '../queries/itemSearchEvidence'
 
 function reasonKey(source: ItemReason['source']): string {
   switch (source.kind) {
@@ -10,12 +10,8 @@ function reasonKey(source: ItemReason['source']): string {
       return `effect:${source.position}`
     case 'set':
       return `set:${source.slug}`
-    case 'choice': {
-      const { choice } = source
-      return choice.kind === 'augment'
-        ? `augment:${choice.slug}`
-        : `option:${choice.optionSetSlug}:${choice.position}`
-    }
+    case 'choice':
+      return itemChoiceKey(source.choice)
   }
 }
 

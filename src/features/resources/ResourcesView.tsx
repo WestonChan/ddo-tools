@@ -149,13 +149,14 @@ function ResourcesView(): JSX.Element {
     () => (selectedResourceSlug !== null ? { category, slug: selectedResourceSlug } : null),
     [category, selectedResourceSlug],
   )
-  const [previousResult, setPreviousResult] = useState<{ query: string; pending: string } | null>(
-    null,
-  )
-  if (previousResult && previousResult.pending !== activeSearchQuery) setPreviousResult(null)
+  const [previousSearch, setPreviousSearch] = useState<{
+    query: string
+    pendingQuery: string
+  } | null>(null)
+  if (previousSearch && previousSearch.pendingQuery !== activeSearchQuery) setPreviousSearch(null)
   function selectItemFromList(slug: Slug, query = ''): void {
-    setPreviousResult(
-      query && query !== activeSearchQuery ? { query, pending: activeSearchQuery } : null,
+    setPreviousSearch(
+      query && query !== activeSearchQuery ? { query, pendingQuery: activeSearchQuery } : null,
     )
     const isReplacingSelectedItem = hasDetailLink
     if (!isReplacingSelectedItem) wasOpenedFromList.current = true
@@ -218,7 +219,7 @@ function ResourcesView(): JSX.Element {
             pickerCategory={category}
             searchQuery={
               itemSearchOrigin === selectedResourceSlug
-                ? (previousResult?.query ?? activeSearchQuery)
+                ? (previousSearch?.query ?? activeSearchQuery)
                 : ''
             }
             filters={filters}

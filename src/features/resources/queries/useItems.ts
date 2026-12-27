@@ -281,7 +281,7 @@ export function useItemMatch(
   const queryClient = useQueryClient()
   const hasFilters = !!(parameters.bonus || parameters.set)
   const hasSearch = typeof parameters.q === 'string' && searchText(parameters.q).words.length > 0
-  function readMatch(
+  function fetchOrReuseItemMatch(
     slug: Slug,
     parameters: ApiQueryParameters,
   ): Promise<ItemMatch | null> | ItemMatch | null {
@@ -311,12 +311,12 @@ export function useItemMatch(
       !slug || (!hasFilters && !hasSearch)
         ? skipToken
         : async () => {
-            const match = await readMatch(slug, parameters)
+            const match = await fetchOrReuseItemMatch(slug, parameters)
             if (match || !hasSearch || !hasFilters) return match
             const filters = { ...parameters, q: undefined }
             return queryClient.fetchQuery({
               queryKey: ['items', 'match', slug, filters],
-              queryFn: () => readMatch(slug, filters),
+              queryFn: () => fetchOrReuseItemMatch(slug, filters),
               ...NEVER_STALE_QUERY_OPTIONS,
               retry: false,
             })

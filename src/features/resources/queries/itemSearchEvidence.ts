@@ -17,6 +17,12 @@ type SearchChoice = { name: string } & (
   { kind: 'augment'; slug: Slug } | { kind: 'option'; optionSetSlug: Slug; position: number }
 )
 
+export function itemChoiceKey(choice: SearchChoice): string {
+  return choice.kind === 'augment'
+    ? `augment:${choice.slug}`
+    : `option:${choice.optionSetSlug}:${choice.position}`
+}
+
 export interface ChoiceSlot {
   sortOrder: number
   count: number
