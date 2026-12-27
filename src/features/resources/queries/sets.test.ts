@@ -1,6 +1,7 @@
 import { afterEach, expect, expectTypeOf, it, vi } from 'vitest'
 import { apiFixture } from '../../../test/apiFixture'
 import { apiErrorDescription, type ApiSetDetail, type ApiSetRow } from '../../../lib/api'
+import dreadStalker from './fixtures/set-dread-stalker.json'
 import capturedSetResponse from './fixtures/set-devoted-heart.json'
 import capturedSetPageResponse from './fixtures/sets-page.json'
 import { fetchSet, fetchSetVocabulary, toSetDetail } from './sets'
@@ -72,6 +73,31 @@ it('reloads an incomplete set vocabulary page before treating it as a contract e
   expect(fetchMock).toHaveBeenCalledTimes(2)
   expect(fetchMock.mock.calls[1][1]).toHaveProperty('cache', 'reload')
 })
+
+it('maps the augment pieces of a mixed set in served order', () => {
+  const set = toSetDetail(apiFixture(dreadStalker) as ApiSetDetail)
+  expect(set.augments).toEqual(
+    dreadStalker.augments.map(({ slug, name, min_level }) => ({
+      slug,
+      name,
+      minimumLevel: min_level,
+    })),
+  )
+})
+
+it.each(['items', 'augments'])(
+  'reloads a missing %s piece list and names the rejected field',
+  async (field) => {
+    const incomplete = { ...capturedSet, [field]: undefined }
+    const fetchMock = vi.fn().mockImplementation(async () => Response.json(incomplete))
+    vi.stubGlobal('fetch', fetchMock)
+    const message = `/v1/sets/${capturedSet.slug}: ${field}`
+    expect(() => toSetDetail(incomplete as ApiSetDetail)).toThrow(message)
+    await expect(fetchSet(capturedSet.slug)).rejects.toThrow(message)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock.mock.calls[1][1]).toHaveProperty('cache', 'reload')
+  },
+)
 
 it('keeps captured set tier effects in owner order with their stat bonuses', () => {
   const set = toSetDetail(capturedSet as ApiSetDetail)

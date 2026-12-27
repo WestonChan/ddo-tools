@@ -42,7 +42,9 @@ import {
 } from '../../queries/useItems'
 import type { SourceDetail, SourceDetailKind, SourceQuest } from '../../queries/sources'
 import type { Effect } from '../../queries/items'
-import type { SetTier } from '../../queries/sets'
+import { augmentHoverCardOptions } from './augmentHoverCardOptions'
+import type { EntityReference } from '../../queries/entityReferences'
+import type { SetDetail, SetTier } from '../../queries/sets'
 import { effectDamageText, effectValue, damageExpression } from './structuredRows'
 import { ItemHoverCard } from './ItemDetailCard'
 import { useItemCardContent } from './useItemCardContent'
@@ -322,25 +324,36 @@ type LinkedItem = {
 export function LinkedItemsView({ entries }: { entries: readonly LinkedItem[] }): JSX.Element {
   return (
     <div className="resources-hover-rows resources-linked-items">
-      {entries.map((item) => (
-        <LinkedItemRow key={item.slug} {...item} />
+      {entries.map(({ slug, name, onOpenItem, ...facts }) => (
+        <LinkedPieceRow key={slug} {...facts}>
+          <LinkedItemName slug={slug} name={name} onOpenItem={onOpenItem} />
+        </LinkedPieceRow>
       ))}
     </div>
   )
 }
 
-function LinkedItemRow({
+function LinkedAugmentsView({
+  entries,
+}: {
+  entries: Readonly<SetDetail['augments']>
+}): JSX.Element {
+  return (
+    <div className="resources-hover-rows resources-linked-items">
+      {entries.map(({ slug, name, minimumLevel }) => (
+        <LinkedPieceRow key={slug} minimumLevel={minimumLevel}>
+          <LinkedAugmentName slug={slug} name={name} />
+        </LinkedPieceRow>
+      ))}
+    </div>
+  )
+}
+
+function LinkedItemName({
   slug,
   name,
-  slot,
-  minimumLevel,
-  isRareLoot,
-  chest,
-  price = [],
-  tier,
-  pack,
   onOpenItem,
-}: LinkedItem): JSX.Element {
+}: Pick<LinkedItem, 'slug' | 'name' | 'onOpenItem'>): JSX.Element {
   const queryClient = useQueryClient()
   const card: HoverCardOptions = {
     kind: 'item',
@@ -349,7 +362,33 @@ function LinkedItemRow({
     isReady: () => isItemCardReady(queryClient, slug),
     render: () => <ItemHoverContent itemSlug={slug} onOpenItem={onOpenItem} />,
   }
-  const itemFacts = [
+  return (
+    <ResourceHoverAnchor card={card} hasInlineText onOpen={() => onOpenItem(slug, name)}>
+      {name}
+    </ResourceHoverAnchor>
+  )
+}
+
+function LinkedAugmentName({ slug, name }: EntityReference): JSX.Element {
+  const queryClient = useQueryClient()
+  return (
+    <ResourceHoverAnchor card={augmentHoverCardOptions(queryClient, slug)} hasInlineText>
+      {name}
+    </ResourceHoverAnchor>
+  )
+}
+
+function LinkedPieceRow({
+  children,
+  slot,
+  minimumLevel,
+  isRareLoot,
+  chest,
+  price = [],
+  tier,
+  pack,
+}: Omit<LinkedItem, 'slug' | 'name' | 'onOpenItem'> & { children: ReactNode }): JSX.Element {
+  const facts = [
     minimumLevel != null && `ML ${minimumLevel}`,
     chest,
     isRareLoot && 'Rare',
@@ -358,15 +397,11 @@ function LinkedItemRow({
   ]
   return (
     <div className="resources-hover-row resources-source-item-row hover-card-row">
-      <span>
-        <ResourceHoverAnchor card={card} hasInlineText onOpen={() => onOpenItem(slug, name)}>
-          {name}
-        </ResourceHoverAnchor>
-      </span>
+      <span>{children}</span>
       {slot && <span>{slot}</span>}
-      {itemFacts.some(Boolean) && (
+      {facts.some(Boolean) && (
         <span className="resources-source-item-details">
-          <SeparatedFacts facts={itemFacts} />
+          <SeparatedFacts facts={facts} />
         </span>
       )}
       <CostLineList
@@ -830,13 +865,20 @@ function useSetDetailDefinition({
       ),
     })
   const set = setQuery.data
-  const facts = setFacts(set)
+  const facts = setFacts(set.items.length + set.augments.length, set.tiers.length)
   const sections = [
     detailCardSection({
-      key: 'pieces',
-      heading: 'Pieces',
+      key: 'items',
+      heading: 'Items',
       entries: set.items.map((item) => ({ ...item, onOpenItem: openItem })),
       FullView: LinkedItemsView,
+      briefEntryLimit: 5,
+    }),
+    detailCardSection({
+      key: 'augments',
+      heading: 'Augments',
+      entries: set.augments,
+      FullView: LinkedAugmentsView,
       briefEntryLimit: 5,
     }),
     detailCardSection({
@@ -855,10 +897,10 @@ function useSetDetailDefinition({
   }
 }
 
-function setFacts(set?: NonNullable<ReturnType<typeof useSet>['data']>): DetailCardFact[] {
+function setFacts(pieceCount?: number, tierCount?: number): DetailCardFact[] {
   return [
-    { label: 'Pieces', value: set?.items.length },
-    { label: 'Bonus tiers', value: set?.tiers.length },
+    { label: 'Pieces', value: pieceCount || null },
+    { label: 'Bonus tiers', value: tierCount },
   ]
 }
 
