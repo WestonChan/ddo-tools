@@ -72,8 +72,15 @@ function DetailFactGrid({
     <div className="detail-fact-grid">
       {stats.map((stat, index) => (
         <div className="detail-fact-grid__cell" key={`${stat.label}-${index}`}>
-          <span className="detail-fact-grid__label">
-            <SearchText text={stat.label} words={words} />
+          <span
+            className="detail-fact-grid__label"
+            title={stat.displayLabel ? stat.label : undefined}
+          >
+            <SearchText
+              text={stat.displayLabel ?? stat.label}
+              hint={stat.displayLabel ? stat.label : undefined}
+              words={words}
+            />
           </span>
           <span
             className={`detail-fact-grid__value${stat.isNumeric ? ' num' : ''}`}

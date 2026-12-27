@@ -144,9 +144,21 @@ function toPrimaryWeaponStats(
     numericMultiplier !== null && Number.isInteger(numericMultiplier) && numericMultiplier > 0
       ? `${numericMultiplier}`
       : criticalParts?.[3]
-  if (range) primaryStats.push({ label: 'Crit range', value: range, isNumeric: true })
+  if (range)
+    primaryStats.push({
+      label: 'Critical range',
+      displayLabel: 'Crit range',
+      value: range,
+      isNumeric: true,
+    })
   if (multiplier)
-    primaryStats.push({ label: 'Crit multiplier', value: `×${multiplier}`, isNumeric: true })
+    primaryStats.push({
+      label: 'Critical multiplier',
+      displayLabel: 'Crit multiplier',
+      value: `×${multiplier}`,
+      hint: `x${multiplier}`,
+      isNumeric: true,
+    })
   if (!range && !multiplier && critical) {
     primaryStats.push({ label: 'Critical', value: critical, isNumeric: false })
   }
@@ -230,6 +242,11 @@ function itemStatSection(
     ['/weapon/critical', 'Critical', item.weaponStats?.critical],
   ] as const) {
     if (value == null || !fields.includes(path)) continue
+    if (
+      path === '/weapon/critical' &&
+      primaryStats.some((stat) => stat.displayLabel === 'Crit range')
+    )
+      continue
     const displayed = primaryStats.find((stat) => stat.label === label)
     if (displayed) displayed.hint = String(value)
     else extraStats.push({ label, value, isNumeric: typeof value === 'number' })
@@ -773,7 +790,7 @@ function useItemDetailDefinition({
     }),
     ...slotRows,
     ...setQueries.flatMap(({ data }) =>
-      data ? setEffectRows(data, matched, onOpenItem, setMatch?.search, setMatch) : [],
+      data ? setEffectRows(data, matched, onOpenItem, itemMatch?.search, setMatch) : [],
     ),
   ]
   const sources = itemSourceEntries(item, words, onOpenItem).map((entry) => ({ ...entry, words }))

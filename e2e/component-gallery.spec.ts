@@ -1167,12 +1167,12 @@ for (const partition of Array.from({ length: pickerPartitionCount }, (_, index) 
             .allTextContents()
           await picker.getByRole('searchbox').fill(query)
           const expected = names.filter((name) => name.toLowerCase().includes(query.toLowerCase()))
-          const empty = expected.length === 0
+          const isEmpty = expected.length === 0
           if (selected.length && !expected.includes(selected[0])) expected.unshift(selected[0])
           await expect(
             picker.locator('.resources-socket-choice__name > span:first-child'),
           ).toHaveText(expected)
-          if (empty) await expect(picker.getByText('Nothing matches that filter.')).toBeVisible()
+          if (isEmpty) await expect(picker.getByText('Nothing matches that filter.')).toBeVisible()
           expect(requests, `${slot.title}: ${slot.key}: ${query}`).toEqual([])
         }
         expect(requests, `${slot.title}: ${slot.key}`).toEqual([])
