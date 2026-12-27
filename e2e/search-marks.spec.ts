@@ -90,7 +90,11 @@ test('the name keeps its space and the note follows the actual Pack column', asy
   await expect(list.locator('.resources-item-reasons')).toHaveText(
     pack.items[0].matched.reasons[0].text,
   )
-  await expect(list.locator('.resources-item-reasons')).toHaveCSS('text-overflow', 'ellipsis')
+  const note = list.locator('.resources-item-reasons')
+  await expect(note).toHaveCSS('text-overflow', 'ellipsis')
+  expect(await note.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+  const itemName = list.locator('.resources-item-name')
+  expect(await itemName.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
 })
 
 async function expectReadableMarks(container: Locator): Promise<void> {
