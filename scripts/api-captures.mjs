@@ -106,6 +106,10 @@ export const manifest = {
     '/v1/items/rune-arm-of-the-great-decay',
   'src/features/resources/queries/fixtures/equipment-slots.json': '/v1/equipment-slots?limit=20',
   'src/lib/api/openapi/v1.json': '/v1/openapi.json',
+  'src/features/resources/queries/fixtures/item-amaras-band.json': '/v1/items/amaras-band',
+  'src/features/resources/queries/fixtures/item-chieftain.json': '/v1/items/chieftain',
+  'src/features/resources/queries/fixtures/data-build-search-details.json':
+    '/v1/items?slug=amaras-band&slug=chieftain&limit=2&view=full',
   'src/features/resources/queries/fixtures/data-build-search-ring.json':
     '/v1/items?slug=amaras-band&slug=chieftain&q=ring%20wisdom&limit=2',
   'src/features/resources/queries/fixtures/data-build-search-ring-full.json':
@@ -120,6 +124,24 @@ export const manifest = {
     '/v1/items?slug=amaras-band&q=amaras&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-base.json':
     '/v1/items?slug=amaras-band&slug=chieftain&limit=2',
+  'src/features/resources/queries/fixtures/data-build-search-docent.json':
+    '/v1/items?slug=docent-of-shadow-level-8&q=adamantine%20construct&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-weapon.json':
+    '/v1/items?slug=barovian-handwraps&q=barovian%20strength%20cloth%20raam%20talisman&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-note.json':
+    '/v1/items?slug=cutthroats-smallblade-level-8&q=which&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-tier.json':
+    '/v1/items?slug=adversion&q=melee%20power&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-cost.json':
+    '/v1/items?slug=epic-red-dragonscale-armor&q=flawless&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-random.json':
+    '/v1/items?slug=gem-of-many-facets&q=abishai&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-craft.json':
+    '/v1/items?slug=legendary-collective-sight&q=constitution&bonus=Constitution&include_crafting=true&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-fold.json':
+    '/v1/items?slug=blight-inferno&q=imbue&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-source.json':
+    '/v1/items?slug=prismatic-cloak-blue-level-26&q=what%20goes&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-late.json':
     '/v1/items?q=wisdom&offset=200&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-pack.json':

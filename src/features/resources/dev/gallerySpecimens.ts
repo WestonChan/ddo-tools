@@ -242,6 +242,51 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
   },
   {
     section: 'enchantments',
+    title: 'Search and Bonuses together',
+    branch:
+      'Search marks in the title, description, note, hidden stats, enchantments, picker, source and folded cost. Strength matches both ways.',
+    itemSlug: gallerySlug('largest-folds'),
+    matchParameters: { bonus: ['Strength'] },
+    itemMatch: {
+      effects: [5],
+      sets: [],
+      setTiers: [],
+      augmentSockets: [],
+      randomEffects: [],
+      craftingSlots: [],
+      reasons: [],
+      search: {
+        words: ['keepers', 'sunset', 'adamantine', 'observed', 'strength', 'forge', 'greataxe'],
+        fields: [
+          '/name',
+          '/description',
+          '/material',
+          '/weapon/dr_bypass/0',
+          '/sources/3/name',
+          '/sources/3/recipes/0/cost/0/name',
+        ],
+        effects: [0, 5],
+        sets: [],
+        setTiers: [],
+        augmentSockets: [],
+        randomEffects: [],
+        craftingSlots: galleryItemBySlug(gallerySlug('largest-folds')).craftingSlots.map(
+          (slot) => ({
+            sortOrder: slot.sortOrder,
+            count: 1,
+            first: {
+              kind: 'option',
+              optionSetSlug: slot.optionSetSlug!,
+              position: 0,
+              name: slot.options[0].name,
+            },
+          }),
+        ),
+      },
+    },
+  },
+  {
+    section: 'enchantments',
     title: 'Every enchantment shape',
     branch:
       'Enhancement row, plain, tiered, damage, two values, calculated, grouped, untyped and described rows; more than five rows in the tooltip',

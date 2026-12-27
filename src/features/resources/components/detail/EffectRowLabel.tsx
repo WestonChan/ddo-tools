@@ -1,31 +1,41 @@
 import { Fragment, type JSX, type ReactNode } from 'react'
-import type { HoverCardAnchor } from '../../../../components'
+import { SearchText, type HoverCardAnchor } from '../../../../components'
 import type { Note } from '../../queries/notes'
 import { NoteMarker } from './NoteMarker'
 
 export function EffectRowLabel({
   name,
   notes,
+  words,
+  noteWords = words,
   nameProps,
 }: {
   name: string
   notes: readonly Note[]
+  words?: readonly string[]
+  noteWords?: readonly string[]
   nameProps?: HoverCardAnchor['nameProps']
 }): JSX.Element {
-  if (notes.length === 0) return <CardName nameProps={nameProps}>{name}</CardName>
+  if (notes.length === 0)
+    return (
+      <CardName nameProps={nameProps}>
+        <SearchText text={name} words={words} />
+      </CardName>
+    )
   const lastWordStart = name.search(/\S+\s*$/)
-  const leadingWords = lastWordStart > 0 ? name.slice(0, lastWordStart) : ''
-  const lastWord = lastWordStart > 0 ? name.slice(lastWordStart) : name
+  const split = Math.max(0, lastWordStart)
   return (
     <span className="resources-noted-label">
       <CardName nameProps={nameProps}>
-        {leadingWords}
+        <SearchText text={name} words={words} end={split} />
         <span className="resources-noted-label__last-word">
-          <span>{lastWord}</span>
+          <span>
+            <SearchText text={name} words={words} start={split} />
+          </span>
           {notes.map((note, index) => (
             <Fragment key={index}>
               {' '}
-              <NoteMarker note={note} />
+              <NoteMarker note={note} words={noteWords} />
             </Fragment>
           ))}
         </span>

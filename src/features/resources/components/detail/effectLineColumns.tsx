@@ -1,5 +1,6 @@
 import type { CSSProperties, JSX } from 'react'
-import { FoldArrow, type LedgerCell, type LedgerColumn } from '../../../../components'
+import { SEARCH_MATCH_LABEL } from './MatchLegend'
+import { SearchText, FoldArrow, type LedgerCell, type LedgerColumn } from '../../../../components'
 import type { EffectRow } from './effectRows'
 import { DetailHintMark } from './DetailHintMark'
 import { EffectRowLabel } from './EffectRowLabel'
@@ -21,11 +22,21 @@ function calculatedMarker(): JSX.Element {
   )
 }
 
+function lineWords(row: EffectRow): readonly string[] | undefined {
+  return row.matchKinds.includes('search') ? undefined : row.searchWords
+}
+
 function effectName(row: EffectRow, nameProps: LedgerCell['nameProps']): JSX.Element {
   const socket = row.socket
   const label = (
     <>
-      <EffectRowLabel name={row.name} notes={row.notes} nameProps={nameProps} />
+      <EffectRowLabel
+        words={lineWords(row)}
+        noteWords={row.searchWords}
+        name={row.name}
+        notes={row.notes}
+        nameProps={nameProps}
+      />
       {row.effect?.damage.map((damage, index) => (
         <span key={index} className="resources-effect-damage">
           {effectDamageText(damage)}
@@ -51,7 +62,11 @@ function effectName(row: EffectRow, nameProps: LedgerCell['nameProps']): JSX.Ele
 }
 
 function effectType(row: EffectRow): JSX.Element | null {
-  return row.type ? <span className="resources-effect-type">{row.type}</span> : null
+  return row.type ? (
+    <span className="resources-effect-type">
+      <SearchText text={row.type} words={lineWords(row)} />
+    </span>
+  ) : null
 }
 
 export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
@@ -67,18 +82,24 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
     render: (row, cell) =>
       row.headingKind === 'set' ? (
         <span className="resources-set-heading">
-          <span className="resources-set-name">{row.name}</span>
+          <span className="resources-set-name">
+            <SearchText text={row.name} words={row.searchWords} />
+          </span>
           <span className="resources-set-eyebrow">Set</span>
           <span className="resources-set-spacer" />
           <span className="resources-set-toggle">
             {cell?.isExpanded
               ? 'Hide'
-              : `${row.bonusCount} ${row.bonusCount === 1 ? 'bonus' : 'bonuses'}`}
+              : row.hasMatchingTier
+                ? SEARCH_MATCH_LABEL
+                : `${row.bonusCount} ${row.bonusCount === 1 ? 'bonus' : 'bonuses'}`}
             <FoldArrow isExpanded={cell?.isExpanded ?? false} />
           </span>
         </span>
       ) : row.headingKind ? (
-        <span className="resources-set-tier-heading">{row.name}</span>
+        <span className="resources-set-tier-heading">
+          <SearchText text={row.name} words={row.searchWords} />
+        </span>
       ) : (
         effectName(row, cell?.nameProps)
       ),
@@ -111,7 +132,7 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
         emptyBonusCell()
       ) : (
         <span className="resources-effect-value num">
-          {row.value}
+          <SearchText text={row.value} words={lineWords(row)} />
           {row.effect?.bonuses.some(isCalculatedEffectBonus) && calculatedMarker()}
         </span>
       ),

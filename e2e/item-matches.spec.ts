@@ -1,3 +1,8 @@
+import ringFull from '../src/features/resources/queries/fixtures/data-build-search-details.json' with { type: 'json' }
+import ring from '../src/features/resources/queries/fixtures/data-build-search-ring.json' with { type: 'json' }
+import base from '../src/features/resources/queries/fixtures/data-build-search-base.json' with { type: 'json' }
+import blue from '../src/features/resources/queries/fixtures/augments-picker-blue.json' with { type: 'json' }
+import defense from '../src/features/resources/queries/fixtures/augments-picker-blue-defense.json' with { type: 'json' }
 import { expect, test } from '@playwright/test'
 import effectsNamedConstitution from '../src/features/resources/queries/fixtures/effects-page-constitution.json' with { type: 'json' }
 import collectiveDetail from '../src/features/resources/queries/fixtures/item-legendary-collective-sight.json' with { type: 'json' }
@@ -53,4 +58,69 @@ test('crafting matches highlight the open item sockets and change the list resul
   expect(emptyPage.total).toBe(0)
   await expect(pane.locator('.ledger-row--highlighted')).toHaveCount(0)
   await expect(list.getByText(captured.name, { exact: true })).toHaveCount(0)
+})
+
+test('search follows the row into hover, selection and replacement, with independent picker and direct links', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const requests: string[] = []
+  await page.route('**/v1/items?*', (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const slugs = params.getAll('slug')
+    if (params.get('view') === 'full') {
+      const items = ringFull.items.filter((row) => slugs.includes(row.slug))
+      return route.fulfill({ json: { ...ringFull, items, total: items.length } })
+    }
+    if (slugs.length) requests.push(params.toString())
+    return route.fulfill({ json: params.has('q') ? ring : base })
+  })
+  const queries: (string | null)[] = []
+  await page.route('**/v1/augments?*', (route) => {
+    const query = new URL(route.request().url()).searchParams.get('q')
+    queries.push(query)
+    return route.fulfill({ json: query ? defense : blue })
+  })
+  await page.goto('/resources/items')
+  const search = page.getByRole('searchbox', { name: 'Search items', exact: true })
+  await search.fill('ring wisdom')
+  const table = page.getByRole('table', { name: 'items list', exact: true })
+  await expect(table.locator('.resources-item-reasons mark')).toHaveCount(2)
+  const pane = page.locator('.detail-card--pane')
+  for (const item of ring.items) {
+    const row = table.getByText(item.name, { exact: true })
+    await row.hover()
+    const hover = page.locator('.hover-card[data-kind="item"]')
+    await expect(hover).toContainText('Matches your search')
+    const count = await hover.locator('.ledger-row--highlighted').count()
+    expect(count).toBeGreaterThan(0)
+    await row.click()
+    await expect(pane.locator('.detail-card__name')).toHaveText(item.name)
+    await expect(pane.locator('.ledger-row--highlighted')).toHaveCount(count)
+  }
+  expect(requests).toEqual([])
+  const choiceItem = ring.items.find((item) => item.matched.search.augment_sockets.length)!
+  await table.getByText(choiceItem.name, { exact: true }).click()
+  const socket = choiceItem.matched.search.augment_sockets[0]
+  const slot = pane.locator(`[data-row-key="socket-${socket.sort_order}"]`)
+  await expect(slot).toContainText(socket.first.name)
+  await slot.click()
+  const picker = page.locator('.resources-socket-picker')
+  await expect(picker.locator('mark').first()).toHaveText(/wisdom|ring/i)
+  expect(queries).toEqual([null])
+  await picker.getByRole('searchbox').fill('Defense')
+  await expect(picker.locator('.resources-socket-choice')).toHaveCount(defense.augments.length)
+  await expect(picker.locator('mark').first()).toHaveText(/defense/i)
+  expect(queries).toEqual([null, 'Defense'])
+  await page.keyboard.press('Escape')
+  await expect(picker).toHaveCount(0)
+  await search.clear()
+  await expect(pane.locator('.ledger-row--highlighted,mark')).toHaveCount(0)
+  await search.fill('ring wisdom')
+  await expect(pane).toContainText('Matches your search')
+  const direct = ring.items.find((row) => row.slug !== choiceItem.slug)!
+  await page.goto(`/resources/items/${direct.slug}`)
+  await expect(search).toHaveValue('ring wisdom')
+  await expect(pane.locator('.detail-card__name')).toHaveText(direct.name)
+  await expect(pane.locator('.ledger-row--highlighted,mark')).toHaveCount(0)
 })

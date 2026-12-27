@@ -16,6 +16,7 @@ import {
   type SocketChoiceAddress,
 } from '../../queries/socketChoices'
 import type { EntityReference } from '../../queries/entityReferences'
+import type { ItemSearchEvidence, SearchSlot } from '../../queries/itemSearchEvidence'
 import type { MatchEvidence } from '../../queries/matchEvidence'
 import type { Note } from '../../queries/notes'
 import { effectValue, itemEnhancementRow, type ItemEnhancementRow } from './structuredRows'
@@ -37,7 +38,6 @@ export interface EffectRow {
   modifiers: ResourceModifier[]
   setSlug: Slug | null
   onOpenItem?: (slug: Slug, name: string) => void
-  hasBonusFilter: boolean
   key: string
   name: string
   type: string | null
@@ -56,19 +56,53 @@ export interface EffectRow {
     description: string | null
     augmentSlug: Slug | null
   }
-  matchKinds?: readonly MatchKind[]
+  matchKinds: MatchKind[]
+  searchWords?: readonly string[]
+  hasMatchingTier?: boolean
   bonusCount?: number
-  isMatch: boolean
 }
 export function isChoiceLine(row: EffectRow): row is ChoiceLineRow {
   return row.choicePart !== null && CHOICE_LEVELS[row.choicePart] === 'line'
 }
 
-export function effectRowMatchKinds(row: EffectRow): readonly MatchKind[] {
-  if (!row.isMatch) return []
-  if (row.socket?.isEmpty) return ['available']
-  return row.matchKinds ?? [row.hasBonusFilter ? 'bonus' : 'set']
+function effectMatchKinds(hasBonus: boolean, hasSearch: boolean): MatchKind[] {
+  const kinds: MatchKind[] = []
+  if (hasBonus) kinds.push('bonus')
+  if (hasSearch) kinds.push('search')
+  return kinds
 }
+
+function sameChoice(first: SearchSlot['first'], second: SearchSlot['first']): boolean {
+  return first.kind === 'augment'
+    ? second.kind === 'augment' && first.slug === second.slug
+    : second.kind === 'option' &&
+        first.optionSetSlug === second.optionSetSlug &&
+        first.position === second.position
+}
+
+function slotDescription(
+  filter: ItemMatch['craftingSlots'][number] | undefined,
+  search: SearchSlot | undefined,
+): string | null {
+  const names =
+    filter?.first.matched.sets
+      .filter((set) => set.name !== filter.first.name)
+      .map((set) => set.name) ?? []
+  const label = names.length ? ` (${names.join(', ')})` : ''
+  const more = (count: number): string => (count > 1 ? ` and ${count - 1} more` : '')
+  if (filter && search && sameChoice(filter.first, search.first)) {
+    const counts =
+      filter.count === search.count
+        ? more(filter.count)
+        : ` (${search.count} search, ${filter.count} filter)`
+    return `can take ${filter.first.name}${label}${counts}`
+  }
+  const choices = []
+  if (search) choices.push(search.first.name + more(search.count))
+  if (filter) choices.push(filter.first.name + label + more(filter.count))
+  return choices.length ? `can take ${choices.join(', ')}` : null
+}
+
 function orderedItemSockets(sockets: readonly ItemSlot[]): ItemSlot[] {
   const symbolOrder = Object.values(AUGMENT_SYMBOL_BY_SLOT)
   const order = (socket: Socket): number => {
@@ -114,7 +148,7 @@ export function socketChoiceRows(
     nameRow: { choicePart: 'name', name },
     lineRows: [
       ...effects.map((effect, position): ChoiceLineRow => ({
-        ...toEffectRow(effect, Boolean(matched?.effects.includes(position))),
+        ...toEffectRow(effect, matched?.effects.includes(position) ? ['bonus'] : []),
         key: `effect-${position}`,
         choicePart: 'effect',
       })),
@@ -132,7 +166,6 @@ export function socketChoiceRows(
           choicePart: 'set',
           type: 'Set bonus',
           matchKinds,
-          isMatch: matchKinds.length > 0,
         }
       }),
     ],
@@ -143,7 +176,6 @@ export function itemSlotRows(
   item: Item,
   picks: SocketPicks = EMPTY_SOCKET_PICKS,
   itemMatch: ItemMatch | null = null,
-  hasBonusFilter = false,
   pickedMatches: ReadonlyMap<string, MatchEvidence | null> = new Map(),
   matchParameters: ApiQueryParameters = {},
   onOpenItem?: EffectRow['onOpenItem'],
@@ -154,7 +186,6 @@ export function itemSlotRows(
     itemName: item.name,
     modifiers: [],
     setSlug: null,
-    hasBonusFilter,
     key: 'slots',
     name: '',
     type: null,
@@ -162,7 +193,7 @@ export function itemSlotRows(
     effect: null,
     enhancement: null,
     headingKind: 'sockets',
-    isMatch: false,
+    matchKinds: [],
   }
   function slotRows(
     socket: Socket,
@@ -179,19 +210,37 @@ export function itemSlotRows(
     const choice = pick?.kind === 'option' ? pick.option : pick?.augment
     const matched = pickedMatches.get(key) ?? null
     const choiceRows = pick && socketChoiceRows(pick, matched)
-    const matchedSetNames =
-      matchedSlot?.first.matched.sets
-        .filter((set) => set.name !== matchedSlot.first.name)
-        .map((set) => set.name) ?? []
-    const matchingSetLabel = matchedSetNames.length ? ` (${matchedSetNames.join(', ')})` : ''
+    const search = itemMatch?.search
+    const slotHit = options
+      ? search?.[declaration.collection].find((hit) => hit.sortOrder === options.sortOrder)
+      : undefined
+    const first = slotHit?.first
+    const isPickedHit =
+      first?.kind === 'augment'
+        ? pick?.kind === 'augment' && pick.augment.slug === first.slug
+        : first?.kind === 'option' &&
+          pick?.kind === 'option' &&
+          options?.optionSetSlug === first.optionSetSlug &&
+          pick.position === first.position
+    const searchSlot = pick ? undefined : slotHit
     const displayName = slotName(options ?? socket)
     const matchKinds = matchEvidenceKinds(matched)
+    if (matchedSlot) matchKinds.push('available')
+    const slotPath = options
+      ? `/${socket.kind}s/${item[declaration.collection].indexOf(options)}/`
+      : null
+    if (
+      searchSlot ||
+      isPickedHit ||
+      (slotPath && search?.fields.some((path) => path.startsWith(slotPath)))
+    )
+      matchKinds.push('search')
     const row: EffectRow = {
       ...baseRow,
       key,
       socketKey: key,
       headingKind: null,
-      isMatch: Boolean(matchedSlot) || matchKinds.length > 0,
+      searchWords: search?.words,
       matchKinds,
       name: socket.kind === 'augment_socket' ? `Empty ${displayName}` : displayName,
       ...choiceRows?.nameRow,
@@ -206,23 +255,22 @@ export function itemSlotRows(
         groupHeading,
         isEmpty: !choice,
         augmentSlug: pick?.kind === 'augment' ? pick.augment.slug : null,
-        description: matchedSlot
-          ? `can take ${matchedSlot.first.name}${matchingSetLabel}${matchedSlot.count > 1 ? ` and ${matchedSlot.count - 1} more` : ''}`
-          : choice
+        description:
+          slotDescription(matchedSlot, searchSlot) ??
+          (choice
             ? displayName
             : (options?.notCraftingReason ??
               (options?.optionSetSlug
                 ? options.options.length
                   ? `${options.options.length} ${options.options.length === 1 ? 'choice' : 'choices'}`
                   : 'No choices served'
-                : null)),
+                : null))),
       },
     }
     return [
       row,
       ...(choiceRows?.lineRows.map((lineRow) => ({
         ...lineRow,
-        hasBonusFilter: true,
         key: `${key}/${lineRow.key}`,
         onOpenItem,
         socketKey: key,
@@ -251,7 +299,7 @@ export function itemSlotRows(
   })
 }
 
-function toEffectRow(effect: Effect, isMatch: boolean, prefix = ''): EffectRow {
+function toEffectRow(effect: Effect, matchKinds: MatchKind[], prefix = ''): EffectRow {
   return {
     choicePart: null,
     notes: effect.notes,
@@ -259,7 +307,6 @@ function toEffectRow(effect: Effect, isMatch: boolean, prefix = ''): EffectRow {
     itemName: '',
     modifiers: [],
     setSlug: null,
-    hasBonusFilter: false,
     name: effect.name,
     type:
       effect.bonusType ??
@@ -268,7 +315,7 @@ function toEffectRow(effect: Effect, isMatch: boolean, prefix = ''): EffectRow {
     effect,
     enhancement: null,
     headingKind: null,
-    isMatch,
+    matchKinds,
   }
 }
 function setRow(set: EntityReference): EffectRow {
@@ -279,23 +326,32 @@ function setRow(set: EntityReference): EffectRow {
     itemName: '',
     modifiers: [],
     setSlug: set.slug,
-    hasBonusFilter: false,
     name: set.name,
     type: null,
     value: '',
     effect: null,
     enhancement: null,
     headingKind: null,
-    isMatch: false,
+    matchKinds: [],
   }
 }
 
-function setRows(setDetail: SetDetail, matched: MatchEvidence | null): EffectRow[] {
+function setRows(
+  setDetail: SetDetail,
+  matched: MatchEvidence | null,
+  search: ItemSearchEvidence | null,
+): EffectRow[] {
   const baseRow = setRow(setDetail)
   const rows: EffectRow[] = [
     {
       ...baseRow,
       headingKind: 'set',
+      searchWords: search?.words,
+      matchKinds: [
+        ...(matched?.sets.some((set) => set.slug === setDetail.slug) ? ['set' as const] : []),
+        ...(search?.sets.some((set) => set.slug === setDetail.slug) ? ['search' as const] : []),
+      ],
+      hasMatchingTier: search?.setTiers.some((tier) => tier.setSlug === setDetail.slug),
       bonusCount: setDetail.tiers.reduce((count, tier) => count + tier.effects.length, 0),
     },
   ]
@@ -306,21 +362,21 @@ function setRows(setDetail: SetDetail, matched: MatchEvidence | null): EffectRow
       name: `${tier.equippedCount} pieces`,
       headingKind: 'tier',
     })
+    const positions = (evidence: MatchEvidence | null): number[] =>
+      evidence?.setTiers.find(
+        (hit) => hit.setSlug === setDetail.slug && hit.tier === tier.equippedCount,
+      )?.effects ?? []
+    const bonuses = positions(matched)
+    const hits = positions(search)
     rows.push(
-      ...tier.effects.map((effect, position) =>
-        toEffectRow(
+      ...tier.effects.map((effect, position) => ({
+        ...toEffectRow(
           effect,
-          Boolean(
-            matched?.setTiers.some(
-              (match) =>
-                match.setSlug === setDetail.slug &&
-                match.tier === tier.equippedCount &&
-                match.effects.includes(position),
-            ),
-          ),
+          effectMatchKinds(bonuses.includes(position), hits.includes(position)),
           `set-${setDetail.slug}-tier-${tier.equippedCount}-`,
         ),
-      ),
+        searchWords: search?.words,
+      })),
     )
   }
   return rows
@@ -329,7 +385,6 @@ export function itemEffectRows({
   item,
   effects,
   itemMatch = null,
-  hasBonusFilter = false,
   itemName = '',
   modifiers = [],
   onOpenItem,
@@ -337,7 +392,6 @@ export function itemEffectRows({
   item?: Item
   effects: Effect[]
   itemMatch?: ItemMatch | null
-  hasBonusFilter?: boolean
   itemName?: string
   modifiers?: ResourceModifier[]
   onOpenItem?: (slug: Slug, name: string) => void
@@ -356,24 +410,29 @@ export function itemEffectRows({
             effect: null,
             enhancement,
             headingKind: null,
-            isMatch: false,
+            matchKinds: itemMatch?.search?.fields.includes('/enhancement_bonus') ? ['search'] : [],
             itemName,
             modifiers,
             setSlug: null,
             onOpenItem,
-            hasBonusFilter,
           },
         ]
       : []
   return [
     ...enhancementRows,
     ...effects.map((effect, position) => ({
-      ...toEffectRow(effect, itemMatch?.effects.includes(position) ?? false),
+      ...toEffectRow(
+        effect,
+        effectMatchKinds(
+          !!itemMatch?.effects.includes(position),
+          !!itemMatch?.search?.effects.includes(position),
+        ),
+      ),
+      searchWords: itemMatch?.search?.words,
       itemName,
       modifiers,
       setSlug: null,
       onOpenItem,
-      hasBonusFilter,
     })),
   ]
 }
@@ -381,14 +440,13 @@ export function setEffectRows(
   setDetail: SetDetail,
   matched: MatchEvidence | null = null,
   onOpenItem?: (slug: Slug, name: string) => void,
-  hasBonusFilter = false,
+  search: ItemSearchEvidence | null = null,
 ): EffectRow[] {
-  return setRows(setDetail, matched).map((row) => ({
+  return setRows(setDetail, matched, search).map((row) => ({
     ...row,
     itemName: setDetail.name,
     modifiers: [],
     setSlug: setDetail.slug,
     onOpenItem,
-    hasBonusFilter,
   }))
 }

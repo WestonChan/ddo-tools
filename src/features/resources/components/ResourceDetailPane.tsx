@@ -167,7 +167,7 @@ export function ResourceDetailPane({
                 topEntry,
                 itemCard,
                 itemMatch.data ?? null,
-                matchParameters,
+                { ...matchParameters, q: undefined },
                 (slug, name) => pushResource({ category: 'items', slug, name }),
               )
             )}

@@ -83,10 +83,9 @@ function EffectList({
       itemName,
       modifiers,
       itemMatch,
-      hasBonusFilter: itemMatch !== null,
       onOpenItem,
     }),
-    ...(setDetail ? setEffectRows(setDetail, itemMatch, onOpenItem, itemMatch !== null) : []),
+    ...(setDetail ? setEffectRows(setDetail, itemMatch, onOpenItem) : []),
   ]
   const sections = [
     ...(itemRows.length

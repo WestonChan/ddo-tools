@@ -1,3 +1,5 @@
+import { searchRanges } from '../../../../lib/searchWords'
+import { SEARCH_MATCH_LABEL } from './MatchLegend'
 import { useQueries } from '@tanstack/react-query'
 import { socketChoicesQueryOptions } from '../../queries/useSocketChoices'
 import { socketChoiceKey, socketMatchRequests } from '../../queries/socketChoices'
@@ -6,6 +8,7 @@ import { apiDetailPath, type Slug, type ApiQueryParameters } from '../../../../l
 import {
   ApiErrorNotice,
   StructuredDetailCard,
+  SearchText,
   type DetailCardDefinition,
   type DetailCardFact,
   DetailStats,
@@ -181,15 +184,22 @@ function toExtraWeaponStats(weaponStats: ItemWeaponStats): DetailStat[] {
 }
 
 interface ItemStatSection {
+  words?: readonly string[]
   itemSlug: Slug
   primaryStats: DetailStat[]
   extraStats: DetailStat[]
   damageReductionBypasses: string[]
 }
 
-function itemStatSection(item: Item, kind: ItemDetailKind): ItemStatSection {
+function itemStatSection(
+  item: Item,
+  kind: ItemDetailKind,
+  fields: readonly string[],
+): ItemStatSection {
   const itemAttributes = toItemAttributeStats(item)
-  const materialStats = itemAttributes.filter((stat) => stat.label === 'Material')
+  const equipmentAttributes = itemAttributes.filter(
+    (stat) => stat.label === 'Material' || fields.includes('/race_required'),
+  )
   const labeledArmorStats = item.armorStats ? toLabeledArmorStats(item.armorStats) : []
   const isShield = kind === 'shield'
   let primaryStats: DetailStat[] = []
@@ -205,11 +215,25 @@ function itemStatSection(item: Item, kind: ItemDetailKind): ItemStatSection {
     ]
     extraStats = [
       ...extraLabels.flatMap((label) => labeledArmorStats.filter((stat) => stat.label === label)),
-      ...materialStats,
+      ...equipmentAttributes,
     ]
   } else if (kind === 'weapon' && item.weaponStats) {
     primaryStats = toPrimaryWeaponStats(item.weaponStats, item.enhancementBonus)
-    extraStats = [...toExtraWeaponStats(item.weaponStats), ...materialStats]
+    extraStats = [...toExtraWeaponStats(item.weaponStats), ...equipmentAttributes]
+  }
+  const armor = item.armorStats
+  for (const [path, label, value] of [
+    ['/armor/adamantine_body', 'Adamantine body', armor?.adamantineBody],
+    ['/armor/mithral_body', 'Mithral body', armor?.mithralBody],
+    ['/armor/armor_type', 'Armor type', armor?.armorType !== item.type ? armor?.armorType : null],
+    ['/category', 'Category', item.type ? item.category : null],
+    ['/weapon/damage', 'Damage', item.weaponStats?.damage],
+    ['/weapon/critical', 'Critical', item.weaponStats?.critical],
+  ] as const) {
+    if (value == null || !fields.includes(path)) continue
+    const displayed = primaryStats.find((stat) => stat.label === label)
+    if (displayed) displayed.hint = String(value)
+    else extraStats.push({ label, value, isNumeric: typeof value === 'number' })
   }
   return { itemSlug: item.slug, primaryStats, extraStats, damageReductionBypasses }
 }
@@ -259,6 +283,8 @@ function toLabeledArmorStats(armorStats: ItemArmorStats): DetailStat[] {
 }
 
 interface ItemSourceEntry {
+  words?: readonly string[]
+  hasCostMatch?: boolean
   key: string
   name: string
   descriptorParts: string[]
@@ -281,6 +307,7 @@ interface ItemSourceEntry {
 
 function itemSourceEntries(
   item: Item,
+  words: readonly string[],
   onOpenItem?: (slug: Slug, name: string) => void,
 ): ItemSourceEntry[] {
   const sourceEntries = (source: ItemSource): ItemSourceEntry[] => {
@@ -290,10 +317,16 @@ function itemSourceEntries(
         : null
     const costAlternatives =
       source.kind === 'craftingSystem'
-        ? recipeAlternatives(source.recipes).map(({ recipes }) =>
-            recipeCostLines(recipes[0], owner, onOpenItem),
-          )
-        : [resourceCostLines(source.price, owner, onOpenItem)]
+        ? recipeAlternatives(source.recipes).map(({ recipes }) => ({
+            lines: recipeCostLines(recipes[0], owner, onOpenItem, words),
+            costs: recipes[0].costLines,
+          }))
+        : [
+            {
+              lines: resourceCostLines(source.price, owner, onOpenItem, words),
+              costs: source.price,
+            },
+          ]
     const entry: ItemSourceEntry = {
       key: source.key,
       name: source.name,
@@ -316,7 +349,8 @@ function itemSourceEntries(
       onOpenItem,
     }
     return costAlternatives.length > 0
-      ? costAlternatives.map((lines, index) => ({
+      ? costAlternatives.map(({ lines, costs }, index) => ({
+          hasCostMatch: costs.some((cost) => searchRanges(cost.name, words).length > 0),
           ...entry,
           key: `${entry.key}/price-${index}`,
           costLines: lines,
@@ -394,10 +428,11 @@ function itemSourceEntries(
 }
 
 function ItemSourceName({ entry }: { entry: ItemSourceEntry }): JSX.Element {
+  const name = <SearchText text={entry.name} words={entry.words} />
   if (entry.questSlug !== null)
     return (
       <QuestHoverAnchor questSlug={entry.questSlug} onOpenItem={entry.onOpenItem}>
-        {entry.name}
+        {name}
       </QuestHoverAnchor>
     )
   if (entry.sourceKind)
@@ -409,10 +444,10 @@ function ItemSourceName({ entry }: { entry: ItemSourceEntry }): JSX.Element {
         wikiUrl={entry.wikiUrl}
         onOpenItem={entry.onOpenItem}
       >
-        {entry.name}
+        {name}
       </SourceHoverAnchor>
     )
-  return <>{entry.name}</>
+  return name
 }
 
 function SourceLevel({
@@ -439,15 +474,27 @@ function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): 
         const descriptors: ReactNode[] = entry.descriptorParts.map((part) => (
           <span className="resources-item-source-descriptor">
             {entry.chests.includes(part) ? (
-              <span className="resources-item-source-chest">{part}</span>
+              <span className="resources-item-source-chest">
+                <SearchText text={part} words={entry.words} />
+              </span>
             ) : (
-              part
+              <SearchText text={part} words={entry.words} />
             )}
           </span>
         ))
-        if (entry.isRaid) descriptors.push(<span className="resources-item-source-raid">Raid</span>)
+        if (entry.isRaid)
+          descriptors.push(
+            <span className="resources-item-source-raid">
+              {' '}
+              <SearchText text="Raid" words={entry.words} />
+            </span>,
+          )
         if (entry.isRareLoot)
-          descriptors.push(<span className="resources-item-source-rare">Rare</span>)
+          descriptors.push(
+            <span className="resources-item-source-rare">
+              <SearchText text="Rare" words={entry.words} />
+            </span>,
+          )
         return (
           <SourceRow
             key={entry.key}
@@ -455,7 +502,8 @@ function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): 
             wikiPageName={entry.hasWikiPage ? entry.name : undefined}
             wikiUrl={entry.wikiUrl}
             fact={hasLevel ? <SourceLevel level={entry.level} epicLevel={entry.epicLevel} /> : null}
-            breadcrumb={breadcrumb || null}
+            hasCostMatch={entry.hasCostMatch}
+            breadcrumb={breadcrumb ? <SearchText text={breadcrumb} words={entry.words} /> : null}
             details={descriptors.length > 0 ? <SeparatedFacts facts={descriptors} /> : null}
             costLines={entry.costLines}
             noRecipeReason={entry.noRecipeReason}
@@ -466,12 +514,16 @@ function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): 
   )
 }
 
-function ItemDescriptionView({ entries }: { entries: readonly string[] }): JSX.Element {
+interface ItemDescription {
+  text: string
+  words: readonly string[]
+}
+function ItemDescriptionView({ entries }: { entries: readonly ItemDescription[] }): JSX.Element {
   return (
     <>
       {entries.map((description, index) => (
         <p key={index} className="resources-detail-description">
-          {description}
+          <SearchText {...description} />
         </p>
       ))}
     </>
@@ -480,8 +532,12 @@ function ItemDescriptionView({ entries }: { entries: readonly string[] }): JSX.E
 
 const DESCRIPTION_OVERFLOW_TOLERANCE_PX = 1
 
-function ItemDescriptionBriefView({ entries }: { entries: readonly string[] }): JSX.Element {
-  const descriptionText = entries[0]
+function ItemDescriptionBriefView({
+  entries,
+}: {
+  entries: readonly ItemDescription[]
+}): JSX.Element {
+  const { text: descriptionText, words } = entries[0]
   const descriptionRef = useRef<HTMLParagraphElement | null>(null)
   const expansion = useState(false)
   const [isExpanded] = expansion
@@ -515,13 +571,19 @@ function ItemDescriptionBriefView({ entries }: { entries: readonly string[] }): 
     <Fold
       className="resources-brief-description"
       expansion={expansion}
-      closedLabel={hasOverflow || isExpanded ? 'Show more' : null}
+      closedLabel={
+        hasOverflow || isExpanded
+          ? searchRanges(descriptionText, words).length
+            ? `Show more, ${SEARCH_MATCH_LABEL}`
+            : 'Show more'
+          : null
+      }
       first={
         <p
           ref={descriptionRef}
           className={`resources-detail-description resources-detail-description--brief${isExpanded ? ' resources-detail-description--expanded' : ''}`}
         >
-          {descriptionText}
+          <SearchText text={descriptionText} words={words} />
         </p>
       }
       rest={null}
@@ -532,9 +594,10 @@ function ItemDescriptionBriefView({ entries }: { entries: readonly string[] }): 
 function ItemStatsView({ entries }: { entries: readonly ItemStatSection[] }): JSX.Element {
   return (
     <>
-      {entries.map(({ itemSlug, primaryStats, extraStats, damageReductionBypasses }) => (
+      {entries.map(({ itemSlug, words, primaryStats, extraStats, damageReductionBypasses }) => (
         <DetailStats
           key={itemSlug}
+          words={words}
           primaryStats={primaryStats}
           extraStats={extraStats}
           damageReductionBypasses={damageReductionBypasses}
@@ -544,14 +607,22 @@ function ItemStatsView({ entries }: { entries: readonly ItemStatSection[] }): JS
   )
 }
 
-function ItemClickiesView({ entries }: { entries: readonly ItemClickie[] }): JSX.Element {
+function ItemClickiesView({
+  entries,
+}: {
+  entries: readonly (ItemClickie & { words: readonly string[] })[]
+}): JSX.Element {
   return (
     <ul className="resources-clicky-list">
       {entries.map((clickie) => (
         <li key={clickie.name} className="resources-clicky-row">
-          <span className="resources-clicky-name">{clickie.name}</span>
+          <span className="resources-clicky-name">
+            <SearchText text={clickie.name} words={clickie.words} />
+          </span>
           {clickie.description && (
-            <p className="resources-bonus-description">{clickie.description}</p>
+            <p className="resources-bonus-description">
+              <SearchText text={clickie.description} words={clickie.words} />
+            </p>
           )}
         </li>
       ))}
@@ -568,7 +639,11 @@ export interface ItemDetailCardProps {
   status?: ReactNode
 }
 
-function itemCardSetSlugs(item: Item, slotRows: readonly EffectRow[], picks: SocketPicks): Slug[] {
+function itemCardSets(
+  item: Item,
+  slotRows: readonly EffectRow[],
+  picks: SocketPicks,
+): { slugs: Slug[]; hasSuppressor: boolean } {
   const suppressorSocketKeys = new Set(
     slotRows.flatMap((row) => {
       const pick = row.socket && picks.get(row.key)
@@ -580,7 +655,7 @@ function itemCardSetSlugs(item: Item, slotRows: readonly EffectRow[], picks: Soc
   for (const { choicePart, setSlug, socketKey } of slotRows)
     if (choicePart === 'set' && setSlug && (!hasSuppressor || suppressorSocketKeys.has(socketKey!)))
       slugs.add(setSlug)
-  return [...slugs]
+  return { slugs: [...slugs], hasSuppressor }
 }
 
 function useItemDetailDefinition({
@@ -591,6 +666,8 @@ function useItemDetailDefinition({
   onOpenItem,
   status,
 }: ItemDetailCardProps): DetailCardDefinition {
+  const words = itemMatch?.search?.words ?? []
+  const marked = (text: string): ReactNode => <SearchText text={text} words={words} />
   const totalExpansion = useState(false)
   const pickedRows = item
     ? itemSlotRows(item, socketPicks.picks).filter((row) => {
@@ -621,25 +698,23 @@ function useItemDetailDefinition({
     }),
   )
   const slotRows = item
-    ? itemSlotRows(
-        item,
-        socketPicks.picks,
-        itemMatch,
-        Boolean(matchParameters.bonus),
-        pickedMatches,
-        matchParameters,
-        onOpenItem,
-      )
+    ? itemSlotRows(item, socketPicks.picks, itemMatch, pickedMatches, matchParameters, onOpenItem)
     : []
-  const setSlugs = item ? itemCardSetSlugs(item, slotRows, socketPicks.picks) : []
+  const { slugs: setSlugs, hasSuppressor } = item
+    ? itemCardSets(item, slotRows, socketPicks.picks)
+    : { slugs: [], hasSuppressor: false }
+  const setMatch = hasSuppressor ? null : itemMatch
   const setQueries = useSets(setSlugs)
   const facts: DetailCardFact[] = [
     {
       label: 'ML',
-      value: item?.minimumLevel == null ? null : <span className="num">{item.minimumLevel}</span>,
+      value:
+        item?.minimumLevel == null ? null : (
+          <span className="num">{marked(String(item.minimumLevel))}</span>
+        ),
     },
-    { label: 'Gear slot', value: item?.equipmentSlot.trim() || null },
-    { label: 'Raid', value: item?.quests.some((quest) => quest.isRaid) ? 'Yes' : null },
+    { label: 'Gear slot', value: item?.equipmentSlot.trim() ? marked(item.equipmentSlot) : null },
+    { label: 'Raid', value: item?.quests.some((quest) => quest.isRaid) ? marked('Yes') : null },
     {
       label: 'Rare',
       value:
@@ -648,7 +723,7 @@ function useItemDetailDefinition({
         item?.sourcesBeyondQuests.some((source) => source.isRareLoot) ||
         item?.questChains.some((chain) => chain.isRareLoot) ||
         item?.sagas.some((saga) => saga.isRareLoot)
-          ? 'Yes'
+          ? marked('Yes')
           : null,
     },
   ]
@@ -660,7 +735,7 @@ function useItemDetailDefinition({
       status: status ?? 'Item unavailable',
     })
   const detailKind = itemDetailKind(item)
-  const statSection = itemStatSection(item, detailKind)
+  const statSection = itemStatSection(item, detailKind, itemMatch?.search?.fields ?? [])
   const failedSetIndex = setQueries.findIndex((query) => query.error)
   const failedSetQuery = setQueries[failedSetIndex]
   const setStatus =
@@ -674,28 +749,41 @@ function useItemDetailDefinition({
       />
     ) : null)
   const matched = mergedMatchEvidence(
-    [itemMatch, ...pickedMatches.values()].filter((match) => match !== null),
+    [setMatch, ...pickedMatches.values()].filter((match) => match !== null),
   )
   const enchantments = [
     ...itemEffectRows({
       item,
       effects: item.effects,
       itemMatch,
-      hasBonusFilter: Boolean(matchParameters.bonus),
       itemName: item.name,
       modifiers: item.modifiers,
       onOpenItem,
     }),
     ...slotRows,
     ...setQueries.flatMap(({ data }) =>
-      data ? setEffectRows(data, matched, onOpenItem, Boolean(matchParameters.bonus)) : [],
+      data ? setEffectRows(data, matched, onOpenItem, setMatch?.search) : [],
     ),
   ]
-  const sources = itemSourceEntries(item, onOpenItem)
+  const sources = itemSourceEntries(item, words, onOpenItem).map((entry) => ({ ...entry, words }))
+  const hasHiddenSource = sources
+    .slice(3)
+    .some(
+      (entry) =>
+        entry.hasCostMatch ||
+        [
+          entry.name,
+          entry.pack,
+          entry.patron,
+          ...entry.descriptorParts,
+          entry.isRareLoot ? 'Rare' : null,
+          entry.isRaid ? 'Raid' : null,
+        ].some((text) => text && searchRanges(text, words).length),
+    )
   const sections = [
     itemDetailSection({
       key: 'description',
-      entries: item.description ? [item.description] : [],
+      entries: item.description ? [{ text: item.description, words }] : [],
       FullView: ItemDescriptionView,
       BriefView: ItemDescriptionBriefView,
     }),
@@ -705,7 +793,7 @@ function useItemDetailDefinition({
         statSection.primaryStats.length ||
         statSection.extraStats.length ||
         statSection.damageReductionBypasses.length
-          ? [statSection]
+          ? [{ ...statSection, words }]
           : [],
       FullView: ItemStatsView,
     }),
@@ -718,7 +806,7 @@ function useItemDetailDefinition({
     itemDetailSection({
       key: 'clickies',
       heading: 'Clickies',
-      entries: item.clickies,
+      entries: item.clickies.map((clickie) => ({ ...clickie, words })),
       FullView: ItemClickiesView,
     }),
     itemDetailSection({
@@ -726,12 +814,13 @@ function useItemDetailDefinition({
       heading: 'Obtained from',
       entries: sources,
       FullView: ItemSourcesView,
-      briefEntryLimit: 3,
+      briefEntryLimit: hasHiddenSource ? undefined : 3,
     }),
     itemDetailSection({
       key: 'source-location',
       heading: 'Obtained from',
-      entries: sources.length === 0 && item.dropLocation ? [item.dropLocation] : [],
+      entries:
+        sources.length === 0 && item.dropLocation ? [{ text: item.dropLocation, words }] : [],
       FullView: ItemDescriptionView,
     }),
     itemDetailSection({
@@ -767,10 +856,13 @@ function useItemDetailDefinition({
   )
   const badges = (
     <>
-      <NoteBadges notes={item.notes} />
+      <NoteBadges words={words} notes={item.notes} />
+      {item.isMinorArtifact && itemMatch?.search?.fields.includes('/is_minor_artifact') && (
+        <span className="resources-chip">{marked('Minor artifact')}</span>
+      )}
       {item.isLegacy && (
         <span className="resources-chip" data-kind="legacy">
-          Legacy
+          {marked('Legacy')}
         </span>
       )}
       {item.sourcesBeyondQuests.some((source) => source.kind === 'craftingSystem') && (
@@ -810,8 +902,12 @@ function useItemDetailDefinition({
     </footer>
   )
   return {
-    kicker: item.type ? <SeparatedFacts facts={[item.equipmentSlot, item.type]} /> : item.category,
-    name: item.name,
+    kicker: item.type ? (
+      <SeparatedFacts facts={[marked(item.equipmentSlot), marked(item.type)]} />
+    ) : (
+      marked(item.category)
+    ),
+    name: marked(item.name),
     wikiLink: { href: item.wikiUrl, pageName: item.name },
     titleId: DETAIL_TITLE_ID,
     badges,

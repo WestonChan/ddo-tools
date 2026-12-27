@@ -397,6 +397,27 @@ describe('gallery specimens', () => {
       ).toBeNull()
     expect(fetchSpy).not.toHaveBeenCalled()
   })
+  it('shows the search and filter together on both gallery cards', () => {
+    const { container } = renderWithQueryClient(
+      <HoverCardProvider>
+        <GallerySections
+          sections={COMPONENT_GALLERY_SECTIONS.filter((section) => section.id === 'enchantments')}
+        />
+      </HoverCardProvider>,
+    )
+    const article = [...container.querySelectorAll('article')].find(
+      (article) => article.querySelector('h3')?.textContent === 'Search and Bonuses together',
+    )
+    expect(article).toBeDefined()
+    for (const variant of ['pane', 'hover']) {
+      const card = article!.querySelector(`.detail-card--${variant}`)!
+      expect(card).toHaveTextContent('Matches your search')
+      expect(card).toHaveTextContent('Matches your Bonuses filter')
+      expect(card.querySelector('.resources-note-marker mark')).toBeInTheDocument()
+      expect(card.querySelector('.detail-card__name mark')).toBeInTheDocument()
+      expect(card.querySelector('.resources-item-source-title mark')).toBeInTheDocument()
+    }
+  })
   it('exhibits bonus, set and color socket matches with both legend entries', () => {
     const { container } = renderWithQueryClient(
       <HoverCardProvider>

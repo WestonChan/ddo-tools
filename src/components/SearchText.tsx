@@ -4,6 +4,7 @@ import './SearchText.css'
 
 interface SearchTextProps {
   text: string
+  hint?: string
   words?: readonly string[]
   start?: number
   end?: number
@@ -11,10 +12,13 @@ interface SearchTextProps {
 
 export function SearchText({
   text,
+  hint,
   words = [],
   start = 0,
   end = text.length,
 }: SearchTextProps): ReactNode {
+  if (hint && searchRanges(hint, words).length)
+    return <mark className="search-match">{text.slice(start, end)}</mark>
   const parts: ReactNode[] = []
   let cursor = start
   for (const [from, to] of searchRanges(text, words)) {
