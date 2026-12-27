@@ -1,6 +1,19 @@
 export const manifest = {
   'src/features/resources/queries/fixtures/item-legendary-green-steel-bastard-sword.json':
     '/v1/items/legendary-green-steel-bastard-sword',
+  'src/features/resources/queries/fixtures/item-legendary-green-steel-bracers.json':
+    '/v1/items/legendary-green-steel-bracers',
+  'src/features/resources/queries/fixtures/augments-legendary-greensteel-equipment-tier-one.json':
+    '/v1/crafting-systems/legendary-green-steel-items/augments?slot=crafting%3A%20equipment%20tier%201&sort=min_level&sort=name&limit=10000',
+  'src/features/resources/queries/fixtures/augments-legendary-greensteel-equipment-tier-two.json':
+    '/v1/crafting-systems/legendary-green-steel-items/augments?slot=crafting%3A%20equipment%20tier%202&sort=min_level&sort=name&limit=10000',
+  'src/features/resources/queries/fixtures/augments-legendary-greensteel-equipment-tier-three.json':
+    '/v1/crafting-systems/legendary-green-steel-items/augments?slot=crafting%3A%20equipment%20tier%203&sort=min_level&sort=name&limit=10000',
+  'src/features/resources/queries/fixtures/set-dominion.json': '/v1/sets/dominion',
+  'src/features/resources/queries/fixtures/set-escalation.json': '/v1/sets/escalation',
+  'src/features/resources/queries/fixtures/set-ethereal.json': '/v1/sets/ethereal',
+  'src/features/resources/queries/fixtures/set-material.json': '/v1/sets/material',
+  'src/features/resources/queries/fixtures/set-opposition.json': '/v1/sets/opposition',
   'src/features/resources/queries/fixtures/augments-legendary-greensteel-tier-one.json':
     '/v1/crafting-systems/legendary-green-steel-items/augments?slot=crafting%3A%20greensteel%20weapon%20tier%201&sort=min_level&sort=name&limit=10000',
   'src/features/resources/queries/fixtures/augment-claw-spell-penetration.json':

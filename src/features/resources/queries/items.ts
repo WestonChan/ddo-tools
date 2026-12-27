@@ -133,7 +133,7 @@ export interface SlotOption {
   minimumLevel: number | null
   effects: Effect[]
   grantedSockets: Socket[]
-  setNames: string[]
+  sets: EntityReference[]
   recipes: Recipe[]
   noRecipeReason: string | null
 }
@@ -155,7 +155,8 @@ export interface AugmentSummary {
   recipes: Recipe[]
   effects: Effect[]
   grantedSockets: Socket[]
-  setBonusName: string | null
+  sets: EntityReference[]
+  doesSuppressItemSets: boolean
   description: string | null
 }
 
@@ -416,9 +417,7 @@ export function toSlotOption(option: ApiSlotOption, path: string, prefix: string
     grantedSockets: option.grants_sockets.map((grant, index) =>
       toSocket(grant, path, `${prefix}grants_sockets[${index}].`),
     ),
-    setNames: option.sets.map(
-      (set, index) => toEntityReference(set, path, `${prefix}sets[${index}].`).name,
-    ),
+    sets: option.sets.map((set, index) => toEntityReference(set, path, `${prefix}sets[${index}].`)),
     recipes: option.crafting.map((recipe, index) =>
       toCraftingRecipeEntry(recipe, path, `${prefix}crafting[${index}].`),
     ),
@@ -773,7 +772,8 @@ export function toAugmentSummary(apiAugment: ApiAugment): AugmentSummary {
     slots: 'array',
     effects: 'array',
     grants_sockets: 'array',
-    set_bonus: 'nullable-string',
+    sets: 'array',
+    suppress_set_bonus: 'boolean',
     description: 'nullable-string',
   })
   return {
@@ -784,7 +784,8 @@ export function toAugmentSummary(apiAugment: ApiAugment): AugmentSummary {
     minimumLevel: apiAugment.min_level,
     slots: apiAugment.slots,
     description: apiAugment.description,
-    setBonusName: apiAugment.set_bonus,
+    sets: apiAugment.sets.map((set, index) => toEntityReference(set, path, `sets[${index}].`)),
+    doesSuppressItemSets: apiAugment.suppress_set_bonus,
     effects: apiAugment.effects.map((effect, index) =>
       toEffect(effect, index, path, `effects[${index}].`),
     ),
