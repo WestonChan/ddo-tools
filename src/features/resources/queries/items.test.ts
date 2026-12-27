@@ -29,6 +29,7 @@ import {
   type ApiItemRandomEffect,
 } from '../../../lib/api'
 import { apiFixture } from '../../../test/apiFixture'
+import starterItemResponse from './fixtures/item-aegis-of-the-deep.json'
 import twoSetItemResponse from './fixtures/item-barbettes-bracers.json'
 import recipeAugmentResponse from './fixtures/augment-alluring-elocution.json'
 import pricedItemResponse from './fixtures/item-barovian-handwraps.json'
@@ -640,7 +641,10 @@ describe('mappers', () => {
           wiki_url: 'https://ddowiki.com/page/The_Night_Revels',
         },
       ],
-      starter_rewards: [{ character_level: 15 }],
+      sources: (apiFixture(starterItemResponse) as ApiItemDetail).sources.filter(
+        (source) => source.kind === 'starter',
+      ),
+      starter_rewards: starterItemResponse.starter_rewards,
     })
     expect(item.sourcesBeyondQuests).toEqual([
       {
@@ -698,7 +702,7 @@ describe('mappers', () => {
         lootLabel: null,
         slug: null,
         key: 'starter-15',
-        name: 'Starter gear at level 15',
+        name: starterItemResponse.sources.find((source) => source.kind === 'starter')!.name,
         vendorLocation: null,
         price: [],
         recipes: [],
@@ -709,6 +713,19 @@ describe('mappers', () => {
         wikiUrl: null,
       },
     ])
+  })
+  it('uses the served starter name even when the wording for the same level changes', () => {
+    const captured = apiFixture(starterItemResponse) as ApiItemDetail
+    const previousName = 'Advance to level 15'
+    const item = toItem({
+      ...captured,
+      sources: captured.sources.map((source) =>
+        source.kind === 'starter' ? { ...source, name: previousName } : source,
+      ),
+    })
+    expect(item.sourcesBeyondQuests.find((source) => source.kind === 'starter')?.name).toBe(
+      previousName,
+    )
   })
   it('toItem gives an item with only quest sources no sources beyond quests', () => {
     expect(toItem(API_ITEM_DETAIL).sourcesBeyondQuests).toEqual([])

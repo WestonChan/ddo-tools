@@ -686,8 +686,7 @@ export function toItem(
 function lootLabel(
   item: ApiItemDetail,
   kind: ApiItemSource['kind'],
-  owner: Pick<ApiItemSource, 'slug'> &
-    Partial<Pick<ApiItemSource, 'tier' | 'chest' | 'loot_type' | 'character_level'>>,
+  owner: Pick<ApiItemSource, 'slug'> & Partial<Pick<ApiItemSource, 'tier' | 'chest' | 'loot_type'>>,
 ): string | null {
   return (
     item.sources.find(
@@ -696,8 +695,7 @@ function lootLabel(
         source.slug === owner.slug &&
         (owner.tier === undefined || source.tier === owner.tier) &&
         (owner.chest === undefined || source.chest === owner.chest) &&
-        (owner.loot_type === undefined || source.loot_type === owner.loot_type) &&
-        (owner.character_level === undefined || source.character_level === owner.character_level),
+        (owner.loot_type === undefined || source.loot_type === owner.loot_type),
     )?.loot_label ?? null
   )
 }
@@ -772,24 +770,27 @@ function toSourcesBeyondQuests(apiItemDetail: ApiItemDetail, path: string): Item
     ...apiItemDetail.events.map((e) =>
       namedSource('event', e, lootLabel(apiItemDetail, 'event', e)),
     ),
-    ...apiItemDetail.starter_rewards.map((s) => ({
-      kind: 'starter' as const,
-      lootLabel: lootLabel(apiItemDetail, 'starter', {
-        slug: null,
-        character_level: s.character_level,
-      }),
-      slug: null,
-      key: `starter-${s.character_level}`,
-      name: `Starter gear at level ${s.character_level}`,
-      vendorLocation: null,
-      price: [],
-      recipes: [],
-      noRecipeReason: null,
-      chest: null,
-      characterLevel: s.character_level,
-      isRareLoot: false,
-      wikiUrl: null,
-    })),
+    ...apiItemDetail.sources.flatMap((source, index) => {
+      if (source.kind !== 'starter') return []
+      assertApiResponseFields(
+        source,
+        path,
+        {
+          name: 'string',
+          character_level: 'number',
+          is_rare: 'boolean',
+          wiki_url: 'nullable-string',
+        },
+        `sources[${index}].`,
+      )
+      return [
+        {
+          ...namedSource('starter', source, source.loot_label),
+          key: `starter-${source.character_level}`,
+          characterLevel: source.character_level,
+        },
+      ]
+    }),
   ]
 }
 
