@@ -200,6 +200,23 @@ export function useResourceListState<Category extends ResourceCategory>(
   return usePersistedState(resourceListStateFamily(category)) as ResourceListState<Category>
 }
 
+export function useItemMatchSources({
+  includesSetBonuses,
+  includesCraftingOptions,
+  includesColorAugments,
+  includesRandomEffects,
+}: ItemMatchSources): ItemMatchSources {
+  return useMemo(
+    (): ItemMatchSources => ({
+      includesSetBonuses,
+      includesCraftingOptions,
+      includesColorAugments,
+      includesRandomEffects,
+    }),
+    [includesSetBonuses, includesCraftingOptions, includesColorAugments, includesRandomEffects],
+  )
+}
+
 export function useResourceListColumnLayout(category: ResourceCategory): LedgerColumnLayout {
   const { columnOrder, columnWidths } = useResourceListState(category)
   return useMemo(

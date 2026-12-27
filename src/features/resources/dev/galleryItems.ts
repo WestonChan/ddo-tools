@@ -823,7 +823,26 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
     effects: [0],
     sets: [],
     setTiers: [],
-    reasons: [],
+    effectNames: [],
+    reasons: [
+      {
+        source: {
+          kind: 'choice',
+          slot: 'crafting_slot',
+          sortOrder: 2,
+          choice: {
+            kind: 'option',
+            name: itemSlots(FILLED_SOCKET_ITEM)[2].options[0].name,
+            optionSetSlug: itemSlots(FILLED_SOCKET_ITEM)[2].optionSetSlug!,
+            position: 0,
+          },
+        },
+        text: `can take ${itemSlots(FILLED_SOCKET_ITEM)[2].options[0].name}`,
+        words: [],
+        matchingNames: [],
+        filters: [{ filter: 'bonus', value: 'Strength' }],
+      },
+    ],
     search: null,
     augmentSockets: [],
     randomEffects: [],
@@ -832,6 +851,7 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
         sortOrder: 2,
         count: 1,
         first: {
+          matchingNames: [],
           kind: 'option',
           name: itemSlots(FILLED_SOCKET_ITEM)[2].options[0].name,
           optionSetSlug: itemSlots(FILLED_SOCKET_ITEM)[2].optionSetSlug!,
@@ -845,6 +865,7 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
     effects: [],
     sets: [],
     setTiers: [],
+    effectNames: [],
     reasons: [],
     search: null,
     augmentSockets: [],
@@ -854,6 +875,7 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
         sortOrder: 1,
         count: 1,
         first: {
+          matchingNames: [],
           kind: 'augment',
           slug: SET_BONUS_AUGMENT.slug,
           name: SET_BONUS_AUGMENT.name,
@@ -872,13 +894,32 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
     setTiers: [],
     craftingSlots: [],
     randomEffects: [],
-    reasons: [],
+    effectNames: [],
+    reasons: [
+      {
+        source: {
+          kind: 'choice',
+          slot: 'augment_socket',
+          sortOrder: 0,
+          choice: {
+            kind: 'augment',
+            name: GALLERY_AUGMENTS[1].name,
+            slug: GALLERY_AUGMENTS[1].slug,
+          },
+        },
+        text: `can take ${GALLERY_AUGMENTS[1].name}`,
+        words: [],
+        matchingNames: ['Spot'],
+        filters: [{ filter: 'bonus', value: 'Spot' }],
+      },
+    ],
     search: null,
     augmentSockets: [
       {
         sortOrder: 0,
         count: 1,
         first: {
+          matchingNames: ['Spot'],
           kind: 'augment',
           slug: GALLERY_AUGMENTS[1].slug,
           name: GALLERY_AUGMENTS[1].name,
@@ -1000,8 +1041,7 @@ export const GALLERY_SLOT_EXAMPLES = (
       title: 'Picked matching choice',
       slug: 'matched-crafting-pick',
       name: chimeCapture.name,
-      branch:
-        'The served Sonic Spell Lore evidence tints the picked line and the picker choice, with the same legend',
+      branch: 'Sonic Spell Lore is marked on the picked line and the picker choice',
       slot: CHIME_SLOT,
       pick: CHIME_PICK,
       matchParameters: {

@@ -35,16 +35,30 @@ describe('item match evidence', () => {
     expect(ring.items.length).toBeGreaterThan(0)
     for (const row of ring.items) {
       const { matched } = toItemSummary(apiFixture(row) as ApiItemRow)
-      expect(matched?.reasons).toEqual(row.matched.reasons)
+      expect(matched?.reasons).toEqual(
+        row.matched.reasons.map(({ matching_names, ...reason }) => ({
+          ...reason,
+          matchingNames: matching_names,
+        })),
+      )
+      expect(matched?.search?.effectNames).toEqual(
+        row.matched.search.effect_names.map(({ matching_names, ...effect }) => ({
+          ...effect,
+          matchingNames: matching_names,
+        })),
+      )
       const { words, fields, effects, crafting_slots } = row.matched.search
       expect(matched?.search).toMatchObject({
         words,
         fields,
         effects,
-        craftingSlots: crafting_slots.map(({ sort_order, ...slot }) => ({
-          ...slot,
-          sortOrder: sort_order,
-        })),
+        craftingSlots: crafting_slots.map(
+          ({ sort_order, first: { matching_names, ...choice }, ...slot }) => ({
+            ...slot,
+            first: { ...choice, matchingNames: matching_names },
+            sortOrder: sort_order,
+          }),
+        ),
       })
       expect(matched).toEqual(
         toItemMatch(
@@ -61,6 +75,13 @@ describe('item match evidence', () => {
     for (const corrupt of [
       (match: ApiItemMatch) => Reflect.deleteProperty(match, 'reasons'),
       (match: ApiItemMatch) => Reflect.deleteProperty(match, 'search'),
+      (match: ApiItemMatch) => Reflect.deleteProperty(match, 'effect_names'),
+      (match: ApiItemMatch) => Reflect.deleteProperty(match.reasons[0], 'matching_names'),
+      (match: ApiItemMatch) => Reflect.set(match.effect_names[0], 'kind', 'unknown'),
+      (match: ApiItemMatch) => Reflect.set(match.search!.effect_names[0], 'position', -1),
+      (match: ApiItemMatch) =>
+        Reflect.set(match.search!.crafting_slots[0].first, 'matching_names', [null]),
+      (match: ApiItemMatch) => Reflect.set(match.search!.crafting_slots[0], 'words', []),
       (match: ApiItemMatch) => Reflect.set(match.reasons[0].source, 'kind', 'unknown'),
       (match: ApiItemMatch) =>
         Reflect.set(match.reasons.flatMap((reason) => reason.filters)[0], 'filter', 'unknown'),
@@ -113,6 +134,11 @@ describe('item match evidence', () => {
       Reflect.deleteProperty(broken, key)
       expect(() => toItemMatch(broken)).toThrow(`Invalid response for /v1/items: matched.${key}`)
     }
+    const missingNames = structuredClone(captured)
+    Reflect.deleteProperty(missingNames.crafting_slots[0].first, 'matching_names')
+    expect(() => toItemMatch(missingNames)).toThrow(
+      'matched.crafting_slots[0].first.matching_names',
+    )
     const broken = structuredClone(captured)
     Reflect.set(broken.crafting_slots[0].first, 'kind', 'unknown')
     expect(() => toItemMatch(broken)).toThrow(
@@ -149,6 +175,7 @@ describe('item match evidence', () => {
               first: expect.objectContaining({
                 kind: slot.first.kind,
                 name: slot.first.name,
+                matchingNames: slot.first.matching_names,
                 matched: {
                   effects: slot.first.matched.effects,
                   sets: slot.first.matched.sets.map(({ slug, name }) => ({ slug, name })),
@@ -238,6 +265,32 @@ it('finds a later loaded page and rejects evidence from a different filter setti
   match.rerender({ parameters: itemMatchParameters(collectiveFilters, DEFAULT_ITEM_MATCH_SOURCES) })
   await waitFor(() => expect(match.result.current.data).toBeNull())
   expect(fetchSpy).toHaveBeenCalledTimes(3)
+  client.clear()
+})
+
+it('keeps filter evidence when the active text excludes the open item', async () => {
+  const queries: (string | null)[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+    const q = new URL(String(url)).searchParams.get('q')
+    queries.push(q)
+    return new Response(JSON.stringify(q ? noCrafting : collective))
+  })
+  const client = new QueryClient()
+  const { result, rerender } = renderHook(
+    (query) =>
+      useItemMatch(slug, itemMatchParameters(collectiveFilters, DEFAULT_ITEM_MATCH_SOURCES, query)),
+    { wrapper: queryWrapper(client), initialProps: 'unfindable' },
+  )
+  await waitFor(() => expect(result.current.isSuccess).toBe(true))
+  const filter = toItemSummary(apiFixture(collective.items[0]) as ApiItemRow).matched
+  expect(result.current.data).toEqual(filter)
+  rerender('')
+  await waitFor(() => expect(result.current.data).toEqual(filter))
+  rerender('unfindable again')
+  expect(result.current.data).toEqual(filter)
+  await waitFor(() => expect(result.current.isFetching).toBe(false))
+  expect(result.current.data).toEqual(filter)
+  expect(queries).toEqual(['unfindable', null, 'unfindable again'])
   client.clear()
 })
 

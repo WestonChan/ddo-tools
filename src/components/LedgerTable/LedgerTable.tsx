@@ -77,7 +77,6 @@ interface LedgerTableProps<Row> extends Partial<LedgerColumnLayout> {
   label?: string
   hoverCard?: (row: Row) => HoverCardOptions | null
   isNestedRow?: (row: Row) => boolean
-  isHighlighted?: (row: Row) => boolean
   isSortedExternally?: boolean
   onNearEnd?: () => void
 }
@@ -131,7 +130,6 @@ interface LedgerRowProps<Row> {
   onToggleHeading: (key: string | number) => void
   hoverCard?: (row: Row) => HoverCardOptions | null
   isNestedRow?: (row: Row) => boolean
-  isHighlighted?: (row: Row) => boolean
 }
 
 function columnStyle<Row>(
@@ -173,7 +171,6 @@ function LedgerRow<Row>({
   onToggleHeading,
   hoverCard,
   isNestedRow,
-  isHighlighted,
 }: LedgerRowProps<Row> & {
   index: number
   style?: CSSProperties
@@ -193,7 +190,6 @@ function LedgerRow<Row>({
   const isNavigable = kind === 'row' || isCollapsibleHeading
   const isExpanded = expandedHeadingKeys.has(rowKey(row))
   const isSelected = rowKey(row) === selectedRowKey
-  const isHighlightedRow = isHighlighted?.(row) ?? false
   const disclosure = isHeading ? null : rowDisclosure?.(row)
   const isActionable = !isHeading && (!!onRowActivate || !!disclosure)
   const doesRowAct = isActionable || isCollapsibleHeading
@@ -214,10 +210,7 @@ function LedgerRow<Row>({
         (disclosure?.isExpanded ? ' ledger-row--open' : '') +
         (isSelected ? ' ledger-row--selected' : '') +
         (isNestedRow?.(row) ? ' ledger-row--nested focus-ring-row--nested' : '') +
-        (isHighlightedRow ? ' ledger-row--highlighted' : '') +
-        (isSelected || isHighlightedRow || disclosure?.isExpanded
-          ? ' focus-ring-row--selected'
-          : '') +
+        (isSelected || disclosure?.isExpanded ? ' focus-ring-row--selected' : '') +
         (isHeading
           ? ` ledger-row--${isCollapsibleHeading ? 'heading ledger-row--collapsible' : kind}`
           : '')
@@ -530,7 +523,6 @@ export function LedgerTable<Row>({
   label = 'Ledger table',
   hoverCard,
   isNestedRow,
-  isHighlighted,
   isSortedExternally = false,
   onNearEnd,
 }: LedgerTableProps<Row> & LedgerRowInteraction<Row> & LedgerBody): JSX.Element {
@@ -594,6 +586,10 @@ export function LedgerTable<Row>({
     ],
   )
   const { columns: visibleColumns, stackedColumns, widths } = fittedColumns
+  const visibleColumnKeys = useMemo(
+    () => visibleColumns.map((column) => column.key),
+    [visibleColumns],
+  )
   const announcements = useMemo(() => headerDragAnnouncements(visibleColumns), [visibleColumns])
   const rows = useMemo(
     () => Array.from({ length: rowCount }, (_, index) => rowAt(index)),
@@ -681,7 +677,7 @@ export function LedgerTable<Row>({
     },
   })
   const headerGroup = useRovingGroup({
-    keys: visibleColumns.map((column) => column.key),
+    keys: visibleColumnKeys,
     direction: 'horizontal',
     focusItem: focusColumn,
   })
@@ -902,7 +898,7 @@ export function LedgerTable<Row>({
   const rowProps: LedgerRowProps<Row> = {
     rows: sortedRows,
     columns: visibleColumns,
-    visibleColumnKeys: visibleColumns.map((column) => column.key),
+    visibleColumnKeys,
     widths,
     rowKey,
     onRowActivate,
@@ -932,7 +928,6 @@ export function LedgerTable<Row>({
     onToggleHeading: toggleHeading,
     hoverCard,
     isNestedRow,
-    isHighlighted,
   }
   const rowHeight = isDense ? 30 : 32
   const virtualRowKey = useCallback(
@@ -982,10 +977,7 @@ export function LedgerTable<Row>({
             },
           }}
         >
-          <SortableContext
-            items={visibleColumns.map((column) => column.key)}
-            strategy={horizontalListSortingStrategy}
-          >
+          <SortableContext items={visibleColumnKeys} strategy={horizontalListSortingStrategy}>
             <div role="rowgroup" className="ledger-head">
               <div ref={headerRowRef} role="row" className="ledger-header-row">
                 {gutters && <span aria-hidden style={{ flex: `0 0 ${gutters.startPx}px` }} />}

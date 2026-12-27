@@ -33,7 +33,8 @@ afterEach(() => vi.restoreAllMocks())
 
 it.each([
   ['blue', '', blue],
-  ['blue', 'Defense', defense],
+  ['blue', '   ', blue],
+  ['blue', ' Defense ', defense],
   ['purple', '', purple],
 ] as const)('maps the complete %s augment choices with search %s', async (slot, query, capture) => {
   const fetch = vi
@@ -54,9 +55,12 @@ it.each([
   expect(url.pathname).toBe('/v1/augments')
   expect([...url.searchParams]).toEqual([
     ['slot', slot],
-    ['sort', 'min_level'],
-    ['sort', 'name'],
-    ...(query ? [['q', query]] : []),
+    ...(query.trim()
+      ? [['q', query.trim()]]
+      : [
+          ['sort', 'min_level'],
+          ['sort', 'name'],
+        ]),
     ['limit', String(WHOLE_LIST_PAGE_LIMIT)],
   ])
 })

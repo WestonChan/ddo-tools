@@ -139,37 +139,32 @@ it.each([false, true])(
     expect(fetch).toHaveBeenCalledTimes(2)
   },
 )
-function openUncachedOptions(): {
+async function openUncachedOptions(): Promise<{
   row: HTMLElement
-  laterClear: HTMLElement
+  search: HTMLElement
   answer: (response: Response) => Promise<void>
-} {
+}> {
   const answers: ((response: Response) => void)[] = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(
     () => new Promise((resolve) => answers.push(resolve)),
   )
   const item = toItem(apiFixture(untoldResponse) as ApiItemDetail)
-  const slots = itemSlots(item).filter((slot) => slot.options.length > 0)
-  const opened = slots.find((slot) =>
-    slot.options.some((option) => option.name === grantOptions.options[0].name),
+  const opened = itemSlots(item).find(
+    (slot) => slot.optionSetSlug === grantOptions.options[0].option_set.slug,
   )!
-  const later = slots.at(-1)!
   function Preview(): React.JSX.Element {
-    const input = useSocketPreview(
-      new Map([
-        [
-          `socket-${later.sortOrder}`,
-          { kind: 'option', position: 0, option: later.options[0], recipePosition: 0 },
-        ],
-      ]),
-    )
-    return <ItemDetailCard item={item} socketPicks={input} />
+    return <ItemDetailCard item={item} socketPicks={useSocketPreview()} />
   }
   const { container } = render(<Preview />)
   const row = container.querySelector<HTMLElement>(`[data-row-key="socket-${opened.sortOrder}"]`)!
+  act(() => row.focus())
+  await userEvent.keyboard('{Enter}')
+  expect(screen.getByText('Loading choices…')).toBeVisible()
+  const search = screen.getByRole('searchbox')
+  expect(search).toHaveFocus()
   return {
     row,
-    laterClear: screen.getByRole('button', { name: /^Clear / }),
+    search,
     answer: async (response) => {
       await waitFor(() => expect(answers).toHaveLength(1))
       await act(async () => answers.pop()!(response))
@@ -179,50 +174,54 @@ function openUncachedOptions(): {
 
 const servedOptions = (): Response => new Response(JSON.stringify(grantOptions))
 
-it('moves keyboard focus into an option list once its choices arrive', async () => {
-  const { row, laterClear, answer } = openUncachedOptions()
-  act(() => row.focus())
-  await userEvent.keyboard('{Enter}')
-  expect(screen.getByText('Loading choices…')).toBeVisible()
-  expect(row).toHaveFocus()
-  await answer(servedOptions())
+function firstOption(): Promise<HTMLElement> {
   const list = screen.getByRole('group', { name: /choices$/ })
-  expect(
-    await within(list).findByRole('button', { name: new RegExp(grantOptions.options[0].name) }),
-  ).toHaveFocus()
+  return within(list).findByRole('button', { name: new RegExp(grantOptions.options[0].name) })
+}
+
+it('keeps focus in option search until ArrowDown or Tab enters the choices', async () => {
+  const { row, search, answer } = await openUncachedOptions()
+  await answer(servedOptions())
+  const choice = await firstOption()
+  expect(search).toHaveFocus()
+  await userEvent.keyboard('{ArrowDown}')
+  expect(choice).toHaveFocus()
   await userEvent.keyboard('{Escape}')
-  expect(list).not.toBeInTheDocument()
+  expect(search).not.toBeInTheDocument()
   expect(row).toHaveFocus()
   await userEvent.keyboard('{Enter}')
+  const cachedChoice = await firstOption()
+  expect(screen.getByRole('searchbox')).toHaveFocus()
   await userEvent.tab()
-  expect(laterClear).not.toHaveFocus()
+  expect(cachedChoice).toHaveFocus()
 })
 
-it('moves keyboard focus to the failed list’s actions, then to the choices a retry fetches', async () => {
-  const { row, answer } = openUncachedOptions()
+it('tabs from option search to Retry and keeps the retried choices keyboard reachable', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  act(() => row.focus())
-  await userEvent.keyboard('{Enter}')
-  await answer(new Response(JSON.stringify({ ...grantOptions, total: 3 })))
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible())
-  const list = screen.getByRole('group', { name: /choices$/ })
-  expect(list).toContainElement(document.activeElement as HTMLElement)
-  act(() => screen.getByRole('button', { name: 'Retry' }).focus())
+  const { search, answer } = await openUncachedOptions()
+  await answer(new Response(JSON.stringify({ ...grantOptions, total: grantOptions.total + 1 })))
+  const retry = await screen.findByRole('button', { name: 'Retry' })
+  expect(search).toHaveFocus()
+  await userEvent.tab()
+  expect(screen.getByRole('link', { name: 'Report a bug' })).toHaveFocus()
+  await userEvent.tab()
+  expect(retry).toHaveFocus()
   await userEvent.keyboard('{Enter}')
   await answer(servedOptions())
-  expect(
-    await within(list).findByRole('button', { name: new RegExp(grantOptions.options[0].name) }),
-  ).toHaveFocus()
+  const choice = await firstOption()
+  expect(search).toHaveFocus()
+  await userEvent.tab()
+  expect(choice).toHaveFocus()
 })
 
 it('does not pull focus back when the user leaves before the choices arrive', async () => {
-  const { row, laterClear, answer } = openUncachedOptions()
-  act(() => row.focus())
-  await userEvent.keyboard('{Enter}')
+  const { search, answer } = await openUncachedOptions()
   await userEvent.tab()
-  expect(laterClear).toHaveFocus()
+  expect(search).not.toBeInTheDocument()
+  const next = document.activeElement
+  expect(next).not.toBe(document.body)
   await answer(servedOptions())
-  expect(laterClear).toHaveFocus()
+  expect(next).toHaveFocus()
   expect(screen.queryByRole('group', { name: /choices$/ })).toBeNull()
 })
 

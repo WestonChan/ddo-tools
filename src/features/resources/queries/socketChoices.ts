@@ -53,6 +53,7 @@ export function socketChoiceRequest(
   searchQuery = '',
   parameters: ApiQueryParameters = {},
 ): { path: string; parameters: ApiQueryParameters } {
+  const query = searchQuery.trim() || undefined
   const path = address.systemSlug
     ? `${apiDetailPath('crafting-systems', address.systemSlug)}/${address.kind === 'augment' ? 'augments' : 'options'}`
     : address.kind === 'augment'
@@ -64,8 +65,8 @@ export function socketChoiceRequest(
       slot: address.kind === 'augment' || address.systemSlug ? address.slotLabel : undefined,
       option_set: address.kind === 'option' ? address.optionSetSlug : undefined,
       item: address.kind === 'option' ? address.itemSlug : undefined,
-      sort: ['min_level', 'name'],
-      q: searchQuery.trim() || undefined,
+      sort: query ? undefined : ['min_level', 'name'],
+      q: query,
       limit: WHOLE_LIST_PAGE_LIMIT,
       ...parameters,
     },
@@ -141,21 +142,28 @@ export async function fetchSocketChoices(
   searchQuery: string,
   parameters: ApiQueryParameters = {},
 ): Promise<SocketChoice[]> {
+  const requests = socketMatchRequests(address, parameters)
   const [choices, ...matches] = await Promise.all([
     fetchSocketChoicePage(address, searchQuery),
-    ...socketMatchRequests(address, parameters).map((request) =>
-      fetchSocketChoicePage(address, searchQuery, request),
-    ),
+    ...requests.map((request) => fetchSocketChoicePage(address, searchQuery, request)),
   ])
   const evidence = new Map<string, NonNullable<AugmentSummary['matched']>[]>()
-  for (const choice of matches.flat()) {
-    const matched = choice.kind === 'augment' ? choice.augment.matched : choice.option.matched
-    if (matched)
-      evidence.set(socketChoiceKey(choice), [
-        ...(evidence.get(socketChoiceKey(choice)) ?? []),
-        matched,
-      ])
-  }
+  for (const [index, page] of matches.entries())
+    for (const choice of page) {
+      const bonus = requests[index].bonus
+      const value = Array.isArray(bonus) ? bonus[0] : undefined
+      const matched = choice.kind === 'augment' ? choice.augment.matched : choice.option.matched
+      if (matched)
+        evidence.set(socketChoiceKey(choice), [
+          ...(evidence.get(socketChoiceKey(choice)) ?? []),
+          value
+            ? {
+                ...matched,
+                bonuses: [{ value, effects: matched.effects, setTiers: matched.setTiers }],
+              }
+            : matched,
+        ])
+    }
   return choices.map((choice) => {
     const matched = evidence.has(socketChoiceKey(choice))
       ? mergedMatchEvidence(evidence.get(socketChoiceKey(choice))!)

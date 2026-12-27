@@ -4,6 +4,7 @@ import {
   useId,
   useLayoutEffect,
   useRef,
+  useMemo,
   useState,
   type CSSProperties,
   type JSX,
@@ -23,7 +24,7 @@ import { ResourceDetailPane } from './components/ResourceDetailPane'
 import { WireframePlaceholder } from '../../components'
 import { LABEL_BY_RESOURCE_CATEGORY } from './resourceCategories'
 import './ResourcesView.css'
-import { useResourceListState } from './resourceListState'
+import { useItemMatchSources, useResourceListState } from './resourceListState'
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -61,10 +62,12 @@ function ResourcesView(): JSX.Element {
   const lastSelectedItemSlug = useRef<Slug | null>(null)
   const wasOpenedFromList = useRef(false)
   const listState = useResourceListState('items')
+  const matchSources = useItemMatchSources(listState)
   const { filters } = listState
   const activeSearchQuery = useItemSearchQuery(listState.searchQuery)
   const itemSearchOrigin = useLocation({ select: ({ state }) => state.itemSearchOrigin })
   const [itemToFocus, setItemToFocus] = useState<Slug | null>(null)
+  const clearFocus = useCallback(() => setItemToFocus(null), [])
   const [rowToFocusSlug, setRowToFocusSlug] = useState<Slug | null>(null)
   const [isSingleColumn, setIsSingleColumn] = useState(true)
   const [listSelectionCount, setListSelectionCount] = useState(0)
@@ -142,17 +145,26 @@ function ResourcesView(): JSX.Element {
     }
   }, [selectedResourceSlug, isSingleColumn])
 
-  const resourceInUrl =
-    selectedResourceSlug !== null ? { category, slug: selectedResourceSlug } : null
-
-  function selectItemFromList(slug: Slug, isFromResult = true): void {
+  const resourceInUrl = useMemo(
+    () => (selectedResourceSlug !== null ? { category, slug: selectedResourceSlug } : null),
+    [category, selectedResourceSlug],
+  )
+  const [previousSearch, setPreviousSearch] = useState<{
+    query: string
+    pendingQuery: string
+  } | null>(null)
+  if (previousSearch && previousSearch.pendingQuery !== activeSearchQuery) setPreviousSearch(null)
+  function selectItemFromList(slug: Slug, query = ''): void {
+    setPreviousSearch(
+      query && query !== activeSearchQuery ? { query, pendingQuery: activeSearchQuery } : null,
+    )
     const isReplacingSelectedItem = hasDetailLink
     if (!isReplacingSelectedItem) wasOpenedFromList.current = true
     setItemToFocus(slug)
     setListSelectionCount((count) => count + 1)
     navigate({
       to: resourcePath('items', slug),
-      ...(isFromResult && activeSearchQuery ? { state: { itemSearchOrigin: slug } } : {}),
+      ...(query ? { state: { itemSearchOrigin: slug } } : {}),
       ...(isReplacingSelectedItem ? { replace: true } : {}),
     })
   }
@@ -184,7 +196,7 @@ function ResourcesView(): JSX.Element {
                 selectedItemSlug={selectedResourceSlug}
                 searchInputRef={searchInputRef}
                 activeSearchQuery={activeSearchQuery}
-                onOpenItemFromHover={(slug) => selectItemFromList(slug, false)}
+                onOpenItemFromHover={(slug) => selectItemFromList(slug)}
                 onOpenItem={selectItemFromList}
                 rowToFocusSlug={rowToFocusSlug}
                 onRowFocused={() => setRowToFocusSlug(null)}
@@ -205,11 +217,15 @@ function ResourcesView(): JSX.Element {
             key={listSelectionCount}
             resourceInUrl={resourceInUrl}
             pickerCategory={category}
-            searchQuery={itemSearchOrigin === selectedResourceSlug ? activeSearchQuery : ''}
+            searchQuery={
+              itemSearchOrigin === selectedResourceSlug
+                ? (previousSearch?.query ?? activeSearchQuery)
+                : ''
+            }
             filters={filters}
-            matchSources={listState}
+            matchSources={matchSources}
             focusItemSlug={itemToFocus}
-            onFocusItem={() => setItemToFocus(null)}
+            onFocusItem={clearFocus}
             onCloseDetail={closeDetail}
           />
         )}

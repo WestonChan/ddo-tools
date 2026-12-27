@@ -1,9 +1,16 @@
+import gem from '../src/features/resources/queries/fixtures/data-build-search-facets.json' with { type: 'json' }
+import gemFull from '../src/features/resources/queries/fixtures/data-build-search-card-abishai.json' with { type: 'json' }
+import epic from '../src/features/resources/queries/fixtures/set-epic-might-of-the-abishai.json' with { type: 'json' }
+import options from '../src/features/resources/queries/fixtures/random-facets-abishai.json' with { type: 'json' }
+import legendary from '../src/features/resources/queries/fixtures/random-facets-level.json' with { type: 'json' }
+import allOptions from '../src/features/resources/queries/fixtures/random-facets-all.json' with { type: 'json' }
+import wisdom from '../src/features/resources/queries/fixtures/augments-picker-blue-wisdom.json' with { type: 'json' }
 import ringFull from '../src/features/resources/queries/fixtures/data-build-search-details.json' with { type: 'json' }
 import ring from '../src/features/resources/queries/fixtures/data-build-search-ring.json' with { type: 'json' }
 import base from '../src/features/resources/queries/fixtures/data-build-search-base.json' with { type: 'json' }
 import blue from '../src/features/resources/queries/fixtures/augments-picker-blue.json' with { type: 'json' }
 import defense from '../src/features/resources/queries/fixtures/augments-picker-blue-defense.json' with { type: 'json' }
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import effectsNamedConstitution from '../src/features/resources/queries/fixtures/effects-page-constitution.json' with { type: 'json' }
 import collectiveDetail from '../src/features/resources/queries/fixtures/item-legendary-collective-sight.json' with { type: 'json' }
 import collectiveWithoutCrafting from '../src/features/resources/queries/fixtures/items-match-collective-sight-no-crafting.json' with { type: 'json' }
@@ -39,7 +46,7 @@ test('crafting matches highlight the open item sockets and change the list resul
   ).toBeChecked()
   for (const socket of captured.matched.crafting_slots) {
     const row = pane.locator(`[data-row-key="socket-${socket.sort_order}"]`)
-    await expect(row).toHaveClass(/ledger-row--highlighted/)
+    await expect(row.locator('mark')).toHaveText('Constitution')
     await expect(row).toContainText(`can take ${socket.first.name}`)
   }
   const list = page.getByRole('table', { name: 'items list', exact: true })
@@ -56,9 +63,28 @@ test('crafting matches highlight the open item sockets and change the list resul
   await page.getByRole('checkbox', { name: 'Include crafting options', exact: true }).uncheck()
   const emptyPage = (await (await withoutCrafting).json()) as { total: number }
   expect(emptyPage.total).toBe(0)
-  await expect(pane.locator('.ledger-row--highlighted')).toHaveCount(0)
+  await expect(pane.locator('.resources-effect-ledger .ledger-row:has(mark)')).toHaveCount(0)
   await expect(list.getByText(captured.name, { exact: true })).toHaveCount(0)
 })
+
+function recordPickerQueries(page: Page, path: string): (string | null)[] {
+  const queries: (string | null)[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname === path) queries.push(url.searchParams.get('q'))
+  })
+  return queries
+}
+
+async function expectSelectedQuery(input: Locator, query: string): Promise<void> {
+  await expect(input).toHaveValue(query)
+  await expect(input).toBeFocused()
+  expect(
+    await input.evaluate((el: HTMLInputElement) =>
+      el.value.slice(el.selectionStart!, el.selectionEnd!),
+    ),
+  ).toBe(query)
+}
 
 test('search follows the row into hover, selection and replacement, with independent picker and direct links', async ({
   page,
@@ -75,12 +101,7 @@ test('search follows the row into hover, selection and replacement, with indepen
     if (slugs.length) requests.push(params.toString())
     return route.fulfill({ json: params.has('q') ? ring : base })
   })
-  const queries: (string | null)[] = []
-  await page.route('**/v1/augments?*', (route) => {
-    const query = new URL(route.request().url()).searchParams.get('q')
-    queries.push(query)
-    return route.fulfill({ json: query ? defense : blue })
-  })
+  const queries = recordPickerQueries(page, '/v1/augments')
   await page.goto('/resources/items')
   const search = page.getByRole('searchbox', { name: 'Search items', exact: true })
   await search.fill('ring wisdom')
@@ -91,12 +112,12 @@ test('search follows the row into hover, selection and replacement, with indepen
     const row = table.getByText(item.name, { exact: true })
     await row.hover()
     const hover = page.locator('.hover-card[data-kind="item"]')
-    await expect(hover).toContainText('Matches your search')
-    const count = await hover.locator('.ledger-row--highlighted').count()
+    await expect(hover.locator('.resources-effect-name mark').first()).toBeVisible()
+    const count = await hover.locator('.resources-effect-ledger .ledger-row:has(mark)').count()
     expect(count).toBeGreaterThan(0)
     await row.click()
     await expect(pane.locator('.detail-card__name')).toHaveText(item.name)
-    await expect(pane.locator('.ledger-row--highlighted')).toHaveCount(count)
+    await expect(pane.locator('.resources-effect-ledger .ledger-row:has(mark)')).toHaveCount(count)
   }
   expect(requests).toEqual([])
   const choiceItem = ring.items.find((item) => item.matched.search.augment_sockets.length)!
@@ -106,21 +127,41 @@ test('search follows the row into hover, selection and replacement, with indepen
   await expect(slot).toContainText(socket.first.name)
   await slot.click()
   const picker = page.locator('.resources-socket-picker')
-  await expect(picker.locator('mark').first()).toHaveText(/wisdom|ring/i)
-  expect(queries).toEqual([null])
-  await picker.getByRole('searchbox').fill('Defense')
-  await expect(picker.locator('.resources-socket-choice')).toHaveCount(defense.augments.length)
+  const input = picker.getByRole('searchbox')
+  const choices = picker.locator('.resources-socket-choice')
+  await expectSelectedQuery(input, socket.words.join(' '))
+  await expect(choices).toHaveCount(wisdom.total)
+  expect(wisdom.total).toBe(socket.count)
+  expect(wisdom.augments[0].slug).toBe(socket.first.slug)
+  await expect(choices.first().locator('.resources-choice-heading')).toHaveText(socket.first.name)
+  expect(queries).toEqual(['wisdom'])
+  await page.keyboard.type('30')
+  await expect(input).toHaveValue('30')
+  await expect(
+    choices
+      .filter({ hasText: 'Alluring Elocution' })
+      .locator('.resources-socket-choice__details mark'),
+  ).toHaveText('30')
+  await input.fill('Defense')
+  await expect(choices).toHaveCount(defense.augments.length)
   await expect(picker.locator('mark').first()).toHaveText(/defense/i)
-  expect(queries).toEqual([null, 'Defense'])
+  await input.clear()
+  await expect(choices).toHaveCount(blue.augments.length)
+  expect(queries).toEqual(['wisdom', '30', 'Defense', null])
+  await page.keyboard.press('Escape')
+  await expect(picker).toHaveCount(0)
+  await slot.click()
+  await expect(input).toHaveValue('wisdom')
+  await expect(choices).toHaveCount(wisdom.total)
   await page.keyboard.press('Escape')
   await expect(picker).toHaveCount(0)
   await search.clear()
-  await expect(pane.locator('.ledger-row--highlighted,mark')).toHaveCount(0)
+  await expect(pane.locator('mark')).toHaveCount(0)
   await search.fill('ring wisdom')
-  await expect(pane).toContainText('Matches your search')
-  await page.setViewportSize({ width: 390, height: 850 })
+  await expect(pane.locator('.resources-effect-name mark').first()).toBeVisible()
+  await page.setViewportSize({ width: 375, height: 850 })
   await expect(table).toHaveCount(0)
-  await expect(pane).toContainText('Matches your search')
+  await expect(pane.locator('.resources-effect-name mark').first()).toBeVisible()
   await page.getByRole('button', { name: 'Back to items', exact: true }).click()
   await expect(search).toHaveValue('ring wisdom')
   await expect(table.locator('.resources-item-reasons mark')).toHaveCount(ring.total)
@@ -130,5 +171,97 @@ test('search follows the row into hover, selection and replacement, with indepen
   await page.goto(`/resources/items/${direct.slug}`)
   await expect(search).toHaveValue('ring wisdom')
   await expect(pane.locator('.detail-card__name')).toHaveText(direct.name)
-  await expect(pane.locator('.ledger-row--highlighted,mark')).toHaveCount(0)
+  await expect(pane.locator('mark')).toHaveCount(0)
+})
+
+test('an old row keeps its own search when opened while a replacement page loads', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/v1/items?*', async (route) => {
+    const params = new URL(route.request().url()).searchParams
+    if (params.get('view') === 'full') return route.fulfill({ json: ringFull })
+    if (params.get('q') === 'sword') {
+      if (!params.has('slug')) {
+        await pending
+      }
+      return route.fulfill({ json: { ...ring, items: [], total: 0 } })
+    }
+    return route.fulfill({ json: params.has('q') ? ring : base })
+  })
+  await page.goto('/resources/items')
+  const search = page.getByRole('searchbox', { name: 'Search items', exact: true })
+  await search.fill('ring wisdom')
+  const list = page.getByRole('table', { name: 'items list', exact: true })
+  await expect(list.locator('.resources-item-reasons mark')).toHaveCount(ring.total)
+  const requested = page.waitForRequest(
+    (request) => new URL(request.url()).searchParams.get('q') === 'sword',
+  )
+  await search.fill('sword')
+  await requested
+  await list.getByText('Chieftain', { exact: true }).click()
+  const pane = page.locator('.detail-card--pane')
+  await expect(pane.locator('.detail-card__name')).toHaveText('Chieftain')
+  release()
+  await expect(list.getByText('Chieftain', { exact: true })).toHaveCount(0)
+  await expect(pane.locator('[data-row-key^="effect-"] mark')).toHaveText(['Wisdom', 'Wisdom'])
+  await search.clear()
+  await expect(pane.locator('mark')).toHaveCount(0)
+})
+
+test('a narrowed option picker marks levels and preserves a pick outside the search', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 850 })
+  await page.route('**/v1/items?*', (route) => {
+    const params = new URL(route.request().url()).searchParams
+    return route.fulfill({
+      json: params.get('view') === 'full' ? gemFull : params.has('q') ? gem : base,
+    })
+  })
+  await page.route('**/v1/sets/epic-might-of-the-abishai', (route) => route.fulfill({ json: epic }))
+  const queries = recordPickerQueries(page, '/v1/random-effects')
+  await page.goto('/resources/items')
+  await page.getByRole('searchbox', { name: 'Search items', exact: true }).fill('abishai facets')
+  const list = page.getByRole('table', { name: 'items list', exact: true })
+  await expect(list.locator('.resources-item-reasons mark')).toHaveText('Abishai')
+  await list.locator('.resources-item-name').click()
+  const pane = page.locator('.detail-card--pane')
+  const slot = pane.locator('[data-row-key="socket-0"]')
+  await slot.click()
+  const picker = page.locator('.resources-socket-picker')
+  const input = picker.getByRole('searchbox')
+  const socket = gem.items[0].matched.search.random_effects[0]
+  await expectSelectedQuery(input, socket.words.join(' '))
+  const choices = picker.locator('.resources-socket-choice')
+  await expect(choices).toHaveCount(socket.count)
+  expect(options.random_effects[0].option_set.slug).toBe(socket.first.option_set_slug)
+  expect(options.random_effects[0].position).toBe(socket.first.position)
+  await expect(choices.first().locator('.resources-choice-heading')).toHaveText(socket.first.name)
+  expect(queries).toEqual(['abishai'])
+  await page.keyboard.press('ArrowDown')
+  await expect(choices.first()).toBeFocused()
+  await choices.filter({ hasText: epic.name }).click()
+  await expect(picker).toHaveCount(0)
+  await expect(slot.locator('mark')).toHaveText('Abishai')
+  await expect(pane.locator(`[data-row-key="set-${epic.slug}"] mark`)).toHaveText('Abishai')
+  await slot.click()
+  await expectSelectedQuery(input, socket.words.join(' '))
+  await page.keyboard.type('30')
+  await expect(choices.locator('.resources-socket-choice__details mark')).toHaveCount(
+    legendary.total,
+  )
+  await expect(choices).toHaveCount(legendary.total + 1)
+  await expect(picker.locator('[aria-pressed=true] .resources-choice-heading')).toHaveText(
+    epic.name,
+  )
+  await input.clear()
+  await expect(choices).toHaveCount(allOptions.total)
+  await expect(picker.locator('[aria-pressed=true] .resources-choice-heading')).toHaveText(
+    epic.name,
+  )
 })

@@ -1,3 +1,17 @@
+import might from '../../queries/fixtures/set-might-of-the-abishai.json'
+import nights from '../../queries/fixtures/set-the-epic-deserts-starless-nights.json'
+import alluring from '../../queries/fixtures/augment-alluring-elocution.json'
+import alluringSet from '../../queries/fixtures/set-alluring-elocution.json'
+import abishai from '../../queries/fixtures/set-epic-might-of-the-abishai.json'
+import seasons from '../../queries/fixtures/set-seasons-of-the-feywild.json'
+import seasonSearch from '../../queries/fixtures/data-build-search-seasons.json'
+import saltmarsh from '../../queries/fixtures/set-legendary-saltmarsh-explorer.json'
+import dragon from '../../queries/fixtures/set-epic-soul-of-the-red-dragon.json'
+import command from '../../queries/fixtures/data-build-search-command.json'
+import diplomacy from '../../queries/fixtures/data-build-search-diplomacy.json'
+import baphomet from '../../queries/fixtures/data-build-search-baphomet.json'
+import insightful from '../../queries/fixtures/data-build-search-insightful.json'
+import typed from '../../queries/fixtures/data-build-search-typed.json'
 import docent from '../../queries/fixtures/item-docent-of-shadow-level-8.json'
 import docentSearch from '../../queries/fixtures/data-build-search-docent.json'
 import ringSearch from '../../queries/fixtures/data-build-search-ring-full.json'
@@ -90,16 +104,293 @@ import type { SocketPick, SocketPicksInput } from './socketPicks'
 
 import * as itemDetailSections from './itemDetailSections'
 
+const fieldStats: Record<string, string> = {
+  '/material': 'Material',
+  '/category': 'Category',
+  '/race_required': 'Race',
+  '/armor/armor_bonus': 'Armor bonus',
+  '/armor/armor_type': 'Armor type',
+  '/armor/shield_bonus': 'Shield bonus',
+  '/armor/max_dex_bonus': 'Max Dex bonus',
+  '/armor/damage_reduction': 'DR',
+  '/armor/armor_check_penalty': 'Check penalty',
+  '/armor/arcane_spell_failure': 'Spell failure',
+  '/armor/adamantine_body': 'Adamantine body',
+  '/armor/mithral_body': 'Mithral body',
+  '/weapon/weapon_type': 'Type',
+  '/weapon/handedness': 'Handedness',
+  '/weapon/proficiency': 'Proficiency',
+  '/weapon/attack_abilities/N': 'Attack mod',
+  '/weapon/damage_abilities/N': 'Damage mod',
+  '/weapon/damage': 'Damage',
+  '/weapon/critical': 'Crit range',
+}
+const fieldTargets: Record<string, string> = {
+  '/name': '.detail-card__name',
+  '/slot': '.detail-card__facts',
+  '/minimum_level': '.detail-card__fact:first-child',
+  '/item_type': '.detail-card__kicker-row',
+  '/enhancement_bonus': '[data-row-key^="item-enhancement-"]',
+  '/description': '[data-section-key="description"]',
+  '/drop_location': '[data-section-key="source-location"]',
+  '/notes/N/text': '.detail-card__header .resources-note-marker',
+  '/is_legacy': '[data-kind="legacy"]',
+  '/is_minor_artifact': '.resources-chip',
+  '/weapon/dr_bypass/N': '.detail-dr-bypass',
+  '/sources/N/name': '.resources-item-source-title',
+  '/sources/N/chest': '.resources-item-source-chest,.resources-item-source-descriptor',
+  '/sources/N/loot_type': '.resources-item-source-raid',
+  '/sources/N/is_rare': '.resources-item-source-rare',
+  '/sources/N/tier': '.resources-item-source-descriptor',
+  '/sources/N/recipes/N/system': '.resources-item-source-title',
+  '/quests/N/pack': '.resources-item-source-location',
+  '/packs/N': '.resources-item-source-location,.resources-item-source-title',
+}
+function sourceKey(source: ApiItemDetail['sources'][number]): string {
+  if (source.kind === 'saga') return `saga-${source.slug}-${source.tier}`
+  if (source.kind === 'starter') return `starter-${source.character_level}`
+  const kinds = {
+    quest: 'quest',
+    quest_chain: 'chain',
+    adventure_pack: 'adventurePack',
+    challenge: 'challengePack',
+    crafting_system: 'craftingSystem',
+    vendor: 'vendor',
+    event: 'event',
+  }
+  return `${kinds[source.kind]}-${source.slug}`
+}
+
+function fieldHasMark(card: HTMLElement, item: Item, path: string, raw: ApiItemDetail): boolean {
+  const key = path.replace(/\/\d+/g, '/N')
+  const parts = path.split('/')
+  const index = Number(parts[2])
+  const marked = (selector: string): boolean =>
+    [...card.querySelectorAll(selector)].some((element) => element.querySelector('mark'))
+  switch (key) {
+    case '/sources/N/name':
+    case '/sources/N/price/N/name':
+    case '/sources/N/recipes/N/cost/N/name':
+    case '/sources/N/recipes/N/system':
+    case '/sources/N/tier':
+    case '/sources/N/chest':
+    case '/sources/N/loot_type':
+    case '/sources/N/is_rare':
+    case '/quests/N/pack': {
+      const source = raw.sources[index]
+      const id = key === '/quests/N/pack' ? `quest-${item.quests[index].slug}` : sourceKey(source)
+      const rows = [...card.querySelectorAll('.resources-item-source-row')].filter((row) => {
+        const identity = row.querySelector('[data-source-key]')?.getAttribute('data-source-key')
+        return (
+          identity === id ||
+          identity?.startsWith(id + '/price-') ||
+          (source?.kind === 'adventure_pack' && identity?.startsWith(id + '-'))
+        )
+      })
+      if (parts[3] === 'price' || parts[5] === 'cost') {
+        const line =
+          parts[3] === 'price'
+            ? source.price[Number(parts[4])]
+            : source.recipes![Number(parts[4])].cost[Number(parts[6])]
+        return rows.some((row) =>
+          [...row.querySelectorAll('.cost-line__name')].some(
+            (node) => node.textContent === line.name && node.querySelector('mark'),
+          ),
+        )
+      }
+      return rows.some((row) =>
+        [...row.querySelectorAll(fieldTargets[key])].some((element) =>
+          element.querySelector('mark'),
+        ),
+      )
+    }
+    case '/packs/N':
+      if (!item.quests.some((quest) => quest.pack) && !item.adventurePackDrops.length) return true
+      break
+    case '/crafting_slots/N/label':
+    case '/crafting_slots/N/name':
+      return marked(`[data-row-key="socket-${item.craftingSlots[index].sortOrder}"]`)
+    case '/crafting_slots/N/crafting_system/name':
+      return marked(`[data-row-key="slots-${item.craftingSlots[index].craftingSystem!.slug}"]`)
+    case '/augment_sockets/N/label':
+      return marked(`[data-row-key="socket-${item.augmentSockets[index].sortOrder}"]`)
+    case '/random_effects/N/label':
+      return marked(`[data-row-key="socket-${item.randomEffects[index].sortOrder}"]`)
+    case '/effects/N/notes/N/text':
+      return marked(
+        `[data-row-key="effect-${item.effects[index].slug}-${index}"] .resources-note-marker`,
+      )
+    case '/clickies/N/name':
+      return marked(`.resources-clicky-row:nth-child(${index + 1}) .resources-clicky-name`)
+    case '/clickies/N/description':
+      return marked(`.resources-clicky-row:nth-child(${index + 1}) .resources-bonus-description`)
+    case '/armor/armor_type':
+      if (item.armorStats?.armorType === item.type) return marked('.detail-card__kicker-row')
+      break
+    case '/category':
+      if (!item.type) return marked('.detail-card__kicker-row')
+      break
+  }
+  if (fieldStats[key])
+    return [...card.querySelectorAll('.detail-extras__entry,.detail-fact-grid__cell')].some(
+      (stat) =>
+        stat.firstElementChild?.textContent === fieldStats[key] && stat.querySelector('mark'),
+    )
+  return !!fieldTargets[key] && marked(fieldTargets[key])
+}
+
+const cardCaptures = import.meta.glob<{ items: (ApiItemDetail & { matched: ApiItemMatch })[] }>(
+  '../../queries/fixtures/data-build-search-card-*.json',
+  { eager: true, import: 'default' },
+)
+const cases = [
+  ...Object.values(cardCaptures).flatMap((page) => page.items),
+  ...ringSearch.items,
+  ...[command, diplomacy, insightful, typed, baphomet, seasonSearch].flatMap(
+    (page) => page.items as unknown as (ApiItemDetail & { matched: ApiItemMatch })[],
+  ),
+  ...[
+    [tierSearch, capturedRingResponse],
+    [weaponSearch, pricedItemResponse],
+    [costSearch, costItem],
+    [sourceSearch, sourceItem],
+    [foldSearch, capturedRuneArmResponse],
+    [noteSearch, smallbladeResponse],
+    [craftSearch, craftItem],
+  ].map(([page, detail]) => {
+    if (!('items' in page) || !('slug' in detail) || page.items[0].slug !== detail.slug)
+      throw new Error('Unpaired item match')
+    return { ...detail, matched: page.items[0].matched }
+  }),
+]
 describe.each([
   ['pane', ItemDetailCard],
   ['hover', ItemHoverCard],
 ] as const)('search evidence in %s', (variant, Card) => {
+  it.each(cases)('accounts for every served match on $slug', (raw) => {
+    const detail = apiFixture(raw) as unknown as ApiItemDetail
+    const item = toItem(detail)
+    const match = toItemMatch(apiFixture(raw.matched) as unknown as ApiItemMatch)!
+    const sets = [
+      seasons,
+      alluringSet,
+      abishai,
+      might,
+      nights,
+      saltmarsh,
+      dragon,
+      capturedSetResponse,
+    ].map((set) => toSetDetail(apiFixture(set) as ApiSetDetail))
+    const picks = new Map<string, SocketPick>()
+    if (item.slug === 'gem-of-many-facets') {
+      const slot = item.randomEffects[0]
+      const position = slot.options.findIndex((option) =>
+        option.sets.some((set) => set.slug === abishai.slug),
+      )
+      picks.set(`socket-${slot.sortOrder}`, {
+        kind: 'option',
+        position,
+        recipePosition: 0,
+        option: slot.options[position],
+      })
+    }
+    if (item.slug === 'bittersnow' && match.search?.words.includes('alluring'))
+      picks.set(`socket-${item.augmentSockets[0].sortOrder}`, {
+        kind: 'augment',
+        recipePosition: 0,
+        augment: toAugmentSummary(apiFixture(alluring) as ApiAugment),
+      })
+    const { container: card, rerender } = renderWithSets(
+      <Card item={item} itemMatch={match} />,
+      sets,
+    )
+    const missing: string[] = []
+    const line = (key: string): Element | null => card.querySelector(`[data-row-key="${key}"]`)
+    function check(key: string): void {
+      if (!line(key)?.querySelector('mark')) missing.push(key)
+    }
+    for (const fold of card.querySelectorAll('.fold__control'))
+      if (/match/i.test(fold.textContent!)) fireEvent.click(fold)
+    for (const path of match.search?.fields ?? [])
+      if (!fieldHasMark(card, item, path, detail)) missing.push(path)
+    for (const evidence of [match, match.search]) {
+      if (!evidence) continue
+      for (const position of evidence.effects)
+        check(`effect-${item.effects[position].slug}-${position}`)
+      for (const collection of ['augmentSockets', 'craftingSlots', 'randomEffects'] as const)
+        for (const slot of evidence[collection]) {
+          const key = `socket-${slot.sortOrder}`
+          if (!line(key)?.querySelector('.resources-socket-description mark'))
+            missing.push(collection + '/' + key)
+        }
+      for (const set of evidence.sets) {
+        const key = `set-${set.slug}`
+        if (!evidence.setTiers.some((tier) => tier.setSlug === set.slug)) check(key)
+      }
+      for (const tier of evidence.setTiers) {
+        const heading = line(`set-${tier.setSlug}`)!
+        if (heading.getAttribute('aria-expanded') !== 'true') {
+          if (!heading.textContent?.includes('Contains a match'))
+            missing.push(`closed ${tier.setSlug}`)
+          fireEvent.click(heading)
+        }
+        const effects = sets
+          .find((set) => set.slug === tier.setSlug)!
+          .tiers.find((entry) => entry.equippedCount === tier.tier)!.effects
+        for (const pos of tier.effects)
+          check(`set-${tier.setSlug}-tier-${tier.tier}-effect-${effects[pos].slug}-${pos}`)
+      }
+    }
+    if (picks.size) {
+      rerender(<Card item={item} itemMatch={match} socketPicks={{ kind: 'readonly', picks }} />)
+      for (const [key, pick] of picks) {
+        const choice = pick.kind === 'augment' ? pick.augment : pick.option
+        check(key)
+        check(key + '/set-0')
+        check('set-' + choice.sets[0].slug)
+      }
+    }
+    expect(missing, `${variant} ${item.slug} ${match.search?.words.join(' ')}`).toEqual([])
+  })
+  it.each([command, diplomacy, baphomet])(
+    'marks the absent name beside its link on $items.0.name',
+    (page) => {
+      const row = page.items[0]
+      const item = toItem(apiFixture(row) as unknown as ApiItemDetail)
+      const match = toItemMatch(apiFixture(row.matched) as unknown as ApiItemMatch)!
+      const { container } = render(<Card item={item} itemMatch={match} />)
+      const reason = match.reasons.find((reason) => reason.source.kind === 'effect')!
+      if (reason.source.kind !== 'effect') throw new Error('Expected an effect')
+      const effect = item.effects[reason.source.position]
+      const cell = container.querySelector(
+        `[data-row-key="effect-${effect.slug}-${effect.sortOrder}"] .resources-effect-name`,
+      )!
+      expect(cell.textContent).toBe(`${effect.name}: ${reason.matchingNames.join(', ')}`)
+      expect(cell.querySelector('mark')).toHaveTextContent(reason.matchingNames[0])
+      expect(cell.querySelector('.resources-hover-anchor')?.textContent).toBe(effect.name)
+    },
+  )
+  it.each([insightful, typed])('marks the short type and the stat for $items.0.name', (page) => {
+    const row = page.items[0]
+    const item = toItem(apiFixture(row) as unknown as ApiItemDetail)
+    const { container } = render(
+      <Card
+        item={item}
+        itemMatch={toItemMatch(apiFixture(row.matched) as unknown as ApiItemMatch)}
+      />,
+    )
+    const effect = item.effects[0]
+    const line = container.querySelector(
+      `[data-row-key="effect-${effect.slug}-${effect.sortOrder}"]`,
+    )!
+    expect(line.querySelector('.resources-effect-name mark')).toHaveTextContent(effect.name)
+    expect(line.querySelector('.resources-effect-type mark')).toHaveTextContent(effect.bonusType!)
+  })
   it.each(ringSearch.items)('shows all matching effects and compatible choices on $name', (row) => {
     const item = toItem(apiFixture(row) as unknown as ApiItemDetail)
     const match = toItemMatch(apiFixture(row.matched) as ApiItemMatch)!
     const { container } = render(<Card item={item} itemMatch={match} />)
     const search = row.matched.search
-    expect(container).toHaveTextContent('Matches your search')
     expect(container.querySelector('.detail-card__facts mark')).toHaveTextContent(row.slot)
     if (search.fields.includes('/description'))
       expect(container.querySelector('.resources-detail-description mark')).toBeInTheDocument()
@@ -107,18 +398,16 @@ describe.each([
       const element = container.querySelector(
         `[data-row-key="effect-${effect.slug}-${effect.sortOrder}"]`,
       )!
-      expect(element.classList.contains('ledger-row--highlighted')).toBe(
-        search.effects.includes(index),
-      )
+      expect(!!element.querySelector('mark')).toBe(search.effects.includes(index))
     }
     for (const slot of [...search.augment_sockets, ...search.crafting_slots]) {
       const element = container.querySelector(`[data-row-key="socket-${slot.sort_order}"]`)
-      expect(element).toHaveClass('ledger-row--highlighted')
+      expect(element?.querySelector('mark')).not.toBeNull()
       expect(element).toHaveTextContent(`can take ${slot.first.name}`)
       if (slot.count > 1) expect(element).toHaveTextContent(`and ${slot.count - 1} more`)
     }
   })
-  it('keeps both legends for one row', () => {
+  it('marks the same word once when both search and filter match', () => {
     const row = mixedSearch.items[0]
     const item = toItem(
       apiFixture(
@@ -128,8 +417,9 @@ describe.each([
     const { container } = render(
       <Card item={item} itemMatch={toItemMatch(apiFixture(row.matched) as ApiItemMatch)} />,
     )
-    expect(container).toHaveTextContent('Matches your Bonuses filter')
-    expect(container).toHaveTextContent('Matches your search')
+    expect(
+      container.querySelectorAll('[data-row-key^="effect-"] .resources-effect-name mark'),
+    ).toHaveLength(1)
   })
   it.each([
     [randomItem, randomSearch],
@@ -138,12 +428,11 @@ describe.each([
     const item = toItem(apiFixture(detail) as unknown as ApiItemDetail)
     const match = toItemMatch(apiFixture(page.items[0].matched) as unknown as ApiItemMatch)!
     const { container, rerender } = render(<Card item={item} itemMatch={match} />)
-    expect(container).toHaveTextContent('Matches your search')
     const slots = [...match.search!.randomEffects, ...match.search!.craftingSlots]
     expect(slots.length).toBeGreaterThan(0)
     for (const slot of slots) {
       const element = container.querySelector(`[data-row-key="socket-${slot.sortOrder}"]`)!
-      expect(element).toHaveClass('ledger-row--highlighted')
+      expect(element?.querySelector('mark')).not.toBeNull()
       expect(element.textContent!.split(slot.first.name)).toHaveLength(2)
     }
     const slot = slots[0]
@@ -168,9 +457,7 @@ describe.each([
           socketPicks={{ kind: 'readonly', picks: new Map([[key, pick]]) }}
         />,
       )
-      expect(container.querySelector(`[data-row-key="${key}"]`)).not.toHaveClass(
-        'ledger-row--highlighted',
-      )
+      expect(container.querySelector(`[data-row-key="${key}"]`)?.querySelector('mark')).toBeNull()
     }
   })
   it('points to collapsed matching tiers and uses each equipped count and position', () => {
@@ -181,14 +468,14 @@ describe.each([
       [set],
     )
     const heading = container.querySelector(`[data-row-key="set-${set.slug}"]`)!
-    expect(heading).toHaveTextContent('Matches your search')
+    expect(heading).toHaveTextContent('Contains a match')
     fireEvent.click(heading)
     for (const tier of set.tiers)
       for (const [index, effect] of tier.effects.entries()) {
         const row = container.querySelector(
           `[data-row-key="set-${set.slug}-tier-${tier.equippedCount}-effect-${effect.slug}-${effect.sortOrder}"]`,
         )!
-        expect(row.classList.contains('ledger-row--highlighted')).toBe(
+        expect(!!row.querySelector('mark')).toBe(
           tierSearch.items[0].matched.search.set_tiers.some(
             (hit) =>
               hit.set_slug === set.slug &&
@@ -242,8 +529,8 @@ describe.each([
       />,
     )
     if (variant === 'hover')
-      fireEvent.click(screen.getByRole('button', { name: /more.*Matches your search/ }))
-    expect(container.querySelector('.ledger-row--highlighted')).toHaveTextContent(
+      fireEvent.click(screen.getByRole('button', { name: /more.*Contains a match/ }))
+    expect(container.querySelector('.ledger-row:has(mark)')).toHaveTextContent(
       capturedRuneArm.effects[5].name,
     )
     rerender(
@@ -829,7 +1116,7 @@ describe('ItemDetailCard details', () => {
     expect(setBand).toHaveAttribute('aria-expanded', 'false')
     expect(enchantments.querySelector('.fold__control')).toBeNull()
   })
-  it('shows the hover legend only while its set band has matched rows', async () => {
+  it('marks hover words only while its set band has matched rows', async () => {
     const item = toCapturedItem(capturedRing)
     const setDetail = toSetDetail(capturedSet as ApiSetDetail)
     const { container, rerender } = renderWithSets(
@@ -837,7 +1124,7 @@ describe('ItemDetailCard details', () => {
       [setDetail],
     )
     expect(container.querySelector('.resources-effect-ledger .ledger-row--heading')).toBeVisible()
-    expect(container.querySelector('.resources-effect-legend')).toBeNull()
+    expect(container.querySelector('.resources-effect-ledger mark')).toBeNull()
     rerender(
       <ItemHoverCard
         item={item}
@@ -847,8 +1134,7 @@ describe('ItemDetailCard details', () => {
       />,
     )
     await userEvent.click(container.querySelector<HTMLElement>('.ledger-row--heading')!)
-    expect(container.querySelector('.ledger-row--highlighted')).not.toBeNull()
-    expect(container).toHaveTextContent('Matches your Bonuses filter')
+    expect(container.querySelector('.ledger-row:has(mark)')).not.toBeNull()
   })
   it('shows shield primary rows and reserves the remaining shield stats for its toggle', async () => {
     const item = toCapturedItem(capturedShield)
@@ -1964,7 +2250,7 @@ describe.each([
       onOpenItem.mockClear()
     }
   })
-  it('tints just the picked set tier effects named by the matching choice', async () => {
+  it('marks just the picked set tier effects named by the matching choice', async () => {
     const specimen = GALLERY_SPECIMENS.find(
       (specimen) => specimen.title === 'Picked choice matching Bonuses and Set',
     ) as GalleryItemSpecimen
@@ -1998,7 +2284,7 @@ describe.each([
     expect(
       [
         ...container.querySelectorAll(`[data-row-key^="${storm}-tier-"] .resources-effect-name`),
-      ].map((name) => !!name.closest('.ledger-row--highlighted')),
+      ].map((name) => !!name.querySelector('mark')),
     ).toEqual(expected)
   })
 })

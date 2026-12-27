@@ -56,9 +56,11 @@ import { toMatchEvidence, type MatchEvidence } from './matchEvidence'
 
 import {
   toItemReason,
-  toSearchSlot,
+  toChoiceSlot,
+  toEffectNames,
+  type EffectNames,
   toItemSearchEvidence,
-  type SearchSlot,
+  type ChoiceSlot,
   type ItemReason,
   type ItemSearchEvidence,
 } from './itemSearchEvidence'
@@ -77,6 +79,7 @@ export interface ItemSummary {
 }
 
 export interface ItemMatch extends MatchEvidence {
+  effectNames: EffectNames[]
   reasons: ItemReason[]
   search: ItemSearchEvidence | null
   augmentSockets: MatchedSlot[]
@@ -84,8 +87,8 @@ export interface ItemMatch extends MatchEvidence {
   randomEffects: MatchedSlot[]
 }
 
-export interface MatchedSlot extends SearchSlot {
-  first: SearchSlot['first'] & { matched: MatchEvidence }
+export interface MatchedSlot extends ChoiceSlot {
+  first: ChoiceSlot['first'] & { matched: MatchEvidence }
 }
 
 export interface ItemAttributes {
@@ -318,7 +321,7 @@ export function itemSlotCollections(
 }
 
 function toMatchedSlot(slot: ApiMatchedSlot, prefix: string): MatchedSlot {
-  const mapped = toSearchSlot(slot, prefix)
+  const mapped = toChoiceSlot(slot, prefix)
   return {
     ...mapped,
     first: {
@@ -328,6 +331,12 @@ function toMatchedSlot(slot: ApiMatchedSlot, prefix: string): MatchedSlot {
   }
 }
 
+export function filterOnlyMatch(match: ItemMatch | null): ItemMatch | null {
+  if (!match?.search) return match
+  const reasons = match.reasons.filter((reason) => reason.filters.length)
+  return reasons.length ? { ...match, search: null, reasons } : null
+}
+
 export function toItemMatch(match: ApiItemMatch | null, prefix = 'matched.'): ItemMatch | null {
   if (match === null) return null
   assertApiResponseFields(
@@ -335,6 +344,7 @@ export function toItemMatch(match: ApiItemMatch | null, prefix = 'matched.'): It
     '/v1/items',
     {
       reasons: 'array',
+      effect_names: 'array',
       search: 'nullable-object',
       augment_sockets: 'array',
       crafting_slots: 'array',
@@ -344,6 +354,7 @@ export function toItemMatch(match: ApiItemMatch | null, prefix = 'matched.'): It
   )
   return {
     ...toMatchEvidence(match, '/v1/items', prefix),
+    effectNames: toEffectNames(match.effect_names, prefix),
     reasons: match.reasons.map((reason, index) =>
       toItemReason(reason, `${prefix}reasons[${index}].`),
     ),

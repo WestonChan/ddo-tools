@@ -69,29 +69,40 @@ it.each(['Colour socket', 'Dinosaur Bone mirror slot'])(
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response('{}', { status: 500 }))
-    const section = COMPONENT_GALLERY_SECTIONS.find((section) => section.id === 'augments')!
-    const { container } = renderWithQueryClient(<GallerySections sections={[section]} />)
-    const article = screen.getByRole('heading', { name: title }).closest('article')!
-    fireEvent.click(article.querySelector('.detail-card--pane [data-row-key^="socket-"]')!)
+    const specimen = GALLERY_SPECIMENS.find(
+      (entry): entry is GalleryItemSpecimen => entry.title === title && 'itemSlug' in entry,
+    )!
+    const client = new GalleryQueryClient()
+    seedGalleryQueries(client)
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <HoverCardProvider>
+          <ItemSpecimen specimen={specimen} />
+        </HoverCardProvider>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(container.querySelector('.detail-card--pane [data-row-key^="socket-"]')!)
     const search = await screen.findByRole('searchbox')
-    const names = [
-      ...container.ownerDocument.querySelectorAll(
-        '.resources-socket-choice__name > span:first-child',
-      ),
-    ].map((name) => name.textContent!)
+    const picker = search.closest<HTMLElement>('.resources-socket-picker')!
+    const headings = (): string[] =>
+      [...picker.querySelectorAll('.resources-choice-heading')].map((name) => name.textContent!)
+    const names = headings()
+    const selected = picker.querySelector(
+      '[aria-pressed=true] .resources-choice-heading',
+    )?.textContent
     expect(names.length).toBeGreaterThan(0)
     for (const query of ['Defense', names[0].slice(0, 4).toUpperCase(), 'no seeded choice 3491']) {
       fireEvent.change(search, { target: { value: query } })
       const expected = names.filter((name) => name.toLowerCase().includes(query.toLowerCase()))
-      await waitFor(() => {
-        expect(
-          [
-            ...container.ownerDocument.querySelectorAll(
-              '.resources-socket-choice__name > span:first-child',
-            ),
-          ].map((name) => name.textContent),
-        ).toEqual(expected)
-      })
+      const status = expected.length ? undefined : 'Nothing matches that filter.'
+      if (selected && !expected.includes(selected)) expected.unshift(selected)
+      await waitFor(
+        () => {
+          expect(picker.querySelector('[role="status"]')?.textContent).toBe(status)
+          expect(headings()).toEqual(expected)
+        },
+        { container: picker, timeout: 3500 },
+      )
       expect(fetchSpy).not.toHaveBeenCalled()
     }
   },
@@ -355,7 +366,7 @@ describe('gallery specimens', () => {
     expect(container.querySelector('.resources-set-heading')).toBeNull()
     expect(fetchSpy).not.toHaveBeenCalled()
   })
-  it('keeps both match legends on a picked set bonus in pane and hover', async () => {
+  it('marks words on a picked set bonus in pane and hover', async () => {
     const { container } = renderWithQueryClient(
       <GallerySections
         sections={COMPONENT_GALLERY_SECTIONS.filter((section) => section.id === 'augments')}
@@ -367,9 +378,8 @@ describe('gallery specimens', () => {
     for (const variant of ['pane', 'hover']) {
       const card = article.querySelector<HTMLElement>(`.detail-card--${variant}`)!
       await waitFor(() =>
-        expect(within(card).getByText('Matches your Bonuses filter')).toBeVisible(),
+        expect(card.querySelector('[data-row-key="socket-1/set-0"] mark')).toBeVisible(),
       )
-      expect(within(card).getByText('Matches your Set filter')).toBeVisible()
     }
   })
   it('resets a seeded preview in both figures without fetching', () => {
@@ -397,6 +407,26 @@ describe('gallery specimens', () => {
       ).toBeNull()
     expect(fetchSpy).not.toHaveBeenCalled()
   })
+  it('keeps the hidden bonus beside its link on both cards', () => {
+    const { container } = renderWithQueryClient(
+      <GallerySections
+        sections={COMPONENT_GALLERY_SECTIONS.filter((section) => section.id === 'enchantments')}
+      />,
+    )
+    const article = within(container)
+      .getByRole('heading', { name: 'Bonuses filter active' })
+      .closest('article')!
+    const cards = article.querySelectorAll('.detail-card')
+    expect(cards).toHaveLength(2)
+    for (const card of cards) {
+      const fold = card.querySelector('.fold__control')
+      if (fold) fireEvent.click(fold)
+      const cell = card.querySelector('[data-row-key$="-grouped-5"] .resources-effect-name')
+      expect(cell).toHaveTextContent('Spell Power: Cold Spell Power')
+      expect(cell?.querySelector('.resources-hover-anchor')).toHaveTextContent(/^Spell Power$/)
+      expect([...cell!.querySelectorAll('mark')].map((mark) => mark.textContent)).toContain('Cold')
+    }
+  })
   it('shows the search and filter together on both gallery cards', () => {
     const { container } = renderWithQueryClient(
       <HoverCardProvider>
@@ -411,14 +441,12 @@ describe('gallery specimens', () => {
     expect(article).toBeDefined()
     for (const variant of ['pane', 'hover']) {
       const card = article!.querySelector(`.detail-card--${variant}`)!
-      expect(card).toHaveTextContent('Matches your search')
-      expect(card).toHaveTextContent('Matches your Bonuses filter')
       expect(card.querySelector('.resources-note-marker mark')).toBeInTheDocument()
       expect(card.querySelector('.detail-card__name mark')).toBeInTheDocument()
       expect(card.querySelector('.resources-item-source-title mark')).toBeInTheDocument()
     }
   })
-  it('exhibits bonus, set and color socket matches with both legend entries', () => {
+  it('exhibits bonus, set and color socket matches with marked choice names', () => {
     const { container } = renderWithQueryClient(
       <HoverCardProvider>
         <GallerySections
@@ -438,16 +466,9 @@ describe('gallery specimens', () => {
       expect(article, title).toBeDefined()
       for (const variant of ['pane', 'hover']) {
         const card = article!.querySelector(`.detail-card--${variant}`)!
-        if (title.endsWith('disabled'))
-          expect(card.querySelector('.ledger-row--highlighted')).toBeNull()
-        else {
-          expect(card.querySelector('.ledger-row--highlighted')).not.toBeNull()
-          expect(card).toHaveTextContent('Can take a match')
-        }
-        if (title.endsWith('disabled'))
-          expect(card.querySelector('.resources-effect-legend')).toBeNull()
-        else if (title === 'Sockets matching Bonuses')
-          expect(card).toHaveTextContent('Matches your Bonuses filter')
+        expect(!!card.querySelector('.resources-socket-description mark')).toBe(
+          !title.endsWith('disabled'),
+        )
       }
     }
   })

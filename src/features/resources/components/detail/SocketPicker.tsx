@@ -1,11 +1,9 @@
-import { useId, type JSX, type RefObject } from 'react'
+import { memo, useId, useRef, type JSX, type RefObject } from 'react'
 import { Search } from 'lucide-react'
 import { SearchText, AnchoredMenu, ApiErrorNotice } from '../../../../components'
 import { HintMarkContext } from '../../contexts/HintMarkContext'
 import type { SocketPicksInput } from './socketPicks'
 import { socketChoiceKey, type SocketChoice } from '../../queries/socketChoices'
-import { MatchLegend } from './MatchLegend'
-import { matchEvidenceKinds } from './matchKinds'
 import { socketChoiceRows } from './effectRows'
 import { EffectLine } from './EffectLine'
 
@@ -41,13 +39,15 @@ export function SocketPicker({
 }: SocketPickerProps): JSX.Element {
   const id = useId()
   const selected = input.picks.get(socketKey)
-  const rows =
-    state.kind === 'ready'
-      ? state.choices.map((pick) => {
-          const choice = pick.kind === 'option' ? pick.option : pick.augment
-          return { pick, matches: matchEvidenceKinds(choice.matched) }
-        })
-      : []
+  const searchRef = useRef<HTMLInputElement>(null)
+  const optionsRef = useRef<HTMLDivElement>(null)
+  const selectOnOpen = useRef(Boolean(searchQuery))
+  const choices = state.kind === 'ready' ? state.choices : []
+  const showSelected =
+    selected &&
+    searchQuery.trim() &&
+    !choices.some((choice) => socketChoiceKey(choice) === socketChoiceKey(selected))
+  const rows = showSelected ? [selected, ...choices] : choices
   function closeAndFocusSocket(): void {
     onClose()
     anchorRef.current?.focus()
@@ -62,49 +62,63 @@ export function SocketPicker({
       className="combobox-menu resources-socket-picker"
       onClose={(reason) => (reason === 'escape' ? closeAndFocusSocket() : onClose())}
     >
-      {choiceKind === 'augment' && (
-        <div className="combobox-search-wrap">
-          <label className="search-well combobox-search focus-ring-proxy focus-ring-proxy--container">
-            <Search size={14} aria-hidden />
-            <input
-              type="search"
-              className="search-well-input"
-              aria-label={`Search ${slotName} choices`}
-              placeholder="Search augments"
-              value={searchQuery}
-              onChange={(event) => onSearchQueryChange(event.target.value)}
-            />
-          </label>
-        </div>
-      )}
-      <div className="resources-socket-options">
+      <div className="combobox-search-wrap">
+        <label className="search-well combobox-search focus-ring-proxy focus-ring-proxy--container">
+          <Search size={14} aria-hidden />
+          <input
+            ref={searchRef}
+            type="search"
+            className="search-well-input"
+            aria-label={`Search ${slotName} choices`}
+            placeholder={choiceKind === 'augment' ? 'Search augments' : 'Search options'}
+            onFocus={(event) => {
+              if (selectOnOpen.current) event.currentTarget.select()
+              selectOnOpen.current = false
+            }}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey)
+                return
+              if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+              const buttons = optionsRef.current?.querySelectorAll('button')
+              if (!buttons?.length) return
+              event.preventDefault()
+              event.stopPropagation()
+              buttons[event.key === 'ArrowDown' ? 0 : buttons.length - 1].focus()
+            }}
+            value={searchQuery}
+            onChange={(event) => onSearchQueryChange(event.target.value)}
+          />
+        </label>
+      </div>
+      <div ref={optionsRef} className="resources-socket-options">
         {state.kind === 'loading' ? (
           <p role="status">Loading choices…</p>
         ) : state.kind === 'failed' ? (
           <ApiErrorNotice
             error={state.error}
             path={state.path}
-            onRetry={state.retry}
+            onRetry={() => {
+              searchRef.current?.focus()
+              state.retry()
+            }}
             missingResourceName="socket choices"
             isCompact
           />
         ) : (
           <>
-            <MatchLegend matches={rows.flatMap((row) => row.matches)} />
             {state.choices.length === 0 && (
               <p role="status">
                 {searchQuery ? 'Nothing matches that filter.' : 'No choices served'}
               </p>
             )}
-            {rows.map(({ pick, matches }) => {
+            {rows.map((pick) => {
               const isSelected =
                 selected !== undefined && socketChoiceKey(selected) === socketChoiceKey(pick)
               return (
                 <button
                   key={socketChoiceKey(pick)}
                   type="button"
-                  className={`anchored-menu-row resources-socket-choice focus-ring-proxy${isSelected ? ' anchored-menu-row--selected' : ''}${matches.length ? ' resources-socket-choice--matched' : ''}`}
-                  data-match-kinds={matches.join(' ')}
+                  className={`anchored-menu-row resources-socket-choice focus-ring-proxy${isSelected ? ' anchored-menu-row--selected' : ''}`}
                   aria-pressed={isSelected}
                   onClick={() => {
                     input.choose(socketKey, { ...pick, recipePosition: 0 })
@@ -122,29 +136,31 @@ export function SocketPicker({
   )
 }
 
-function SocketChoiceContents({
+const SocketChoiceContents = memo(function SocketChoiceContents({
   choice,
   words,
 }: {
   choice: SocketChoice
   words?: readonly string[]
 }): JSX.Element {
-  const { minimumLevel } = choice.kind === 'option' ? choice.option : choice.augment
-  const { nameRow, lineRows } = socketChoiceRows(choice, null)
+  const { minimumLevel, matched } = choice.kind === 'option' ? choice.option : choice.augment
+  const { nameRow, lineRows } = socketChoiceRows(choice, matched, words)
   const level = minimumLevel === null ? null : `ML ${minimumLevel}`
   return (
     <>
       <span className="resources-socket-choice__name" data-choice-part={nameRow.choicePart}>
         <span className="resources-choice-heading">
-          <SearchText text={nameRow.name} words={words} />
+          <SearchText text={nameRow.name} words={nameRow.searchWords} />
         </span>
-        <span className="resources-socket-choice__details">{level}</span>
+        <span className="resources-socket-choice__details">
+          {level && <SearchText text={level} words={words} />}
+        </span>
       </span>
       <HintMarkContext value="insideButton">
         {lineRows.map((lineRow) => (
-          <EffectLine row={{ ...lineRow, searchWords: words }} key={lineRow.key} />
+          <EffectLine row={lineRow} key={lineRow.key} />
         ))}
       </HintMarkContext>
     </>
   )
-}
+})

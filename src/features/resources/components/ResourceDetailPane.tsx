@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type JSX, type KeyboardEvent } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, type JSX, type KeyboardEvent } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -39,7 +39,7 @@ interface ResourceDetailPaneProps {
   onCloseDetail?: () => void
 }
 
-export function ResourceDetailPane({
+export const ResourceDetailPane = memo(function ResourceDetailPane({
   resourceInUrl,
   invalidLinkSegment = null,
   pickerCategory,
@@ -176,7 +176,7 @@ export function ResourceDetailPane({
       </DetailNavigationProvider>
     </section>
   )
-}
+})
 
 function renderedDetailBody(
   topEntry: ResourceReference | null,

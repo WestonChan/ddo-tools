@@ -1,8 +1,10 @@
+import diplomacy from '../src/features/resources/queries/fixtures/data-build-search-diplomacy-notes.json' with { type: 'json' }
+import seasons from '../src/features/resources/queries/fixtures/data-build-search-seasons-summary.json' with { type: 'json' }
 import { ALL_APPEARANCES, chooseAppearance, contrastRatio, tokenColor } from './appearance'
 import { expectWholeRowRing } from './scrolledRowRing'
 import linked from '../src/features/resources/queries/fixtures/data-build-search-linked.json' with { type: 'json' }
 import details from '../src/features/resources/queries/fixtures/data-build-search-details.json' with { type: 'json' }
-import blue from '../src/features/resources/queries/fixtures/augments-picker-blue.json' with { type: 'json' }
+import blue from '../src/features/resources/queries/fixtures/augments-picker-blue-wisdom.json' with { type: 'json' }
 import initial from '../src/features/resources/queries/fixtures/data-build-search-base.json' with { type: 'json' }
 import ring from '../src/features/resources/queries/fixtures/data-build-search-ring.json' with { type: 'json' }
 import byName from '../src/features/resources/queries/fixtures/data-build-search-name.json' with { type: 'json' }
@@ -58,13 +60,15 @@ test('the name keeps its space and the note follows the actual Pack column', asy
     const query = new URL(route.request().url()).searchParams.get('q')
     return route.fulfill({
       json:
-        query === 'ring wisdom'
-          ? ring
-          : query === 'amaras'
-            ? byName
-            : query === 'feywild'
-              ? pack
-              : initial,
+        query === 'seasons wisdom'
+          ? seasons
+          : query === 'ring wisdom'
+            ? ring
+            : query === 'amaras'
+              ? byName
+              : query === 'feywild'
+                ? pack
+                : initial,
     })
   })
   await page.goto('/resources/items')
@@ -90,11 +94,107 @@ test('the name keeps its space and the note follows the actual Pack column', asy
   await expect(list.locator('.resources-item-reasons')).toHaveText(
     pack.items[0].matched.reasons[0].text,
   )
-  const note = list.locator('.resources-item-reasons')
+  const note = list.locator('.resources-item-reason-source')
   await expect(note).toHaveCSS('text-overflow', 'ellipsis')
+  expect(await note.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+  await page.setViewportSize({ width: 375, height: 850 })
+  await search.fill('seasons wisdom')
+  const suffix = list.locator('.resources-item-reason-names mark')
+  await expect(suffix).toHaveText('Wisdom')
+  await expect(list.locator('.resources-item-reasons')).toHaveText(
+    'set Seasons of the Feywild: Wisdom',
+  )
+  await expect(suffix).toBeInViewport({ ratio: 1 })
   expect(await note.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
   const itemName = list.locator('.resources-item-name')
   expect(await itemName.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+})
+
+test('note space goes to marked names first without moving the baseline or changing row height', async ({
+  page,
+}) => {
+  await page.route('**/v1/items?*', (route) =>
+    route.fulfill({
+      json:
+        new URL(route.request().url()).searchParams.get('q') === 'diplomacy' ? diplomacy : initial,
+    }),
+  )
+  await page.goto('/resources/items')
+  await page.getByRole('searchbox', { name: 'Search items', exact: true }).fill('diplomacy')
+  const summaries = page.locator('.resources-item-summary')
+  await expect(summaries.locator('.resources-item-reasons mark')).toHaveCount(diplomacy.total)
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [1440, 1211, 900, 375]) {
+    await page.setViewportSize({ width, height: 900 })
+    const list = page.getByRole('table', { name: 'items list', exact: true })
+    await expect(list.getByRole('columnheader', { name: 'Pack', exact: true })).toHaveCount(
+      width < 600 ? 0 : 1,
+    )
+    const rows = await summaries.evaluateAll((elements) =>
+      elements.map((summary) => {
+        const row = summary.closest('.ledger-row')!
+        const name = summary.querySelector('.resources-item-name')!
+        const note = summary.querySelector<HTMLElement>('.resources-item-reasons')!
+        const source = note.querySelector('.resources-item-reason-source')!
+        const suffix = note.querySelector('.resources-item-reason-names')
+        function textBounds(element: Element): {
+          baseline: number
+          textWidth: number
+          width: number
+        } {
+          const probe = document.createElement('span')
+          probe.style.display = 'inline-block'
+          element.append(probe)
+          const baseline = probe.getBoundingClientRect().bottom
+          probe.remove()
+          const range = document.createRange()
+          range.selectNodeContents(element)
+          return {
+            baseline,
+            textWidth: range.getBoundingClientRect().width,
+            width: element.getBoundingClientRect().width,
+          }
+        }
+        const height = row.getBoundingClientRect().height
+        const title = textBounds(name)
+        const label = textBounds(source)
+        const names = suffix && textBounds(suffix)
+        const room = summary.getBoundingClientRect().right - name.getBoundingClientRect().right
+        const gap = source.getBoundingClientRect().left - name.getBoundingClientRect().right
+        note.style.display = 'none'
+        const plainHeight = row.getBoundingClientRect().height
+        const plainWidth = name.getBoundingClientRect().width
+        note.style.removeProperty('display')
+        return {
+          name: name.textContent,
+          height,
+          plainHeight,
+          plainWidth,
+          title,
+          label,
+          names,
+          room,
+          gap,
+        }
+      }),
+    )
+    for (const { name, height, plainHeight, plainWidth, title, label, names, room, gap } of rows) {
+      const check = expect.configure({ soft: true, message: `${width}px ${name}` })
+      check(gap).toBeGreaterThan(0)
+      check(height).toBe(plainHeight)
+      check(title.width).toBe(plainWidth)
+      check(label.baseline).toBe(title.baseline)
+      if (label.width < label.textWidth - 0.5) check(gap).toBeCloseTo(4, 0)
+      if (names) {
+        check(names.baseline).toBe(title.baseline)
+        check(names.width).toBeGreaterThanOrEqual(Math.min(names.textWidth, room - gap) - 0.5)
+        if (names.width < names.textWidth - 0.5) check(label.width).toBe(0)
+      }
+      check(label.width).toBeGreaterThanOrEqual(
+        Math.min(label.textWidth, room - gap - (names?.textWidth ?? 0)) - 0.5,
+      )
+    }
+  }
 })
 
 async function expectReadableMarks(container: Locator): Promise<void> {

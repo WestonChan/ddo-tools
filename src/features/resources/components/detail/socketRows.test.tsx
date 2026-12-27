@@ -24,6 +24,7 @@ import type {
   ApiItemMatch,
 } from '../../../../lib/api'
 
+import chieftainBonuses from '../../queries/fixtures/items-match-chieftain-bonuses.json'
 import collectiveMatch from '../../queries/fixtures/items-match-collective-sight-crafting.json'
 import strengthMatch from '../../queries/fixtures/items-match-strength-page.json'
 import strengthFullMatch from '../../queries/fixtures/items-match-strength-full-page.json'
@@ -123,7 +124,7 @@ it.each([
 it.each([
   { page: endurance, kind: 'set' },
   { page: constitution, kind: 'bonus' },
-])('marks the picked set row for a $kind match', ({ page, kind }) => {
+])('marks the picked set row for a $kind match', ({ page }) => {
   const augment = toAugmentSummary(apiFixture(page.augments[0]) as ApiAugment)
   const item = toItem(apiFixture(slaveLordsResponse) as ApiItemDetail)
   const slot = item.craftingSlots.find((slot) => augment.slots.includes(slot.label))!
@@ -131,8 +132,8 @@ it.each([
   const picks = new Map([[key, { kind: 'augment' as const, augment, recipePosition: 0 }]])
   const rows = itemSlotRows(item, picks, null, new Map([[key, augment.matched]]))
   const setRows = rows.filter((row) => row.choicePart === 'set')
-  expect(setRows.map((row) => row.matchKinds)).toEqual([[kind]])
-  expect(itemSlotRows(item, picks).flatMap((row) => row.matchKinds)).toEqual([])
+  expect(setRows.map((row) => row.hasMatch)).toEqual([true])
+  expect(itemSlotRows(item, picks).flatMap((row) => row.searchWords ?? [])).toEqual([])
 })
 
 it('takes own and set-tier highlights from served positions, independent of effect names', () => {
@@ -144,10 +145,10 @@ it('takes own and set-tier highlights from served positions, independent of effe
   const match = toItemSummary(apiFixture(captured) as ApiItemRow).matched
   const effects = item.effects.map((effect) => ({ ...effect, name: 'The same display name' }))
   const rows = itemEffectRows({ effects, itemMatch: match })
-  expect(rows.map((row) => row.matchKinds.includes('bonus'))).toEqual(
+  expect(rows.map((row) => !!row.hasMatch)).toEqual(
     effects.map((_, position) => captured.matched!.effects.includes(position)),
   )
-  expect(itemEffectRows({ effects }).some((row) => row.matchKinds.includes('bonus'))).toBe(false)
+  expect(itemEffectRows({ effects }).some((row) => !!row.hasMatch)).toBe(false)
   const set = toSetDetail(apiFixture(adherentSet) as ApiSetDetail)
   const tierEvidence = setTierMatch.items[0].matched.set_tiers
   expect(tierEvidence.some((tier) => tier.set_slug === set.slug)).toBe(true)
@@ -162,7 +163,7 @@ it('takes own and set-tier highlights from served positions, independent of effe
     const effects = setRows.filter(
       (row) => row.effect && row.key.startsWith(`set-${set.slug}-tier-${tier.equippedCount}-`),
     )
-    expect(effects.map((row) => row.matchKinds.includes('bonus'))).toEqual(
+    expect(effects.map((row) => !!row.hasMatch)).toEqual(
       tier.effects.map((_, position) => evidence?.effects.includes(position) ?? false),
     )
   }
@@ -195,37 +196,29 @@ describe.each([
         const description = container.querySelector(
           `[data-row-key="socket-${socket.sort_order}"] .resources-socket-description`,
         )
-        const firstLabel = hasDistinctSetName ? `${name} (${setName})` : name
+        const firstLabel = hasDistinctSetName ? `${name}: ${setName}` : name
         expect(description?.textContent).toBe(
           `can take ${firstLabel}${socket.count > 1 ? ` and ${socket.count - 1} more` : ''}`,
         )
       }
     },
   )
-  it('lists several matching sets with commas', () => {
-    const itemMatch = toItemMatch(
-      apiFixture(materialMatch.items[0].matched) as unknown as ApiItemMatch,
+  it('marks only the bonuses supplied by the first choice even when the item also grants them', () => {
+    const captured = chieftainBonuses.items[0]
+    const item = toItem(apiFixture(captured) as ApiItemDetail)
+    const itemMatch = toItemMatch(apiFixture(captured.matched) as ApiItemMatch)
+    const { container } = render(<Card item={item} itemMatch={itemMatch} />)
+    const slot = captured.matched.augment_sockets[0]
+    const description = container.querySelector(
+      `[data-row-key="socket-${slot.sort_order}"] .resources-socket-description`,
+    )!
+    expect(description).toHaveTextContent(
+      `can take ${slot.first.name}: Wisdom, Strength and ${slot.count - 1} more`,
     )
-    const slot = itemMatch!.craftingSlots[0]
-    const [set] = slot.first.matched.sets
-    const { container } = render(
-      <Card
-        item={toItem(apiFixture(materialMatch.items[0]) as ApiItemDetail)}
-        itemMatch={{
-          ...itemMatch!,
-          craftingSlots: [
-            {
-              ...slot,
-              first: {
-                ...slot.first,
-                matched: { ...slot.first.matched, sets: [set, { ...set, name: 'Sheltering' }] },
-              },
-            },
-          ],
-        }}
-      />,
-    )
-    expect(container).toHaveTextContent(`can take ${slot.first.name} (${set.name}, Sheltering)`)
+    expect([...description.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual([
+      'Wisdom',
+      'Strength',
+    ])
   })
   it('marks only the empty sockets named by the served match and clears them with no match', () => {
     const item = capturedItems[0]
@@ -235,17 +228,16 @@ describe.each([
     )
     for (const socket of collectiveMatch.items[0].matched.crafting_slots) {
       const row = container.querySelector(`[data-row-key="socket-${socket.sort_order}"]`)!
-      expect(row).toHaveClass('ledger-row--highlighted')
+      expect(row?.querySelector('mark')).not.toBeNull()
       expect(row).toHaveTextContent(`can take ${socket.first.name}`)
     }
-    expect(container.querySelectorAll('.ledger-row--highlighted')).toHaveLength(
+    expect(container.querySelectorAll('.ledger-row:has(mark)')).toHaveLength(
       collectiveMatch.items[0].matched.crafting_slots.length,
     )
-    expect(container).toHaveTextContent('Can take a match')
     rerender(<Card item={item} itemMatch={null} matchParameters={{ bonus: ['Constitution'] }} />)
-    expect(container.querySelectorAll('.ledger-row--highlighted')).toHaveLength(0)
+    expect(container.querySelectorAll('.ledger-row:has(mark)')).toHaveLength(0)
     expect(container).not.toHaveTextContent('can take')
-    expect(container.querySelector('.resources-effect-legend')).toBeNull()
+    expect(container.querySelector('.resources-effect-ledger mark')).toBeNull()
   })
   it('names the first color augment and the remaining count from the full-view match', () => {
     const captured = strengthFullMatch.items.find((row) =>
@@ -256,8 +248,10 @@ describe.each([
     const { container } = render(<Card item={item} itemMatch={itemMatch} />)
     for (const socket of captured.matched.augment_sockets) {
       const row = container.querySelector(`[data-row-key="socket-${socket.sort_order}"]`)!
-      expect(row).toHaveClass('ledger-row--highlighted')
-      expect(row).toHaveTextContent(`can take ${socket.first.name} and ${socket.count - 1} more`)
+      expect(row?.querySelector('mark')).not.toBeNull()
+      expect(row).toHaveTextContent(
+        `can take ${socket.first.name}: Strength and ${socket.count - 1} more`,
+      )
     }
   })
   it('leaves picked socket rows unmarked until their choices supply match evidence', () => {
@@ -281,7 +275,7 @@ describe.each([
       />,
     )
     const row = container.querySelector(`[data-row-key="socket-${socket.sortOrder}"]`)!
-    expect(row).not.toHaveClass('ledger-row--highlighted')
+    expect(row?.querySelector('mark')).toBeNull()
     expect(row).not.toHaveTextContent('can take')
   })
   it.each(capturedItems)(

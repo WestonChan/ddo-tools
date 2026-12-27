@@ -5,6 +5,8 @@ import {
   slugFromPathSegment,
   type ApiSearchChoice,
   type ApiSearchSlot,
+  type ApiMatchedSlot,
+  type ApiEffectNames,
   type ApiItemReason,
   type ApiItemSearchEvidence,
   type Slug,
@@ -15,13 +17,28 @@ type SearchChoice = { name: string } & (
   { kind: 'augment'; slug: Slug } | { kind: 'option'; optionSetSlug: Slug; position: number }
 )
 
-export interface SearchSlot {
-  sortOrder: number
-  count: number
-  first: SearchChoice
+export function itemChoiceKey(choice: SearchChoice): string {
+  return choice.kind === 'augment'
+    ? `augment:${choice.slug}`
+    : `option:${choice.optionSetSlug}:${choice.position}`
 }
 
+export interface ChoiceSlot {
+  sortOrder: number
+  count: number
+  first: SearchChoice & { matchingNames: string[] }
+}
+
+interface SearchSlot extends ChoiceSlot {
+  words: string[]
+}
+
+export type EffectNames = { position: number; matchingNames: string[] } & (
+  { kind: 'effect' } | { kind: 'set_tier'; setSlug: Slug; tier: number }
+)
+
 export interface ItemSearchEvidence extends MatchEvidence {
+  effectNames: EffectNames[]
   fields: string[]
   words: string[]
   augmentSockets: SearchSlot[]
@@ -31,7 +48,8 @@ export interface ItemSearchEvidence extends MatchEvidence {
 
 type ReasonSource = ApiItemReason['source']
 type ChoiceSource = Extract<ReasonSource, { kind: 'choice' }>
-export interface ItemReason extends Omit<ApiItemReason, 'source'> {
+export interface ItemReason extends Omit<ApiItemReason, 'source' | 'matching_names'> {
+  matchingNames: string[]
   source:
     | Exclude<ReasonSource, ChoiceSource>
     | { kind: 'choice'; slot: ChoiceSource['slot']; sortOrder: number; choice: SearchChoice }
@@ -70,14 +88,49 @@ function toSearchChoice(choice: ApiSearchChoice, prefix: string): SearchChoice {
   }
 }
 
-export function toSearchSlot(slot: ApiSearchSlot, prefix: string): SearchSlot {
+export function toChoiceSlot(slot: ApiSearchSlot | ApiMatchedSlot, prefix: string): ChoiceSlot {
   assertApiResponseFields(slot, path, { first: 'nullable-object' }, prefix)
   if (!Number.isSafeInteger(slot.count) || slot.count < 1) invalidField(prefix + 'count')
   return {
     sortOrder: position(slot.sort_order, prefix + 'sort_order'),
     count: slot.count,
-    first: toSearchChoice(slot.first, prefix + 'first.'),
+    first: {
+      ...toSearchChoice(slot.first, prefix + 'first.'),
+      matchingNames: matchingNames(slot.first, prefix + 'first.'),
+    },
   }
+}
+
+function toSearchSlot(slot: ApiSearchSlot, prefix: string): SearchSlot {
+  const mapped = toChoiceSlot(slot, prefix)
+  assertApiResponseFields(slot, path, { words: 'array' }, prefix)
+  if (!slot.words.length) invalidField(prefix + 'words')
+  return {
+    ...mapped,
+    words: strings(slot.words, prefix + 'words'),
+  }
+}
+
+function matchingNames(value: { matching_names: string[] }, prefix: string): string[] {
+  assertApiResponseFields(value, path, { matching_names: 'array' }, prefix)
+  return strings(value.matching_names, prefix + 'matching_names')
+}
+
+export function toEffectNames(values: ApiEffectNames[], prefix: string): EffectNames[] {
+  return values.map((value, index) => {
+    const field = `${prefix}effect_names[${index}].`
+    assertApiResponseFields(value, path, { kind: 'string' }, field)
+    const row = {
+      position: position(value.position, field + 'position'),
+      matchingNames: matchingNames(value, field),
+    }
+    if (value.kind === 'effect') return { ...row, kind: value.kind }
+    if (value.kind !== 'set_tier') invalidField(field + 'kind')
+    assertApiResponseFields(value, path, { set_slug: 'string' }, field)
+    if (!slugFromPathSegment(value.set_slug)) invalidField(field + 'set_slug')
+    if (!Number.isSafeInteger(value.tier) || value.tier < 1) invalidField(field + 'tier')
+    return { ...row, kind: value.kind, setSlug: value.set_slug, tier: value.tier }
+  })
 }
 
 function toReasonSource(source: ReasonSource, prefix: string): ItemReason['source'] {
@@ -121,7 +174,9 @@ export function toItemReason(reason: ApiItemReason, prefix: string): ItemReason 
     if (filter.filter !== 'bonus' && filter.filter !== 'set') invalidField(field + 'filter')
   }
   return {
-    ...reason,
+    text: reason.text,
+    filters: reason.filters,
+    matchingNames: matchingNames(reason, prefix),
     words: strings(reason.words, prefix + 'words'),
     source: toReasonSource(reason.source, prefix + 'source.'),
   }
@@ -137,6 +192,7 @@ export function toItemSearchEvidence(
     {
       words: 'array',
       fields: 'array',
+      effect_names: 'array',
       augment_sockets: 'array',
       crafting_slots: 'array',
       random_effects: 'array',
@@ -148,6 +204,7 @@ export function toItemSearchEvidence(
     invalidField(prefix + 'fields')
   return {
     ...toMatchEvidence(search, path, prefix),
+    effectNames: toEffectNames(search.effect_names, prefix),
     words: strings(search.words, prefix + 'words'),
     fields: search.fields,
     augmentSockets: search.augment_sockets.map((slot, index) =>

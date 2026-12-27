@@ -156,6 +156,7 @@ function renderEffects(effects: Effect[], matchedEffects: number[] = []): void {
                 effects: matchedEffects,
                 sets: [],
                 setTiers: [],
+                effectNames: [],
                 reasons: [],
                 search: null,
                 augmentSockets: [],
@@ -284,6 +285,7 @@ it('puts a weapon enhancement first, sorts it with effects, and never marks it a
           effects: [],
           sets: [],
           setTiers: [],
+          effectNames: [],
           reasons: [],
           search: null,
           augmentSockets: [],
@@ -295,7 +297,7 @@ it('puts a weapon enhancement first, sorts it with effects, and never marks it a
   )
   const enhancement = screen.getByRole('row', { name: 'Enhancement Bonus Enhancement +5' })
   expect(screen.getAllByRole('row')[1]).toBe(enhancement)
-  expect(enhancement).not.toHaveClass('ledger-row--highlighted')
+  expect(enhancement?.querySelector('mark')).toBeNull()
   expect(within(enhancement).getByText('+5')).toHaveClass('num')
   fireEvent.click(screen.getByRole('columnheader', { name: 'Enchantment' }))
   expect(screen.getAllByRole('row')[1]).toHaveTextContent('Aligned')
@@ -388,6 +390,7 @@ it('folds set tiers by default, then shows the matching effect line when opened'
         itemMatch={{
           effects: [],
           sets: [],
+          effectNames: [],
           reasons: [],
           search: null,
           augmentSockets: [],
@@ -400,17 +403,17 @@ it('folds set tiers by default, then shows the matching effect line when opened'
   )
   const heading = screen.getByRole('row', { name: /Devoted Heart/ })
   expect(within(heading).queryByRole('button')).toBeNull()
-  expect(heading).not.toHaveClass('ledger-row--highlighted')
+  expect(heading?.querySelector('mark')).toBeNull()
   expect(heading).toHaveAttribute('aria-expanded', 'false')
-  expect(heading).toHaveTextContent('1 bonus')
+  expect(heading).toHaveTextContent('Contains a match')
   expect(screen.queryByText('2 pieces')).toBeNull()
   fireEvent.click(heading)
   expect(heading).toHaveAttribute('aria-expanded', 'true')
   expect(heading).toHaveTextContent('Hide')
   expect(screen.getByText('2 pieces')).toBeInTheDocument()
-  expect(screen.getByRole('row', { name: /Positive Spell Power/ })).toHaveClass(
-    'ledger-row--highlighted',
-  )
+  expect(
+    screen.getByRole('row', { name: /Positive Spell Power/ })?.querySelector('mark'),
+  ).not.toBeNull()
 })
 
 it('keeps the set name hover card on the open heading', () => {
@@ -467,11 +470,10 @@ it('shows one rendered line for a single stat and its stat row on hover', () => 
   const row = screen.getByRole('row', { name: /Charisma Enhancement \+8/ })
   expect(row).toHaveTextContent('Charisma')
   expect(row).toHaveTextContent('Enhancement')
-  expect(row).toHaveClass('ledger-row--highlighted')
+  expect(row?.querySelector('mark')).not.toBeNull()
   fireEvent.mouseEnter(cardNameIn(row))
   act(() => vi.advanceTimersByTime(120))
   expect(within(screen.getByRole('dialog')).getAllByText('Charisma')).toHaveLength(2)
-  expect(screen.getByText('Matches your Bonuses filter')).toBeInTheDocument()
 })
 
 it('keeps the family name plain when its detail has a wiki URL', () => {
@@ -525,7 +527,7 @@ it('keeps a multi-stat effect on one line and applies its served match position'
   }
   renderEffects([effect], [0])
   expect(screen.getAllByRole('row', { name: /Firestorm Lore/ })).toHaveLength(1)
-  expect(screen.getByRole('row', { name: /Firestorm Lore/ })).toHaveClass('ledger-row--highlighted')
+  expect(screen.getByRole('row', { name: /Firestorm Lore/ })?.querySelector('mark')).not.toBeNull()
 })
 
 it('keeps a captured group bonus on one line and reveals its member stats on hover', () => {
@@ -537,7 +539,7 @@ it('keeps a captured group bonus on one line and reveals its member stats on hov
   renderEffects([toEffect(groupEffect as ApiEffect, 0)], [0])
   const row = screen.getByRole('row', { name: /Charisma Skills Exceptional \+6/ })
   expect(screen.getAllByRole('row', { name: /Charisma Skills Exceptional \+6/ })).toHaveLength(1)
-  expect(row).toHaveClass('ledger-row--highlighted')
+  expect(row?.querySelector('mark')).not.toBeNull()
   fireEvent.mouseEnter(cardNameIn(row))
   act(() => vi.advanceTimersByTime(120))
   const card = screen.getByRole('dialog')
@@ -737,6 +739,7 @@ it('bands set tier effect lines after the item and keeps the value column sortab
         itemMatch={{
           effects: [],
           sets: [],
+          effectNames: [],
           reasons: [],
           search: null,
           augmentSockets: [],
@@ -750,9 +753,9 @@ it('bands set tier effect lines after the item and keeps the value column sortab
   expect(screen.getByText('Devoted Heart')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('row', { name: /Devoted Heart/ }))
   expect(screen.getByText('2 pieces')).toBeInTheDocument()
-  expect(screen.getByRole('row', { name: /Positive Spell Power/ })).toHaveClass(
-    'ledger-row--highlighted',
-  )
+  expect(
+    screen.getByRole('row', { name: /Positive Spell Power/ })?.querySelector('mark'),
+  ).not.toBeNull()
   fireEvent.click(screen.getByRole('columnheader', { name: /Value/ }))
   expect(screen.getByRole('row', { name: /Positive Spell Power/ })).toBeInTheDocument()
 })

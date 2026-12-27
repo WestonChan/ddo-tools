@@ -43,17 +43,26 @@ export type ApiSearchChoice = { name: string } & (
   { kind: 'augment'; slug: Slug } | { kind: 'option'; option_set_slug: Slug; position: number }
 )
 
-export interface ApiSearchSlot {
+export type ApiEffectNames = { position: number; matching_names: string[] } & (
+  { kind: 'effect' } | { kind: 'set_tier'; set_slug: Slug; tier: number }
+)
+
+interface ApiChoiceSlot {
   sort_order: number
   count: number
-  first: ApiSearchChoice
+  first: ApiSearchChoice & { matching_names: string[] }
 }
 
-export interface ApiMatchedSlot extends ApiSearchSlot {
-  first: ApiSearchChoice & { matched: ApiMatchEvidence }
+export interface ApiSearchSlot extends ApiChoiceSlot {
+  words: string[]
+}
+
+export interface ApiMatchedSlot extends ApiChoiceSlot {
+  first: ApiChoiceSlot['first'] & { matched: ApiMatchEvidence }
 }
 
 export interface ApiItemReason {
+  matching_names: string[]
   source:
     | { kind: 'field'; path: string }
     | { kind: 'effect'; position: number }
@@ -70,6 +79,7 @@ export interface ApiItemReason {
 }
 
 export interface ApiItemSearchEvidence extends ApiMatchEvidence {
+  effect_names: ApiEffectNames[]
   words: string[]
   fields: string[]
   augment_sockets: ApiSearchSlot[]
@@ -78,6 +88,7 @@ export interface ApiItemSearchEvidence extends ApiMatchEvidence {
 }
 
 export interface ApiItemMatch extends ApiMatchEvidence {
+  effect_names: ApiEffectNames[]
   reasons: ApiItemReason[]
   search: ApiItemSearchEvidence | null
   augment_sockets: ApiMatchedSlot[]

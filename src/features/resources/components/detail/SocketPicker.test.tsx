@@ -1,3 +1,4 @@
+import * as reader from '../../../../lib/searchWords'
 import { itemSlots, toItem, toAugmentSummary, toSlotOption } from '../../queries/items'
 import { useRef, type JSX } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -25,7 +26,6 @@ import { isChoiceLine } from './effectRows'
 import { EFFECT_LINE_COLUMNS } from './effectLineColumns'
 import collectiveResponse from '../../queries/fixtures/item-legendary-collective-sight.json'
 import strengthResponse from '../../queries/fixtures/augments-picker-blue-strength.json'
-import augmentResponse from '../../queries/fixtures/augments-page-blue-defense.json'
 import { SocketPicker, type SocketPickerProps } from './SocketPicker'
 import type { SocketChoice } from '../../queries/socketChoices'
 import type { ApiOptionRow } from '../../../../lib/api'
@@ -45,10 +45,6 @@ const fixedChoices: SocketChoice[] = fixedSocket.options.map((option, position) 
   option,
 }))
 const strengthChoices: SocketChoice[] = strengthResponse.augments.map((augment) => ({
-  kind: 'augment',
-  augment: toAugmentSummary(apiFixture(augment) as ApiAugment),
-}))
-const augmentChoices: SocketChoice[] = augmentResponse.augments.map((augment) => ({
   kind: 'augment',
   augment: toAugmentSummary(apiFixture(augment) as ApiAugment),
 }))
@@ -80,13 +76,13 @@ function pickerProps(): Omit<SocketPickerProps, 'anchorRef'> {
     onClose: vi.fn(),
   }
 }
-it('chooses through the input and shows only returned picks as pressed without menu chrome', async () => {
+it('chooses through the input and keeps narrowed picks as pressed without menu chrome', async () => {
   const props = pickerProps()
   const { rerender } = render(<Picker {...props} />)
   expect(screen.getByRole('group', { name: `${slotName(fixedSocket)} choices` })).toBeVisible()
   expect(screen.queryByText(slotName(fixedSocket))).toBeNull()
   expect(screen.queryByText(`${fixedChoices.length} choices`)).toBeNull()
-  expect(screen.queryByRole('searchbox')).toBeNull()
+  expect(screen.getByRole('searchbox')).toBeVisible()
   const pick = { ...fixedChoices[0], recipePosition: 0 }
   if (pick.kind !== 'option') throw new Error('Expected a fixed option')
   const choice = screen.getByRole('button', {
@@ -104,6 +100,16 @@ it('chooses through the input and shows only returned picks as pressed without m
   expect(choice).toHaveAttribute('aria-pressed', 'true')
   expect(choice).toHaveClass('anchored-menu-row--selected')
   expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
+  rerender(
+    <Picker
+      {...props}
+      searchQuery="other"
+      state={{ kind: 'ready', choices: [], total: 0 }}
+      input={{ ...props.input, picks: new Map([[props.socketKey, pick]]) }}
+    />,
+  )
+  expect(screen.getByRole('button', { pressed: true })).toHaveTextContent(pick.option.name)
+  expect(screen.getByRole('status')).toHaveTextContent('Nothing matches')
 })
 
 it('lists a choice’s minimum level beside its name, and its bonus type only on its lines', () => {
@@ -138,7 +144,7 @@ it('shows a line’s note in the list without a second tab stop inside the choic
   expect(choice.querySelector('.resources-note-marker')).toHaveTextContent('Bug')
   expect(choice.querySelector('[tabindex]')).toBeNull()
 })
-it('uses the served evidence for picker tints and the legend together', () => {
+it('uses the served evidence for word marks in the picker', () => {
   const choices = sonic.options.map((row) => ({
     kind: 'option' as const,
     position: row.position,
@@ -148,28 +154,39 @@ it('uses the served evidence for picker tints and the legend together', () => {
   const { container, rerender } = render(
     <Picker {...props} state={{ kind: 'ready', choices, total: choices.length }} />,
   )
-  expect(screen.getByText('Matches your Bonuses filter')).toBeVisible()
-  expect(container.querySelectorAll('.resources-socket-choice--matched')).toHaveLength(
+  expect(container.querySelectorAll('.resources-socket-choice:has(mark)')).toHaveLength(
     sonic.options.filter((row) => row.matched.effects.length || row.matched.set_tiers.length)
       .length,
   )
   rerender(<Picker {...props} />)
-  expect(container.querySelector('.resources-socket-choice--matched')).toBeNull()
-  expect(screen.queryByText('Matches your Bonuses filter')).toBeNull()
+  expect(container.querySelector('.resources-socket-choice:has(mark)')).toBeNull()
 })
+it('does not read choice lines again until the debounced words change', () => {
+  const props = pickerProps()
+  const words = ['constitution']
+  const { rerender } = render(<Picker {...props} words={words} searchQuery="constitution" />)
+  const readings = vi.spyOn(reader, 'searchText')
+  rerender(<Picker {...props} words={words} searchQuery="constitutions" />)
+  expect(readings).not.toHaveBeenCalled()
+  rerender(<Picker {...props} words={['strength']} searchQuery="strength" />)
+  expect(readings).toHaveBeenCalled()
+})
+
 it('searches augments without a Remove button and returns focus on Escape', async () => {
   const props = pickerProps()
   props.slotName = slotName(colorSocket)
   props.choiceKind = 'augment'
   props.socketKey = `socket-${colorSocket.sortOrder}`
-  props.state = { kind: 'ready', choices: augmentChoices, total: augmentChoices.length }
-  props.input.picks = new Map([[props.socketKey, { ...augmentChoices[0], recipePosition: 0 }]])
+  props.state = { kind: 'ready', choices: strengthChoices, total: strengthChoices.length }
+  props.input.picks = new Map([[props.socketKey, { ...strengthChoices[0], recipePosition: 0 }]])
   render(<Picker {...props} />)
   const search = screen.getByRole('searchbox')
-  fireEvent.change(search, { target: { value: 'Defense' } })
-  expect(props.onSearchQueryChange).toHaveBeenCalledWith('Defense')
+  fireEvent.change(search, { target: { value: 'Strength' } })
+  expect(props.onSearchQueryChange).toHaveBeenCalledWith('Strength')
   expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
-  search.focus()
+  expect(search).toHaveFocus()
+  await userEvent.keyboard('{ArrowUp}')
+  expect(screen.getAllByRole('button', { pressed: false }).at(-1)).toHaveFocus()
   await userEvent.keyboard('{Escape}')
   await waitFor(() => expect(props.onClose).toHaveBeenCalledOnce())
   expect(screen.getByRole('button', { name: 'Socket row' })).toHaveFocus()
