@@ -112,6 +112,8 @@ export const manifest = {
     '/v1/items?slug=amaras-band&slug=chieftain&limit=2&view=full',
   'src/features/resources/queries/fixtures/data-build-search-linked.json':
     '/v1/items?slug=chieftain&q=ring%20wisdom%20graveyard&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-diplomacy-notes.json':
+    '/v1/items?slug=absolute-judgement&slug=cardinals-gloves&slug=coin-belt&slug=legendary-green-steel-belt&q=diplomacy&limit=4',
   'src/features/resources/queries/fixtures/data-build-search-command.json':
     '/v1/items?slug=absolute-judgement&q=diplomacy&limit=1&view=full',
   'src/features/resources/queries/fixtures/data-build-search-diplomacy.json':

@@ -138,21 +138,22 @@
   text-overflow: ellipsis;
 }
 
-.resources-item-reason,
 .resources-item-reasons {
   display: flex;
-  white-space: pre;
+  align-items: baseline;
   min-width: 0;
+  white-space: pre;
+  overflow: hidden;
+  font-size: var(--fs-label);
+  font-weight: var(--fw-regular);
+  color: var(--text-muted);
 }
 
-.resources-item-reason:first-child::before {
+.resources-item-reasons::before {
   content: '';
-  flex: 0 1 var(--space-3-5);
+  align-self: center;
+  width: var(--space-3-5);
   min-width: var(--space-1);
-}
-
-.resources-item-reason-source {
-  flex-shrink: 10;
 }
 
 .resources-item-reason-source,
@@ -163,14 +164,7 @@
 
 .resources-item-reason-names {
   flex: none;
-  max-width: 100%;
-}
-
-.resources-item-reasons {
-  overflow: hidden;
-  font-size: var(--fs-label);
-  font-weight: var(--fw-regular);
-  color: var(--text-muted);
+  max-width: calc(100% - var(--space-1));
 }
 
 .resources-ledger-loot {

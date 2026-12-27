@@ -1,4 +1,5 @@
 import {
+  Fragment,
   memo,
   useCallback,
   useEffect,
@@ -91,7 +92,7 @@ const ItemName = memo(function ItemName({
       {reasons.length > 0 && (
         <span className="resources-item-reasons">
           {reasons.map(({ key, text, names, words }, index) => (
-            <span className="resources-item-reason" key={key}>
+            <Fragment key={key}>
               {index > 0 && ', '}
               <span className="resources-item-reason-source">
                 <SearchText text={text} words={words} />
@@ -101,7 +102,7 @@ const ItemName = memo(function ItemName({
                   : <SearchText text={names} words={words} />
                 </span>
               )}
-            </span>
+            </Fragment>
           ))}
         </span>
       )}
