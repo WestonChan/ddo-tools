@@ -8,6 +8,7 @@ import type { ComponentProps, JSX, ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { apiDetailPath, type Slug, type ApiQueryParameters } from '../../../../lib/api'
 import {
+  SearchText,
   ApiErrorNotice,
   AugmentSlotDisplay,
   StructuredDetailCard,
@@ -139,7 +140,11 @@ function augmentFacts(
     {
       label: 'ML',
       value:
-        augment?.minimumLevel == null ? null : <span className="num">{augment.minimumLevel}</span>,
+        augment?.minimumLevel == null ? null : (
+          <span className="num">
+            <SearchText text={augment.minimumLevel} />
+          </span>
+        ),
     },
     {
       label: 'Slots',
@@ -227,7 +232,7 @@ function EffectCardRow({
       />
       {effect.damage.map((damage, index) => (
         <span key={index} className="resources-effect-damage">
-          {effectDamageText(damage)}
+          <SearchText text={effectDamageText(damage)} />
         </span>
       ))}
     </div>
@@ -410,7 +415,11 @@ function LinkedPieceRow({
   return (
     <div className="resources-hover-row resources-source-item-row hover-card-row">
       <span>{children}</span>
-      {slot && <span>{slot}</span>}
+      {slot && (
+        <span>
+          <SearchText text={slot} />
+        </span>
+      )}
       {facts.some(Boolean) && (
         <span className="resources-source-item-details">
           <SeparatedFacts facts={facts} />
@@ -686,7 +695,9 @@ function SourceQuestsView({
           <QuestHoverAnchor questSlug={quest.slug} onOpenItem={quest.onOpenItem}>
             {quest.name}
           </QuestHoverAnchor>
-          <span>{quest.level === null ? '' : `Level ${quest.level}`}</span>
+          <span>
+            <SearchText text={quest.level === null ? '' : `Level ${quest.level}`} />
+          </span>
         </div>
       ))}
     </div>
@@ -706,7 +717,9 @@ function AcceptedItemsView({
           className="resources-hover-row hover-card-row"
         >
           <ItemDefinitionHoverAnchor {...definition} hasInlineText />
-          <span>{count}</span>
+          <span>
+            <SearchText text={count} />
+          </span>
         </div>
       ))}
     </div>
@@ -936,7 +949,9 @@ function SetTiersView({
       {entries.map((tier) => (
         <div key={tier.equippedCount}>
           <div className="resources-set-tier hover-card-row">
-            <span>{tier.equippedCount} pieces</span>
+            <span>
+              <SearchText text={`${tier.equippedCount} pieces`} />
+            </span>
           </div>
           {tier.effects.map((effect) => (
             <EffectCardRow

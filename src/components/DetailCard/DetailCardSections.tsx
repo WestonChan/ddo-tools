@@ -13,6 +13,7 @@ export interface DetailCardWikiLink {
 }
 
 export interface DetailCardDefinition {
+  search?: { words: readonly string[] } | null
   kicker: ReactNode
   name: ReactNode
   wikiLink?: DetailCardWikiLink

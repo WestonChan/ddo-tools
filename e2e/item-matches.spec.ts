@@ -165,8 +165,29 @@ test('search follows the row into hover, selection and replacement, with indepen
   await page.getByRole('button', { name: 'Back to items', exact: true }).click()
   await expect(search).toHaveValue('ring wisdom')
   await expect(table.locator('.resources-item-reasons mark')).toHaveCount(ring.total)
-  await expect(table.locator('.resources-item-reasons mark').first()).toBeVisible()
+  for (const item of ring.items) {
+    const row = table.locator(`[data-row-key="${item.slug}"]`)
+    await expect(row.locator('mark').filter({ hasText: /^Ring$/ })).toBeVisible()
+    const note = row.locator('.resources-item-reasons')
+    const hasRoom = await note.evaluate((element) => {
+      const mark = element.querySelector('mark')!
+      const source = mark.parentElement!
+      const end = source.getBoundingClientRect().right
+      const range = document.createRange()
+      range.selectNodeContents(source)
+      if (range.getBoundingClientRect().right <= end + 0.5) return true
+      const probe = document.createElement('span')
+      probe.textContent = '…'
+      source.append(probe)
+      const doesFit =
+        mark.getBoundingClientRect().right + probe.getBoundingClientRect().width <= end
+      probe.remove()
+      return doesFit
+    })
+    await expect(note).toBeVisible({ visible: hasRoom })
+  }
   await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(table.locator('.resources-item-reasons mark:visible')).toHaveCount(ring.total)
   const direct = ring.items.find((row) => row.slug !== choiceItem.slug)!
   await page.goto(`/resources/items/${direct.slug}`)
   await expect(search).toHaveValue('ring wisdom')

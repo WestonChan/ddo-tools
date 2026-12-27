@@ -2,7 +2,13 @@ import type { JSX } from 'react'
 import type { Recipe, RecipeOutput } from '../../queries/recipes'
 import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
 import type { OpenItem } from './useOpenItemFromCard'
-import { CostLineList, Fold, foldedCountLabel, SeparatedFacts } from '../../../../components'
+import {
+  SearchText,
+  CostLineList,
+  Fold,
+  foldedCountLabel,
+  SeparatedFacts,
+} from '../../../../components'
 import { recipeCostLines } from './recipeCostLines'
 import { recipeHeading } from './recipeHeading'
 import { slotName } from './slotName'
@@ -17,7 +23,9 @@ export function RecipeHeading({ recipe }: RecipeRowProps): JSX.Element {
   const { facts } = recipeHeading(recipe)
   return (
     <div className="resources-recipe-row__heading">
-      <span className="resources-recipe-row__name">{recipe.name}</span>
+      <span className="resources-recipe-row__name">
+        <SearchText text={recipe.name} />
+      </span>
       {facts.length > 0 && (
         <span className="resources-recipe-row__tier-group">
           <SeparatedFacts facts={facts} />
@@ -29,7 +37,9 @@ export function RecipeHeading({ recipe }: RecipeRowProps): JSX.Element {
 
 export function RecipeSystem({ recipe }: RecipeRowProps): JSX.Element | null {
   return recipe.systemName === null ? null : (
-    <div className="resources-recipe-row__system">{recipe.systemName}</div>
+    <div className="resources-recipe-row__system">
+      <SearchText text={recipe.systemName} />
+    </div>
   )
 }
 
@@ -61,7 +71,9 @@ function RecipeOutputNames({ names }: { names: readonly string[] }): JSX.Element
   return (
     <ul>
       {names.map((name, index) => (
-        <li key={index}>{name}</li>
+        <li key={index}>
+          <SearchText text={name} />
+        </li>
       ))}
     </ul>
   )
@@ -71,7 +83,9 @@ export function RecipeMakes({ recipe }: RecipeRowProps): JSX.Element | null {
   const groups = recipeOutputGroups(recipe.outputs)
   return groups.length === 0 ? null : (
     <div className="resources-recipe-row__makes">
-      <span>Makes </span>
+      <span>
+        <SearchText text="Makes " />
+      </span>
       <div className="resources-recipe-row__outputs">
         {groups.map(({ heading, names }, index) => (
           <Fold
@@ -80,7 +94,9 @@ export function RecipeMakes({ recipe }: RecipeRowProps): JSX.Element | null {
             first={
               <>
                 {heading !== null && (
-                  <div className="resources-recipe-row__choices-heading">{heading}</div>
+                  <div className="resources-recipe-row__choices-heading">
+                    <SearchText text={heading} />
+                  </div>
                 )}
                 <RecipeOutputNames names={names.slice(0, VISIBLE_OUTPUT_COUNT)} />
               </>
@@ -101,14 +117,18 @@ export function RecipeAdds({ recipe }: RecipeRowProps): JSX.Element | null {
   const sockets = recipe.outputs.filter((output) => output.kind === 'socket')
   return sockets.length === 0 ? null : (
     <div className="resources-recipe-row__adds">
-      <span>Adds </span>
-      {sockets
-        .map(({ socket }) => {
-          const name = slotName(socket)
-          const slot = socket.kind === 'augment_socket' ? name : `${name} socket`
-          return `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${slot}`
-        })
-        .join(', ')}
+      <span>
+        <SearchText text="Adds " />
+      </span>
+      <SearchText
+        text={sockets
+          .map(({ socket }) => {
+            const name = slotName(socket)
+            const slot = socket.kind === 'augment_socket' ? name : `${name} socket`
+            return `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${slot}`
+          })
+          .join(', ')}
+      />
     </div>
   )
 }

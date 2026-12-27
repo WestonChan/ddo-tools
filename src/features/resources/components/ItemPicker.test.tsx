@@ -43,6 +43,7 @@ import strengthResponse from '../queries/fixtures/effects-page-strength.json'
 import spellsightResponse from '../queries/fixtures/effects-page-spellsight.json'
 import { HoverCardProvider } from '../../../components'
 import { slotName } from './detail/slotName'
+import levelPage from '../queries/fixtures/data-build-search-level.json'
 import ringPage from '../queries/fixtures/data-build-search-ring.json'
 import type { ApiItemRow } from '../../../lib/api'
 import { useItemSearchQuery } from '../queries/useItems'
@@ -279,6 +280,19 @@ function resourceResultCount(): HTMLElement {
 }
 
 describe('ItemPicker server-backed filters', () => {
+  it('marks a visible minimum level without repeating it in the note', async () => {
+    renderItemPicker()
+    pageState.data = {
+      total: levelPage.total,
+      items: levelPage.items.map((row) => toItemSummary(apiFixture(row) as ApiItemRow)),
+    }
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search items' }), {
+      target: { value: '29' },
+    })
+    await waitFor(() => expect(useItemPageMock.mock.lastCall?.[1]).toBe('29'))
+    expect(document.querySelector('.ledger-row mark')).toHaveTextContent('29')
+    expect(document.querySelector('.resources-item-reasons')).toBeNull()
+  })
   it('marks returned slots and reasons through a delayed search and clears them immediately', async () => {
     renderItemPicker()
     const search = screen.getByRole('searchbox', { name: 'Search items' })

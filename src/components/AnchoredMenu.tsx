@@ -7,6 +7,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
+import { SearchWords } from './cardSearch'
 import './AnchoredMenu.css'
 
 export type AnchoredMenuPlacement = 'below' | 'above'
@@ -189,7 +190,7 @@ export function AnchoredMenu({
       className={`anchored-menu${className ? ` ${className}` : ''}`}
       onMouseDown={keepFocusWhenPressingWhatTakesNoFocus}
     >
-      {children}
+      <SearchWords value={[]}>{children}</SearchWords>
     </div>
   )
 }

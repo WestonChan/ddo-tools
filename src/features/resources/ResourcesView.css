@@ -158,8 +158,20 @@
   max-width: var(--space-2-5);
 }
 
+.resources-item-reason {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.resources-item-reason:not(:last-child) {
+  flex: none;
+}
+
 .resources-item-reason-source,
 .resources-item-reason-names {
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }

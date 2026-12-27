@@ -12,6 +12,7 @@ import {
   ITEM_MATCH_SOURCES,
 } from './itemList'
 import { useItemMatch, useItemPage } from './useItems'
+import diplomacy from './fixtures/data-build-search-diplomacy-notes.json'
 import firstSearch from './fixtures/data-build-search-first.json'
 import lateSearch from './fixtures/data-build-search-late.json'
 import ring from './fixtures/data-build-search-ring.json'
@@ -31,6 +32,15 @@ afterEach(() => {
 })
 
 describe('item match evidence', () => {
+  it('reports repeated hidden names once in their original order', () => {
+    const row = structuredClone(diplomacy.items[0])
+    const names = row.matched.reasons[0].matching_names
+    names.push(...names)
+    expect(toItemSummary(apiFixture(row) as ApiItemRow).matched?.reasons[0].matchingNames).toEqual([
+      'Diplomacy',
+    ])
+  })
+
   it('keeps the ranked reasons and exhaustive search evidence on both views', () => {
     expect(ring.items.length).toBeGreaterThan(0)
     for (const row of ring.items) {

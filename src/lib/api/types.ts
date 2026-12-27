@@ -309,6 +309,7 @@ export type ApiItemSourceKind =
 
 export interface ApiItemSource {
   kind: ApiItemSourceKind
+  loot_label: string | null
   slug: Slug | null
   name: string
   loot_type: string | null
@@ -413,6 +414,7 @@ export interface ApiAugment {
 }
 
 export interface ApiAugmentDetail extends ApiAugment {
+  sources: ApiItemSource[]
   notes: ApiNote[]
   quests: ApiLootQuest[]
   modifiers: ApiModifier[]

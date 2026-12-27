@@ -1,5 +1,5 @@
 import type { JSX, ReactNode } from 'react'
-import { useHoverCard, type HoverCardOptions } from '../../../../components'
+import { SearchText, useHoverCard, type HoverCardOptions } from '../../../../components'
 
 export function ResourceHoverAnchor({
   card,
@@ -16,7 +16,7 @@ export function ResourceHoverAnchor({
   const className = `resources-hover-anchor${hasInlineText ? ' resources-hover-anchor--inline focus-ring-proxy' : ''}`
   return onOpen ? (
     <button type="button" className={className} {...actingProps} onClick={onOpen}>
-      {children}
+      <SearchText text={children} />
     </button>
   ) : (
     <span
@@ -27,7 +27,7 @@ export function ResourceHoverAnchor({
       {...keyboardProps}
       {...nameProps}
     >
-      {children}
+      <SearchText text={children} />
     </span>
   )
 }

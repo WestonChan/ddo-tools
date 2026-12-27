@@ -1,3 +1,8 @@
+import blacksmiths from '../src/features/resources/queries/fixtures/search-blacksmiths.json' with { type: 'json' }
+import graveyard from '../src/features/resources/queries/fixtures/search-graveyard.json' with { type: 'json' }
+import ceremoniously from '../src/features/resources/queries/fixtures/search-ceremoniously.json' with { type: 'json' }
+import knuckle from '../src/features/resources/queries/fixtures/search-knuckle.json' with { type: 'json' }
+import multilineDetails from '../src/features/resources/queries/fixtures/search-multiline-details.json' with { type: 'json' }
 import diplomacy from '../src/features/resources/queries/fixtures/data-build-search-diplomacy-notes.json' with { type: 'json' }
 import seasons from '../src/features/resources/queries/fixtures/data-build-search-seasons-summary.json' with { type: 'json' }
 import { ALL_APPEARANCES, chooseAppearance, contrastRatio, tokenColor } from './appearance'
@@ -104,11 +109,65 @@ test('the name keeps its space and the note follows the actual Pack column', asy
   await expect(list.locator('.resources-item-reasons')).toHaveText(
     'set Seasons of the Feywild: Wisdom',
   )
+  await expect(suffix).toBeVisible()
   await expect(suffix).toBeInViewport({ ratio: 1 })
   expect(await note.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
   const itemName = list.locator('.resources-item-name')
   expect(await itemName.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
 })
+
+for (const width of [1440, 1211, 375]) {
+  test(`multiline notes keep the name and its click target in place at ${width}px`, async ({
+    page,
+  }) => {
+    const searches = new Map(Object.entries({ blacksmiths, graveyard, ceremoniously, knuckle }))
+    await page.setViewportSize({ width, height: 900 })
+    for (const item of multilineDetails.items) {
+      await page.route(`**/v1/items/${item.slug}`, (route) => route.fulfill({ json: item }))
+    }
+    await page.route('**/v1/items?*', (route) => {
+      const params = new URL(route.request().url()).searchParams
+      if (params.get('view') === 'full') {
+        const items = multilineDetails.items.filter((item) =>
+          params.getAll('slug').includes(item.slug),
+        )
+        return route.fulfill({ json: { ...multilineDetails, items, total: items.length } })
+      }
+      return route.fulfill({ json: searches.get(params.get('q') ?? '') ?? initial })
+    })
+    await page.goto('/resources/items')
+    const input = page.getByRole('searchbox', { name: 'Search items', exact: true })
+    await expect(input).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    for (const [query, result] of searches) {
+      const item = result.items[0]
+      expect(item.matched.reasons[0].text).toContain('\n')
+      await input.fill(query)
+      const row = page
+        .getByRole('table', { name: 'items list', exact: true })
+        .locator(`[data-row-key="${item.slug}"]`)
+      await expect(row.locator('.resources-item-reasons mark')).toHaveText(new RegExp(query, 'i'))
+      const { plain, withNote } = await row.evaluate((element) => {
+        const name = element.querySelector('.resources-item-name')!
+        const note = element.querySelector<HTMLElement>('.resources-item-reasons')!
+        const bounds = (): number[] => {
+          const { x, y, width, height } = name.getBoundingClientRect()
+          return [x, y, width, height, element.getBoundingClientRect().height]
+        }
+        const withNote = bounds()
+        note.style.display = 'none'
+        const plain = bounds()
+        note.style.removeProperty('display')
+        return { plain, withNote }
+      })
+      expect(withNote, item.name).toEqual(plain)
+      await page.mouse.click(plain[0] + plain[2] / 2, plain[1] + plain[3] / 2)
+      await expect(page.locator('.detail-card--pane .detail-card__name')).toHaveText(item.name)
+      const back = page.getByRole('button', { name: 'Back to items', exact: true })
+      if (await back.isVisible()) await back.click()
+    }
+  })
+}
 
 test('note space goes to marked names first without moving the baseline or changing row height', async ({
   page,
@@ -159,6 +218,10 @@ test('note space goes to marked names first without moving the baseline or chang
         const title = textBounds(name)
         const label = textBounds(source)
         const names = suffix && textBounds(suffix)
+        const mark = note.querySelector('mark')!
+        const doesFit = names
+          ? names.width >= names.textWidth - 0.5
+          : mark.getBoundingClientRect().right <= source.getBoundingClientRect().right
         const room = summary.getBoundingClientRect().right - name.getBoundingClientRect().right
         const gap = source.getBoundingClientRect().left - name.getBoundingClientRect().right
         note.style.display = 'none'
@@ -166,6 +229,7 @@ test('note space goes to marked names first without moving the baseline or chang
         const plainWidth = name.getBoundingClientRect().width
         note.style.removeProperty('display')
         return {
+          doesFit,
           name: name.textContent,
           height,
           plainHeight,
@@ -178,6 +242,15 @@ test('note space goes to marked names first without moving the baseline or chang
         }
       }),
     )
+    await expect
+      .poll(() =>
+        summaries
+          .locator('.resources-item-reasons')
+          .evaluateAll((notes) =>
+            notes.map((note) => getComputedStyle(note).visibility === 'visible'),
+          ),
+      )
+      .toEqual(rows.map((row) => row.doesFit))
     for (const { name, height, plainHeight, plainWidth, title, label, names, room, gap } of rows) {
       const check = expect.configure({ soft: true, message: `${width}px ${name}` })
       check(gap).toBeGreaterThan(0)

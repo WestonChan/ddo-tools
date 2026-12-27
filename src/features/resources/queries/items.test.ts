@@ -29,6 +29,7 @@ import {
   type ApiItemRandomEffect,
 } from '../../../lib/api'
 import { apiFixture } from '../../../test/apiFixture'
+import starterItemResponse from './fixtures/item-aegis-of-the-deep.json'
 import twoSetItemResponse from './fixtures/item-barbettes-bracers.json'
 import recipeAugmentResponse from './fixtures/augment-alluring-elocution.json'
 import pricedItemResponse from './fixtures/item-barovian-handwraps.json'
@@ -469,7 +470,8 @@ describe('mappers', () => {
       epicLevel: null,
       pack: 'Web of Chaos',
       patron: 'The Twelve',
-      isEndReward: false,
+      rewardLabel: null,
+      raidLabel: null,
       isRaid: true,
       isRareLoot: true,
       isFreeToPlay: false,
@@ -530,6 +532,7 @@ describe('mappers', () => {
       {
         slug: slugFromPathSegment('test-3')!,
         name: 'The Lost Seekers',
+        lootLabel: null,
         isRareLoot: true,
         wikiUrl: 'https://ddowiki.com/page/The_Lost_Seekers',
       },
@@ -538,6 +541,7 @@ describe('mappers', () => {
       {
         slug: slugFromPathSegment('test-1')!,
         name: 'Masterminds of Sharn',
+        lootLabel: null,
         tier: 'epic',
         isRareLoot: false,
         wikiUrl: 'https://ddowiki.com/page/Masterminds_of_Sharn_(saga)',
@@ -545,6 +549,7 @@ describe('mappers', () => {
       {
         slug: slugFromPathSegment('test-1')!,
         name: 'Masterminds of Sharn',
+        lootLabel: null,
         tier: 'legendary',
         isRareLoot: true,
         wikiUrl: null,
@@ -576,6 +581,7 @@ describe('mappers', () => {
     expect(item.adventurePackDrops).toEqual([
       {
         kind: 'adventurePack',
+        lootLabel: null,
         slug: slugFromPathSegment('test-25')!,
         key: 'adventurePack-test-25-0',
         name: 'The Isle of Dread',
@@ -590,6 +596,7 @@ describe('mappers', () => {
       },
       {
         kind: 'adventurePack',
+        lootLabel: null,
         slug: slugFromPathSegment('test-40')!,
         key: 'adventurePack-test-40-1',
         name: 'Magic of Myth Drannor',
@@ -634,11 +641,15 @@ describe('mappers', () => {
           wiki_url: 'https://ddowiki.com/page/The_Night_Revels',
         },
       ],
-      starter_rewards: [{ character_level: 15 }],
+      sources: (apiFixture(starterItemResponse) as ApiItemDetail).sources.filter(
+        (source) => source.kind === 'starter',
+      ),
+      starter_rewards: starterItemResponse.starter_rewards,
     })
     expect(item.sourcesBeyondQuests).toEqual([
       {
         kind: 'challengePack',
+        lootLabel: null,
         slug: slugFromPathSegment('test-62')!,
         key: 'challengePack-test-62',
         name: 'Secrets of the Artificers',
@@ -653,6 +664,7 @@ describe('mappers', () => {
       },
       {
         kind: 'vendor',
+        lootLabel: null,
         slug: slugFromPathSegment('test-1')!,
         key: 'vendor-test-1',
         name: 'Morten Edgewright',
@@ -672,6 +684,7 @@ describe('mappers', () => {
       },
       {
         kind: 'event',
+        lootLabel: null,
         slug: slugFromPathSegment('test-4')!,
         key: 'event-test-4',
         name: 'The Night Revels',
@@ -686,9 +699,10 @@ describe('mappers', () => {
       },
       {
         kind: 'starter',
+        lootLabel: null,
         slug: null,
         key: 'starter-15',
-        name: 'Starter gear at level 15',
+        name: starterItemResponse.sources.find((source) => source.kind === 'starter')!.name,
         vendorLocation: null,
         price: [],
         recipes: [],
@@ -700,9 +714,36 @@ describe('mappers', () => {
       },
     ])
   })
+  it('uses the served starter name even when the wording for the same level changes', () => {
+    const captured = apiFixture(starterItemResponse) as ApiItemDetail
+    const previousName = 'Advance to level 15'
+    const item = toItem({
+      ...captured,
+      sources: captured.sources.map((source) =>
+        source.kind === 'starter' ? { ...source, name: previousName } : source,
+      ),
+    })
+    expect(item.sourcesBeyondQuests.find((source) => source.kind === 'starter')?.name).toBe(
+      previousName,
+    )
+  })
   it('toItem gives an item with only quest sources no sources beyond quests', () => {
     expect(toItem(API_ITEM_DETAIL).sourcesBeyondQuests).toEqual([])
   })
+  function questSource(
+    quest: ApiItemDetail['quests'][number],
+    lootLabel: string | null,
+  ): ApiItemDetail['sources'][number] {
+    return {
+      ...quest,
+      kind: 'quest',
+      loot_label: lootLabel,
+      tier: null,
+      character_level: null,
+      price: [],
+      wiki_url: null,
+    }
+  }
   it('toItem groups the loot rows of one quest into one quest with every source', () => {
     const chestDrop = {
       ...API_ITEM_DETAIL.quests[0],
@@ -712,12 +753,16 @@ describe('mappers', () => {
       chest: 'end chest',
     }
     const endReward = { ...chestDrop, loot_type: 'reward', is_rare: true, chest: null }
-    const item = toItem({ ...API_ITEM_DETAIL, quests: [chestDrop, endReward] })
+    const item = toItem({
+      ...API_ITEM_DETAIL,
+      quests: [chestDrop, endReward],
+      sources: [questSource(endReward, 'End reward'), questSource(chestDrop, null)],
+    })
     expect(item.quests).toHaveLength(1)
     expect(item.quests[0]).toMatchObject({
       slug: slugFromPathSegment('test-11')!,
       chests: ['end chest'],
-      isEndReward: true,
+      rewardLabel: 'End reward',
       isRareLoot: true,
       isRaid: false,
     })
@@ -725,10 +770,17 @@ describe('mappers', () => {
   it('toItem marks a grouped quest raid when any of its loot rows is a raid drop', () => {
     const raidDrop = { ...API_ITEM_DETAIL.quests[0], is_rare: false }
     const endReward = { ...raidDrop, is_raid: false, loot_type: 'reward', chest: null }
-    expect(toItem({ ...API_ITEM_DETAIL, quests: [endReward, raidDrop] }).quests[0]).toMatchObject({
+    expect(
+      toItem({
+        ...API_ITEM_DETAIL,
+        quests: [endReward, raidDrop],
+        sources: [questSource(raidDrop, 'Raid'), questSource(endReward, 'End reward')],
+      }).quests[0],
+    ).toMatchObject({
       isRaid: true,
       isRareLoot: false,
-      isEndReward: true,
+      rewardLabel: 'End reward',
+      raidLabel: 'Raid',
       chests: ['raid warded chest'],
     })
   })
@@ -1009,6 +1061,9 @@ describe('schema 37 item fields', () => {
     expect(toItem(pricedItem as ApiItemDetail).sourcesBeyondQuests).toContainEqual(
       expect.objectContaining({
         kind: 'vendor',
+        lootLabel: pricedItem.sources.find(
+          (source) => source.kind === 'vendor' && source.slug === pricedItem.vendors[0].slug,
+        )!.loot_label,
         price: pricedItem.vendors[0].price.map(({ kind, slug, name, quantity }) => ({
           kind,
           slug,

@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { DetailValueRow } from '../../../../components'
+import { SearchText, DetailValueRow } from '../../../../components'
 
 export function DamageView({ entries }: { entries: readonly string[] }): JSX.Element {
   return (
@@ -22,7 +22,7 @@ export function DescriptionView({ entries }: { entries: readonly string[] }): JS
     <>
       {entries.map((description, index) => (
         <p key={index} className="resources-hover-definition">
-          {description}
+          <SearchText text={description} />
         </p>
       ))}
     </>

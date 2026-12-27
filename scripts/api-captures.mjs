@@ -110,6 +110,36 @@ export const manifest = {
   'src/features/resources/queries/fixtures/item-chieftain.json': '/v1/items/chieftain',
   'src/features/resources/queries/fixtures/data-build-search-details.json':
     '/v1/items?slug=amaras-band&slug=chieftain&limit=2&view=full',
+  'src/features/resources/queries/fixtures/search-blacksmiths.json':
+    '/v1/items?slug=amulet-of-the-makers&q=blacksmiths&limit=1',
+  'src/features/resources/queries/fixtures/search-graveyard.json':
+    '/v1/items?slug=grave-wrappings&q=graveyard&limit=1',
+  'src/features/resources/queries/fixtures/search-ceremoniously.json':
+    '/v1/items?slug=sever&q=ceremoniously&limit=1',
+  'src/features/resources/queries/fixtures/search-knuckle.json':
+    '/v1/items?slug=cesti&q=knuckle&limit=1',
+  'src/features/resources/queries/fixtures/search-multiline-details.json':
+    '/v1/items?slug=amulet-of-the-makers&slug=grave-wrappings&slug=sever&slug=cesti&limit=4&view=full',
+  'src/features/resources/queries/fixtures/search-chieftain-wisdom-bonus.json':
+    '/v1/items?slug=chieftain&q=chieftain%20wisdom&bonus=Wisdom&include_color_augments=true&view=full&limit=1',
+  'src/features/resources/queries/fixtures/search-chieftain-strength-bonus.json':
+    '/v1/items?slug=chieftain&q=chieftain%20wisdom&bonus=Strength&include_color_augments=true&view=full&limit=1',
+  'src/features/resources/queries/fixtures/search-chieftain-festive-bonus.json':
+    '/v1/items?slug=chieftain&q=chieftain%20festive%20wisdom&bonus=Wisdom&include_color_augments=true&view=full&limit=1',
+  'src/features/resources/queries/fixtures/search-chieftain-insight-bonus.json':
+    '/v1/items?slug=chieftain&q=chieftain%20wisdom&bonus=Wisdom%3AInsight&include_color_augments=true&view=full&limit=1',
+  'src/features/resources/queries/fixtures/search-chieftain-melee-power-bonus.json':
+    '/v1/items?slug=chieftain&q=chieftain%20power&bonus=Melee%20Power&include_set_bonuses=true&include_color_augments=true&view=full&limit=1',
+  'src/features/resources/queries/fixtures/search-chieftain-future-set.json':
+    '/v1/items?slug=chieftain&q=chieftain%20of&set=Visions%20of%20the%20Future&include_color_augments=true&view=full&limit=1',
+  'src/features/resources/queries/fixtures/search-chieftain-wisdom-diplomacy.json':
+    '/v1/items?slug=chieftain&q=chieftain%20wisdom&bonus=Wisdom&bonus=Diplomacy&bonus_match=all&include_color_augments=true&view=full&limit=1',
+  'src/features/resources/queries/fixtures/search-chieftain-strength-diplomacy.json':
+    '/v1/items?slug=chieftain&q=chieftain%20wisdom&bonus=Strength&bonus=Diplomacy&bonus_match=all&include_color_augments=true&view=full&limit=1',
+  'src/features/resources/queries/fixtures/search-chieftain-shared-choice.json':
+    '/v1/items?slug=chieftain&q=chieftain%20diplomacy&bonus=Strength&bonus=Diplomacy&bonus_match=all&include_color_augments=true&view=full&limit=1',
+  'src/features/resources/queries/fixtures/items-match-slave-lords-sorcery.json':
+    '/v1/items?slug=legendary-symbol-of-the-slave-lords&bonus=Constitution&set=Legendary%20Slavelords%20Sorcery&include_set_bonuses=true&include_crafting=true&view=full&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-linked.json':
     '/v1/items?slug=chieftain&q=ring%20wisdom%20graveyard&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-diplomacy-notes.json':
@@ -125,11 +155,11 @@ export const manifest = {
   'src/features/resources/queries/fixtures/data-build-search-typed.json':
     '/v1/items?slug=belt-of-the-red-abishai&bonus=Wisdom%3AInsight&limit=1&view=full',
   'src/features/resources/queries/fixtures/data-build-search-card-shield.json':
-    '/v1/items?slug=legendary-cataclysmic-buckler&q=shield%20arcane%20armor%20dex%20reduction%20wood%20enhancement%20minimum%20orange%20strength&limit=1&view=full',
+    '/v1/items?slug=legendary-cataclysmic-buckler&q=shield%200%2019%2035%20wood%2015%2034%20orange%20strength&limit=1&view=full',
   'src/features/resources/queries/fixtures/data-build-search-card-slots.json':
     '/v1/items?slug=legendary-cataclysmic-buckler&q=woeful%20viktranium%20chill%20quarters%20bleak%20raid&limit=1&view=full',
   'src/features/resources/queries/fixtures/data-build-search-card-legacy.json':
-    '/v1/items?slug=giantcrafted-docent&q=legacy%20construct%20giantcraft%20target%20shield%20adamantine%20mithral%20armor%20docent&limit=1&view=full&include_legacy=true',
+    '/v1/items?slug=giantcrafted-docent&q=legacy%20construct%20giantcraft%20target%20shield%2016%207%203%20docent%20armor&limit=1&view=full&include_legacy=true',
   'src/features/resources/queries/fixtures/data-build-search-card-saga.json':
     '/v1/items?slug=black-pearl-ring&q=epic%20minor%20saltmarsh%20ring&limit=1&view=full',
   'src/features/resources/queries/fixtures/data-build-search-card-unnamed-slot.json':
@@ -149,9 +179,9 @@ export const manifest = {
   'src/features/resources/queries/fixtures/data-build-search-card-loot.json':
     '/v1/items?slug=5-cormyrian-engraved-breastplate&q=eveningstar&limit=1&view=full',
   'src/features/resources/queries/fixtures/data-build-search-card-ability.json':
-    '/v1/items?slug=1-ember-repeating-light-crossbow&q=dexterity%20repeating%20handed%2019%20damage%20pierce%20x2&limit=1&view=full',
+    '/v1/items?slug=1-ember-repeating-light-crossbow&q=dexterity%20repeating%20handed%2019%201d8%20pierce%20x2&limit=1&view=full',
   'src/features/resources/queries/fixtures/data-build-search-card-knuckles.json':
-    '/v1/items?slug=adamantine-knuckles-level-12&q=simple%20rare%20strength%20damage%20critical%20magic%20handed&limit=1&view=full',
+    '/v1/items?slug=adamantine-knuckles-level-12&q=simple%20rare%20strength%201d6%2018%20magic%20handed&limit=1&view=full',
   'src/features/resources/queries/fixtures/set-might-of-the-abishai.json':
     '/v1/sets/might-of-the-abishai',
   'src/features/resources/queries/fixtures/set-the-epic-deserts-starless-nights.json':
@@ -192,8 +222,12 @@ export const manifest = {
     '/v1/items?slug=amaras-band&q=amaras&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-base.json':
     '/v1/items?slug=amaras-band&slug=chieftain&limit=2',
+  'src/features/resources/queries/fixtures/data-build-search-level.json':
+    '/v1/items?slug=citadels-gaze&q=29&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-armor.json':
+    '/v1/items?slug=bloodplate-armor&q=12&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-docent.json':
-    '/v1/items?slug=docent-of-shadow-level-8&q=adamantine%20construct%20minimum&limit=1',
+    '/v1/items?slug=docent-of-shadow-level-8&q=12%20construct%208&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-weapon.json':
     '/v1/items?slug=barovian-handwraps&q=barovian%20strength%20cloth%20raam%20talisman&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-note.json':

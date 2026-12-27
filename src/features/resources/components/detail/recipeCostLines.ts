@@ -1,7 +1,6 @@
-import type { CostLineListEntry } from '../../../../components'
 import type { Recipe } from '../../queries/recipes'
 import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
-import { resourceCostLines } from './resourceCostLines'
+import { resourceCostLines, type ResourceCostLine } from './resourceCostLines'
 import type { OpenItem } from './useOpenItemFromCard'
 
 export const CONSUMED_OUTPUTS_NAME = 'items this system makes'
@@ -10,10 +9,9 @@ export function recipeCostLines(
   recipe: Recipe,
   owner: ItemDefinitionOwner | null,
   onOpenItem?: OpenItem,
-  words?: readonly string[],
-): CostLineListEntry[] {
+): ResourceCostLine[] {
   return [
-    ...resourceCostLines(recipe.costLines, owner, onOpenItem, words),
+    ...resourceCostLines(recipe.costLines, owner, onOpenItem),
     ...(recipe.consumedOutputs
       ? [
           {

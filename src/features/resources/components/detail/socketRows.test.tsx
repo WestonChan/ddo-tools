@@ -24,6 +24,16 @@ import type {
   ApiItemMatch,
 } from '../../../../lib/api'
 
+import wisdomBonus from '../../queries/fixtures/search-chieftain-wisdom-bonus.json'
+import strengthBonus from '../../queries/fixtures/search-chieftain-strength-bonus.json'
+import festiveBonus from '../../queries/fixtures/search-chieftain-festive-bonus.json'
+import insightBonus from '../../queries/fixtures/search-chieftain-insight-bonus.json'
+import meleePowerBonus from '../../queries/fixtures/search-chieftain-melee-power-bonus.json'
+import futureSet from '../../queries/fixtures/search-chieftain-future-set.json'
+import wisdomDiplomacy from '../../queries/fixtures/search-chieftain-wisdom-diplomacy.json'
+import strengthDiplomacy from '../../queries/fixtures/search-chieftain-strength-diplomacy.json'
+import sharedChoice from '../../queries/fixtures/search-chieftain-shared-choice.json'
+import sorceryMatch from '../../queries/fixtures/items-match-slave-lords-sorcery.json'
 import chieftainBonuses from '../../queries/fixtures/items-match-chieftain-bonuses.json'
 import collectiveMatch from '../../queries/fixtures/items-match-collective-sight-crafting.json'
 import strengthMatch from '../../queries/fixtures/items-match-strength-page.json'
@@ -133,7 +143,7 @@ it.each([
   const rows = itemSlotRows(item, picks, null, new Map([[key, augment.matched]]))
   const setRows = rows.filter((row) => row.choicePart === 'set')
   expect(setRows.map((row) => row.hasMatch)).toEqual([true])
-  expect(itemSlotRows(item, picks).flatMap((row) => row.searchWords ?? [])).toEqual([])
+  expect(itemSlotRows(item, picks).flatMap((row) => row.filterValues ?? [])).toEqual([])
 })
 
 it('takes own and set-tier highlights from served positions, independent of effect names', () => {
@@ -203,6 +213,80 @@ describe.each([
       }
     },
   )
+  it.each([
+    ['same words', wisdomBonus, true],
+    ['different words', strengthBonus, false],
+    ['partial overlap', festiveBonus, false],
+    ['a bonus type the named choice lacks', insightBonus, false],
+    ['a longer stat name', meleePowerBonus, false],
+    ['a set name', futureSet, false],
+  ] as const)(
+    'leaves out a filter’s part only when the search’s choice explains it (%s)',
+    (_, response, isExplained) => {
+      const captured = response.items[0]
+      const item = toItem(apiFixture(captured) as ApiItemDetail)
+      const itemMatch = toItemMatch(apiFixture(captured.matched) as ApiItemMatch)
+      const { container } = render(<Card item={item} itemMatch={itemMatch} />)
+      const search = captured.matched.search.augment_sockets[0]
+      const filter = captured.matched.augment_sockets[0]
+      const description = container.querySelector(
+        `[data-row-key="socket-${search.sort_order}"] .resources-socket-description`,
+      )
+      const expected = [
+        search.first.name + (search.count > 1 ? ` and ${search.count - 1} more` : ''),
+      ]
+      if (!isExplained)
+        expected.push(
+          [filter.first.name, filter.first.matching_names.join(', ')].filter(Boolean).join(': ') +
+            (filter.count > 1 ? ` and ${filter.count - 1} more` : ''),
+        )
+      expect(description?.textContent).toBe(`can take ${expected.join(', ')}`)
+    },
+  )
+  it.each([
+    [
+      'one the item lacks',
+      wisdomDiplomacy,
+      '+2 Festive Wisdom and 8 more, Diamond of Diplomacy and 8 more',
+    ],
+    [
+      'two the item lacks',
+      strengthDiplomacy,
+      '+2 Festive Wisdom and 8 more, Globe of Imperial Blood: Strength, Diamond of Diplomacy and 7 more',
+    ],
+    [
+      'one the search names too',
+      sharedChoice,
+      'Diamond of Diplomacy and 2 more, Globe of Imperial Blood: Strength and 7 more',
+    ],
+  ] as const)(
+    'names the choices that met the filters when every filter must match (%s)',
+    (_, response, choices) => {
+      const captured = response.items[0]
+      const item = toItem(apiFixture(captured) as ApiItemDetail)
+      const itemMatch = toItemMatch(apiFixture(captured.matched) as ApiItemMatch)
+      const { container } = render(<Card item={item} itemMatch={itemMatch} />)
+      const [slot] = captured.matched.augment_sockets
+      expect(
+        container.querySelector(
+          `[data-row-key="socket-${slot.sort_order}"] .resources-socket-description`,
+        )?.textContent,
+      ).toBe(`can take ${choices}`)
+    },
+  )
+  it('marks a set filter on the choice that carries the set', () => {
+    const captured = sorceryMatch.items[0]
+    const item = toItem(apiFixture(captured) as ApiItemDetail)
+    const itemMatch = toItemMatch(apiFixture(captured.matched) as ApiItemMatch)
+    const { container } = render(<Card item={item} itemMatch={itemMatch} />)
+    const description = container.querySelector(
+      `[data-row-key="socket-${captured.matched.crafting_slots[0].sort_order}"] .resources-socket-description`,
+    )!
+    expect(description.textContent).toBe('can take Legendary Slavelords Sorcery and 1 more')
+    expect(
+      [...description.querySelectorAll('mark')].map((mark) => mark.textContent).join(' '),
+    ).toBe('Legendary Slavelords Sorcery')
+  })
   it('marks only the bonuses supplied by the first choice even when the item also grants them', () => {
     const captured = chieftainBonuses.items[0]
     const item = toItem(apiFixture(captured) as ApiItemDetail)

@@ -1,4 +1,6 @@
-import { useState, type JSX, type ReactNode } from 'react'
+import { SearchText } from '../SearchText'
+import { CardSearch, SearchWords } from '../cardSearch'
+import { useContext, useState, type JSX, type ReactNode } from 'react'
 import { Fold, foldedCountLabel } from '../Fold'
 import { FoldArrow } from '../FoldArrow'
 import { wikiLinkUrl } from '../../lib/wiki/pageLinks'
@@ -34,6 +36,7 @@ function DetailCard({
 }
 
 export function StructuredDetailCard({
+  search,
   variant,
   kicker,
   name,
@@ -47,39 +50,44 @@ export function StructuredDetailCard({
   cardFooter,
   afterHeader,
 }: DetailCardDefinition & { variant: DetailCardVariant }): JSX.Element {
+  const inherited = useContext(CardSearch)
   const paneWikiLink = { pane: wikiLink, hover: undefined }[variant]
   const hoverWikiLink = { pane: undefined, hover: wikiLink }[variant]
   useHoverCardWikiPage(wikiLinkUrl(hoverWikiLink?.href, hoverWikiLink?.pageName))
   const actions = { pane: paneActions, hover: null }[variant]
   const footer = { pane: paneFooter, hover: null }[variant]
   return (
-    <DetailCard
-      variant={variant}
-      header={
-        <DetailCardHeader
-          kicker={kicker}
-          name={name}
-          wikiLink={paneWikiLink}
-          titleId={{ pane: titleId, hover: undefined }[variant]}
-          badges={badges}
-          actions={actions}
-          facts={facts.map((fact) => (
-            <DetailFact key={fact.label} label={fact.label}>
-              {fact.value}
-            </DetailFact>
-          ))}
-        />
-      }
-      afterHeader={afterHeader}
-    >
-      {sections
-        .filter((section) => section.entries.length > 0)
-        .map((section) => (
-          <DetailCardSection key={section.key} section={section} variant={variant} />
-        ))}
-      {cardFooter}
-      {footer}
-    </DetailCard>
+    <CardSearch value={[]}>
+      <SearchWords value={search?.words ?? inherited}>
+        <DetailCard
+          variant={variant}
+          header={
+            <DetailCardHeader
+              kicker={kicker}
+              name={name}
+              wikiLink={paneWikiLink}
+              titleId={{ pane: titleId, hover: undefined }[variant]}
+              badges={badges}
+              actions={actions}
+              facts={facts.map((fact) => (
+                <DetailFact key={fact.label} label={fact.label}>
+                  {fact.value}
+                </DetailFact>
+              ))}
+            />
+          }
+          afterHeader={afterHeader}
+        >
+          {sections
+            .filter((section) => section.entries.length > 0)
+            .map((section) => (
+              <DetailCardSection key={section.key} section={section} variant={variant} />
+            ))}
+          {cardFooter}
+          {footer}
+        </DetailCard>
+      </SearchWords>
+    </CardSearch>
   )
 }
 
@@ -105,11 +113,13 @@ function DetailCardHeader({
       <div className="detail-card__header-top">
         <div className="detail-card__title-block">
           <div className="detail-card__kicker-row">
-            <span className="section-label">{kicker}</span>
+            <span className="section-label">
+              <SearchText text={kicker} />
+            </span>
           </div>
           <div className="detail-card__name-row">
             <h2 id={titleId} tabIndex={titleId ? -1 : undefined} className="detail-card__name">
-              {name}
+              <SearchText text={name} />
             </h2>
             {wikiLink && (
               <WikiLinkIcon
@@ -133,8 +143,16 @@ function DetailFact({ label, children }: { label: string; children?: ReactNode }
   const value = typeof children === 'string' && children.trim() === '' ? null : children
   return (
     <div className="detail-card__fact">
-      <span className="section-label">{label}</span>
-      <div>{value ?? <span className="detail-card__fact-empty">—</span>}</div>
+      <span className="section-label">
+        <SearchText text={label} />
+      </span>
+      <div>
+        {value != null ? (
+          <SearchText text={value} />
+        ) : (
+          <span className="detail-card__fact-empty">—</span>
+        )}
+      </div>
     </div>
   )
 }
@@ -165,7 +183,11 @@ function DetailCardSection({
       closedLabel={foldedCountLabel(restEntries.length)}
       first={
         <>
-          {heading && <h3 className="section-label">{heading}</h3>}
+          {heading && (
+            <h3 className="section-label">
+              <SearchText text={heading} />
+            </h3>
+          )}
           <div>
             <View entries={firstEntries} />
           </div>
@@ -203,9 +225,11 @@ function SectionFoldedByHeading({
           aria-expanded={isExpanded}
           onClick={() => setIsExpanded((wasExpanded) => !wasExpanded)}
         >
-          <span>{heading}</span>{' '}
+          <span>
+            <SearchText text={heading} />
+          </span>{' '}
           <span className="detail-card__section-summary">
-            {isExpanded ? foldSummary.open : foldSummary.closed}
+            <SearchText text={isExpanded ? foldSummary.open : foldSummary.closed} />
             <FoldArrow isExpanded={isExpanded} />
           </span>
         </button>

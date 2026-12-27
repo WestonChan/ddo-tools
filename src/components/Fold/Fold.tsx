@@ -1,3 +1,4 @@
+import { SearchText } from '../SearchText'
 import {
   useLayoutEffect,
   useRef,
@@ -75,11 +76,13 @@ export function Fold({
         >
           {besideControl !== undefined && (
             <>
-              <span className="fold__beside-action">{besideControl}</span>{' '}
+              <span className="fold__beside-action">
+                <SearchText text={besideControl} />
+              </span>{' '}
             </>
           )}
           <span className="fold__action">
-            {isExpanded ? 'Show less' : closedLabel}
+            <SearchText text={isExpanded ? 'Show less' : closedLabel} />
             <FoldArrow isExpanded={isExpanded} />
           </span>
         </button>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { Check, Flag, Link as LinkIcon, Link2Off } from 'lucide-react'
-import { HintAnchor } from '../../../../components'
+import { SearchText, HintAnchor } from '../../../../components'
 import { githubIssueUrls } from '../../../../lib/githubIssue'
 import { useDetailNavigation } from '../../contexts/DetailNavigationContext'
 
@@ -35,7 +35,7 @@ export function ItemHeaderActions({ name }: { name: string }): JSX.Element {
       <HintAnchor text="Linked wiki window is coming later">
         <button type="button" className="resources-wiki-chip" aria-pressed={false} disabled>
           <Link2Off size={13} aria-hidden />
-          Link wiki
+          <SearchText text="Link wiki" />
         </button>
       </HintAnchor>
       <HintAnchor text={isLinkCopied ? 'Copied!' : 'Copy link to this item'}>

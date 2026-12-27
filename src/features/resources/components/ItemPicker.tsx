@@ -1,5 +1,4 @@
 import {
-  Fragment,
   memo,
   useCallback,
   useEffect,
@@ -26,6 +25,7 @@ import {
   type LedgerColumn,
   type LedgerSort,
 } from '../../../components'
+import { ITEM_FIELDS } from './itemFields'
 import { itemMatchReasons } from './itemMatchReasons'
 import { searchText } from '../../../lib/searchWords'
 import { DeclaredFilterChipRow } from '../filters/DeclaredFilterChipRow'
@@ -75,6 +75,20 @@ const EMPTY_ITEMS: ItemSummary[] = []
 
 const ITEM_LIST_SCOPE = { canListWeapons: true }
 
+function reasonFits(reason: HTMLElement, limit: number): boolean {
+  const part = reason.lastElementChild!
+  const edge = Math.min(part.getBoundingClientRect().right, limit)
+  const range = document.createRange()
+  range.selectNodeContents(part)
+  if (range.getBoundingClientRect().right <= edge + 0.5) return true
+  if (part.classList.contains('resources-item-reason-names')) return false
+  const mark = part.querySelector('mark:last-of-type')
+  if (!mark) return false
+  const context = document.createElement('canvas').getContext('2d')!
+  context.font = getComputedStyle(part).font
+  return mark.getBoundingClientRect().right + context.measureText('…').width <= edge
+}
+
 const ItemName = memo(function ItemName({
   item,
   columns,
@@ -84,15 +98,37 @@ const ItemName = memo(function ItemName({
 }): JSX.Element {
   const words = item.matched?.search?.words
   const reasons = itemMatchReasons(item, columns)
+  const noteRef = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const note = noteRef.current
+    if (!note || typeof ResizeObserver === 'undefined') return
+    const parts = note.querySelectorAll<HTMLElement>('.resources-item-reason')
+    const measure = (): void => {
+      const limit = note.getBoundingClientRect().right
+      const firstClipped = [...parts].findIndex((reason) => !reasonFits(reason, limit))
+      note.style.visibility = firstClipped === 0 ? 'hidden' : ''
+      parts.forEach((reason, index) => {
+        reason.style.visibility = firstClipped >= 0 && index >= firstClipped ? 'hidden' : ''
+      })
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(note)
+    for (const part of parts) observer.observe(part)
+    document.fonts?.addEventListener('loadingdone', measure)
+    return () => {
+      observer.disconnect()
+      document.fonts?.removeEventListener('loadingdone', measure)
+    }
+  }, [item, columns])
   return (
     <span className="resources-item-summary">
       <span className="resources-item-name">
         <SearchText text={item.name} words={words} />
       </span>
       {reasons.length > 0 && (
-        <span className="resources-item-reasons">
+        <span ref={noteRef} className="resources-item-reasons">
           {reasons.map(({ key, text, names, words }, index) => (
-            <Fragment key={key}>
+            <span className="resources-item-reason" key={key}>
               {index > 0 && ', '}
               <span className="resources-item-reason-source">
                 <SearchText text={text} words={words} />
@@ -102,7 +138,7 @@ const ItemName = memo(function ItemName({
                   : <SearchText text={names} words={words} />
                 </span>
               )}
-            </Fragment>
+            </span>
           ))}
         </span>
       )}
@@ -122,14 +158,16 @@ const ITEM_COLUMNS = [
   },
   {
     key: 'ml',
-    label: 'ML',
+    ...ITEM_FIELDS['/minimum_level'],
     width: 44,
     minWidth: 40,
     isMonospaced: true,
     align: 'right',
     defaultSortDirection: 'desc',
     sortValue: (item) => item.minimumLevel,
-    render: (item) => item.minimumLevel ?? '—',
+    render: (item) => (
+      <SearchText text={item.minimumLevel ?? '—'} words={item.matched?.search?.words} />
+    ),
   },
   {
     key: 'slot',

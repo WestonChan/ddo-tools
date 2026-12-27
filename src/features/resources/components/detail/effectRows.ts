@@ -63,7 +63,7 @@ export interface EffectRow {
   }
   matchingNames?: string[]
   hasMatch?: boolean
-  searchWords?: readonly string[]
+  filterValues?: readonly string[]
   hasMatchingTier?: boolean
   bonusCount?: number
 }
@@ -71,16 +71,35 @@ export function isChoiceLine(row: EffectRow): row is ChoiceLineRow {
   return row.choicePart !== null && CHOICE_LEVELS[row.choicePart] === 'line'
 }
 
+function matchedFilters(match?: ItemMatch | null): ItemMatch['reasons'][number]['filters'] {
+  return match?.reasons.flatMap((reason) => reason.filters) ?? []
+}
+
 function matchedBonusValues(match?: ItemMatch | null): string[] {
-  return (
-    match?.reasons.flatMap((reason) =>
-      reason.filters.flatMap((filter) => (filter.filter === 'bonus' ? [filter.value] : [])),
-    ) ?? []
+  return matchedFilters(match).flatMap((filter) =>
+    filter.filter === 'bonus' ? [filter.value] : [],
   )
 }
 
-function wordsWithFilters(words: readonly string[] = [], values: string[]): readonly string[] {
-  return values.length ? [...words, ...searchText(values.join(' ')).words] : words
+function choicesMeetingFilters(
+  match: ItemMatch | null,
+  slot: Socket['kind'],
+  matchedSlot: ChoiceSlot,
+): ChoiceSlot['first'][] {
+  const choices =
+    match?.reasons.flatMap(({ filters, source, matchingNames }) =>
+      filters.length &&
+      source.kind === 'choice' &&
+      source.slot === slot &&
+      source.sortOrder === matchedSlot.sortOrder
+        ? [
+            itemChoiceKey(source.choice) === itemChoiceKey(matchedSlot.first)
+              ? matchedSlot.first
+              : { ...source.choice, matchingNames },
+          ]
+        : [],
+    ) ?? []
+  return choices.length ? choices : [matchedSlot.first]
 }
 
 function isNamePrinted(name: string, normalizedText: string): boolean {
@@ -93,22 +112,36 @@ function hiddenNames(names: string[], text: string): string[] {
   return [...new Set(names)].filter((name) => !isNamePrinted(name, printed))
 }
 
-function slotDescription(filter?: ChoiceSlot, search?: ChoiceSlot): string | null {
+function slotDescription(
+  filter?: { count: number; choices: ChoiceSlot['first'][] },
+  search?: ChoiceSlot,
+): string | null {
   const label = (choice: ChoiceSlot['first'], names = choice.matchingNames): string =>
     names.length ? `${choice.name}: ${names.join(', ')}` : choice.name
-  const more = (count: number): string => (count > 1 ? ` and ${count - 1} more` : '')
-  if (filter && search && itemChoiceKey(filter.first) === itemChoiceKey(search.first)) {
-    const names = [...new Set([...search.first.matchingNames, ...filter.first.matchingNames])]
-    const counts =
-      filter.count === search.count
-        ? more(filter.count)
-        : ` (${search.count} search, ${filter.count} filter)`
-    return `can take ${label(filter.first, names)}${counts}`
+  const more = (count: number): string => (count > 0 ? ` and ${count} more` : '')
+  const isSearchChoice = (choice: ChoiceSlot['first']): boolean =>
+    search !== undefined && itemChoiceKey(choice) === itemChoiceKey(search.first)
+  const sharedChoice = filter?.choices.find(isSearchChoice)
+  const otherChoices = filter?.choices.filter((choice) => !isSearchChoice(choice)) ?? []
+  const parts = []
+  if (search) {
+    const names = [
+      ...new Set([...search.first.matchingNames, ...(sharedChoice?.matchingNames ?? [])]),
+    ]
+    const hasOwnFilterCount = sharedChoice && !otherChoices.length && filter?.count !== search.count
+    parts.push(
+      label(search.first, names) +
+        (hasOwnFilterCount
+          ? ` (${search.count} search, ${filter?.count} filter)`
+          : more(search.count - 1)),
+    )
   }
-  const choices = []
-  if (search) choices.push(label(search.first) + more(search.count))
-  if (filter) choices.push(label(filter.first) + more(filter.count))
-  return choices.length ? `can take ${choices.join(', ')}` : null
+  if (filter && otherChoices.length)
+    parts.push(
+      otherChoices.map((choice) => label(choice)).join(', ') +
+        more(filter.count - filter.choices.length),
+    )
+  return parts.length ? `can take ${parts.join(', ')}` : null
 }
 
 function orderedItemSockets(sockets: readonly ItemSlot[]): ItemSlot[] {
@@ -152,7 +185,7 @@ export function socketChoiceRows(
   nameRow: {
     choicePart: Exclude<ChoicePart, ChoiceLinePart>
     name: string
-    searchWords: readonly string[]
+    filterValues: readonly string[]
   }
   lineRows: ChoiceLineRow[]
 } {
@@ -161,7 +194,7 @@ export function socketChoiceRows(
     nameRow: {
       choicePart: 'name',
       name,
-      searchWords: wordsWithFilters(words, matched?.bonuses?.map((hit) => hit.value) ?? []),
+      filterValues: matched?.bonuses?.map((hit) => hit.value) ?? [],
     },
     lineRows: [
       ...effects.map((effect, position): ChoiceLineRow => ({
@@ -182,10 +215,10 @@ export function socketChoiceRows(
           choicePart: 'set',
           type: 'Set bonus',
           hasMatch,
-          searchWords: wordsWithFilters(words, [
+          filterValues: [
             ...(hasMatch && (isDirect || !bonuses.length) ? [set.name] : []),
             ...bonuses,
-          ]),
+          ],
           matchingNames: hiddenNames(bonuses, set.name),
         }
       }),
@@ -215,6 +248,9 @@ export function itemSlotRows(
     enhancement: null,
     headingKind: 'sockets',
   }
+  const chosenFilters = [matchParameters.bonus, matchParameters.set].flatMap((values) =>
+    values === undefined ? [] : [values].flat().map(String),
+  )
   function slotRows(
     socket: Socket,
     key: string,
@@ -236,22 +272,38 @@ export function itemSlotRows(
     const choiceRows = pick && socketChoiceRows(pick, matched, search?.words)
     const searchSlot = pick ? undefined : slotHit
     const displayName = slotName(options ?? socket)
-    const first = matchedSlot?.first
-    const filters: string[] = []
-    if (first) {
-      const printedChoice = searchText(first.name).normalized
-      filters.push(
-        ...first.matchingNames,
-        ...first.matched.sets.map((set) => set.name),
-        ...matchedBonusValues(itemMatch).filter((value) => isNamePrinted(value, printedChoice)),
-      )
-    }
+    const filterChoices = matchedSlot
+      ? choicesMeetingFilters(itemMatch, socket.kind, matchedSlot)
+      : []
+    const filters = filterChoices.flatMap((filterChoice) => {
+      const printedChoice = searchText(filterChoice.name).normalized
+      return [
+        ...filterChoice.matchingNames,
+        ...matchedFilters(itemMatch)
+          .map((filter) => filter.value)
+          .filter((value) => isNamePrinted(value, printedChoice)),
+      ]
+    })
+    if (matchedSlot) filters.push(...matchedSlot.first.matched.sets.map((set) => set.name))
+    const printedSearchChoice = searchSlot
+      ? searchText([searchSlot.first.name, ...searchSlot.first.matchingNames].join(' ')).normalized
+      : ''
+    const doesSearchExplainFilter =
+      searchSlot?.words.length &&
+      filters.length > 0 &&
+      [...filters, ...chosenFilters].every((value) => {
+        const { words } = searchText(value)
+        return (
+          isNamePrinted(value, printedSearchChoice) &&
+          searchSlot.words.every((word) => words.includes(word))
+        )
+      })
     const row: EffectRow = {
       ...baseRow,
       key,
       socketKey: key,
       headingKind: null,
-      searchWords: wordsWithFilters(search?.words, filters),
+      filterValues: filters,
       name: socket.kind === 'augment_socket' ? `Empty ${displayName}` : displayName,
       ...choiceRows?.nameRow,
       socket: {
@@ -267,7 +319,12 @@ export function itemSlotRows(
         isEmpty: !choice,
         augmentSlug: pick?.kind === 'augment' ? pick.augment.slug : null,
         description:
-          slotDescription(matchedSlot, searchSlot) ??
+          slotDescription(
+            matchedSlot && !doesSearchExplainFilter
+              ? { count: matchedSlot.count, choices: filterChoices }
+              : undefined,
+            searchSlot,
+          ) ??
           (choice
             ? displayName
             : (options?.notCraftingReason ??
@@ -302,7 +359,7 @@ export function itemSlotRows(
       groups.set(key, group)
     }
     return [...groups].flatMap(([key, group]) => [
-      { ...baseRow, key: `slots-${key}`, name: group.name, searchWords: itemMatch?.search?.words },
+      { ...baseRow, key: `slots-${key}`, name: group.name },
       ...group.slots.flatMap((slot) =>
         slotRows(slot, `socket-${slot.sortOrder}`, group.name, slot),
       ),
@@ -364,7 +421,6 @@ function toEffectRow(
     )
     if (!bonusValues.length && !hiddenFilterNames.length) bonusValues.push(effect.name)
   }
-  const searchWords = wordsWithFilters(words, [...bonusValues, ...hiddenFilterNames])
   const aliases = [
     ...effectMatchNames(search),
     ...hiddenFilterNames,
@@ -409,7 +465,7 @@ function toEffectRow(
     enhancement: null,
     headingKind: null,
     matchingNames,
-    searchWords,
+    filterValues: [...bonusValues, ...hiddenFilterNames],
     hasMatch:
       matchesEffect(matched) ||
       matchesEffect(search) ||
@@ -446,10 +502,9 @@ function setRows(
     {
       ...baseRow,
       headingKind: 'set',
-      searchWords: wordsWithFilters(
-        search?.words,
-        matched?.sets.some((set) => set.slug === setDetail.slug) ? [setDetail.name] : [],
-      ),
+      filterValues: matched?.sets.some((set) => set.slug === setDetail.slug)
+        ? [setDetail.name]
+        : [],
       bonusCount: setDetail.tiers.reduce((count, tier) => count + tier.effects.length, 0),
     },
   ]
@@ -504,7 +559,6 @@ export function itemEffectRows({
             effect: null,
             enhancement,
             headingKind: null,
-            searchWords: itemMatch?.search?.words,
             hasMatch: itemMatch?.search?.fields.includes('/enhancement_bonus'),
             itemName,
             modifiers,

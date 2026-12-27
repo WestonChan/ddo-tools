@@ -1,3 +1,16 @@
+import type { ReactNode } from 'react'
+import { ItemDetailCard, ItemHoverCard } from '../components/detail/ItemDetailCard'
+import { BonusDetailCard, BonusHoverCard } from '../components/detail/BonusDetailCard'
+import {
+  AugmentDetailCard,
+  AugmentHoverCard,
+  QuestDetailCard,
+  QuestHoverCard,
+  SetDetailCard,
+  SetHoverCard,
+  SourceDetailCard,
+  SourceHoverCard,
+} from '../components/detail/ResourceHoverCards'
 import { itemSlots, type Effect, type Item, type ItemSource } from '../queries/items'
 import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { GALLERY_SPECIMENS } from './gallerySpecimens'
@@ -144,11 +157,97 @@ function sourceReferences(item: Item): Array<{
     ...item.sagas.map(({ slug, name }) => ({ kind: 'saga' as const, slug, name })),
   ]
 }
-function galleryQueryEntries(): GalleryQueryEntry[] {
+interface GalleryCardEntry extends GalleryQueryEntry {
+  kind: string
+  renderPair: () => ReactNode
+}
+
+export function galleryCardEntries(): GalleryCardEntry[] {
   const effectCarrierCounts = new Map<Slug, number>()
   for (const item of GALLERY_ITEMS)
     for (const effect of item.effects)
       effectCarrierCounts.set(effect.slug, (effectCarrierCounts.get(effect.slug) ?? 0) + 1)
+  return [
+    ...GALLERY_ITEMS.map((item) => ({
+      kind: 'item',
+      renderPair: () => (
+        <>
+          <ItemDetailCard item={item} />
+          <ItemHoverCard item={item} />
+        </>
+      ),
+      queryKey: itemDetailQueryOptions(item.slug).queryKey,
+      data: item,
+    })),
+    ...GALLERY_SETS.map((set) => ({
+      kind: 'set',
+      renderPair: () => (
+        <>
+          <SetDetailCard setSlug={set.slug} />
+          <SetHoverCard setSlug={set.slug} />
+        </>
+      ),
+      queryKey: setDetailQueryOptions(set.slug).queryKey,
+      data: set,
+    })),
+    ...allGalleryEffects().map((effect) => ({
+      kind: 'enchantment',
+      renderPair: () => (
+        <>
+          <BonusDetailCard detailSlug={effect.slug} />
+          <BonusHoverCard detailSlug={effect.slug} />
+        </>
+      ),
+      queryKey: effectDetailQueryOptions(effect.slug).queryKey,
+      data: effectDetailFor(effect, effectCarrierCounts.get(effect.slug) ?? 0),
+    })),
+    ...GALLERY_ITEMS.flatMap((item) =>
+      item.quests.map((quest) => ({
+        kind: 'quest',
+        renderPair: () => (
+          <>
+            <QuestDetailCard questSlug={quest.slug} />
+            <QuestHoverCard questSlug={quest.slug} />
+          </>
+        ),
+        queryKey: questDetailQueryOptions(quest.slug).queryKey,
+        data: questDetailFor(quest),
+      })),
+    ),
+    ...[
+      ...GALLERY_ITEMS.flatMap(sourceReferences),
+      ...GALLERY_SPECIMENS.flatMap((specimen) =>
+        specimen.section === 'source-cards' ? [specimen.source] : [],
+      ),
+    ].map(({ kind, slug, name }) => {
+      const source = gallerySourceDetail(kind, slug, name)
+      return {
+        kind,
+        queryKey: sourceDetailQueryOptions(kind, slug).queryKey,
+        data: source,
+        renderPair: () => (
+          <>
+            <SourceDetailCard source={source} />
+            <SourceHoverCard source={source} />
+          </>
+        ),
+      }
+    }),
+    ...GALLERY_AUGMENT_DETAILS.map((augment) => ({
+      kind: 'augment',
+      renderPair: () => (
+        <>
+          <AugmentDetailCard augmentSlug={augment.slug} />
+          <AugmentHoverCard augmentSlug={augment.slug} />
+        </>
+      ),
+      queryKey: augmentDetailQueryOptions(augment.slug).queryKey,
+      data: augment,
+    })),
+  ]
+}
+
+function galleryQueryEntries(): GalleryQueryEntry[] {
   return [
     ...GALLERY_SPECIMENS.flatMap((specimen) => {
       if (!('itemSlug' in specimen) || !specimen.itemSlug) return []
@@ -196,47 +295,7 @@ function galleryQueryEntries(): GalleryQueryEntry[] {
         }))
       })
     }),
-    ...GALLERY_ITEMS.map((item) => ({
-      queryKey: itemDetailQueryOptions(item.slug).queryKey,
-      data: item,
-    })),
-    ...GALLERY_SETS.map((set) => ({
-      queryKey: setDetailQueryOptions(set.slug).queryKey,
-      data: set,
-    })),
-    ...allGalleryEffects().map((effect) => ({
-      queryKey: effectDetailQueryOptions(effect.slug).queryKey,
-      data: effectDetailFor(effect, effectCarrierCounts.get(effect.slug) ?? 0),
-    })),
-    ...GALLERY_ITEMS.flatMap((item) =>
-      item.quests.map((quest) => ({
-        queryKey: questDetailQueryOptions(quest.slug).queryKey,
-        data: questDetailFor(quest),
-      })),
-    ),
-    ...GALLERY_ITEMS.flatMap(sourceReferences).map(({ kind, slug, name }) => ({
-      queryKey: sourceDetailQueryOptions(kind, slug).queryKey,
-      data: gallerySourceDetail(kind, slug, name),
-    })),
-    ...GALLERY_SPECIMENS.flatMap((specimen) =>
-      specimen.section === 'source-cards'
-        ? [
-            {
-              queryKey: sourceDetailQueryOptions(specimen.source.kind, specimen.source.slug)
-                .queryKey,
-              data: gallerySourceDetail(
-                specimen.source.kind,
-                specimen.source.slug,
-                specimen.source.name,
-              ),
-            },
-          ]
-        : [],
-    ),
-    ...GALLERY_AUGMENT_DETAILS.map((augment) => ({
-      queryKey: augmentDetailQueryOptions(augment.slug).queryKey,
-      data: augment,
-    })),
+    ...galleryCardEntries(),
   ]
 }
 export function seedGalleryQueries(queryClient: QueryClient): QueryKey[] {

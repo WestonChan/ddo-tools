@@ -1,9 +1,16 @@
 import type { JSX, ReactNode } from 'react'
-import { CostLineList, type CostLineListEntry, Fold, WikiLinkIcon } from '../../../../components'
+import {
+  SearchText,
+  CostLineList,
+  useSearchWords,
+  Fold,
+  WikiLinkIcon,
+} from '../../../../components'
+
+import { hasMatchingCost, type ResourceCostLine } from './resourceCostLines'
 
 export function SourceRow({
   sourceKey,
-  hasCostMatch,
   title,
   wikiPageName,
   wikiUrl,
@@ -14,22 +21,28 @@ export function SourceRow({
   noRecipeReason,
 }: {
   sourceKey?: string
-  hasCostMatch?: boolean
   title: ReactNode
   wikiPageName?: string
   wikiUrl?: string | null
   fact?: ReactNode
   details?: ReactNode
   breadcrumb?: ReactNode
-  costLines: readonly CostLineListEntry[]
+  costLines: readonly ResourceCostLine[]
   noRecipeReason?: string | null
 }): JSX.Element {
+  const words = useSearchWords()
   const hasCostFold = costLines.length > 2
   return (
     <Fold
       element="li"
       className="resources-item-source-row"
-      closedLabel={hasCostFold ? (hasCostMatch ? `Show, Matches your search` : 'Show') : null}
+      closedLabel={
+        hasCostFold
+          ? hasMatchingCost(costLines, words)
+            ? `Show, Matches your search`
+            : 'Show'
+          : null
+      }
       besideControl={`${costLines.length} ingredients`}
       first={
         <>
@@ -39,7 +52,7 @@ export function SourceRow({
                 data-source-key={sourceKey}
                 className="resources-item-source-title focus-ring-proxy focus-ring-proxy--container"
               >
-                {title}
+                <SearchText text={title} />
               </span>
               {wikiPageName && (
                 <WikiLinkIcon
@@ -50,12 +63,24 @@ export function SourceRow({
                 />
               )}
             </div>
-            {fact && <div className="resources-item-source-right">{fact}</div>}
+            {fact && (
+              <div className="resources-item-source-right">
+                <SearchText text={fact} />
+              </div>
+            )}
           </div>
           {(details || breadcrumb) && (
             <div className="resources-item-source-subline">
-              {details && <div className="resources-item-source-details">{details}</div>}
-              {breadcrumb && <span className="resources-item-source-location">{breadcrumb}</span>}
+              {details && (
+                <div className="resources-item-source-details">
+                  <SearchText text={details} />
+                </div>
+              )}
+              {breadcrumb && (
+                <span className="resources-item-source-location">
+                  <SearchText text={breadcrumb} />
+                </span>
+              )}
             </div>
           )}
         </>
@@ -66,7 +91,7 @@ export function SourceRow({
             {costLines.length > 0 ? (
               <CostLineList lines={costLines} hasDetailLines />
             ) : (
-              noRecipeReason
+              <SearchText text={noRecipeReason} />
             )}
           </div>
         )

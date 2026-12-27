@@ -1,3 +1,4 @@
+import { SearchText } from './SearchText'
 import { Fragment, type JSX, type ReactNode } from 'react'
 import { presentFacts } from './factsAsPlainText'
 import { HiddenComma } from './HiddenComma'
@@ -25,7 +26,7 @@ export function SeparatedFacts({
               <HiddenComma />
             </span>
           )}
-          {fact}
+          <SearchText text={fact} />
         </Fragment>
       ))}
       {isContinued && <HiddenComma />}

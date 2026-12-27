@@ -1096,17 +1096,19 @@ for (const width of [1440, 375]) {
 const pickerPartitionCount = 8
 
 for (const partition of Array.from({ length: pickerPartitionCount }, (_, index) => index)) {
-  for (const searchKind of ['initial', 'arbitrary', 'case variant', 'empty'] as const) {
-    test(`every gallery slot picker uses seeded choices for ${searchKind} in part ${partition + 1}`, async ({
-      page,
-    }) => {
-      const requests: string[] = []
+  test.describe(`gallery picker partition ${partition + 1}`, () => {
+    test.describe.configure({ mode: 'default' })
+    let page: Page
+    let slots: { title: string; key: string; isPicked: boolean }[]
+    const requests: string[] = []
+    test.beforeAll(async ({ browser }) => {
+      page = await browser.newPage()
       await page.route('**/v1/**', async (route) => {
         requests.push(route.request().url())
         await route.fulfill({ status: 500, body: 'Unexpected gallery API request' })
       })
       await page.goto('/dev/components')
-      const slots = await page.evaluate(async () => {
+      slots = await page.evaluate(async () => {
         const itemsPath = '/src/features/resources/dev/galleryItems.ts'
         const specimensPath = '/src/features/resources/dev/gallerySpecimens.ts'
         const rowsPath = '/src/features/resources/components/detail/effectRows.ts'
@@ -1128,7 +1130,6 @@ for (const partition of Array.from({ length: pickerPartitionCount }, (_, index) 
                         {
                           title: specimen.title,
                           key: row.key,
-                          kind: row.socket.choiceAddress.kind,
                           isPicked: specimen.socketPicks?.has(row.key) ?? false,
                         },
                       ]
@@ -1138,51 +1139,65 @@ for (const partition of Array.from({ length: pickerPartitionCount }, (_, index) 
         )
       })
       expect(slots.length).toBeGreaterThan(0)
-      for (const [index, slot] of slots.entries()) {
-        if (index % pickerPartitionCount !== partition) continue
-        const specimen = page
-          .locator('.component-gallery__specimen')
-          .filter({ has: page.getByRole('heading', { name: slot.title, exact: true }) })
-        const row = specimen.locator(`.detail-card--pane [data-row-key="${slot.key}"]`)
-        await row.click()
-        const picker = page.locator('.resources-socket-picker')
-        await expect(picker).toBeVisible()
-        await expect(picker.getByText('Loading choices…')).toHaveCount(0)
-        await expect(picker.getByRole('searchbox')).toBeFocused()
-        if (slot.title === 'Picked matching choice' && slot.isPicked) {
-          await expect(picker.locator('.resources-socket-choice:has(mark)')).toHaveCount(1)
-        }
-        if (searchKind !== 'initial') {
-          const names = await picker
-            .locator('.resources-socket-choice__name > span:first-child')
-            .allTextContents()
-          const query =
-            searchKind === 'arbitrary'
-              ? 'Defense'
-              : searchKind === 'empty'
-                ? 'no seeded choice 3491'
-                : (names[0]?.slice(0, 4).toUpperCase() ?? 'UNSEEDED')
-          const selected = await picker
-            .locator('[aria-pressed=true] .resources-choice-heading')
-            .allTextContents()
-          await picker.getByRole('searchbox').fill(query)
-          const expected = names.filter((name) => name.toLowerCase().includes(query.toLowerCase()))
-          const isEmpty = expected.length === 0
-          if (selected.length && !expected.includes(selected[0])) expected.unshift(selected[0])
-          await expect(
-            picker.locator('.resources-socket-choice__name > span:first-child'),
-          ).toHaveText(expected)
-          if (isEmpty) await expect(picker.getByText('Nothing matches that filter.')).toBeVisible()
-          expect(requests, `${slot.title}: ${slot.key}: ${query}`).toEqual([])
-        }
-        expect(requests, `${slot.title}: ${slot.key}`).toEqual([])
-        await page.keyboard.press('Escape')
-        await expect(picker).toHaveCount(0)
-        await expect(row).toBeFocused()
-      }
-      expect(requests).toEqual([])
     })
-  }
+    test.afterAll(async () => page.close())
+    for (const searchKind of ['initial', 'arbitrary', 'case variant', 'empty'] as const) {
+      for (const batch of [0, 1]) {
+        test(`every gallery slot picker uses seeded choices for ${searchKind} in part ${partition + 1}, batch ${batch + 1}`, async () => {
+          const assigned = slots.filter((_, index) => index % pickerPartitionCount === partition)
+          for (const [index, slot] of assigned.entries()) {
+            if (index % 2 !== batch) continue
+            const specimen = page.locator(
+              `.component-gallery__specimen:has(h3:text-is(${JSON.stringify(slot.title)}))`,
+            )
+            const row = specimen.locator(`.detail-card--pane [data-row-key="${slot.key}"]`)
+            await row.click()
+            const picker = page.locator('.resources-socket-picker')
+            const { names, selected, marked } = await picker
+              .filter({
+                visible: true,
+                hasNotText: 'Loading choices…',
+                has: page.getByRole('searchbox').and(page.locator(':focus')),
+              })
+              .evaluate((menu) => ({
+                names: Array.from(
+                  menu.querySelectorAll('.resources-socket-choice__name > span:first-child'),
+                  (el) => el.textContent ?? '',
+                ),
+                selected: menu.querySelector('[aria-pressed=true] .resources-choice-heading')
+                  ?.textContent,
+                marked: menu.querySelectorAll('.resources-socket-choice:has(mark)').length,
+              }))
+            if (slot.title === 'Picked matching choice' && slot.isPicked) expect(marked).toBe(1)
+            if (searchKind !== 'initial') {
+              const query =
+                searchKind === 'arbitrary'
+                  ? 'Defense'
+                  : searchKind === 'empty'
+                    ? 'no seeded choice 3491'
+                    : (names[0]?.slice(0, 4).toUpperCase() ?? 'UNSEEDED')
+              await picker.getByRole('searchbox').fill(query)
+              const expected = names.filter((name) =>
+                name.toLowerCase().includes(query.toLowerCase()),
+              )
+              const isEmpty = expected.length === 0
+              if (selected && !expected.includes(selected)) expected.unshift(selected)
+              await expect(
+                picker.locator('.resources-socket-choice__name > span:first-child'),
+              ).toHaveText(expected)
+              if (isEmpty)
+                await expect(picker.getByText('Nothing matches that filter.')).toBeVisible()
+              expect(requests, `${slot.title}: ${slot.key}: ${query}`).toEqual([])
+            }
+            expect(requests, `${slot.title}: ${slot.key}`).toEqual([])
+            await page.keyboard.press('Escape')
+            await expect(page.locator('body').filter({ hasNot: picker }).locator(row)).toBeFocused()
+          }
+          expect(requests).toEqual([])
+        })
+      }
+    }
+  })
 }
 
 for (const cardState of ['ordinary', 'pinned']) {
@@ -1228,103 +1243,116 @@ for (const cardState of ['ordinary', 'pinned']) {
   })
 }
 
-test('every gallery section uses seeded data without requesting the API', async ({ page }) => {
+test.describe('gallery with seeded data', () => {
+  test.describe.configure({ mode: 'default' })
+  let page: Page
   const apiRequests: string[] = []
-  await page.route('**/v1/**', async (route) => {
-    apiRequests.push(route.request().url())
-    await route.fulfill({ status: 500, body: 'Unexpected gallery API request' })
-  })
-  await page.goto('/dev/components')
-  await expect(
-    page.getByRole('heading', { name: 'Interface components', exact: true }),
-  ).toBeVisible()
-  for (const section of COMPONENT_GALLERY_SECTIONS) {
-    await page.getByRole('link', { name: section.label, exact: true }).click()
-    await expect(
-      page.getByRole('heading', { name: section.label, exact: true, level: 2 }),
-    ).toBeInViewport()
-  }
-  await page
-    .getByRole('link', {
-      name: COMPONENT_GALLERY_SECTIONS.find((section) => section.id === 'sources')!.label,
-      exact: true,
+  test.beforeAll(async ({ browser }) => {
+    page = await browser.newPage()
+    await page.route('**/v1/**', async (route) => {
+      apiRequests.push(route.request().url())
+      await route.fulfill({ status: 500, body: 'Unexpected gallery API request' })
     })
-    .click()
-  const pricedSpecimen = page.locator('.component-gallery__specimen').filter({
-    has: page.getByRole('heading', {
-      name: 'Vendor, crafting, challenge, event and starter',
-      exact: true,
-    }),
+    await page.goto('/dev/components')
   })
-  const { listLine, definition } = await page.evaluate(async () => {
-    const modulePath = '/src/features/resources/dev/galleryItems.ts'
-    const { galleryItemBySlug, gallerySlug, gallerySourceDetail } = (await import(
-      modulePath
-    )) as typeof import('../src/features/resources/dev/galleryItems')
-    const item = galleryItemBySlug(gallerySlug('vendor-and-crafted'))
-    const vendor = item.sourcesBeyondQuests.find((source) => source.kind === 'vendor')!
-    const listLine = vendor.price.find((line) => line.kind === 'item_list')!
-    return {
-      listLine,
-      definition: gallerySourceDetail('vendor', vendor.slug!, vendor.name).itemLists.find(
-        (list) => list.slug === listLine.slug,
-      ),
+  test.afterAll(async () => page.close())
+  test('every gallery section uses seeded data without requesting the API', async () => {
+    await expect(
+      page.getByRole('heading', { name: 'Interface components', exact: true }),
+    ).toBeVisible()
+    for (const section of COMPONENT_GALLERY_SECTIONS) {
+      await page.getByRole('link', { name: section.label, exact: true }).click()
+      await expect(
+        page
+          .locator(`header#${section.id}`)
+          .getByRole('heading', { name: section.label, exact: true, level: 2 }),
+      ).toBeInViewport()
     }
+    expect(apiRequests).toEqual([])
   })
-  const listPrice = `${listLine.quantity} × ${listLine.name}`
-  for (const variant of ['pane', 'hover']) {
-    const card = pricedSpecimen.locator(`.detail-card--${variant}`)
-    await card.getByRole('button', { name: /ingredients Show$/ }).click()
-    await expect(card.locator('.cost-line').filter({ hasText: listPrice })).toBeVisible()
-  }
-  await pricedSpecimen
-    .locator('.detail-card--pane .cost-line .resources-hover-anchor')
-    .filter({ hasText: listLine.name })
-    .hover()
-  const listCard = page.locator('.hover-card[data-kind="itemList"]')
-  await expect(listCard.locator('.detail-card__name')).toHaveText(listLine.name)
-  expect(definition).toBeDefined()
-  await expect(
-    listCard.getByText(`+${definition!.items.length - 5} more`, { exact: true }),
-  ).toBeVisible()
-  await expect(listCard.locator('.resources-hover-row')).toHaveCount(5)
-  await pricedSpecimen.getByText('Raam Lukress', { exact: true }).first().hover()
-  const vendorCard = page.getByRole('dialog').filter({
-    has: page.getByRole('heading', { name: 'Raam Lukress', exact: true }),
+  test('gallery cards and filters use seeded data without requesting the API', async () => {
+    await page
+      .getByRole('link', {
+        name: COMPONENT_GALLERY_SECTIONS.find((section) => section.id === 'sources')!.label,
+        exact: true,
+      })
+      .click()
+    const pricedSpecimen = page.locator('.component-gallery__specimen').filter({
+      has: page.getByRole('heading', {
+        name: 'Vendor, crafting, challenge, event and starter',
+        exact: true,
+      }),
+    })
+    const { listLine, definition } = await page.evaluate(async () => {
+      const modulePath = '/src/features/resources/dev/galleryItems.ts'
+      const { galleryItemBySlug, gallerySlug, gallerySourceDetail } = (await import(
+        modulePath
+      )) as typeof import('../src/features/resources/dev/galleryItems')
+      const item = galleryItemBySlug(gallerySlug('vendor-and-crafted'))
+      const vendor = item.sourcesBeyondQuests.find((source) => source.kind === 'vendor')!
+      const listLine = vendor.price.find((line) => line.kind === 'item_list')!
+      return {
+        listLine,
+        definition: gallerySourceDetail('vendor', vendor.slug!, vendor.name).itemLists.find(
+          (list) => list.slug === listLine.slug,
+        ),
+      }
+    })
+    const listPrice = `${listLine.quantity} × ${listLine.name}`
+    for (const variant of ['pane', 'hover']) {
+      const card = pricedSpecimen.locator(`.detail-card--${variant}`)
+      await card.getByRole('button', { name: /ingredients Show$/ }).click()
+      await expect(card.locator('.cost-line').filter({ hasText: listPrice })).toBeVisible()
+    }
+    await pricedSpecimen
+      .locator('.detail-card--pane .cost-line .resources-hover-anchor')
+      .filter({ hasText: listLine.name })
+      .hover()
+    const listCard = page.locator('.hover-card[data-kind="itemList"]')
+    await expect(listCard.locator('.detail-card__name')).toHaveText(listLine.name)
+    expect(definition).toBeDefined()
+    await expect(
+      listCard.getByText(`+${definition!.items.length - 5} more`, { exact: true }),
+    ).toBeVisible()
+    await expect(listCard.locator('.resources-hover-row')).toHaveCount(5)
+    await pricedSpecimen.getByText('Raam Lukress', { exact: true }).first().hover()
+    const vendorCard = page.getByRole('dialog').filter({
+      has: page.getByRole('heading', { name: 'Raam Lukress', exact: true }),
+    })
+    await expect(vendorCard.getByText(listPrice, { exact: true })).toBeVisible()
+    await page.getByRole('link', { name: 'Item filters', exact: true }).click()
+    const appliedSpecimen = page.locator('.component-gallery__specimen').filter({
+      has: page.getByRole('heading', { name: 'Applied with match modes', exact: true }),
+    })
+    await appliedSpecimen.getByRole('button', { name: 'Show applied, 6', exact: true }).click()
+    await expect(
+      appliedSpecimen.getByRole('button', { name: 'Remove Raid: A gallery raid', exact: true }),
+    ).toBeVisible()
+    await expect(
+      appliedSpecimen.getByRole('button', {
+        name: 'Remove Crafting system: Thunder-Forged',
+        exact: true,
+      }),
+    ).toBeVisible()
+    const rejectedSpecimen = page.locator('.component-gallery__specimen').filter({
+      has: page.getByRole('heading', { name: 'Rejected saved value', exact: true }),
+    })
+    await expect(
+      rejectedSpecimen.getByText('Pack: "Renamed pack" is no longer in the game data.', {
+        exact: true,
+      }),
+    ).toBeVisible()
+    await rejectedSpecimen.getByRole('button', { name: 'Remove from Pack', exact: true }).click()
+    await expect(rejectedSpecimen.getByRole('status')).toHaveCount(0)
+    await rejectedSpecimen.getByRole('button', { name: 'Show applied, 1', exact: true }).click()
+    await expect(
+      rejectedSpecimen.getByRole('button', { name: 'Remove Pack: Sharn', exact: true }),
+    ).toBeVisible()
+    await expect(
+      rejectedSpecimen.getByRole('button', { name: 'Remove Pack: Renamed pack', exact: true }),
+    ).toHaveCount(0)
+    expect(apiRequests).toEqual([])
   })
-  await expect(vendorCard.getByText(listPrice, { exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Item filters', exact: true }).click()
-  const appliedSpecimen = page.locator('.component-gallery__specimen').filter({
-    has: page.getByRole('heading', { name: 'Applied with match modes', exact: true }),
-  })
-  await appliedSpecimen.getByRole('button', { name: 'Show applied, 6', exact: true }).click()
-  await expect(
-    appliedSpecimen.getByRole('button', { name: 'Remove Raid: A gallery raid', exact: true }),
-  ).toBeVisible()
-  await expect(
-    appliedSpecimen.getByRole('button', {
-      name: 'Remove Crafting system: Thunder-Forged',
-      exact: true,
-    }),
-  ).toBeVisible()
-  const rejectedSpecimen = page.locator('.component-gallery__specimen').filter({
-    has: page.getByRole('heading', { name: 'Rejected saved value', exact: true }),
-  })
-  await expect(
-    rejectedSpecimen.getByText('Pack: "Renamed pack" is no longer in the game data.', {
-      exact: true,
-    }),
-  ).toBeVisible()
-  await rejectedSpecimen.getByRole('button', { name: 'Remove from Pack', exact: true }).click()
-  await expect(rejectedSpecimen.getByRole('status')).toHaveCount(0)
-  await rejectedSpecimen.getByRole('button', { name: 'Show applied, 1', exact: true }).click()
-  await expect(
-    rejectedSpecimen.getByRole('button', { name: 'Remove Pack: Sharn', exact: true }),
-  ).toBeVisible()
-  await expect(
-    rejectedSpecimen.getByRole('button', { name: 'Remove Pack: Renamed pack', exact: true }),
-  ).toHaveCount(0)
-  expect(apiRequests).toEqual([])
 })
 
 for (const width of [375, 1440]) {

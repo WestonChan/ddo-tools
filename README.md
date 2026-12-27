@@ -30,7 +30,7 @@ Copy `.env.example` to `.env`:
 cp .env.example .env
 ```
 
-The frontend answers game data from the published copy, which it downloads once (about 7 MB).
+The frontend answers game data from the published copy, which it downloads once (about 9 MB).
 Leave `VITE_API_URL` unset for that, or set it to a local `ddo-api` (see the `ddo-data` README) while working on both sides.
 
 Production builds report uncaught errors to Sentry when configured. Setup is optional — see [docs/sentry.md](docs/sentry.md).

@@ -14,7 +14,6 @@ import { ItemHoverContent } from './ResourceHoverCards'
 import { ItemDefinitionHoverAnchor, type ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
 
 type CostLineNameProps = {
-  words?: readonly string[]
   line: CostLine
   owner: ItemDefinitionOwner | null
   onOpenItem?: OpenItem
@@ -25,25 +24,13 @@ function costLineTarget(line: CostLine, owner: ItemDefinitionOwner | null): Cost
   return target === 'item' || owner !== null ? target : null
 }
 
-export function ResourceCostLineName({
-  line,
-  owner,
-  onOpenItem,
-  words,
-}: CostLineNameProps): JSX.Element {
+export function ResourceCostLineName({ line, owner, onOpenItem }: CostLineNameProps): JSX.Element {
   const target = costLineTarget(line, owner)
-  if (target === 'item')
-    return <ItemCostLineHoverAnchor words={words} line={line} onOpenItem={onOpenItem} />
-  if (!target || owner === null)
-    return (
-      <>
-        <SearchText text={line.name} words={words} />
-      </>
-    )
+  if (target === 'item') return <ItemCostLineHoverAnchor line={line} onOpenItem={onOpenItem} />
+  if (!target || owner === null) return <SearchText text={line.name} />
   return (
     <ItemDefinitionHoverAnchor
       target={target}
-      words={words}
       name={line.name}
       slug={line.slug}
       owner={owner}
@@ -55,9 +42,8 @@ export function ResourceCostLineName({
 
 function ItemCostLineHoverAnchor({
   line,
-  words,
   onOpenItem,
-}: Pick<CostLineNameProps, 'line' | 'onOpenItem' | 'words'>): JSX.Element {
+}: Pick<CostLineNameProps, 'line' | 'onOpenItem'>): JSX.Element {
   const queryClient = useQueryClient()
   const card: HoverCardOptions = {
     kind: 'item',
@@ -68,7 +54,7 @@ function ItemCostLineHoverAnchor({
   }
   return (
     <ResourceHoverAnchor card={card} hasInlineText>
-      <SearchText text={line.name} words={words} />
+      {line.name}
     </ResourceHoverAnchor>
   )
 }

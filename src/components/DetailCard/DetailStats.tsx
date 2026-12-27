@@ -1,4 +1,5 @@
 import { SearchText } from '../SearchText'
+import { useSearchWords } from '../cardSearch'
 import { searchRanges } from '../../lib/searchWords'
 import type { JSX } from 'react'
 import { Fold } from '../Fold'
@@ -13,16 +14,15 @@ export interface DetailStat {
 }
 
 export function DetailStats({
-  words = [],
   primaryStats,
   extraStats,
   damageReductionBypasses = [],
 }: {
-  words?: readonly string[]
   primaryStats: DetailStat[]
   extraStats: DetailStat[]
   damageReductionBypasses?: string[]
 }): JSX.Element | null {
+  const words = useSearchWords()
   const hasExtraMatch = extraStats.some(
     (stat) => searchRanges(`${stat.label} ${stat.value}`, words).length > 0,
   )
@@ -41,31 +41,25 @@ export function DetailStats({
       }
       first={
         <>
-          <DetailFactGrid words={words} stats={primaryStats} />
+          <DetailFactGrid stats={primaryStats} />
           {bypasses.length > 0 && (
             <div className="detail-dr-bypass">
               <span className="detail-dr-bypass__label">
-                <SearchText text="DR bypass" words={words} />
+                <SearchText text="DR bypass" />
               </span>
               <span className="detail-dr-bypass__value">
-                <SearchText text={bypasses.join(', ')} words={words} />
+                <SearchText text={bypasses.join(', ')} />
               </span>
             </div>
           )}
         </>
       }
-      rest={<DetailExtras words={words} stats={extraStats} />}
+      rest={<DetailExtras stats={extraStats} />}
     />
   )
 }
 
-function DetailFactGrid({
-  stats,
-  words,
-}: {
-  stats: DetailStat[]
-  words: readonly string[]
-}): JSX.Element | null {
+function DetailFactGrid({ stats }: { stats: DetailStat[] }): JSX.Element | null {
   if (stats.length === 0) return null
 
   return (
@@ -79,14 +73,13 @@ function DetailFactGrid({
             <SearchText
               text={stat.displayLabel ?? stat.label}
               hint={stat.displayLabel ? stat.label : undefined}
-              words={words}
             />
           </span>
           <span
             className={`detail-fact-grid__value${stat.isNumeric ? ' num' : ''}`}
             title={stat.hint}
           >
-            <SearchText text={String(stat.value)} words={words} hint={stat.hint} />
+            <SearchText text={String(stat.value)} hint={stat.hint} />
           </span>
         </div>
       ))}
@@ -94,13 +87,7 @@ function DetailFactGrid({
   )
 }
 
-function DetailExtras({
-  stats,
-  words,
-}: {
-  stats: DetailStat[]
-  words: readonly string[]
-}): JSX.Element | null {
+function DetailExtras({ stats }: { stats: DetailStat[] }): JSX.Element | null {
   if (stats.length === 0) return null
 
   return (
@@ -113,12 +100,11 @@ function DetailExtras({
           >
             <SearchText
               text={stat.displayLabel ?? stat.label}
-              words={words}
               hint={stat.displayLabel ? stat.label : undefined}
             />
           </span>
           <span className={`detail-extras__value${stat.isNumeric ? ' num' : ''}`}>
-            <SearchText text={String(stat.value)} words={words} hint={stat.hint} />
+            <SearchText text={String(stat.value)} hint={stat.hint} />
           </span>
         </div>
       ))}

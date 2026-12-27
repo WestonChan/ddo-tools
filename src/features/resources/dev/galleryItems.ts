@@ -175,7 +175,8 @@ function questDrop(slugText: string, name: string, overrides: Partial<LootQuest>
     epicLevel: null,
     pack: null,
     patron: null,
-    isEndReward: false,
+    rewardLabel: null,
+    raidLabel: null,
     isRaid: false,
     isRareLoot: false,
     isFreeToPlay: false,
@@ -185,12 +186,14 @@ function questDrop(slugText: string, name: string, overrides: Partial<LootQuest>
 }
 function itemSource(
   kind: ItemSource['kind'],
+  lootLabel: string | null,
   slugText: string | null,
   name: string,
   overrides: Partial<ItemSource> = {},
 ): ItemSource {
   return {
     kind,
+    lootLabel,
     slug: slugText === null ? null : gallerySlug(slugText),
     key: `${kind}-${slugText ?? name}`,
     name,
@@ -437,8 +440,7 @@ const COLORLESS_AUGMENT: AugmentDetail = {
 const setAugmentSlugs = new Set<string>(
   GALLERY_SETS.flatMap((set) => set.augments.map(({ slug }) => slug)),
 )
-const greenSteelAugments = [tierOne, tierTwo, tierThree]
-  .flatMap((tier) => tier.augments)
+const greenSteelAugments = [...tierOne.augments, ...tierTwo.augments, ...tierThree.augments]
   .filter((augment) => setAugmentSlugs.has(augment.slug))
   .map((augment): AugmentDetail => ({
     ...toAugmentSummary(augment as unknown as ApiAugment),
@@ -1104,10 +1106,16 @@ const GALLERY_CHEST_TEXT_ITEMS: readonly Item[] = [
     equipmentSlot: 'Main Hand',
     minimumLevel: 34,
     adventurePackDrops: [
-      itemSource('adventurePack', 'gallery-chest-pack', 'Gallery Chest Pack', {
-        chest,
-        isRareLoot,
-      }),
+      itemSource(
+        'adventurePack',
+        'Anywhere in the pack',
+        'gallery-chest-pack',
+        'Gallery Chest Pack',
+        {
+          chest,
+          isRareLoot,
+        },
+      ),
     ],
   }),
 )
@@ -1172,13 +1180,14 @@ export const GALLERY_ITEMS: readonly Item[] = [
         pack: 'Gallery Pack',
         level: 28,
         epicLevel: 32,
+        raidLabel: 'Raid',
         isRaid: true,
         isRareLoot: true,
         chests: ['raid end chest'],
       }),
     ],
     sourcesBeyondQuests: [
-      itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
+      itemSource('craftingSystem', 'Crafted at', 'gallery-forge', 'Gallery Forge', {
         wikiUrl: 'https://ddowiki.com/page/Gallery_Forge',
       }),
     ],
@@ -1324,10 +1333,10 @@ export const GALLERY_ITEMS: readonly Item[] = [
     quests: [
       questDrop('vault-of-shadows', 'The Vault of Shadows', { level: 28, epicLevel: 32 }),
       questDrop('keepers-watch', 'The Watch of the Keepers', { isRareLoot: true }),
-      questDrop('free-tutorial', 'A Free Tutorial', { level: 2, isEndReward: true }),
+      questDrop('free-tutorial', 'A Free Tutorial', { level: 2, rewardLabel: 'End reward' }),
     ],
     sourcesBeyondQuests: [
-      itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
+      itemSource('craftingSystem', 'Crafted at', 'gallery-forge', 'Gallery Forge', {
         wikiUrl: 'https://ddowiki.com/page/Gallery_Forge',
         recipes: [
           {
@@ -1406,6 +1415,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
         pack: 'Gallery Pack',
         level: 28,
         epicLevel: 32,
+        raidLabel: 'Raid',
         isRaid: true,
         isRareLoot: true,
         chests: ['raid end chest'],
@@ -1413,7 +1423,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
       questDrop('free-tutorial', 'A Free Tutorial', {
         level: 2,
         isFreeToPlay: true,
-        isEndReward: true,
+        rewardLabel: 'End reward',
         chests: ['any end chest', 'bonus chest'],
       }),
     ],
@@ -1423,6 +1433,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
       {
         slug: gallerySlug('lost-seekers'),
         name: 'The Lost Seekers',
+        lootLabel: 'Chain end reward',
         isRareLoot: true,
         wikiUrl: 'https://ddowiki.com/page/The_Lost_Seekers',
       },
@@ -1432,12 +1443,13 @@ export const GALLERY_ITEMS: readonly Item[] = [
         slug: gallerySlug('mist-saga'),
         name: 'The Mists Saga',
         tier: 'legendary',
+        lootLabel: 'Saga reward',
         isRareLoot: false,
         wikiUrl: null,
       },
     ],
     adventurePackDrops: [
-      itemSource('adventurePack', 'gallery-pack', 'Gallery Pack', {
+      itemSource('adventurePack', 'Anywhere in the pack', 'gallery-pack', 'Gallery Pack', {
         chest: 'any end chest',
         isRareLoot: true,
       }),
@@ -1446,7 +1458,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
   ...GALLERY_CHEST_TEXT_ITEMS,
   galleryItem('vendor-and-crafted', 'Gallery Vendor And Crafted', {
     sourcesBeyondQuests: [
-      itemSource('vendor', 'gallery-merchant', 'Raam Lukress', {
+      itemSource('vendor', 'Sold by', 'gallery-merchant', 'Raam Lukress', {
         vendorLocation: 'Blue Water Inn',
         price: [
           createCostLine(
@@ -1466,17 +1478,19 @@ export const GALLERY_ITEMS: readonly Item[] = [
           createCostLine('item_list', GALLERY_LONG_ITEM_LIST.slug, GALLERY_LONG_ITEM_LIST.name, 2),
         ],
       }),
-      itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
+      itemSource('craftingSystem', 'Crafted at', 'gallery-forge', 'Gallery Forge', {
         wikiUrl: 'https://ddowiki.com/page/Gallery_Forge',
       }),
-      itemSource('challengePack', null, 'Gallery Challenge', { isRareLoot: true }),
-      itemSource('event', 'gallery-festival', 'Gallery Festival'),
-      itemSource('starter', null, 'Starting gear'),
+      itemSource('challengePack', 'Challenge rewards', null, 'Gallery Challenge', {
+        isRareLoot: true,
+      }),
+      itemSource('event', 'Event reward', 'gallery-festival', 'Gallery Festival'),
+      itemSource('starter', null, null, 'Starting gear'),
     ],
   }),
   galleryItem('plain-costs', 'Gallery Plain Prices', {
     sourcesBeyondQuests: [
-      itemSource('vendor', 'gallery-merchant', 'Raam Lukress', {
+      itemSource('vendor', 'Sold by', 'gallery-merchant', 'Raam Lukress', {
         price: [
           createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 1),
           createCostLine('vendor_currency', gallerySlug('tokens'), 'Gallery Tokens', 10),
@@ -1486,14 +1500,16 @@ export const GALLERY_ITEMS: readonly Item[] = [
   }),
   galleryItem('three-line-price', 'Gallery Folded Price', {
     sourcesBeyondQuests: [
-      itemSource('vendor', 'gallery-merchant', 'Raam Lukress', {
+      itemSource('vendor', 'Sold by', 'gallery-merchant', 'Raam Lukress', {
         price: GALLERY_MIXED_COSTS.slice(0, 3),
       }),
     ],
   }),
   galleryItem('mixed-costs', 'Gallery Weapon With Mixed Prices and a Long Item Name', {
     sourcesBeyondQuests: [
-      itemSource('vendor', 'gallery-merchant', 'Raam Lukress', { price: GALLERY_MIXED_COSTS }),
+      itemSource('vendor', 'Sold by', 'gallery-merchant', 'Raam Lukress', {
+        price: GALLERY_MIXED_COSTS,
+      }),
     ],
   }),
   galleryItem('drop-location-only', 'Gallery Drop Location', {
@@ -1501,7 +1517,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
   }),
   galleryItem('crafted-one-line', 'Gallery Crafted Item', {
     sourcesBeyondQuests: [
-      itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
+      itemSource('craftingSystem', 'Crafted at', 'gallery-forge', 'Gallery Forge', {
         recipes: [
           {
             ...GALLERY_RECIPE_BASE,
@@ -1515,7 +1531,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
   }),
   galleryItem('crafted-folded', 'Gallery Folded Recipe', {
     sourcesBeyondQuests: [
-      itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
+      itemSource('craftingSystem', 'Crafted at', 'gallery-forge', 'Gallery Forge', {
         recipes: [
           {
             ...GALLERY_RECIPE_BASE,
@@ -1529,7 +1545,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
   }),
   galleryItem('crafted-merged', 'Gallery Shared Recipe Cost', {
     sourcesBeyondQuests: [
-      itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
+      itemSource('craftingSystem', 'Crafted at', 'gallery-forge', 'Gallery Forge', {
         recipes: ['Gallery Warding', 'Gallery Power'].map((name) => ({
           ...GALLERY_RECIPE_BASE,
           name,
@@ -1541,7 +1557,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
   }),
   galleryItem('crafted-alternatives', 'Gallery Alternative Costs', {
     sourcesBeyondQuests: [
-      itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
+      itemSource('craftingSystem', 'Crafted at', 'gallery-forge', 'Gallery Forge', {
         recipes: [1, 3].map((quantity) => ({
           ...GALLERY_RECIPE_BASE,
           name: 'Gallery Alternative Costs',
@@ -1553,14 +1569,14 @@ export const GALLERY_ITEMS: readonly Item[] = [
   }),
   galleryItem('crafted-reason', 'Gallery Retired Recipe', {
     sourcesBeyondQuests: [
-      itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
+      itemSource('craftingSystem', 'Crafted at', 'gallery-forge', 'Gallery Forge', {
         noRecipeReason: 'This older item is no longer crafted here.',
       }),
     ],
   }),
   galleryItem('crafted-consumed', 'Gallery Combined Item', {
     sourcesBeyondQuests: [
-      itemSource('craftingSystem', 'gallery-forge', 'Gallery Forge', {
+      itemSource('craftingSystem', 'Crafted at', 'gallery-forge', 'Gallery Forge', {
         recipes: [
           {
             ...GALLERY_RECIPE_BASE,
