@@ -54,6 +54,7 @@ const navigateMock = vi.fn()
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigateMock,
   useParams: () => mockRouteParams,
+  useLocation: () => ({ state: {} }),
 }))
 const ITEM_SUMMARIES: ItemSummary[] = [
   {

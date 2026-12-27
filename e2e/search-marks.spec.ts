@@ -1,3 +1,7 @@
+import initial from '../src/features/resources/queries/fixtures/data-build-search-base.json' with { type: 'json' }
+import ring from '../src/features/resources/queries/fixtures/data-build-search-ring.json' with { type: 'json' }
+import byName from '../src/features/resources/queries/fixtures/data-build-search-name.json' with { type: 'json' }
+import pack from '../src/features/resources/queries/fixtures/data-build-search-pack.json' with { type: 'json' }
 import { expect, test, type Locator } from '@playwright/test'
 
 async function textGeometry(
@@ -41,4 +45,45 @@ test('menu marks preserve label width, spaces and row height', async ({ page }) 
   expect(after.width).toBeCloseTo(before.width, 0)
   expect(after.spaces).toHaveLength(before.spaces.length)
   after.spaces.forEach((width, index) => expect(width).toBeCloseTo(before.spaces[index], 0))
+})
+
+test('the name keeps its space and the note follows the actual Pack column', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.route('**/v1/items?*', (route) => {
+    const query = new URL(route.request().url()).searchParams.get('q')
+    return route.fulfill({
+      json:
+        query === 'ring wisdom'
+          ? ring
+          : query === 'amaras'
+            ? byName
+            : query === 'feywild'
+              ? pack
+              : initial,
+    })
+  })
+  await page.goto('/resources/items')
+  const search = page.getByRole('searchbox', { name: 'Search items', exact: true })
+  const list = page.getByRole('table', { name: 'items list', exact: true })
+  const name = list.getByText(byName.items[0].name, { exact: true })
+  await expect(name).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const before = await textGeometry(name)
+  await search.fill('ring wisdom')
+  await expect(list.locator('.resources-item-reasons mark')).toHaveCount(ring.total)
+  expect(await textGeometry(name)).toEqual(before)
+  await search.fill('amaras')
+  await expect(name.locator('mark')).toHaveText(byName.items[0].name.split(' ')[0])
+  await expect(list.locator('.resources-item-reasons')).toHaveCount(0)
+  await search.fill('feywild')
+  await expect(list.getByText(pack.items[0].name, { exact: true })).toBeVisible()
+  await expect(list.getByRole('columnheader', { name: 'Pack', exact: true })).toBeVisible()
+  await expect(list.locator('mark')).toHaveText(/feywild/i)
+  await expect(list.locator('.resources-item-reasons')).toHaveCount(0)
+  await page.setViewportSize({ width: 390, height: 850 })
+  await expect(list.getByRole('columnheader', { name: 'Pack', exact: true })).toHaveCount(0)
+  await expect(list.locator('.resources-item-reasons')).toHaveText(
+    pack.items[0].matched.reasons[0].text,
+  )
+  await expect(list.locator('.resources-item-reasons')).toHaveCSS('text-overflow', 'ellipsis')
 })

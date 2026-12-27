@@ -530,7 +530,7 @@ export function itemListParameters(
 ): ApiQueryParameters {
   const sortField =
     sort && isItemSortColumn(sort.key) ? ITEM_SORT_FIELD_BY_COLUMN[sort.key] : undefined
-  const parameters: ApiQueryParameters = itemMatchParameters(filters, matchSources)
+  const parameters: ApiQueryParameters = itemMatchParameters(filters, matchSources, searchQuery)
   for (const [key, entry] of Object.entries(ITEM_LIST_FILTERS)) {
     if (key === 'bonuses' || key === 'set') continue
     if (entry.isWeaponOnly && !scope.canListWeapons) continue
@@ -544,7 +544,6 @@ export function itemListParameters(
   }
   return {
     ...parameters,
-    q: searchQuery.trim() || undefined,
     min_level: filters.ml.min || undefined,
     max_level: filters.ml.max || undefined,
     rare: filters.isRareOnly,
@@ -561,6 +560,7 @@ export function itemListParameters(
 }
 
 export const ITEM_MATCH_PARAMETER_NAMES = [
+  'q',
   ...(['bonuses', 'set'] as const).flatMap((key) => [
     ITEM_LIST_FILTERS[key].parameter,
     `${ITEM_LIST_FILTERS[key].parameter}_match`,
@@ -571,8 +571,9 @@ export const ITEM_MATCH_PARAMETER_NAMES = [
 export function itemMatchParameters(
   filters: Pick<ItemListFilters, 'bonuses' | 'bonusMatch' | 'set' | 'setMatch'>,
   matchSources: ItemMatchSources,
+  searchQuery = '',
 ): ApiQueryParameters {
-  const parameters: ApiQueryParameters = {}
+  const parameters: ApiQueryParameters = { q: searchQuery.trim() || undefined }
   for (const key of ['bonuses', 'set'] as const) {
     const declaration = ITEM_LIST_FILTERS[key]
     Object.assign(

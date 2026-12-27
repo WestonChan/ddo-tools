@@ -110,6 +110,7 @@ type LedgerBody =
   | { isVirtualized?: true; insertedLine?: never }
 
 interface LedgerRowProps<Row> {
+  visibleColumnKeys: readonly string[]
   rows: Row[]
   columns: LedgerColumn<Row>[]
   widths: Record<string, number>
@@ -149,6 +150,7 @@ function columnStyle<Row>(
 }
 
 function LedgerRow<Row>({
+  visibleColumnKeys,
   index,
   style,
   rows,
@@ -274,7 +276,9 @@ function LedgerRow<Row>({
             >
               {column.render(
                 row,
-                column.isPrimary ? { nameProps: nameCard?.nameProps } : undefined,
+                column.isPrimary
+                  ? { visibleColumnKeys, nameProps: nameCard?.nameProps }
+                  : undefined,
               )}
               {column.isPrimary &&
                 stackedColumns.map((stackedColumn) => (
@@ -898,6 +902,7 @@ export function LedgerTable<Row>({
   const rowProps: LedgerRowProps<Row> = {
     rows: sortedRows,
     columns: visibleColumns,
+    visibleColumnKeys: visibleColumns.map((column) => column.key),
     widths,
     rowKey,
     onRowActivate,

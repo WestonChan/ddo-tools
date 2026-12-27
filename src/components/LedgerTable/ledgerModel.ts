@@ -21,6 +21,7 @@ export interface LedgerColumn<Row> {
 }
 
 export interface LedgerCell {
+  visibleColumnKeys?: readonly string[]
   isExpanded?: boolean
   nameProps?: HoverCardAnchor['nameProps']
 }
