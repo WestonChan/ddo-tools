@@ -210,6 +210,9 @@ describe.each([
     const extras = container.querySelector('.detail-extras')!
     expect(extras).toHaveTextContent(`Adamantine body${docent.armor.adamantine_body}`)
     expect(extras).toHaveTextContent(docent.race_required)
+    const level = container.querySelector('.detail-card__fact [title] mark')
+    expect(level).toHaveTextContent(String(docent.minimum_level))
+    expect(level?.parentElement).toHaveAttribute('title', `Minimum level ${docent.minimum_level}`)
     expect(extras.querySelectorAll('mark')).toHaveLength(2)
     rerender(<Card item={item} />)
     expect(container).not.toHaveTextContent('Adamantine body')
