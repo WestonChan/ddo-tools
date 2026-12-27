@@ -4696,7 +4696,7 @@
         "type": "object"
       },
       "ItemReason": {
-        "description": "matching_names lists original stat names, aliases or lines for words absent from text, each name once in order of the first word it explains, followed by any additional hidden filter names. It is empty when text explains every match.",
+        "description": "matching_names lists the fewest original stat names, aliases or lines covering words absent from text. Names covering more missing words come first, then typed word order and declaration order. Additional hidden filter names follow in request spelling. It is empty when text explains every match.",
         "properties": {
           "filters": {
             "items": { "$ref": "#/components/schemas/ItemReasonFilter" },
@@ -4881,7 +4881,7 @@
             "type": "object"
           }
         ],
-        "description": "Each effect_names entry identifies an own effect or a set tier effect by position and supplies distinct matching_names in word order for words absent from the printed line. All hits for any typed word, independent of filter switches. Fields are JSON pointers into item detail, with /packs/N for the additional distinct pack names in name order. Slot labels are fields. Each matching slot supplies its own nonempty words for the choice list."
+        "description": "Each effect_names entry identifies an own effect or a set tier effect by position and supplies the fewest matching_names covering words absent from the printed line, widest coverage first, then word order. All hits for any typed word, independent of filter switches. Fields are JSON pointers into item detail, with /packs/N for the additional distinct pack names in name order. Slot labels are fields. Each matching slot supplies its own nonempty words for the choice list."
       },
       "ItemSlotKind": {
         "enum": ["augment_socket", "crafting_slot", "random_effect"],
@@ -6420,7 +6420,7 @@
         ]
       },
       "SearchSlot": {
-        "description": "Words in typed order shared by one compatible choice, using its name and what it gives. The slot explaining missing words must include them all. Prefer the largest group, then fewer interior matches (including inside names), then more name starts, then earlier typed words. Count includes every choice the picker finds with these words anywhere on its card. First is the first row in that slot’s picker with these words as q and no explicit sort. Its matching_names lists each hidden name once in word order.",
+        "description": "Words in typed order shared by one compatible choice, using its name and what it gives. The slot explaining missing words must include them all. Prefer the largest group, then fewer interior matches (including inside names), then more name starts, then earlier typed words. Count includes every choice the picker finds with these words anywhere on its card. First is the first row in that slot’s picker with these words as q and no explicit sort. Its matching_names gives the fewest names covering words absent from the choice name, widest coverage first, then word order.",
         "properties": {
           "count": { "minimum": 0, "type": "integer" },
           "first": { "$ref": "#/components/schemas/FirstSearchChoice" },
@@ -8328,6 +8328,7 @@
                       "id": 7826289367013418,
                       "is_rare": false,
                       "kind": "quest",
+                      "loot_label": null,
                       "loot_type": "chest",
                       "name": "Secrets of the Red Wizards",
                       "no_recipe_reason": null,
@@ -8343,6 +8344,7 @@
                       "id": 4866425253067675,
                       "is_rare": false,
                       "kind": "quest",
+                      "loot_label": null,
                       "loot_type": "chest",
                       "name": "The Covered Culvert",
                       "no_recipe_reason": null,
@@ -8358,6 +8360,7 @@
                       "id": 2107131191139952,
                       "is_rare": false,
                       "kind": "quest",
+                      "loot_label": null,
                       "loot_type": "chest",
                       "name": "The Darkness and the Light",
                       "no_recipe_reason": null,
@@ -13400,6 +13403,7 @@
                               "id": 5370347279111863,
                               "is_rare": false,
                               "kind": "quest",
+                              "loot_label": null,
                               "loot_type": "chest",
                               "name": "Chains of Flame",
                               "no_recipe_reason": null,
@@ -13415,6 +13419,7 @@
                               "id": 7386339488196715,
                               "is_rare": false,
                               "kind": "quest",
+                              "loot_label": "Raid",
                               "loot_type": "raid",
                               "name": "Zawabi's Revenge",
                               "no_recipe_reason": null,
@@ -13613,6 +13618,7 @@
                               "id": 6022778267697502,
                               "is_rare": false,
                               "kind": "quest",
+                              "loot_label": null,
                               "loot_type": "chest",
                               "name": "The Hobgoblin Horde",
                               "no_recipe_reason": null,
@@ -14195,6 +14201,7 @@
                           "id": 1037314677748664,
                           "is_rare": false,
                           "kind": "quest",
+                          "loot_label": null,
                           "loot_type": "chest",
                           "name": "Friends in Low Places",
                           "no_recipe_reason": null,
@@ -14210,6 +14217,7 @@
                           "id": 3230735725381711,
                           "is_rare": false,
                           "kind": "quest_chain",
+                          "loot_label": "Chain end reward",
                           "loot_type": null,
                           "name": "Shadow Over Wheloon",
                           "no_recipe_reason": null,
@@ -14324,6 +14332,7 @@
                           "id": 1381755449138499,
                           "is_rare": false,
                           "kind": "crafting_system",
+                          "loot_label": "Crafted at",
                           "loot_type": null,
                           "name": "Sealed Altar",
                           "no_recipe_reason": null,
