@@ -220,7 +220,7 @@ it('seeds colour and crafting augments, fixed choices, multi-line choices and gr
       ({ pick, socket }) =>
         socket.kind === 'crafting_slot' &&
         pick.kind === 'augment' &&
-        pick.augment.setBonusName &&
+        pick.augment.sets.length > 0 &&
         !pick.augment.effects.length,
     ),
     fixedSet: picks.some(
