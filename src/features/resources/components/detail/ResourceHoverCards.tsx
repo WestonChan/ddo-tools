@@ -6,7 +6,7 @@ import { ResourceHoverAnchor } from './ResourceHoverAnchor'
 import { ItemDefinitionHoverAnchor } from './ItemDefinitionHoverAnchor'
 import type { ComponentProps, JSX, ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { apiDetailPath, type Slug } from '../../../../lib/api'
+import { apiDetailPath, type Slug, type ApiQueryParameters } from '../../../../lib/api'
 import {
   ApiErrorNotice,
   AugmentSlotDisplay,
@@ -41,7 +41,7 @@ import {
   sourceDetailQueryOptions,
 } from '../../queries/useItems'
 import type { SourceDetail, SourceDetailKind, SourceQuest } from '../../queries/sources'
-import type { Effect } from '../../queries/items'
+import type { Effect, ItemMatch } from '../../queries/items'
 import { augmentHoverCardOptions } from './augmentHoverCardOptions'
 import type { EntityReference } from '../../queries/entityReferences'
 import type { SetDetail, SetTier } from '../../queries/sets'
@@ -59,14 +59,26 @@ import type { CostLine } from '../../../../lib/costLine'
 
 export function ItemHoverContent({
   itemSlug,
+  itemMatch,
+  matchParameters,
   onOpenItem,
 }: {
   itemSlug: Slug
+  itemMatch?: ItemMatch | null
+  matchParameters?: ApiQueryParameters
   onOpenItem?: OpenItem
 }): JSX.Element {
   const openItem = useOpenItemFromCard(onOpenItem)
   const { item, status } = useItemCardContent(itemSlug)
-  return <ItemHoverCard item={item} onOpenItem={openItem} status={status} />
+  return (
+    <ItemHoverCard
+      item={item}
+      itemMatch={itemMatch}
+      matchParameters={matchParameters}
+      onOpenItem={openItem}
+      status={status}
+    />
+  )
 }
 
 function useAugmentDetailDefinition(augmentSlug: Slug): DetailCardDefinition {

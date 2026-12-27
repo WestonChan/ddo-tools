@@ -31,6 +31,7 @@ interface ResourceDetailPaneProps {
   invalidLinkSegment?: string | null
   resourceInUrl: ResourceReference | null
   pickerCategory: ResourceCategory
+  searchQuery?: string
   filters?: ItemListFilters
   matchSources?: ItemMatchSources
   focusItemSlug?: Slug | null
@@ -42,6 +43,7 @@ export function ResourceDetailPane({
   resourceInUrl,
   invalidLinkSegment = null,
   pickerCategory,
+  searchQuery = '',
   filters = EMPTY_ITEM_FILTERS,
   matchSources = DEFAULT_ITEM_MATCH_SOURCES,
   focusItemSlug = null,
@@ -71,7 +73,11 @@ export function ResourceDetailPane({
   const isTitleFocusPending = useRef(false)
 
   const itemCard = useItemCardContent(topItemSlug)
-  const matchParameters = itemMatchParameters(filters, matchSources)
+  const matchParameters = itemMatchParameters(
+    filters,
+    matchSources,
+    stack.length === 1 && resourceInUrl?.slug === topItemSlug ? searchQuery : '',
+  )
   const itemMatch = useItemMatch(topItemSlug, matchParameters)
   const itemDetailQuery = itemCard.itemQuery
 
@@ -161,7 +167,7 @@ export function ResourceDetailPane({
                 topEntry,
                 itemCard,
                 itemMatch.data ?? null,
-                matchParameters,
+                { ...matchParameters, q: undefined },
                 (slug, name) => pushResource({ category: 'items', slug, name }),
               )
             )}

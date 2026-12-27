@@ -1,4 +1,5 @@
 import { useState, type JSX, type RefObject } from 'react'
+import { searchText } from '../../../../lib/searchWords'
 import { useDebouncedValue } from '../../../../hooks'
 import { useSocketChoices } from '../../queries/useSocketChoices'
 import { socketChoiceRequest } from '../../queries/socketChoices'
@@ -20,11 +21,9 @@ export function SocketChoicesPicker({
   const socket = row.socket!
   const [searchQuery, setSearchQuery] = useState('')
   const debouncedQuery = useDebouncedValue(searchQuery, 250)
-  const query = useSocketChoices(
-    socket.choiceAddress,
-    searchQuery ? debouncedQuery : '',
-    socket.matchParameters,
-  )
+  const activeQuery = searchQuery.trim() ? debouncedQuery.trim() : ''
+  const { words } = searchText(activeQuery)
+  const query = useSocketChoices(socket.choiceAddress, activeQuery, socket.matchParameters)
   const state: SocketPickerState = query.error
     ? {
         kind: 'failed',
@@ -37,6 +36,7 @@ export function SocketChoicesPicker({
       : { kind: 'loading' }
   return (
     <SocketPicker
+      words={words.length ? words : row.searchWords}
       slotName={socket.displayName}
       socketKey={row.socketKey!}
       choiceKind={socket.choiceAddress!.kind}

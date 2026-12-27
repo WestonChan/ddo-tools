@@ -20,10 +20,12 @@ import {
   ApiGate,
   LedgerTable,
   ROW_CARD_OPEN_DELAY_MS,
+  SearchText,
   type LedgerColumn,
   type LedgerSort,
 } from '../../../components'
-import { useDebouncedValue } from '../../../hooks'
+import { itemMatchReasons } from './itemMatchReasons'
+import { searchText } from '../../../lib/searchWords'
 import { DeclaredFilterChipRow } from '../filters/DeclaredFilterChipRow'
 import { FilteredListErrorNotice } from '../filters/FilteredListErrorNotice'
 import {
@@ -40,6 +42,7 @@ import {
   EMPTY_ITEM_FILTERS,
   ITEM_MATCH_SOURCES,
   itemMatchSourcesFor,
+  itemMatchParameters,
   type ItemColumnKey,
   type ItemListFilters,
   type ItemMatchSource,
@@ -56,6 +59,7 @@ import { ItemHoverContent } from './detail/ResourceHoverCards'
 import { useFilterOptionCards } from './filterOptionCards'
 
 interface ItemPickerProps {
+  activeSearchQuery: string
   category: 'items'
   selectedItemSlug: Slug | null
   searchInputRef?: RefObject<HTMLInputElement | null>
@@ -76,7 +80,22 @@ const ITEM_COLUMNS = [
     isPrimary: true,
     minWidth: 120,
     sortValue: (item) => item.name,
-    render: (item) => item.name,
+    render: (item, cell) => {
+      const words = item.matched?.search?.words
+      const reasons = itemMatchReasons(item, cell?.visibleColumnKeys ?? [])
+      return (
+        <span className="resources-item-summary">
+          <span className="resources-item-name">
+            <SearchText text={item.name} words={words} />
+          </span>
+          {reasons && (
+            <span className="resources-item-reasons">
+              <SearchText text={reasons} words={words} />
+            </span>
+          )}
+        </span>
+      )
+    },
   },
   {
     key: 'ml',
@@ -95,7 +114,7 @@ const ITEM_COLUMNS = [
     width: 92,
     minWidth: 72,
     sortValue: (item) => item.equipmentSlot,
-    render: (item) => item.equipmentSlot,
+    render: (item) => <SearchText text={item.equipmentSlot} words={item.matched?.search?.words} />,
   },
   {
     key: 'pack',
@@ -104,7 +123,7 @@ const ITEM_COLUMNS = [
     minWidth: 90,
     hiddenBelowPx: 600,
     sortValue: (item) => item.pack,
-    render: (item) => item.pack || '—',
+    render: (item) => <SearchText text={item.pack || '—'} words={item.matched?.search?.words} />,
   },
   {
     key: 'raid',
@@ -145,6 +164,7 @@ const ITEM_COLUMNS = [
 ] satisfies (LedgerColumn<ItemSummary> & { key: ItemColumnKey })[]
 
 export function ItemPicker({
+  activeSearchQuery,
   category,
   selectedItemSlug,
   searchInputRef,
@@ -190,8 +210,7 @@ export function ItemPicker({
   const pickerRootRef = useRef<HTMLDivElement>(null)
   const ownSearchInputRef = useRef<HTMLInputElement>(null)
   const effectiveSearchInputRef = searchInputRef ?? ownSearchInputRef
-  const debouncedSearchQuery = useDebouncedValue(searchQuery, 250)
-  const activeSearchQuery = searchQuery ? debouncedSearchQuery : ''
+  const hasSearchWords = searchText(activeSearchQuery).words.length > 0
   const [hasResolvedFirstPage, setHasResolvedFirstPage] = useState(false)
   const [initialScrollTop] = useState(scrollTop)
   const hasRestoredScrollRef = useRef(false)
@@ -235,10 +254,18 @@ export function ItemPicker({
     itemPageQuery.error,
     itemPageQuery.isPlaceholderData,
   ])
-  const itemsToShow = useMemo(
-    () => itemPageQuery.data?.pages.flatMap((page) => page.items) ?? EMPTY_ITEMS,
-    [itemPageQuery.data],
-  )
+  const itemsToShow = useMemo(() => {
+    const items = itemPageQuery.data?.pages.flatMap((page) => page.items) ?? EMPTY_ITEMS
+    if (hasSearchWords || !itemPageQuery.isPlaceholderData) return items
+    return items.map((item) => {
+      if (!item.matched?.search) return item
+      const reasons = item.matched.reasons.filter((reason) => reason.filters.length)
+      return {
+        ...item,
+        matched: reasons.length ? { ...item.matched, search: null, reasons } : null,
+      }
+    })
+  }, [itemPageQuery.data, itemPageQuery.isPlaceholderData, hasSearchWords])
   const resultCount = itemPageQuery.data?.pages[0]?.total ?? 0
   const itemIndexBySlug = useMemo(
     () => new Map(itemsToShow.map((item, index) => [item.slug, index])),
@@ -419,7 +446,14 @@ export function ItemPicker({
             )
           },
           isReady: () => isItemCardReady(queryClient, item.slug),
-          render: () => <ItemHoverContent itemSlug={item.slug} onOpenItem={onOpenItemFromHover} />,
+          render: () => (
+            <ItemHoverContent
+              itemSlug={item.slug}
+              itemMatch={item.matched}
+              matchParameters={itemMatchParameters(filters, matchSources)}
+              onOpenItem={onOpenItemFromHover}
+            />
+          ),
         })}
         selectedRowKey={selectedItemSlug}
         isSortedExternally

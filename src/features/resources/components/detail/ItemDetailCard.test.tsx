@@ -1,3 +1,19 @@
+import docent from '../../queries/fixtures/item-docent-of-shadow-level-8.json'
+import docentSearch from '../../queries/fixtures/data-build-search-docent.json'
+import ringSearch from '../../queries/fixtures/data-build-search-ring-full.json'
+import mixedSearch from '../../queries/fixtures/data-build-search-mixed.json'
+import tierSearch from '../../queries/fixtures/data-build-search-tier.json'
+import weaponSearch from '../../queries/fixtures/data-build-search-weapon.json'
+import noteSearch from '../../queries/fixtures/data-build-search-note.json'
+import costSearch from '../../queries/fixtures/data-build-search-cost.json'
+import costItem from '../../queries/fixtures/item-epic-red-dragonscale-armor.json'
+import randomSearch from '../../queries/fixtures/data-build-search-random.json'
+import randomItem from '../../queries/fixtures/item-gem-of-many-facets.json'
+import craftSearch from '../../queries/fixtures/data-build-search-craft.json'
+import craftItem from '../../queries/fixtures/item-legendary-collective-sight.json'
+import sourceSearch from '../../queries/fixtures/data-build-search-source.json'
+import sourceItem from '../../queries/fixtures/item-prismatic-cloak-blue-level-26.json'
+import foldSearch from '../../queries/fixtures/data-build-search-fold.json'
 import { createCostLine } from '../../../../lib/costLine'
 import {
   slugFromPathSegment,
@@ -74,6 +90,195 @@ import type { SocketPick, SocketPicksInput } from './socketPicks'
 
 import * as itemDetailSections from './itemDetailSections'
 
+describe.each([
+  ['pane', ItemDetailCard],
+  ['hover', ItemHoverCard],
+] as const)('search evidence in %s', (variant, Card) => {
+  it.each(ringSearch.items)('shows all matching effects and compatible choices on $name', (row) => {
+    const item = toItem(apiFixture(row) as unknown as ApiItemDetail)
+    const match = toItemMatch(apiFixture(row.matched) as ApiItemMatch)!
+    const { container } = render(<Card item={item} itemMatch={match} />)
+    const search = row.matched.search
+    expect(container).toHaveTextContent('Matches your search')
+    expect(container.querySelector('.detail-card__facts mark')).toHaveTextContent(row.slot)
+    if (search.fields.includes('/description'))
+      expect(container.querySelector('.resources-detail-description mark')).toBeInTheDocument()
+    for (const [index, effect] of item.effects.entries()) {
+      const element = container.querySelector(
+        `[data-row-key="effect-${effect.slug}-${effect.sortOrder}"]`,
+      )!
+      expect(element.classList.contains('ledger-row--highlighted')).toBe(
+        search.effects.includes(index),
+      )
+    }
+    for (const slot of [...search.augment_sockets, ...search.crafting_slots]) {
+      const element = container.querySelector(`[data-row-key="socket-${slot.sort_order}"]`)
+      expect(element).toHaveClass('ledger-row--highlighted')
+      expect(element).toHaveTextContent(`can take ${slot.first.name}`)
+      if (slot.count > 1) expect(element).toHaveTextContent(`and ${slot.count - 1} more`)
+    }
+  })
+  it('keeps both legends for one row', () => {
+    const row = mixedSearch.items[0]
+    const item = toItem(
+      apiFixture(
+        ringSearch.items.find((item) => item.slug === row.slug)!,
+      ) as unknown as ApiItemDetail,
+    )
+    const { container } = render(
+      <Card item={item} itemMatch={toItemMatch(apiFixture(row.matched) as ApiItemMatch)} />,
+    )
+    expect(container).toHaveTextContent('Matches your Bonuses filter')
+    expect(container).toHaveTextContent('Matches your search')
+  })
+  it.each([
+    [randomItem, randomSearch],
+    [craftItem, craftSearch],
+  ] as const)('marks available options once and clears unrelated picks on %s', (detail, page) => {
+    const item = toItem(apiFixture(detail) as unknown as ApiItemDetail)
+    const match = toItemMatch(apiFixture(page.items[0].matched) as unknown as ApiItemMatch)!
+    const { container, rerender } = render(<Card item={item} itemMatch={match} />)
+    expect(container).toHaveTextContent('Matches your search')
+    const slots = [...match.search!.randomEffects, ...match.search!.craftingSlots]
+    expect(slots.length).toBeGreaterThan(0)
+    for (const slot of slots) {
+      const element = container.querySelector(`[data-row-key="socket-${slot.sortOrder}"]`)!
+      expect(element).toHaveClass('ledger-row--highlighted')
+      expect(element.textContent!.split(slot.first.name)).toHaveLength(2)
+    }
+    const slot = slots[0]
+    const options = [...item.randomEffects, ...item.craftingSlots].find(
+      (row) => row.sortOrder === slot.sortOrder,
+    )!.options
+    const first = slot.first
+    if (first.kind !== 'option') throw new Error('Expected a fixed option')
+    const position = options.findIndex((_, index) => index !== first.position)
+    const key = `socket-${slot.sortOrder}`
+    if (position >= 0 && slot.count === 1) {
+      const pick: SocketPick = {
+        kind: 'option',
+        position,
+        option: options[position],
+        recipePosition: 0,
+      }
+      rerender(
+        <Card
+          item={item}
+          itemMatch={match}
+          socketPicks={{ kind: 'readonly', picks: new Map([[key, pick]]) }}
+        />,
+      )
+      expect(container.querySelector(`[data-row-key="${key}"]`)).not.toHaveClass(
+        'ledger-row--highlighted',
+      )
+    }
+  })
+  it('points to collapsed matching tiers and uses each equipped count and position', () => {
+    const match = toItemMatch(apiFixture(tierSearch.items[0].matched) as ApiItemMatch)!
+    const set = toSetDetail(capturedSet as ApiSetDetail)
+    const { container } = renderWithSets(
+      <Card item={toItem(capturedRing as ApiItemDetail)} itemMatch={match} />,
+      [set],
+    )
+    const heading = container.querySelector(`[data-row-key="set-${set.slug}"]`)!
+    expect(heading).toHaveTextContent('Matches your search')
+    fireEvent.click(heading)
+    for (const tier of set.tiers)
+      for (const [index, effect] of tier.effects.entries()) {
+        const row = container.querySelector(
+          `[data-row-key="set-${set.slug}-tier-${tier.equippedCount}-effect-${effect.slug}-${effect.sortOrder}"]`,
+        )!
+        expect(row.classList.contains('ledger-row--highlighted')).toBe(
+          tierSearch.items[0].matched.search.set_tiers.some(
+            (hit) =>
+              hit.set_slug === set.slug &&
+              hit.tier === tier.equippedCount &&
+              hit.effects.includes(index),
+          ),
+        )
+      }
+  })
+  it('exposes matching unprinted figures and requirements only during search', () => {
+    const item = toItem(apiFixture(docent) as ApiItemDetail)
+    const { container, rerender } = render(
+      <Card
+        item={item}
+        itemMatch={toItemMatch(apiFixture(docentSearch.items[0].matched) as ApiItemMatch)}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /More details.*Matches your search/ }))
+    const extras = container.querySelector('.detail-extras')!
+    expect(extras).toHaveTextContent(`Adamantine body${docent.armor.adamantine_body}`)
+    expect(extras).toHaveTextContent(docent.race_required)
+    const level = container.querySelector('.detail-card__fact [title] mark')
+    expect(level).toHaveTextContent(String(docent.minimum_level))
+    expect(level?.parentElement).toHaveAttribute('title', `Minimum level ${docent.minimum_level}`)
+    expect(extras.querySelectorAll('mark')).toHaveLength(2)
+    rerender(<Card item={item} />)
+    expect(container).not.toHaveTextContent('Adamantine body')
+  })
+  it('marks the title, ability hints, extra stats, linked source and cost', () => {
+    const { container } = render(
+      <Card
+        item={toItem(pricedItem as ApiItemDetail)}
+        itemMatch={toItemMatch(apiFixture(weaponSearch.items[0].matched) as ApiItemMatch)}
+      />,
+    )
+    for (const selector of [
+      '.detail-card__name',
+      '.resources-item-source-title',
+      '.cost-line__name',
+    ])
+      expect(container.querySelector(selector + ' mark'), selector).toBeInTheDocument()
+    expect(container.querySelector('.detail-fact-grid__value[title] mark')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /More details.*Matches your search/ }))
+    expect(container.querySelector('.detail-extras mark')).toHaveTextContent(pricedItem.material)
+  })
+  it('exposes hidden enchantments, source entries and folded costs', () => {
+    const { container, rerender } = render(
+      <Card
+        item={toItem(capturedRuneArm as ApiItemDetail)}
+        itemMatch={toItemMatch(apiFixture(foldSearch.items[0].matched) as ApiItemMatch)}
+      />,
+    )
+    if (variant === 'hover')
+      fireEvent.click(screen.getByRole('button', { name: /more.*Matches your search/ }))
+    expect(container.querySelector('.ledger-row--highlighted')).toHaveTextContent(
+      capturedRuneArm.effects[5].name,
+    )
+    rerender(
+      <Card
+        item={toItem(apiFixture(sourceItem) as ApiItemDetail)}
+        itemMatch={toItemMatch(apiFixture(sourceSearch.items[0].matched) as ApiItemMatch)}
+      />,
+    )
+    expect(container.querySelector('.resources-item-source-title mark')).toBeInTheDocument()
+    rerender(
+      <Card
+        item={toItem(apiFixture(costItem) as ApiItemDetail)}
+        itemMatch={toItemMatch(apiFixture(costSearch.items[0].matched) as ApiItemMatch)}
+      />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Show.*Matches your search/ }))
+    expect(container.querySelector('.cost-line__name mark')).toBeInTheDocument()
+  })
+  it('marks a note marker and the original hint text', async () => {
+    const { container } = render(
+      <HoverCardProvider>
+        <Card
+          item={toItem(apiFixture(smallbladeResponse) as ApiItemDetail)}
+          itemMatch={toItemMatch(apiFixture(noteSearch.items[0].matched) as ApiItemMatch)}
+        />
+      </HoverCardProvider>,
+    )
+    const marker = container.querySelector('.resources-note-marker')!
+    expect(marker.querySelector('mark')).toBeInTheDocument()
+    fireEvent.click(marker)
+    const hint = await screen.findByRole('tooltip')
+    expect(hint).toHaveTextContent(smallbladeResponse.notes[0].text)
+    expect(hint.querySelector('mark')).toBeInTheDocument()
+  })
+})
 it('accepts only read-only picks on item hover cards', () => {
   expectTypeOf<ComponentProps<typeof ItemHoverCard>['socketPicks']>().toEqualTypeOf<
     Extract<SocketPicksInput, { kind: 'readonly' }> | undefined

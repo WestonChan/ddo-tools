@@ -8,7 +8,8 @@ import {
   type CSSProperties,
   type JSX,
 } from 'react'
-import { useNavigate, useParams } from '@tanstack/react-router'
+import { useItemSearchQuery } from './queries/useItems'
+import { useLocation, useNavigate, useParams } from '@tanstack/react-router'
 import {
   resourcePath,
   resourceCategoryPath,
@@ -23,6 +24,12 @@ import { WireframePlaceholder } from '../../components'
 import { LABEL_BY_RESOURCE_CATEGORY } from './resourceCategories'
 import './ResourcesView.css'
 import { useResourceListState } from './resourceListState'
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    itemSearchOrigin?: Slug
+  }
+}
 
 const COMING_SOON_PLACEHOLDER_MIN_HEIGHT_PX = 420
 const RESOURCE_COLUMN_MINIMUM_PX = 480
@@ -55,6 +62,8 @@ function ResourcesView(): JSX.Element {
   const wasOpenedFromList = useRef(false)
   const listState = useResourceListState('items')
   const { filters } = listState
+  const activeSearchQuery = useItemSearchQuery(listState.searchQuery)
+  const itemSearchOrigin = useLocation({ select: ({ state }) => state.itemSearchOrigin })
   const [itemToFocus, setItemToFocus] = useState<Slug | null>(null)
   const [rowToFocusSlug, setRowToFocusSlug] = useState<Slug | null>(null)
   const [isSingleColumn, setIsSingleColumn] = useState(true)
@@ -136,13 +145,14 @@ function ResourcesView(): JSX.Element {
   const resourceInUrl =
     selectedResourceSlug !== null ? { category, slug: selectedResourceSlug } : null
 
-  function selectItemFromList(slug: Slug): void {
+  function selectItemFromList(slug: Slug, isFromResult = true): void {
     const isReplacingSelectedItem = hasDetailLink
     if (!isReplacingSelectedItem) wasOpenedFromList.current = true
     setItemToFocus(slug)
     setListSelectionCount((count) => count + 1)
     navigate({
       to: resourcePath('items', slug),
+      ...(isFromResult && activeSearchQuery ? { state: { itemSearchOrigin: slug } } : {}),
       ...(isReplacingSelectedItem ? { replace: true } : {}),
     })
   }
@@ -173,7 +183,8 @@ function ResourcesView(): JSX.Element {
                 category={category}
                 selectedItemSlug={selectedResourceSlug}
                 searchInputRef={searchInputRef}
-                onOpenItemFromHover={selectItemFromList}
+                activeSearchQuery={activeSearchQuery}
+                onOpenItemFromHover={(slug) => selectItemFromList(slug, false)}
                 onOpenItem={selectItemFromList}
                 rowToFocusSlug={rowToFocusSlug}
                 onRowFocused={() => setRowToFocusSlug(null)}
@@ -194,6 +205,7 @@ function ResourcesView(): JSX.Element {
             key={listSelectionCount}
             resourceInUrl={resourceInUrl}
             pickerCategory={category}
+            searchQuery={itemSearchOrigin === selectedResourceSlug ? activeSearchQuery : ''}
             filters={filters}
             matchSources={listState}
             focusItemSlug={itemToFocus}

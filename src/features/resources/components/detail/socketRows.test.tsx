@@ -44,7 +44,7 @@ import constitution from '../../queries/fixtures/augments-slavelords-constitutio
 import setAugmentsResponse from '../../queries/fixtures/augments-page-slavelords-set-bonus.json'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
 import { slotName } from './slotName'
-import { effectRowMatchKinds, itemSlotRows, itemEffectRows, setEffectRows } from './effectRows'
+import { itemSlotRows, itemEffectRows, setEffectRows } from './effectRows'
 import { effectRowHoverCard } from './effectRowHoverCard'
 import {
   GALLERY_SLOT_EXAMPLES,
@@ -129,10 +129,10 @@ it.each([
   const slot = item.craftingSlots.find((slot) => augment.slots.includes(slot.label))!
   const key = `socket-${slot.sortOrder}`
   const picks = new Map([[key, { kind: 'augment' as const, augment, recipePosition: 0 }]])
-  const rows = itemSlotRows(item, picks, null, kind === 'bonus', new Map([[key, augment.matched]]))
+  const rows = itemSlotRows(item, picks, null, new Map([[key, augment.matched]]))
   const setRows = rows.filter((row) => row.choicePart === 'set')
-  expect(setRows.map(effectRowMatchKinds)).toEqual([[kind]])
-  expect(itemSlotRows(item, picks).flatMap(effectRowMatchKinds)).toEqual([])
+  expect(setRows.map((row) => row.matchKinds)).toEqual([[kind]])
+  expect(itemSlotRows(item, picks).flatMap((row) => row.matchKinds)).toEqual([])
 })
 
 it('takes own and set-tier highlights from served positions, independent of effect names', () => {
@@ -144,10 +144,10 @@ it('takes own and set-tier highlights from served positions, independent of effe
   const match = toItemSummary(apiFixture(captured) as ApiItemRow).matched
   const effects = item.effects.map((effect) => ({ ...effect, name: 'The same display name' }))
   const rows = itemEffectRows({ effects, itemMatch: match })
-  expect(rows.map((row) => row.isMatch)).toEqual(
+  expect(rows.map((row) => row.matchKinds.includes('bonus'))).toEqual(
     effects.map((_, position) => captured.matched!.effects.includes(position)),
   )
-  expect(itemEffectRows({ effects }).some((row) => row.isMatch)).toBe(false)
+  expect(itemEffectRows({ effects }).some((row) => row.matchKinds.includes('bonus'))).toBe(false)
   const set = toSetDetail(apiFixture(adherentSet) as ApiSetDetail)
   const tierEvidence = setTierMatch.items[0].matched.set_tiers
   expect(tierEvidence.some((tier) => tier.set_slug === set.slug)).toBe(true)
@@ -162,7 +162,7 @@ it('takes own and set-tier highlights from served positions, independent of effe
     const effects = setRows.filter(
       (row) => row.effect && row.key.startsWith(`set-${set.slug}-tier-${tier.equippedCount}-`),
     )
-    expect(effects.map((row) => row.isMatch)).toEqual(
+    expect(effects.map((row) => row.matchKinds.includes('bonus'))).toEqual(
       tier.effects.map((_, position) => evidence?.effects.includes(position) ?? false),
     )
   }

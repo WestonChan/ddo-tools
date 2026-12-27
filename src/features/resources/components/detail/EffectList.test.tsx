@@ -83,10 +83,9 @@ function EffectList({
       itemName,
       modifiers,
       itemMatch,
-      hasBonusFilter: itemMatch !== null,
       onOpenItem,
     }),
-    ...(setDetail ? setEffectRows(setDetail, itemMatch, onOpenItem, itemMatch !== null) : []),
+    ...(setDetail ? setEffectRows(setDetail, itemMatch, onOpenItem) : []),
   ]
   const sections = [
     ...(itemRows.length
@@ -157,6 +156,8 @@ function renderEffects(effects: Effect[], matchedEffects: number[] = []): void {
                 effects: matchedEffects,
                 sets: [],
                 setTiers: [],
+                reasons: [],
+                search: null,
                 augmentSockets: [],
                 craftingSlots: [],
                 randomEffects: [],
@@ -283,6 +284,8 @@ it('puts a weapon enhancement first, sorts it with effects, and never marks it a
           effects: [],
           sets: [],
           setTiers: [],
+          reasons: [],
+          search: null,
           augmentSockets: [],
           craftingSlots: [],
           randomEffects: [],
@@ -385,6 +388,8 @@ it('folds set tiers by default, then shows the matching effect line when opened'
         itemMatch={{
           effects: [],
           sets: [],
+          reasons: [],
+          search: null,
           augmentSockets: [],
           craftingSlots: [],
           randomEffects: [],
@@ -732,6 +737,8 @@ it('bands set tier effect lines after the item and keeps the value column sortab
         itemMatch={{
           effects: [],
           sets: [],
+          reasons: [],
+          search: null,
           augmentSockets: [],
           craftingSlots: [],
           randomEffects: [],

@@ -12,6 +12,11 @@ import {
   ITEM_MATCH_SOURCES,
 } from './itemList'
 import { useItemMatch, useItemPage } from './useItems'
+import firstSearch from './fixtures/data-build-search-first.json'
+import lateSearch from './fixtures/data-build-search-late.json'
+import ring from './fixtures/data-build-search-ring.json'
+import ringFull from './fixtures/data-build-search-ring-full.json'
+import mixed from './fixtures/data-build-search-mixed.json'
 import collective from './fixtures/items-match-collective-sight-crafting.json'
 import noCrafting from './fixtures/items-match-collective-sight-no-crafting.json'
 import setMatch from './fixtures/items-match-slavelords-set.json'
@@ -26,6 +31,63 @@ afterEach(() => {
 })
 
 describe('item match evidence', () => {
+  it('keeps the ranked reasons and exhaustive search evidence on both views', () => {
+    expect(ring.items.length).toBeGreaterThan(0)
+    for (const row of ring.items) {
+      const { matched } = toItemSummary(apiFixture(row) as ApiItemRow)
+      expect(matched?.reasons).toEqual(row.matched.reasons)
+      const { words, fields, effects, crafting_slots } = row.matched.search
+      expect(matched?.search).toMatchObject({
+        words,
+        fields,
+        effects,
+        craftingSlots: crafting_slots.map(({ sort_order, ...slot }) => ({
+          ...slot,
+          sortOrder: sort_order,
+        })),
+      })
+      expect(matched).toEqual(
+        toItemMatch(
+          apiFixture(
+            ringFull.items.find((full) => full.slug === row.slug)!.matched,
+          ) as ApiItemMatch,
+        ),
+      )
+    }
+  })
+  it('retries malformed evidence once on both the list and slug paths', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const row = apiFixture(mixed.items[0]) as ApiItemRow
+    for (const corrupt of [
+      (match: ApiItemMatch) => Reflect.deleteProperty(match, 'reasons'),
+      (match: ApiItemMatch) => Reflect.deleteProperty(match, 'search'),
+      (match: ApiItemMatch) => Reflect.set(match.reasons[0].source, 'kind', 'unknown'),
+      (match: ApiItemMatch) =>
+        Reflect.set(match.reasons.flatMap((reason) => reason.filters)[0], 'filter', 'unknown'),
+      (match: ApiItemMatch) =>
+        Reflect.set(match.search!.crafting_slots[0].first, 'kind', 'unknown'),
+      (match: ApiItemMatch) => match.search!.effects.push(-1),
+      (match: ApiItemMatch) => match.search!.effects.push(0.5),
+    ]) {
+      const broken = structuredClone(row)
+      corrupt(broken.matched!)
+      fetchSpy.mockImplementation(async () => Response.json({ ...mixed, items: [broken] }))
+      for (const read of [
+        () =>
+          fetchItemPage(
+            { ...EMPTY_ITEM_FILTERS, bonuses: ['Wisdom'] },
+            'ring wisdom',
+            DEFAULT_ITEM_MATCH_SOURCES,
+          ),
+        () => fetchItemMatch(row.slug, { q: 'ring wisdom', bonus: ['Wisdom'] }),
+      ]) {
+        fetchSpy.mockClear()
+        await expect(read()).rejects.toThrow('Invalid')
+        expect(fetchSpy).toHaveBeenCalledTimes(2)
+        expect(fetchSpy.mock.calls[1][1]?.cache).toBe('reload')
+      }
+    }
+  })
   it('maps the same evidence from summary and full-view rows by slug', () => {
     expect(fullPage.items.map((row) => row.slug)).toEqual(strength.items.map((row) => row.slug))
     for (const row of fullPage.items) {
@@ -44,6 +106,8 @@ describe('item match evidence', () => {
       'augment_sockets',
       'crafting_slots',
       'random_effects',
+      'reasons',
+      'search',
     ] as const) {
       const broken = { ...captured }
       Reflect.deleteProperty(broken, key)
@@ -119,10 +183,9 @@ it('uses evidence written by the real page query, from any loaded page with the 
     .mockImplementation(async () => new Response(JSON.stringify(collective)))
   const client = new QueryClient()
   const wrapper = queryWrapper(client)
-  const page = renderHook(
-    () => useItemPage(collectiveFilters, 'different search', DEFAULT_ITEM_MATCH_SOURCES),
-    { wrapper },
-  )
+  const page = renderHook(() => useItemPage(collectiveFilters, '', DEFAULT_ITEM_MATCH_SOURCES), {
+    wrapper,
+  })
   await waitFor(() => expect(page.result.current.isSuccess).toBe(true))
   const match = renderHook(
     () => useItemMatch(slug, itemMatchParameters(collectiveFilters, DEFAULT_ITEM_MATCH_SOURCES)),
@@ -214,46 +277,88 @@ it('falls back for an absent item or different match parameters, clears old matc
   client.clear()
 })
 
+it('uses later search pages only for the same query and drops stale evidence on clear', async () => {
+  const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) => {
+    const params = new URL(String(request)).searchParams
+    return Response.json(
+      params.has('slug') ? noCrafting : params.get('offset') === '200' ? lateSearch : firstSearch,
+    )
+  })
+  const client = new QueryClient()
+  const wrapper = queryWrapper(client)
+  const page = renderHook(
+    () => useItemPage(EMPTY_ITEM_FILTERS, 'wisdom', DEFAULT_ITEM_MATCH_SOURCES),
+    { wrapper },
+  )
+  await waitFor(() => expect(page.result.current.isSuccess).toBe(true))
+  await act(async () => {
+    await page.result.current.fetchNextPage()
+  })
+  const target = apiFixture(lateSearch.items[0]) as ApiItemRow
+  const match = renderHook(
+    (query: string) =>
+      useItemMatch(
+        target.slug,
+        itemMatchParameters(EMPTY_ITEM_FILTERS, DEFAULT_ITEM_MATCH_SOURCES, query),
+      ),
+    { wrapper, initialProps: 'wisdom' },
+  )
+  await waitFor(() => expect(match.result.current.data).toEqual(toItemSummary(target).matched))
+  expect(spy).toHaveBeenCalledTimes(2)
+  match.rerender('ring wisdom')
+  expect(match.result.current.data).toBeUndefined()
+  await waitFor(() => expect(match.result.current.data).toBeNull())
+  match.rerender('!!!')
+  expect(match.result.current.data).toBeUndefined()
+  match.rerender('')
+  expect(match.result.current.data).toBeUndefined()
+  expect(spy).toHaveBeenCalledTimes(3)
+  client.clear()
+})
+
 it('sends identical match parameters through the real list and fallback writers for every source setting', async () => {
   const sourceKeys = Object.keys(ITEM_MATCH_SOURCES) as (keyof typeof ITEM_MATCH_SOURCES)[]
   const fetchSpy = vi
     .spyOn(globalThis, 'fetch')
     .mockImplementation(async () => new Response(JSON.stringify(noCrafting)))
-  for (const selected of [
-    { bonuses: ['Constitution'] },
-    { set: ['Legendary Slavelords Endurance'] },
-    { bonuses: ['Constitution'], set: ['Legendary Slavelords Endurance'] },
-  ]) {
-    for (let combination = 0; combination < 2 ** sourceKeys.length; combination++) {
-      const sources = Object.fromEntries(
-        sourceKeys.map((key, index) => [key, Boolean(combination & (1 << index))]),
-      ) as typeof DEFAULT_ITEM_MATCH_SOURCES
-      const filters = {
-        ...EMPTY_ITEM_FILTERS,
-        ...selected,
-        bonusMatch: 'all' as const,
-        setMatch: 'all' as const,
-        isRaidOnly: true,
+  for (const query of ['', '  ring wisdom  ', '!!'])
+    for (const selected of [
+      {},
+      { bonuses: ['Constitution'] },
+      { set: ['Legendary Slavelords Endurance'] },
+      { bonuses: ['Constitution'], set: ['Legendary Slavelords Endurance'] },
+    ]) {
+      for (let combination = 0; combination < 2 ** sourceKeys.length; combination++) {
+        const sources = Object.fromEntries(
+          sourceKeys.map((key, index) => [key, Boolean(combination & (1 << index))]),
+        ) as typeof DEFAULT_ITEM_MATCH_SOURCES
+        const filters = {
+          ...EMPTY_ITEM_FILTERS,
+          ...selected,
+          bonusMatch: 'all' as const,
+          setMatch: 'all' as const,
+          isRaidOnly: true,
+        }
+        const parameters = itemMatchParameters(filters, sources, query)
+        await fetchItemPage(filters, query, sources)
+        await fetchItemMatch(slug, parameters)
+        const urls = fetchSpy.mock.calls.slice(-2).map(([url]) => new URL(String(url)).searchParams)
+        for (const key of [
+          'q',
+          'bonus',
+          'bonus_match',
+          'set',
+          'set_match',
+          ...Object.values(ITEM_MATCH_SOURCES).map((source) => source.parameter),
+        ])
+          expect(urls[1].getAll(key), key).toEqual(urls[0].getAll(key))
+        expect(urls[1].getAll('slug')).toEqual([slug])
+        expect(urls[1].get('limit')).toBe('1')
+        expect(
+          [...urls[1].keys()].filter(
+            (key) => ![...Object.keys(parameters), 'slug', 'limit'].includes(key),
+          ),
+        ).toEqual([])
       }
-      const parameters = itemMatchParameters(filters, sources)
-      await fetchItemPage(filters, 'unrelated search', sources)
-      await fetchItemMatch(slug, parameters)
-      const urls = fetchSpy.mock.calls.slice(-2).map(([url]) => new URL(String(url)).searchParams)
-      for (const key of [
-        'bonus',
-        'bonus_match',
-        'set',
-        'set_match',
-        ...Object.values(ITEM_MATCH_SOURCES).map((source) => source.parameter),
-      ])
-        expect(urls[1].getAll(key), key).toEqual(urls[0].getAll(key))
-      expect(urls[1].getAll('slug')).toEqual([slug])
-      expect(urls[1].get('limit')).toBe('1')
-      expect(
-        [...urls[1].keys()].filter(
-          (key) => ![...Object.keys(parameters), 'slug', 'limit'].includes(key),
-        ),
-      ).toEqual([])
     }
-  }
 })

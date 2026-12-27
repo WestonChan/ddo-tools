@@ -20,6 +20,7 @@ import {
 import { QueryClientProvider } from '@tanstack/react-query'
 import { GalleryQueryClient } from '../../dev/GalleryQueryClient'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
+import { searchText } from '../../../../lib/searchWords'
 import { isChoiceLine } from './effectRows'
 import { EFFECT_LINE_COLUMNS } from './effectLineColumns'
 import collectiveResponse from '../../queries/fixtures/item-legendary-collective-sight.json'
@@ -236,6 +237,7 @@ it.each(GALLERY_CHOICE_SHAPES)(
         <Picker
           {...pickerProps()}
           socketKey={socketKey}
+          words={searchText((pick.kind === 'option' ? pick.option : pick.augment).name).words}
           choiceKind={pick.kind}
           state={{ kind: 'ready', choices: [pick], total: 1 }}
         />
@@ -246,6 +248,7 @@ it.each(GALLERY_CHOICE_SHAPES)(
     const cells = (row: Element): (string | null)[] =>
       [...row.querySelectorAll('[data-line-probe]')].map((cell) => cell.textContent)
     const choice = document.querySelector('.resources-socket-choice')!
+    expect(choice.querySelector('.resources-choice-heading mark')).toBeInTheDocument()
     const listRows = [...choice.children].map((row) => {
       if (row.matches('.resources-socket-choice__name'))
         return [row.getAttribute('data-choice-part'), row.firstElementChild?.textContent]

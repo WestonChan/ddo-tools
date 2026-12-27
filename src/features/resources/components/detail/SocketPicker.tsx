@@ -1,6 +1,6 @@
 import { useId, type JSX, type RefObject } from 'react'
 import { Search } from 'lucide-react'
-import { AnchoredMenu, ApiErrorNotice } from '../../../../components'
+import { SearchText, AnchoredMenu, ApiErrorNotice } from '../../../../components'
 import { HintMarkContext } from '../../contexts/HintMarkContext'
 import type { SocketPicksInput } from './socketPicks'
 import { socketChoiceKey, type SocketChoice } from '../../queries/socketChoices'
@@ -15,6 +15,7 @@ export type SocketPickerState =
   | { kind: 'ready'; choices: readonly SocketChoice[]; total: number }
 
 export interface SocketPickerProps {
+  words?: readonly string[]
   slotName: string
   socketKey: string
   choiceKind: 'augment' | 'option'
@@ -27,6 +28,7 @@ export interface SocketPickerProps {
 }
 
 export function SocketPicker({
+  words,
   slotName,
   socketKey,
   choiceKind,
@@ -109,7 +111,7 @@ export function SocketPicker({
                     closeAndFocusSocket()
                   }}
                 >
-                  <SocketChoiceContents choice={pick} />
+                  <SocketChoiceContents choice={pick} words={words} />
                 </button>
               )
             })}
@@ -120,19 +122,27 @@ export function SocketPicker({
   )
 }
 
-function SocketChoiceContents({ choice }: { choice: SocketChoice }): JSX.Element {
+function SocketChoiceContents({
+  choice,
+  words,
+}: {
+  choice: SocketChoice
+  words?: readonly string[]
+}): JSX.Element {
   const { minimumLevel } = choice.kind === 'option' ? choice.option : choice.augment
   const { nameRow, lineRows } = socketChoiceRows(choice, null)
   const level = minimumLevel === null ? null : `ML ${minimumLevel}`
   return (
     <>
       <span className="resources-socket-choice__name" data-choice-part={nameRow.choicePart}>
-        <span className="resources-choice-heading">{nameRow.name}</span>
+        <span className="resources-choice-heading">
+          <SearchText text={nameRow.name} words={words} />
+        </span>
         <span className="resources-socket-choice__details">{level}</span>
       </span>
       <HintMarkContext value="insideButton">
         {lineRows.map((lineRow) => (
-          <EffectLine row={lineRow} key={lineRow.key} />
+          <EffectLine row={{ ...lineRow, searchWords: words }} key={lineRow.key} />
         ))}
       </HintMarkContext>
     </>

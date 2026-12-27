@@ -1,3 +1,4 @@
+import { useResourceListState } from '../resourceListState'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -8,6 +9,7 @@ import { apiFixture } from '../../../test/apiFixture'
 import { capturedParameter, capturedRejection } from '../../../test/capturedAnswer'
 import { resetPersistedStateForTests } from '../../../lib/persistedState'
 import capturedNullIconSetPageResponse from '../queries/fixtures/sets-null-icon-page.json'
+import { useItemSearchQuery } from '../queries/useItems'
 import { ItemPicker } from './ItemPicker'
 import { HoverCardProvider } from '../../../components'
 import effectPageResponse from '../queries/fixtures/effects-page.json'
@@ -680,7 +682,8 @@ describe('ItemPicker page errors', () => {
 })
 
 function ItemPickerHarness(): React.JSX.Element {
-  return <ItemPicker category="items" selectedItemSlug={null} />
+  const query = useItemSearchQuery(useResourceListState('items').searchQuery)
+  return <ItemPicker category="items" activeSearchQuery={query} selectedItemSlug={null} />
 }
 
 it('lists a captured set with a null icon without creating a broken image', async () => {

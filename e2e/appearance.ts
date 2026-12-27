@@ -1,9 +1,14 @@
 import { expect, type Page } from '@playwright/test'
+import { ACCENT_PRESETS } from '../src/lib/accent'
 
 export interface Appearance {
   theme: 'Dark' | 'Light'
-  accent: 'Gold' | 'Arcane' | 'Moss' | 'Rust' | 'Violet'
+  accent: string
 }
+
+export const ALL_APPEARANCES: readonly Appearance[] = (['Dark', 'Light'] as const).flatMap(
+  (theme) => ACCENT_PRESETS.map(({ name }) => ({ theme, accent: name })),
+)
 
 export const COMPARED_APPEARANCES: readonly Appearance[] = [
   { theme: 'Dark', accent: 'Gold' },
@@ -35,4 +40,20 @@ export async function tokenColor(page: Page, token: `--${string}`): Promise<stri
     sample.remove()
     return color
   }, token)
+}
+
+export function contrastRatio(background: number[], foreground: number[]): number {
+  const luminance = (color: number[]): number =>
+    [0.2126, 0.7152, 0.0722].reduce((sum, weight, index) => {
+      const channel = color[index] / 255
+      return (
+        sum + weight * (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+      )
+    }, 0)
+  const backgroundLuminance = luminance(background)
+  const foregroundLuminance = luminance(foreground)
+  return (
+    (Math.max(backgroundLuminance, foregroundLuminance) + 0.05) /
+    (Math.min(backgroundLuminance, foregroundLuminance) + 0.05)
+  )
 }

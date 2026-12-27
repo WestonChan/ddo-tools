@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import latest from './fixtures/latest.json'
+import { browserCopyDescription as latest } from '../../test/browserCopyDescription'
+import beforeItemSearch from './fixtures/beforeItemSearch.json'
 import { readPairDescription } from './pairDescription'
 
 function withField(path: string, value: unknown): unknown {
@@ -15,7 +16,7 @@ function withField(path: string, value: unknown): unknown {
 }
 
 describe('readPairDescription', () => {
-  it('reads the published description', () => {
+  it('reads the description with the current API answers', () => {
     expect(readPairDescription(latest)).toEqual({ description: latest, refusal: null })
   })
 
@@ -24,9 +25,8 @@ describe('readPairDescription', () => {
     expect(readPairDescription(extended)).toEqual({ description: extended, refusal: null })
   })
 
-  it('refuses a pair whose answers this release cannot read', () => {
-    const otherShapes = withField('answer_shapes', 'a'.repeat(64))
-    expect(readPairDescription(otherShapes)).toEqual({
+  it('refuses the published pair from before item search evidence', () => {
+    expect(readPairDescription(beforeItemSearch)).toEqual({
       description: null,
       refusal: 'other-answer-shapes',
     })

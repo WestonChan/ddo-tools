@@ -54,6 +54,7 @@ const navigateMock = vi.fn()
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigateMock,
   useParams: () => mockRouteParams,
+  useLocation: () => ({ state: {} }),
 }))
 const ITEM_SUMMARIES: ItemSummary[] = [
   {
@@ -948,6 +949,7 @@ describe('ResourcesView detail pane', () => {
       const view = render(<ResourcesView />)
       const search = screen.getByRole('searchbox', { name: 'Search items' })
       await userEvent.type(search, 'Blood')
+      await waitFor(() => expect(itemPageRequests.mock.lastCall?.[1]).toBe('Blood'))
       const listBody = view.container.querySelector<HTMLElement>('.ledger-body')
       if (listBody) {
         listBody.scrollTop = 120
@@ -955,7 +957,10 @@ describe('ResourcesView detail pane', () => {
         expect(listBody.scrollTop).toBe(120)
       }
       await userEvent.click(screen.getByRole('row', { name: /Bloodstone/ }))
-      expect(navigateMock).toHaveBeenCalledWith({ to: '/resources/items/test-42' })
+      expect(navigateMock).toHaveBeenCalledWith({
+        to: '/resources/items/test-42',
+        state: { itemSearchOrigin: ITEM_SUMMARIES[0].slug },
+      })
       mockRouteParams = { category: 'items', slug: slugFromPathSegment('test-42')! }
       view.rerender(<ResourcesView />)
       expect(screen.queryByRole('searchbox')).toBeNull()

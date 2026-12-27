@@ -126,6 +126,28 @@
   padding: calc(var(--space-6) + var(--space-6)) var(--space-5);
 }
 
+.resources-item-summary {
+  display: flex;
+  align-items: baseline;
+}
+
+.resources-item-name {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.resources-item-reasons {
+  margin-inline-start: var(--space-3-5);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--fs-label);
+  font-weight: var(--fw-regular);
+  color: var(--text-muted);
+}
+
 .resources-ledger-loot {
   color: var(--text-faint);
   font-size: var(--fs-hover-copy);
