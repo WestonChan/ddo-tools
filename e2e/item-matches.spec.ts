@@ -126,7 +126,7 @@ test('search follows the row into hover, selection and replacement, with indepen
     ),
   ).toBe('wisdom')
   await expect(choices).toHaveCount(wisdom.total)
-  expect(wisdom.total).toBeGreaterThanOrEqual(socket.count)
+  expect(wisdom.total).toBe(socket.count)
   await expect(choices.first()).toContainText(socket.first.name)
   expect(queries).toEqual(['wisdom'])
   await page.keyboard.type('30')
