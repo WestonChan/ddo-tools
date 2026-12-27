@@ -1669,7 +1669,7 @@ describe.each([
     }
   })
 
-  it('suppresses only own sets while the granting socket is reachable', () => {
+  it('replaces every other set, own or picked, while the granting socket is reachable', () => {
     const item = { ...filled, sets: own }
     const picks = new Map<string, SocketPick>([
       ['socket-4/grant-0', suppressor],
@@ -1683,7 +1683,7 @@ describe.each([
     expect(fetch).not.toHaveBeenCalled()
     picks.set('socket-4', grant)
     rerender(card())
-    expect(setBands(container)).toEqual([storm])
+    expect(setBands(container)).toEqual([])
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(String(vi.mocked(fetch).mock.calls[0][0])).toContain('/v1/sets/subtle-blade')
     picks.delete('socket-4/grant-0')
