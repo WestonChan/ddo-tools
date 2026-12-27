@@ -586,6 +586,10 @@ export function LedgerTable<Row>({
     ],
   )
   const { columns: visibleColumns, stackedColumns, widths } = fittedColumns
+  const visibleColumnKeys = useMemo(
+    () => visibleColumns.map((column) => column.key),
+    [visibleColumns],
+  )
   const announcements = useMemo(() => headerDragAnnouncements(visibleColumns), [visibleColumns])
   const rows = useMemo(
     () => Array.from({ length: rowCount }, (_, index) => rowAt(index)),
@@ -673,7 +677,7 @@ export function LedgerTable<Row>({
     },
   })
   const headerGroup = useRovingGroup({
-    keys: visibleColumns.map((column) => column.key),
+    keys: visibleColumnKeys,
     direction: 'horizontal',
     focusItem: focusColumn,
   })
@@ -894,7 +898,7 @@ export function LedgerTable<Row>({
   const rowProps: LedgerRowProps<Row> = {
     rows: sortedRows,
     columns: visibleColumns,
-    visibleColumnKeys: visibleColumns.map((column) => column.key),
+    visibleColumnKeys,
     widths,
     rowKey,
     onRowActivate,
@@ -973,10 +977,7 @@ export function LedgerTable<Row>({
             },
           }}
         >
-          <SortableContext
-            items={visibleColumns.map((column) => column.key)}
-            strategy={horizontalListSortingStrategy}
-          >
+          <SortableContext items={visibleColumnKeys} strategy={horizontalListSortingStrategy}>
             <div role="rowgroup" className="ledger-head">
               <div ref={headerRowRef} role="row" className="ledger-header-row">
                 {gutters && <span aria-hidden style={{ flex: `0 0 ${gutters.startPx}px` }} />}

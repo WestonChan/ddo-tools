@@ -262,6 +262,28 @@ it('finds a later loaded page and rejects evidence from a different filter setti
   client.clear()
 })
 
+it('keeps filter evidence when the active text excludes the open item', async () => {
+  const queries: (string | null)[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+    const q = new URL(String(url)).searchParams.get('q')
+    queries.push(q)
+    return new Response(JSON.stringify(q ? noCrafting : collective))
+  })
+  const client = new QueryClient()
+  const { result, rerender } = renderHook(
+    (query) =>
+      useItemMatch(slug, itemMatchParameters(collectiveFilters, DEFAULT_ITEM_MATCH_SOURCES, query)),
+    { wrapper: queryWrapper(client), initialProps: 'unfindable' },
+  )
+  await waitFor(() => expect(result.current.isSuccess).toBe(true))
+  const filter = toItemSummary(apiFixture(collective.items[0]) as ApiItemRow).matched
+  expect(result.current.data).toEqual(filter)
+  rerender('')
+  await waitFor(() => expect(result.current.data).toEqual(filter))
+  expect(queries).toEqual(['unfindable', null])
+  client.clear()
+})
+
 it('falls back for an absent item or different match parameters, clears old matches on changes, and makes no unfiltered request', async () => {
   const fetchSpy = vi
     .spyOn(globalThis, 'fetch')

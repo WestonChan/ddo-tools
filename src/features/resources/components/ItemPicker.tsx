@@ -1,4 +1,5 @@
 import {
+  memo,
   useCallback,
   useEffect,
   useId,
@@ -32,6 +33,7 @@ import {
   RESOURCE_LIST_CONFIGURATION,
   setResourceListState,
   useResourceListColumnLayout,
+  useItemMatchSources,
   useResourceListState,
 } from '../resourceListState'
 import { hasAppliedFilters } from '../filters/filterModel'
@@ -64,13 +66,48 @@ interface ItemPickerProps {
   selectedItemSlug: Slug | null
   searchInputRef?: RefObject<HTMLInputElement | null>
   onOpenItemFromHover?: (slug: Slug, name: string) => void
-  onOpenItem?: (slug: Slug) => void
+  onOpenItem?: (slug: Slug, query: string) => void
   rowToFocusSlug?: Slug | null
   onRowFocused?: () => void
 }
 const EMPTY_ITEMS: ItemSummary[] = []
 
 const ITEM_LIST_SCOPE = { canListWeapons: true }
+
+const ItemName = memo(function ItemName({
+  item,
+  columns,
+}: {
+  item: ItemSummary
+  columns: readonly string[]
+}): JSX.Element {
+  const words = item.matched?.search?.words
+  const reasons = itemMatchReasons(item, columns)
+  return (
+    <span className="resources-item-summary">
+      <span className="resources-item-name">
+        <SearchText text={item.name} words={words} />
+      </span>
+      {reasons.length > 0 && (
+        <span className="resources-item-reasons">
+          {reasons.map(({ key, text, names, words }, index) => (
+            <span className="resources-item-reason" key={key}>
+              {index > 0 && ', '}
+              <span className="resources-item-reason-source">
+                <SearchText text={text} words={words} />
+              </span>
+              {names && (
+                <span className="resources-item-reason-names">
+                  : <SearchText text={names} words={words} />
+                </span>
+              )}
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  )
+})
 
 const ITEM_COLUMNS = [
   {
@@ -80,34 +117,7 @@ const ITEM_COLUMNS = [
     isPrimary: true,
     minWidth: 120,
     sortValue: (item) => item.name,
-    render: (item, cell) => {
-      const words = item.matched?.search?.words
-      const reasons = itemMatchReasons(item, cell?.visibleColumnKeys ?? [])
-      return (
-        <span className="resources-item-summary">
-          <span className="resources-item-name">
-            <SearchText text={item.name} words={words} />
-          </span>
-          {reasons.length > 0 && (
-            <span className="resources-item-reasons">
-              {reasons.map(({ key, text, names, words }, index) => (
-                <span className="resources-item-reason" key={key}>
-                  {index > 0 && ', '}
-                  <span className="resources-item-reason-source">
-                    <SearchText text={text} words={words} />
-                  </span>
-                  {names && (
-                    <span className="resources-item-reason-names">
-                      : <SearchText text={names} words={words} />
-                    </span>
-                  )}
-                </span>
-              ))}
-            </span>
-          )}
-        </span>
-      )
-    },
+    render: (item, cell) => <ItemName item={item} columns={cell?.visibleColumnKeys ?? []} />,
   },
   {
     key: 'ml',
@@ -187,25 +197,9 @@ export function ItemPicker({
 }: ItemPickerProps): JSX.Element {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const {
-    filters,
-    searchQuery,
-    selectedSort,
-    includesSetBonuses,
-    includesCraftingOptions,
-    includesColorAugments,
-    includesRandomEffects,
-    scrollTop,
-  } = useResourceListState(category)
-  const matchSources = useMemo(
-    (): ItemMatchSources => ({
-      includesSetBonuses,
-      includesCraftingOptions,
-      includesColorAugments,
-      includesRandomEffects,
-    }),
-    [includesSetBonuses, includesCraftingOptions, includesColorAugments, includesRandomEffects],
-  )
+  const state = useResourceListState(category)
+  const { filters, searchQuery, selectedSort, scrollTop } = state
+  const matchSources = useItemMatchSources(state)
   const columnLayout = useResourceListColumnLayout(category)
   const setFilters = (filters: ItemListFilters): void => {
     setResourceListState(category, { filters })
@@ -222,7 +216,10 @@ export function ItemPicker({
   const pickerRootRef = useRef<HTMLDivElement>(null)
   const ownSearchInputRef = useRef<HTMLInputElement>(null)
   const effectiveSearchInputRef = searchInputRef ?? ownSearchInputRef
-  const hasSearchWords = searchText(activeSearchQuery).words.length > 0
+  const hasSearchWords = useMemo(
+    () => searchText(activeSearchQuery).words.length > 0,
+    [activeSearchQuery],
+  )
   const [hasResolvedFirstPage, setHasResolvedFirstPage] = useState(false)
   const [initialScrollTop] = useState(scrollTop)
   const hasRestoredScrollRef = useRef(false)
@@ -307,12 +304,15 @@ export function ItemPicker({
       void itemPageQuery.fetchNextPage()
     }
   }, [itemPageQuery, pageQueryKey, itemsToShow.length])
+  const resultQuery = hasSearchWords
+    ? (itemPageQuery.data?.pages[0]?.searchQuery ?? activeSearchQuery)
+    : ''
   const openItemDetail = useCallback(
     (item: ItemSummary) => {
-      if (onOpenItem) onOpenItem(item.slug)
+      if (onOpenItem) onOpenItem(item.slug, resultQuery)
       else void navigate({ to: resourcePath(category, item.slug) })
     },
-    [navigate, category, onOpenItem],
+    [navigate, category, onOpenItem, resultQuery],
   )
 
   useEffect(() => {

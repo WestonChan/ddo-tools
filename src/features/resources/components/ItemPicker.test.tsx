@@ -1,3 +1,4 @@
+import * as reader from '../../../lib/searchWords'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   act,
@@ -293,6 +294,12 @@ describe('ItemPicker server-backed filters', () => {
       )
     expect(marks()).toEqual(ringPage.items.flatMap(() => ['wisdom', 'ring']))
     pageState.isPlaceholderData = true
+    const readings = vi.spyOn(reader, 'searchText')
+    const ranges = vi.spyOn(reader, 'searchRanges')
+    fireEvent.change(search, { target: { value: 'ring wisdoms' } })
+    expect([readings.mock.calls.length, ranges.mock.calls.length]).toEqual([0, 0])
+    readings.mockRestore()
+    ranges.mockRestore()
     fireEvent.change(search, { target: { value: 'cloak' } })
     await waitFor(() => expect(useItemPageMock.mock.lastCall?.[1]).toBe('cloak'))
     expect(marks()).toContain('wisdom')
