@@ -140,6 +140,8 @@
 
 .resources-item-reasons {
   display: flex;
+  flex: 1;
+  margin-inline-start: var(--space-1);
   align-items: baseline;
   min-width: 0;
   white-space: pre;
@@ -152,8 +154,8 @@
 .resources-item-reasons::before {
   content: '';
   align-self: center;
-  width: var(--space-3-5);
-  min-width: var(--space-1);
+  flex: 1;
+  max-width: var(--space-2-5);
 }
 
 .resources-item-reason-source,
@@ -164,7 +166,7 @@
 
 .resources-item-reason-names {
   flex: none;
-  max-width: calc(100% - var(--space-1));
+  max-width: 100%;
 }
 
 .resources-ledger-loot {

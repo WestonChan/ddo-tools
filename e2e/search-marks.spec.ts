@@ -180,6 +180,7 @@ test('note space goes to marked names first without moving the baseline or chang
       check(height).toBe(plainHeight)
       check(title.width).toBe(plainWidth)
       check(label.baseline).toBe(title.baseline)
+      if (label.width < label.textWidth - 0.5) check(gap).toBeCloseTo(4, 0)
       if (names) {
         check(names.baseline).toBe(title.baseline)
         check(names.width).toBeGreaterThanOrEqual(Math.min(names.textWidth, room - gap) - 0.5)
