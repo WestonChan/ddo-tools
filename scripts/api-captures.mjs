@@ -127,7 +127,7 @@ export const manifest = {
   'src/features/resources/queries/fixtures/data-build-search-base.json':
     '/v1/items?slug=amaras-band&slug=chieftain&limit=2',
   'src/features/resources/queries/fixtures/data-build-search-docent.json':
-    '/v1/items?slug=docent-of-shadow-level-8&q=adamantine%20construct&limit=1',
+    '/v1/items?slug=docent-of-shadow-level-8&q=adamantine%20construct%20minimum&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-weapon.json':
     '/v1/items?slug=barovian-handwraps&q=barovian%20strength%20cloth%20raam%20talisman&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-note.json':

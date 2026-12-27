@@ -453,15 +453,17 @@ function ItemSourceName({ entry }: { entry: ItemSourceEntry }): JSX.Element {
 function SourceLevel({
   level,
   epicLevel,
-}: Pick<ItemSourceEntry, 'level' | 'epicLevel'>): JSX.Element {
+  words,
+}: Pick<ItemSourceEntry, 'level' | 'epicLevel' | 'words'>): JSX.Element {
   const className = 'resources-item-source-level'
   const levels = [level, epicLevel].filter((level) => level !== null).join(' / ')
+  const label = <SearchText text={`Level ${levels}`} words={words} />
   return level !== null && epicLevel !== null ? (
-    <DetailHintMark className={className} text={`Heroic ${level}, epic ${epicLevel}`}>
-      Level {levels}
+    <DetailHintMark className={className} text={`Heroic ${level}, epic ${epicLevel}`} words={words}>
+      {label}
     </DetailHintMark>
   ) : (
-    <span className={className}>Level {levels}</span>
+    <span className={className}>{label}</span>
   )
 }
 
@@ -501,7 +503,11 @@ function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): 
             title={<ItemSourceName entry={entry} />}
             wikiPageName={entry.hasWikiPage ? entry.name : undefined}
             wikiUrl={entry.wikiUrl}
-            fact={hasLevel ? <SourceLevel level={entry.level} epicLevel={entry.epicLevel} /> : null}
+            fact={
+              hasLevel ? (
+                <SourceLevel words={entry.words} level={entry.level} epicLevel={entry.epicLevel} />
+              ) : null
+            }
             hasCostMatch={entry.hasCostMatch}
             breadcrumb={breadcrumb ? <SearchText text={breadcrumb} words={entry.words} /> : null}
             details={descriptors.length > 0 ? <SeparatedFacts facts={descriptors} /> : null}
@@ -705,12 +711,18 @@ function useItemDetailDefinition({
     : { slugs: [], hasSuppressor: false }
   const setMatch = hasSuppressor ? null : itemMatch
   const setQueries = useSets(setSlugs)
+  const levelHint =
+    itemMatch?.search?.fields.includes('/minimum_level') && item?.minimumLevel != null
+      ? `Minimum level ${item.minimumLevel}`
+      : undefined
   const facts: DetailCardFact[] = [
     {
       label: 'ML',
       value:
         item?.minimumLevel == null ? null : (
-          <span className="num">{marked(String(item.minimumLevel))}</span>
+          <span className="num" title={levelHint}>
+            <SearchText text={String(item.minimumLevel)} words={words} hint={levelHint} />
+          </span>
         ),
     },
     { label: 'Gear slot', value: item?.equipmentSlot.trim() ? marked(item.equipmentSlot) : null },
@@ -867,7 +879,7 @@ function useItemDetailDefinition({
       )}
       {item.sourcesBeyondQuests.some((source) => source.kind === 'craftingSystem') && (
         <span className="resources-chip" data-kind="craftable">
-          Craftable
+          {marked('Craftable')}
         </span>
       )}
     </>
