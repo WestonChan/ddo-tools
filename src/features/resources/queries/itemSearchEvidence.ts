@@ -26,12 +26,11 @@ export function itemChoiceKey(choice: SearchChoice): string {
 export interface ChoiceSlot {
   sortOrder: number
   count: number
-  first: SearchChoice
+  first: SearchChoice & { matchingNames: string[] }
 }
 
 export interface SearchSlot extends ChoiceSlot {
   words: string[]
-  first: SearchChoice & { matchingNames: string[] }
 }
 
 export type EffectNames = { position: number; matchingNames: string[] } & (
@@ -95,7 +94,10 @@ export function toChoiceSlot(slot: ApiSearchSlot | ApiMatchedSlot, prefix: strin
   return {
     sortOrder: position(slot.sort_order, prefix + 'sort_order'),
     count: slot.count,
-    first: toSearchChoice(slot.first, prefix + 'first.'),
+    first: {
+      ...toSearchChoice(slot.first, prefix + 'first.'),
+      matchingNames: matchingNames(slot.first, prefix + 'first.'),
+    },
   }
 }
 
@@ -106,7 +108,6 @@ function toSearchSlot(slot: ApiSearchSlot, prefix: string): SearchSlot {
   return {
     ...mapped,
     words: strings(slot.words, prefix + 'words'),
-    first: { ...mapped.first, matchingNames: matchingNames(slot.first, prefix + 'first.') },
   }
 }
 

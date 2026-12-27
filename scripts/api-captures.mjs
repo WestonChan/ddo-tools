@@ -238,6 +238,8 @@ export const manifest = {
     '/v1/augments?slot=blue&sort=min_level&sort=name&q=Defense&limit=10000',
   'src/features/resources/queries/fixtures/augments-picker-purple.json':
     '/v1/augments?slot=purple&sort=min_level&sort=name&limit=10000',
+  'src/features/resources/queries/fixtures/items-match-chieftain-bonuses.json':
+    '/v1/items?slug=chieftain&bonus=Wisdom&bonus=Strength&bonus=Wisdom%3AQuality&include_color_augments=true&view=full&limit=1',
   'src/features/resources/queries/fixtures/items-match-strength-page.json':
     '/v1/items?bonus=Strength&include_set_bonuses=true&include_color_augments=true&limit=3',
   'src/features/resources/queries/fixtures/items-match-strength-full-page.json':

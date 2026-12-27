@@ -19,7 +19,7 @@ import type { EntityReference } from '../../queries/entityReferences'
 import {
   itemChoiceKey,
   type ItemSearchEvidence,
-  type SearchSlot,
+  type ChoiceSlot,
 } from '../../queries/itemSearchEvidence'
 import type { MatchEvidence } from '../../queries/matchEvidence'
 import type { Note } from '../../queries/notes'
@@ -83,35 +83,31 @@ function wordsWithFilters(words: readonly string[] = [], values: string[]): read
   return values.length ? [...words, ...searchText(values.join(' ')).words] : words
 }
 
-function hiddenNames(names: string[], text: string): string[] {
-  if (!names.length) return []
-  const shown = searchText(text).normalized
-  return [...new Set(names)].filter((name) =>
-    searchText(name).words.some((word) => !shown.includes(word)),
-  )
+function isNamePrinted(name: string, normalizedText: string): boolean {
+  return searchText(name).words.every((word) => normalizedText.includes(word))
 }
 
-function slotDescription(
-  filter: ItemMatch['craftingSlots'][number] | undefined,
-  search: SearchSlot | undefined,
-  values: string[],
-): string | null {
-  const label = (name: string, names: string[]): string => {
-    const hidden = hiddenNames(names, name)
-    return hidden.length ? `${name}: ${hidden.join(', ')}` : name
-  }
-  const names = search?.first.matchingNames ?? []
+function hiddenNames(names: string[], text: string): string[] {
+  if (!names.length) return []
+  const printed = searchText(text).normalized
+  return [...new Set(names)].filter((name) => !isNamePrinted(name, printed))
+}
+
+function slotDescription(filter?: ChoiceSlot, search?: ChoiceSlot): string | null {
+  const label = (choice: ChoiceSlot['first'], names = choice.matchingNames): string =>
+    names.length ? `${choice.name}: ${names.join(', ')}` : choice.name
   const more = (count: number): string => (count > 1 ? ` and ${count - 1} more` : '')
   if (filter && search && itemChoiceKey(filter.first) === itemChoiceKey(search.first)) {
+    const names = [...new Set([...search.first.matchingNames, ...filter.first.matchingNames])]
     const counts =
       filter.count === search.count
         ? more(filter.count)
         : ` (${search.count} search, ${filter.count} filter)`
-    return `can take ${label(filter.first.name, [...names, ...values])}${counts}`
+    return `can take ${label(filter.first, names)}${counts}`
   }
   const choices = []
-  if (search) choices.push(label(search.first.name, names) + more(search.count))
-  if (filter) choices.push(label(filter.first.name, values) + more(filter.count))
+  if (search) choices.push(label(search.first) + more(search.count))
+  if (filter) choices.push(label(filter.first) + more(filter.count))
   return choices.length ? `can take ${choices.join(', ')}` : null
 }
 
@@ -240,23 +236,15 @@ export function itemSlotRows(
     const choiceRows = pick && socketChoiceRows(pick, matched, search?.words)
     const searchSlot = pick ? undefined : slotHit
     const displayName = slotName(options ?? socket)
+    const first = matchedSlot?.first
     const filters: string[] = []
-    if (matchedSlot) {
-      const { first } = matchedSlot
-      filters.push(...first.matched.sets.map((set) => set.name))
-      if (first.matched.effects.length || first.matched.setTiers.length) {
-        const bonuses = matchedBonusValues(itemMatch)
-        filters.push(
-          ...(bonuses.length === 1
-            ? bonuses
-            : itemMatch!.reasons.flatMap((reason) =>
-                reason.source.kind === 'choice' &&
-                itemChoiceKey(reason.source.choice) === itemChoiceKey(first)
-                  ? reason.filters.map((filter) => filter.value)
-                  : [],
-              )),
-        )
-      }
+    if (first) {
+      const printedChoice = searchText(first.name).normalized
+      filters.push(
+        ...first.matchingNames,
+        ...first.matched.sets.map((set) => set.name),
+        ...matchedBonusValues(itemMatch).filter((value) => isNamePrinted(value, printedChoice)),
+      )
     }
     const row: EffectRow = {
       ...baseRow,
@@ -279,7 +267,7 @@ export function itemSlotRows(
         isEmpty: !choice,
         augmentSlug: pick?.kind === 'augment' ? pick.augment.slug : null,
         description:
-          slotDescription(matchedSlot, searchSlot, filters) ??
+          slotDescription(matchedSlot, searchSlot) ??
           (choice
             ? displayName
             : (options?.notCraftingReason ??

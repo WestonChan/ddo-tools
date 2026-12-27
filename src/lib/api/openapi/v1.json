@@ -5737,26 +5737,36 @@
         "type": "object"
       },
       "MatchedSlotChoice": {
+        "description": "The first filter choice carries matching_names in request spelling for the bonus and set values it satisfies that its name does not show. Empty when the name explains them all.",
         "oneOf": [
           {
             "properties": {
               "kind": { "enum": ["augment"], "type": "string" },
               "matched": { "$ref": "#/components/schemas/MatchEvidence" },
+              "matching_names": { "items": { "type": "string" }, "type": "array" },
               "name": { "type": "string" },
               "slug": { "type": "string" }
             },
-            "required": ["slug", "name", "matched", "kind"],
+            "required": ["slug", "name", "matched", "matching_names", "kind"],
             "type": "object"
           },
           {
             "properties": {
               "kind": { "enum": ["option"], "type": "string" },
               "matched": { "$ref": "#/components/schemas/MatchEvidence" },
+              "matching_names": { "items": { "type": "string" }, "type": "array" },
               "name": { "type": "string" },
               "option_set_slug": { "type": "string" },
               "position": { "format": "int64", "type": "integer" }
             },
-            "required": ["option_set_slug", "position", "name", "matched", "kind"],
+            "required": [
+              "option_set_slug",
+              "position",
+              "name",
+              "matched",
+              "matching_names",
+              "kind"
+            ],
             "type": "object"
           }
         ]

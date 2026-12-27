@@ -134,6 +134,11 @@ describe('item match evidence', () => {
       Reflect.deleteProperty(broken, key)
       expect(() => toItemMatch(broken)).toThrow(`Invalid response for /v1/items: matched.${key}`)
     }
+    const missingNames = structuredClone(captured)
+    Reflect.deleteProperty(missingNames.crafting_slots[0].first, 'matching_names')
+    expect(() => toItemMatch(missingNames)).toThrow(
+      'matched.crafting_slots[0].first.matching_names',
+    )
     const broken = structuredClone(captured)
     Reflect.set(broken.crafting_slots[0].first, 'kind', 'unknown')
     expect(() => toItemMatch(broken)).toThrow(
@@ -170,6 +175,7 @@ describe('item match evidence', () => {
               first: expect.objectContaining({
                 kind: slot.first.kind,
                 name: slot.first.name,
+                matchingNames: slot.first.matching_names,
                 matched: {
                   effects: slot.first.matched.effects,
                   sets: slot.first.matched.sets.map(({ slug, name }) => ({ slug, name })),

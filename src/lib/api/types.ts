@@ -47,17 +47,18 @@ export type ApiEffectNames = { position: number; matching_names: string[] } & (
   { kind: 'effect' } | { kind: 'set_tier'; set_slug: Slug; tier: number }
 )
 
-export interface ApiSearchSlot {
-  words: string[]
+interface ApiChoiceSlot {
   sort_order: number
   count: number
   first: ApiSearchChoice & { matching_names: string[] }
 }
 
-export interface ApiMatchedSlot {
-  sort_order: number
-  count: number
-  first: ApiSearchChoice & { matched: ApiMatchEvidence }
+export interface ApiSearchSlot extends ApiChoiceSlot {
+  words: string[]
+}
+
+export interface ApiMatchedSlot extends ApiChoiceSlot {
+  first: ApiChoiceSlot['first'] & { matched: ApiMatchEvidence }
 }
 
 export interface ApiItemReason {

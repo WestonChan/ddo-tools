@@ -24,6 +24,7 @@ import type {
   ApiItemMatch,
 } from '../../../../lib/api'
 
+import chieftainBonuses from '../../queries/fixtures/items-match-chieftain-bonuses.json'
 import collectiveMatch from '../../queries/fixtures/items-match-collective-sight-crafting.json'
 import strengthMatch from '../../queries/fixtures/items-match-strength-page.json'
 import strengthFullMatch from '../../queries/fixtures/items-match-strength-full-page.json'
@@ -202,30 +203,22 @@ describe.each([
       }
     },
   )
-  it('lists several matching sets with commas', () => {
-    const itemMatch = toItemMatch(
-      apiFixture(materialMatch.items[0].matched) as unknown as ApiItemMatch,
+  it('marks only the bonuses supplied by the first choice even when the item also grants them', () => {
+    const captured = chieftainBonuses.items[0]
+    const item = toItem(apiFixture(captured) as ApiItemDetail)
+    const itemMatch = toItemMatch(apiFixture(captured.matched) as ApiItemMatch)
+    const { container } = render(<Card item={item} itemMatch={itemMatch} />)
+    const slot = captured.matched.augment_sockets[0]
+    const description = container.querySelector(
+      `[data-row-key="socket-${slot.sort_order}"] .resources-socket-description`,
+    )!
+    expect(description).toHaveTextContent(
+      `can take ${slot.first.name}: Wisdom, Strength and ${slot.count - 1} more`,
     )
-    const slot = itemMatch!.craftingSlots[0]
-    const [set] = slot.first.matched.sets
-    const { container } = render(
-      <Card
-        item={toItem(apiFixture(materialMatch.items[0]) as ApiItemDetail)}
-        itemMatch={{
-          ...itemMatch!,
-          craftingSlots: [
-            {
-              ...slot,
-              first: {
-                ...slot.first,
-                matched: { ...slot.first.matched, sets: [set, { ...set, name: 'Sheltering' }] },
-              },
-            },
-          ],
-        }}
-      />,
-    )
-    expect(container).toHaveTextContent(`can take ${slot.first.name}: ${set.name}, Sheltering`)
+    expect([...description.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual([
+      'Wisdom',
+      'Strength',
+    ])
   })
   it('marks only the empty sockets named by the served match and clears them with no match', () => {
     const item = capturedItems[0]

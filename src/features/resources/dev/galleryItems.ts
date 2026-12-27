@@ -851,6 +851,7 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
         sortOrder: 2,
         count: 1,
         first: {
+          matchingNames: [],
           kind: 'option',
           name: itemSlots(FILLED_SOCKET_ITEM)[2].options[0].name,
           optionSetSlug: itemSlots(FILLED_SOCKET_ITEM)[2].optionSetSlug!,
@@ -874,6 +875,7 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
         sortOrder: 1,
         count: 1,
         first: {
+          matchingNames: [],
           kind: 'augment',
           slug: SET_BONUS_AUGMENT.slug,
           name: SET_BONUS_AUGMENT.name,
@@ -907,7 +909,7 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
         },
         text: `can take ${GALLERY_AUGMENTS[1].name}`,
         words: [],
-        matchingNames: [],
+        matchingNames: ['Spot'],
         filters: [{ filter: 'bonus', value: 'Spot' }],
       },
     ],
@@ -917,6 +919,7 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
         sortOrder: 0,
         count: 1,
         first: {
+          matchingNames: ['Spot'],
           kind: 'augment',
           slug: GALLERY_AUGMENTS[1].slug,
           name: GALLERY_AUGMENTS[1].name,

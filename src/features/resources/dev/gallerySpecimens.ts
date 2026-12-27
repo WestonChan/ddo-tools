@@ -426,6 +426,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
           ...slot,
           first: {
             ...slot.first,
+            matchingNames: [GALLERY_SETS[0].tiers[0].effects[0].name],
             matched: {
               ...slot.first.matched,
               setTiers: [
@@ -444,6 +445,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
           first: {
             kind: 'option',
             name: defenseOption.name,
+            matchingNames: defenseOption.effects.map((effect) => effect.name),
             optionSetSlug: defenseSlot.optionSetSlug!,
             position: 0,
             matched: {
