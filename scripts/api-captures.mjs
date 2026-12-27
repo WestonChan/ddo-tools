@@ -110,6 +110,8 @@ export const manifest = {
   'src/features/resources/queries/fixtures/item-chieftain.json': '/v1/items/chieftain',
   'src/features/resources/queries/fixtures/data-build-search-details.json':
     '/v1/items?slug=amaras-band&slug=chieftain&limit=2&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-linked.json':
+    '/v1/items?slug=chieftain&q=ring%20wisdom%20graveyard&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-ring.json':
     '/v1/items?slug=amaras-band&slug=chieftain&q=ring%20wisdom&limit=2',
   'src/features/resources/queries/fixtures/data-build-search-ring-full.json':

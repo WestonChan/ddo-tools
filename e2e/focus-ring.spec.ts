@@ -1,3 +1,4 @@
+import { contrastRatio } from './appearance'
 import { focusRingItemFixture } from './itemFixtures'
 import { recordConsoleErrors } from './consoleErrors'
 import {
@@ -1182,7 +1183,7 @@ for (const theme of ['Dark', 'Light']) {
         await page.keyboard.press('Tab')
       }
       await expect(stop).toBeFocused()
-      const contrast = await stop.evaluate((element) => {
+      const { surface, ring } = await stop.evaluate((element) => {
         const ringTarget = element.parentElement?.classList.contains('focus-ring-proxy')
           ? element.parentElement
           : element
@@ -1209,22 +1210,9 @@ for (const theme of ['Dark', 'Light']) {
         context.fillStyle = ringColor
         context.fillRect(0, 0, 1, 1)
         const ring = context.getImageData(0, 0, 1, 1).data
-        const luminance = (color: Uint8ClampedArray): number =>
-          [0.2126, 0.7152, 0.0722].reduce((sum, weight, index) => {
-            const channel = color[index] / 255
-            return (
-              sum +
-              weight * (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
-            )
-          }, 0)
-        const surfaceLuminance = luminance(surface)
-        const ringLuminance = luminance(ring)
-        return (
-          (Math.max(surfaceLuminance, ringLuminance) + 0.05) /
-          (Math.min(surfaceLuminance, ringLuminance) + 0.05)
-        )
+        return { surface: [...surface], ring: [...ring] }
       })
-      expect(contrast, `${theme} ${selector}`).toBeGreaterThanOrEqual(3)
+      expect(contrastRatio(surface, ring), `${theme} ${selector}`).toBeGreaterThanOrEqual(3)
     }
   })
 }
