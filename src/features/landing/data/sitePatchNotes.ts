@@ -12,6 +12,9 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
       'Press W on a pinned item card to open its wiki page, in place of the wiki icon beside its name',
       'Press Alt (Option on a Mac) again on a pinned card to unpin it',
       'Set a crafting or augment choice’s effects in under its name, on the item card and in its list of choices, so they no longer look like more choices',
+      'Name each set bonus a crafting or augment choice gives in a row of its own, in the list of choices and on the item card',
+      'Show the sets of what you pick in the card’s set sections, and take the item’s own set out while an augment that suppresses it is picked',
+      'Count and list a set’s augments beside its items on the set’s card, each kind under its own heading',
     ],
   },
   {
