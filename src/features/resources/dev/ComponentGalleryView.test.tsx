@@ -396,6 +396,26 @@ describe('gallery specimens', () => {
       ).toBeNull()
     expect(fetchSpy).not.toHaveBeenCalled()
   })
+  it('keeps the hidden bonus beside its link on both cards', () => {
+    const { container } = renderWithQueryClient(
+      <GallerySections
+        sections={COMPONENT_GALLERY_SECTIONS.filter((section) => section.id === 'enchantments')}
+      />,
+    )
+    const article = within(container)
+      .getByRole('heading', { name: 'Bonuses filter active', exact: true })
+      .closest('article')!
+    const cards = article.querySelectorAll('.detail-card')
+    expect(cards).toHaveLength(2)
+    for (const card of cards) {
+      const fold = card.querySelector('.fold__control')
+      if (fold) fireEvent.click(fold)
+      const cell = card.querySelector('[data-row-key$="-grouped-5"] .resources-effect-name')
+      expect(cell).toHaveTextContent('Spell Power: Cold Spell Power')
+      expect(cell?.querySelector('.resources-hover-anchor')).toHaveTextContent(/^Spell Power$/)
+      expect([...cell!.querySelectorAll('mark')].map((mark) => mark.textContent)).toContain('Cold')
+    }
+  })
   it('shows the search and filter together on both gallery cards', () => {
     const { container } = renderWithQueryClient(
       <HoverCardProvider>

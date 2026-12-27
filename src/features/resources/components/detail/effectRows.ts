@@ -385,19 +385,25 @@ function toEffectRow(
     for (const bonus of effect.bonuses) {
       if (searchRanges(bonus.statName, words).length) aliases.push(bonus.statName)
     }
-  const visible = searchText(shown).normalized
-  const missing = words.filter((word) => !visible.includes(word))
-  const verbose = searchText(effect.verboseName).words
-  const typeHint =
-    type &&
-    verbose.find(
-      (word) => word.startsWith(type.toLowerCase()) && missing.some((term) => word.includes(term)),
-    )
-  if (
-    (isChoice || includes(search)) &&
-    missing.some((word) => !typeHint?.includes(word) && verbose.some((part) => part.includes(word)))
-  )
-    aliases.push(effect.verboseName)
+  let typeHint: string | undefined
+  if (words.length && (isChoice || includes(search))) {
+    const visible = searchText(shown).normalized
+    const missing = words.filter((word) => !visible.includes(word))
+    if (missing.length) {
+      const verbose = searchText(effect.verboseName).words
+      if (type)
+        typeHint = verbose.find(
+          (word) =>
+            word.startsWith(type.toLowerCase()) && missing.some((term) => word.includes(term)),
+        )
+      if (
+        missing.some(
+          (word) => !typeHint?.includes(word) && verbose.some((part) => part.includes(word)),
+        )
+      )
+        aliases.push(effect.verboseName)
+    }
+  }
   const matchingNames = hiddenNames(aliases, shown)
   return {
     choicePart: null,
@@ -409,7 +415,7 @@ function toEffectRow(
     name: effect.name,
     type,
     value,
-    typeHint: typeHint ?? undefined,
+    typeHint,
     effect,
     enhancement: null,
     headingKind: null,

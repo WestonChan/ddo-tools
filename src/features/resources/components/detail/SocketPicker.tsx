@@ -1,4 +1,4 @@
-import { useId, useRef, type JSX, type RefObject } from 'react'
+import { memo, useId, useRef, type JSX, type RefObject } from 'react'
 import { Search } from 'lucide-react'
 import { SearchText, AnchoredMenu, ApiErrorNotice } from '../../../../components'
 import { HintMarkContext } from '../../contexts/HintMarkContext'
@@ -120,7 +120,7 @@ export function SocketPicker({
   )
 }
 
-function SocketChoiceContents({
+const SocketChoiceContents = memo(function SocketChoiceContents({
   choice,
   words,
 }: {
@@ -147,4 +147,4 @@ function SocketChoiceContents({
       </HintMarkContext>
     </>
   )
-}
+})

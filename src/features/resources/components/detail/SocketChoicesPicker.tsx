@@ -1,4 +1,4 @@
-import { useState, type JSX, type RefObject } from 'react'
+import { useMemo, useState, type JSX, type RefObject } from 'react'
 import { searchText } from '../../../../lib/searchWords'
 import { useDebouncedValue } from '../../../../hooks'
 import { useSocketChoices } from '../../queries/useSocketChoices'
@@ -22,7 +22,7 @@ export function SocketChoicesPicker({
   const [searchQuery, setSearchQuery] = useState(() => socket.searchWords?.join(' ') ?? '')
   const debouncedQuery = useDebouncedValue(searchQuery, 250)
   const activeQuery = searchQuery.trim() ? debouncedQuery.trim() : ''
-  const { words } = searchText(activeQuery)
+  const { words } = useMemo(() => searchText(activeQuery), [activeQuery])
   const query = useSocketChoices(socket.choiceAddress, activeQuery, socket.matchParameters)
   const state: SocketPickerState = query.error
     ? {

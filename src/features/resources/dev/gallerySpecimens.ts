@@ -258,7 +258,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
       reasons: [],
       search: {
         effectNames: [],
-        words: ['keepers', 'sunset', 'adamantine', 'observed', 'strength', 'forge', 'greataxe'],
+        words: ['keeper', 'sunset', 'adamantine', 'observed', 'strength', 'forge', 'greataxe'],
         fields: [
           '/name',
           '/description',
@@ -274,7 +274,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
         randomEffects: [],
         craftingSlots: galleryItemBySlug(gallerySlug('largest-folds')).craftingSlots.map(
           (slot) => ({
-            words: ['strength'],
+            words: ['keeper'],
             sortOrder: slot.sortOrder,
             count: 1,
             first: {
@@ -301,13 +301,31 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     title: 'Bonuses filter active',
     branch: 'The Bonuses filter marks the requested words',
     itemSlug: gallerySlug('enchanted-ring'),
-    matchParameters: { bonus: ['Constitution', 'Spell Power'] },
+    matchParameters: { bonus: ['Constitution', 'Cold Spell Power'] },
     itemMatch: {
       effects: [0, 5],
       sets: [],
       setTiers: [],
-      effectNames: [],
-      reasons: [],
+      effectNames: [
+        { kind: 'effect', position: 0, matchingNames: [] },
+        { kind: 'effect', position: 5, matchingNames: ['Cold Spell Power'] },
+      ],
+      reasons: [
+        {
+          source: { kind: 'effect', position: 0 },
+          text: 'Constitution',
+          words: [],
+          matchingNames: [],
+          filters: [{ filter: 'bonus', value: 'Constitution' }],
+        },
+        {
+          source: { kind: 'effect', position: 5 },
+          text: 'Spell Power',
+          words: [],
+          matchingNames: ['Cold Spell Power'],
+          filters: [{ filter: 'bonus', value: 'Cold Spell Power' }],
+        },
+      ],
       search: null,
       augmentSockets: [],
       craftingSlots: [],

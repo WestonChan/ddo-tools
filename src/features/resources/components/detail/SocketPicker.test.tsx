@@ -1,3 +1,4 @@
+import * as reader from '../../../../lib/searchWords'
 import { itemSlots, toItem, toAugmentSummary, toSlotOption } from '../../queries/items'
 import { useRef, type JSX } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -165,6 +166,17 @@ it('uses the served evidence for word marks in the picker', () => {
   rerender(<Picker {...props} />)
   expect(container.querySelector('.resources-socket-choice:has(mark)')).toBeNull()
 })
+it('does not read choice lines again until the debounced words change', () => {
+  const props = pickerProps()
+  const words = ['constitution']
+  const { rerender } = render(<Picker {...props} words={words} searchQuery="constitution" />)
+  const readings = vi.spyOn(reader, 'searchText')
+  rerender(<Picker {...props} words={words} searchQuery="constitutions" />)
+  expect(readings).not.toHaveBeenCalled()
+  rerender(<Picker {...props} words={['strength']} searchQuery="strength" />)
+  expect(readings).toHaveBeenCalled()
+})
+
 it('searches augments without a Remove button and returns focus on Escape', async () => {
   const props = pickerProps()
   props.slotName = slotName(colorSocket)
