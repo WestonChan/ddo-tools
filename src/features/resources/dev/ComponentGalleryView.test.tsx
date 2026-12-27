@@ -69,29 +69,37 @@ it.each(['Colour socket', 'Dinosaur Bone mirror slot'])(
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response('{}', { status: 500 }))
-    const section = COMPONENT_GALLERY_SECTIONS.find((section) => section.id === 'augments')!
-    const { container } = renderWithQueryClient(<GallerySections sections={[section]} />)
-    const article = screen.getByRole('heading', { name: title }).closest('article')!
-    fireEvent.click(article.querySelector('.detail-card--pane [data-row-key^="socket-"]')!)
+    const specimen = GALLERY_SPECIMENS.find(
+      (entry): entry is GalleryItemSpecimen => entry.title === title && 'itemSlug' in entry,
+    )!
+    const client = new GalleryQueryClient()
+    seedGalleryQueries(client)
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <HoverCardProvider>
+          <ItemSpecimen specimen={specimen} />
+        </HoverCardProvider>
+      </QueryClientProvider>,
+    )
+    fireEvent.click(container.querySelector('.detail-card--pane [data-row-key^="socket-"]')!)
     const search = await screen.findByRole('searchbox')
-    const names = [
-      ...container.ownerDocument.querySelectorAll(
-        '.resources-socket-choice__name > span:first-child',
-      ),
-    ].map((name) => name.textContent!)
+    const headings = (): string[] =>
+      [...document.querySelectorAll('.resources-socket-choice .resources-choice-heading')].map(
+        (name) => name.textContent!,
+      )
+    const names = headings()
+    const selected = document.querySelector(
+      '[aria-pressed=true] .resources-choice-heading',
+    )?.textContent
     expect(names.length).toBeGreaterThan(0)
     for (const query of ['Defense', names[0].slice(0, 4).toUpperCase(), 'no seeded choice 3491']) {
       fireEvent.change(search, { target: { value: query } })
       const expected = names.filter((name) => name.toLowerCase().includes(query.toLowerCase()))
-      await waitFor(() => {
-        expect(
-          [
-            ...container.ownerDocument.querySelectorAll(
-              '.resources-socket-choice__name > span:first-child',
-            ),
-          ].map((name) => name.textContent),
-        ).toEqual(expected)
-      })
+      if (!expected.length) await screen.findByText('Nothing matches that filter.')
+      else
+        await waitFor(() => expect(screen.queryByText('Nothing matches that filter.')).toBeNull())
+      if (selected && !expected.includes(selected)) expected.unshift(selected)
+      await waitFor(() => expect(headings()).toEqual(expected))
       expect(fetchSpy).not.toHaveBeenCalled()
     }
   },
