@@ -146,6 +146,8 @@ export const manifest = {
     '/v1/items?slug=prismatic-cloak-blue-level-26&q=what%20goes&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-late.json':
     '/v1/items?q=wisdom&offset=200&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-packs.json':
+    '/v1/items?slug=beholder-plate-armor&q=reign%20madness&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-pack.json':
     '/v1/items?slug=bittersnow&q=feywild&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-choice.json':
