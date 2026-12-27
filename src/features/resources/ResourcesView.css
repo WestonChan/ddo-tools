@@ -171,6 +171,7 @@
 
 .resources-item-reason-source,
 .resources-item-reason-names {
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
