@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import latest from './fixtures/latest.json'
+import { browserCopyDescription as latest } from '../../test/browserCopyDescription'
 import type { CopyProblem } from './copyProblems'
 import { downloadPublishedFile, fetchPublishedDescription } from './publishedPair'
 
