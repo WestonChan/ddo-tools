@@ -37,7 +37,7 @@ import {
   useResourceListState,
 } from '../resourceListState'
 import { hasAppliedFilters } from '../filters/filterModel'
-import { type ItemSummary } from '../queries/items'
+import { filterOnlyMatch, type ItemSummary } from '../queries/items'
 import {
   declaredItemFilters,
   DEFAULT_ITEM_MATCH_SOURCES,
@@ -268,11 +268,7 @@ export function ItemPicker({
     if (hasSearchWords || !itemPageQuery.isPlaceholderData) return items
     return items.map((item) => {
       if (!item.matched?.search) return item
-      const reasons = item.matched.reasons.filter((reason) => reason.filters.length)
-      return {
-        ...item,
-        matched: reasons.length ? { ...item.matched, search: null, reasons } : null,
-      }
+      return { ...item, matched: filterOnlyMatch(item.matched) }
     })
   }, [itemPageQuery.data, itemPageQuery.isPlaceholderData, hasSearchWords])
   const resultCount = itemPageQuery.data?.pages[0]?.total ?? 0

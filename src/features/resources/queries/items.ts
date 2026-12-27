@@ -331,6 +331,12 @@ function toMatchedSlot(slot: ApiMatchedSlot, prefix: string): MatchedSlot {
   }
 }
 
+export function filterOnlyMatch(match: ItemMatch | null): ItemMatch | null {
+  if (!match?.search) return match
+  const reasons = match.reasons.filter((reason) => reason.filters.length)
+  return reasons.length ? { ...match, search: null, reasons } : null
+}
+
 export function toItemMatch(match: ApiItemMatch | null, prefix = 'matched.'): ItemMatch | null {
   if (match === null) return null
   assertApiResponseFields(

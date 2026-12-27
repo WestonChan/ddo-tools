@@ -29,6 +29,7 @@ import {
   fetchItem,
   fetchItemBatch,
   fetchItemMatch,
+  filterOnlyMatch,
   type ItemMatch,
   type AugmentDetail,
   type Item,
@@ -299,6 +300,13 @@ export function useItemMatch(
   }
   return useQuery({
     queryKey: ['items', 'match', slug, parameters],
+    placeholderData: (previous, query) => {
+      if (!previous || !hasFilters || query?.queryKey[2] !== slug) return undefined
+      const before = query.queryKey[3] as ApiQueryParameters
+      return hashKey([{ ...before, q: undefined }]) === hashKey([{ ...parameters, q: undefined }])
+        ? filterOnlyMatch(previous)
+        : undefined
+    },
     queryFn:
       !slug || (!hasFilters && !hasSearch)
         ? skipToken
