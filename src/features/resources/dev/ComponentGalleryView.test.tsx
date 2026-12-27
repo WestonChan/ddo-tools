@@ -411,7 +411,7 @@ describe('gallery specimens', () => {
       />,
     )
     const article = within(container)
-      .getByRole('heading', { name: 'Bonuses filter active', exact: true })
+      .getByRole('heading', { name: 'Bonuses filter active' })
       .closest('article')!
     const cards = article.querySelectorAll('.detail-card')
     expect(cards).toHaveLength(2)

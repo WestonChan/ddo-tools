@@ -206,7 +206,7 @@ for (const width of [1440, 375]) {
       ).toEqual(before)
       const search = picker.getByRole('searchbox')
       await search.fill('Gem')
-      await expect(picker.locator('.resources-socket-choice').first()).toBeVisible()
+      await expect(picker.locator('.resources-choice-heading mark').first()).toHaveText('Gem')
       expect((await search.boundingBox())!.x - bounds.x).toBeCloseTo(48, 1)
       const pickedValue = specimen.locator(
         '.detail-card--pane [data-row-key="socket-0/effect-0"] .resources-effect-value',
