@@ -16,7 +16,7 @@ import {
   type SocketChoiceAddress,
 } from '../../queries/socketChoices'
 import type { EntityReference } from '../../queries/entityReferences'
-import type { ItemSearchEvidence, SearchSlot } from '../../queries/itemSearchEvidence'
+import type { ItemSearchEvidence, SearchSlot, ChoiceSlot } from '../../queries/itemSearchEvidence'
 import type { MatchEvidence } from '../../queries/matchEvidence'
 import type { Note } from '../../queries/notes'
 import { effectValue, itemEnhancementRow, type ItemEnhancementRow } from './structuredRows'
@@ -72,7 +72,7 @@ function effectMatchKinds(hasBonus: boolean, hasSearch: boolean): MatchKind[] {
   return kinds
 }
 
-function sameChoice(first: SearchSlot['first'], second: SearchSlot['first']): boolean {
+function sameChoice(first: ChoiceSlot['first'], second: ChoiceSlot['first']): boolean {
   return first.kind === 'augment'
     ? second.kind === 'augment' && first.slug === second.slug
     : second.kind === 'option' &&

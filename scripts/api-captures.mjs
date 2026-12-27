@@ -112,6 +112,18 @@ export const manifest = {
     '/v1/items?slug=amaras-band&slug=chieftain&limit=2&view=full',
   'src/features/resources/queries/fixtures/data-build-search-linked.json':
     '/v1/items?slug=chieftain&q=ring%20wisdom%20graveyard&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-command.json':
+    '/v1/items?slug=absolute-judgement&q=diplomacy&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-diplomacy.json':
+    '/v1/items?slug=absolute-judgement&bonus=Diplomacy&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-baphomet.json':
+    '/v1/items?slug=epic-ring-of-baphomet&q=ring%20wisdom&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-insightful.json':
+    '/v1/items?slug=belt-of-the-red-abishai&q=insightful%20wisdom&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-typed.json':
+    '/v1/items?slug=belt-of-the-red-abishai&bonus=Wisdom%3AInsight&limit=1&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-seasons.json':
+    '/v1/items?slug=bittersnow&q=seasons%20wisdom&limit=1&view=full',
   'src/features/resources/queries/fixtures/data-build-search-ring.json':
     '/v1/items?slug=amaras-band&slug=chieftain&q=ring%20wisdom&limit=2',
   'src/features/resources/queries/fixtures/data-build-search-ring-full.json':
