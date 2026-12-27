@@ -1,4 +1,10 @@
-import { assertApiResponseFields, type ApiMatchEvidence, type Slug } from '../../../lib/api'
+import {
+  API_RESPONSE_ERROR,
+  ApiError,
+  assertApiResponseFields,
+  type ApiMatchEvidence,
+  type Slug,
+} from '../../../lib/api'
 import { toEntityReference, type EntityReference } from './entityReferences'
 
 export interface MatchEvidence {
@@ -28,6 +34,12 @@ export function mergedMatchEvidence(evidence: readonly MatchEvidence[]): MatchEv
   }
 }
 
+function effectPositions(positions: number[], path: string, field: string): number[] {
+  if (positions.some((position) => !Number.isSafeInteger(position) || position < 0))
+    throw new ApiError(API_RESPONSE_ERROR, 0, `Invalid response for ${path}: ${field}`)
+  return positions
+}
+
 export function toMatchEvidence(
   response: ApiMatchEvidence,
   path: string,
@@ -40,7 +52,7 @@ export function toMatchEvidence(
     prefix,
   )
   return {
-    effects: response.effects,
+    effects: effectPositions(response.effects, path, prefix + 'effects'),
     sets: response.sets.map((set, index) =>
       toEntityReference(set, path, `${prefix}sets[${index}].`),
     ),
@@ -51,7 +63,17 @@ export function toMatchEvidence(
         { set_slug: 'string', tier: 'number', effects: 'array' },
         `${prefix}set_tiers[${index}].`,
       )
-      return { setSlug: tier.set_slug, tier: tier.tier, effects: tier.effects }
+      if (!Number.isSafeInteger(tier.tier) || tier.tier < 1)
+        throw new ApiError(
+          API_RESPONSE_ERROR,
+          0,
+          `Invalid response for ${path}: ${prefix}set_tiers[${index}].tier`,
+        )
+      return {
+        setSlug: tier.set_slug,
+        tier: tier.tier,
+        effects: effectPositions(tier.effects, path, `${prefix}set_tiers[${index}].effects`),
+      }
     }),
   }
 }

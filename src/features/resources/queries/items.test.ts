@@ -246,15 +246,16 @@ describe('mappers', () => {
     })
   })
   it('reports a malformed list row with the list path and field', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          total: 1,
-          limit: 200,
-          offset: 0,
-          items: [{ slug: slugFromPathSegment('test-1')! }],
-        }),
-      ),
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            total: 1,
+            limit: 200,
+            offset: 0,
+            items: [{ slug: slugFromPathSegment('test-1')! }],
+          }),
+        ),
     )
     await expect(
       fetchItemPage(EMPTY_ITEM_FILTERS, '', DEFAULT_ITEM_MATCH_SOURCES),

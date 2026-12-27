@@ -4,11 +4,9 @@ import type {
 } from '../../../lib/api/itemListParameters'
 import {
   statBonusFilterValue,
-  fetchApiPage,
   matchableFilterParameters,
   singleValueFilterParameters,
   type ApiQueryParameters,
-  type ApiItemRow,
   type ApiWeaponAbility,
   type ApiItemMaterial,
   type ApiAugmentSlotType,
@@ -31,7 +29,7 @@ import {
   type EffectVocabularyRow,
   type fetchEffectVocabulary,
   type RaidQuest,
-  toItemSummary,
+  fetchItemSummaries,
   type ItemSummary,
 } from './items'
 
@@ -598,10 +596,7 @@ export async function fetchItemPage(
   sort: ItemListSort | null = null,
   scope: ItemListScope = { canListWeapons: true },
 ): Promise<ItemPage> {
-  const page = await fetchApiPage<ApiItemRow, 'items'>(
-    '/v1/items',
-    'items',
+  return fetchItemSummaries(
     itemListParameters(filters, searchQuery, matchSources, offset, sort, scope),
   )
-  return { total: page.total, items: page.rows.map((row, index) => toItemSummary(row, index)) }
 }

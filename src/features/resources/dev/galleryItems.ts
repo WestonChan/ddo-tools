@@ -823,6 +823,8 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
     effects: [0],
     sets: [],
     setTiers: [],
+    reasons: [],
+    search: null,
     augmentSockets: [],
     randomEffects: [],
     craftingSlots: [
@@ -843,6 +845,8 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
     effects: [],
     sets: [],
     setTiers: [],
+    reasons: [],
+    search: null,
     augmentSockets: [],
     randomEffects: [],
     craftingSlots: [
@@ -868,6 +872,8 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
     setTiers: [],
     craftingSlots: [],
     randomEffects: [],
+    reasons: [],
+    search: null,
     augmentSockets: [
       {
         sortOrder: 0,
