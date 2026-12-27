@@ -1,4 +1,4 @@
-import { useId, type JSX, type RefObject } from 'react'
+import { useId, useRef, type JSX, type RefObject } from 'react'
 import { Search } from 'lucide-react'
 import { SearchText, AnchoredMenu, ApiErrorNotice } from '../../../../components'
 import { HintMarkContext } from '../../contexts/HintMarkContext'
@@ -39,6 +39,13 @@ export function SocketPicker({
 }: SocketPickerProps): JSX.Element {
   const id = useId()
   const selected = input.picks.get(socketKey)
+  const selectOnOpen = useRef(Boolean(searchQuery))
+  const choices = state.kind === 'ready' ? state.choices : []
+  const showSelected =
+    selected &&
+    searchQuery.trim() &&
+    !choices.some((choice) => socketChoiceKey(choice) === socketChoiceKey(selected))
+  const rows = showSelected ? [selected, ...choices] : choices
   function closeAndFocusSocket(): void {
     onClose()
     anchorRef.current?.focus()
@@ -53,21 +60,23 @@ export function SocketPicker({
       className="combobox-menu resources-socket-picker"
       onClose={(reason) => (reason === 'escape' ? closeAndFocusSocket() : onClose())}
     >
-      {choiceKind === 'augment' && (
-        <div className="combobox-search-wrap">
-          <label className="search-well combobox-search focus-ring-proxy focus-ring-proxy--container">
-            <Search size={14} aria-hidden />
-            <input
-              type="search"
-              className="search-well-input"
-              aria-label={`Search ${slotName} choices`}
-              placeholder="Search augments"
-              value={searchQuery}
-              onChange={(event) => onSearchQueryChange(event.target.value)}
-            />
-          </label>
-        </div>
-      )}
+      <div className="combobox-search-wrap">
+        <label className="search-well combobox-search focus-ring-proxy focus-ring-proxy--container">
+          <Search size={14} aria-hidden />
+          <input
+            type="search"
+            className="search-well-input"
+            aria-label={`Search ${slotName} choices`}
+            placeholder={choiceKind === 'augment' ? 'Search augments' : 'Search options'}
+            onFocus={(event) => {
+              if (selectOnOpen.current) event.currentTarget.select()
+              selectOnOpen.current = false
+            }}
+            value={searchQuery}
+            onChange={(event) => onSearchQueryChange(event.target.value)}
+          />
+        </label>
+      </div>
       <div className="resources-socket-options">
         {state.kind === 'loading' ? (
           <p role="status">Loading choices…</p>
@@ -86,7 +95,7 @@ export function SocketPicker({
                 {searchQuery ? 'Nothing matches that filter.' : 'No choices served'}
               </p>
             )}
-            {state.choices.map((pick) => {
+            {rows.map((pick) => {
               const isSelected =
                 selected !== undefined && socketChoiceKey(selected) === socketChoiceKey(pick)
               return (

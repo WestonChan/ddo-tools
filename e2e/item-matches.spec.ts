@@ -1,3 +1,5 @@
+import wisdom from '../src/features/resources/queries/fixtures/augments-picker-blue-wisdom.json' with { type: 'json' }
+import level from '../src/features/resources/queries/fixtures/augments-picker-blue-30.json' with { type: 'json' }
 import ringFull from '../src/features/resources/queries/fixtures/data-build-search-details.json' with { type: 'json' }
 import ring from '../src/features/resources/queries/fixtures/data-build-search-ring.json' with { type: 'json' }
 import base from '../src/features/resources/queries/fixtures/data-build-search-base.json' with { type: 'json' }
@@ -79,7 +81,9 @@ test('search follows the row into hover, selection and replacement, with indepen
   await page.route('**/v1/augments?*', (route) => {
     const query = new URL(route.request().url()).searchParams.get('q')
     queries.push(query)
-    return route.fulfill({ json: query ? defense : blue })
+    return route.fulfill({
+      json: query === 'wisdom' ? wisdom : query === '30' ? level : query ? defense : blue,
+    })
   })
   await page.goto('/resources/items')
   const search = page.getByRole('searchbox', { name: 'Search items', exact: true })
@@ -106,19 +110,44 @@ test('search follows the row into hover, selection and replacement, with indepen
   await expect(slot).toContainText(socket.first.name)
   await slot.click()
   const picker = page.locator('.resources-socket-picker')
-  await expect(picker.locator('mark').first()).toHaveText(/wisdom|ring/i)
-  expect(queries).toEqual([null])
-  await picker.getByRole('searchbox').fill('Defense')
-  await expect(picker.locator('.resources-socket-choice')).toHaveCount(defense.augments.length)
+  const input = picker.getByRole('searchbox')
+  const choices = picker.locator('.resources-socket-choice')
+  await expect(input).toHaveValue('wisdom')
+  await expect(input).toBeFocused()
+  expect(
+    await input.evaluate((el: HTMLInputElement) =>
+      el.value.slice(el.selectionStart!, el.selectionEnd!),
+    ),
+  ).toBe('wisdom')
+  await expect(choices).toHaveCount(wisdom.total)
+  expect(wisdom.total).toBeGreaterThanOrEqual(socket.count)
+  await expect(choices.first()).toContainText(socket.first.name)
+  expect(queries).toEqual(['wisdom'])
+  await page.keyboard.type('30')
+  await expect(input).toHaveValue('30')
+  await expect(
+    choices
+      .filter({ hasText: 'Alluring Elocution' })
+      .locator('.resources-socket-choice__details mark'),
+  ).toHaveText('30')
+  await input.fill('Defense')
+  await expect(choices).toHaveCount(defense.augments.length)
   await expect(picker.locator('mark').first()).toHaveText(/defense/i)
-  expect(queries).toEqual([null, 'Defense'])
+  await input.clear()
+  await expect(choices).toHaveCount(blue.augments.length)
+  expect(queries).toEqual(['wisdom', '30', 'Defense', null])
+  await page.keyboard.press('Escape')
+  await expect(picker).toHaveCount(0)
+  await slot.click()
+  await expect(input).toHaveValue('wisdom')
+  await expect(choices).toHaveCount(wisdom.total)
   await page.keyboard.press('Escape')
   await expect(picker).toHaveCount(0)
   await search.clear()
   await expect(pane.locator('mark')).toHaveCount(0)
   await search.fill('ring wisdom')
   await expect(pane.locator('.resources-effect-name mark').first()).toBeVisible()
-  await page.setViewportSize({ width: 390, height: 850 })
+  await page.setViewportSize({ width: 375, height: 850 })
   await expect(table).toHaveCount(0)
   await expect(pane.locator('.resources-effect-name mark').first()).toBeVisible()
   await page.getByRole('button', { name: 'Back to items', exact: true }).click()

@@ -47,6 +47,7 @@ export interface EffectRow {
   headingKind: 'set' | 'tier' | 'sockets' | null
   socketKey?: string
   socket?: {
+    searchWords?: readonly string[]
     matchParameters?: ApiQueryParameters
     definition: Socket
     choiceAddress: SocketChoiceAddress | null
@@ -270,6 +271,7 @@ export function itemSlotRows(
       ...choiceRows?.nameRow,
       socket: {
         matchParameters,
+        searchWords: slotHit?.words,
         definition: socket,
         choiceAddress:
           options?.optionSetSlug && options.options.length === 0

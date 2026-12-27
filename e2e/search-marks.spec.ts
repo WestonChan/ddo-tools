@@ -3,7 +3,7 @@ import { ALL_APPEARANCES, chooseAppearance, contrastRatio, tokenColor } from './
 import { expectWholeRowRing } from './scrolledRowRing'
 import linked from '../src/features/resources/queries/fixtures/data-build-search-linked.json' with { type: 'json' }
 import details from '../src/features/resources/queries/fixtures/data-build-search-details.json' with { type: 'json' }
-import blue from '../src/features/resources/queries/fixtures/augments-picker-blue.json' with { type: 'json' }
+import blue from '../src/features/resources/queries/fixtures/augments-picker-blue-wisdom.json' with { type: 'json' }
 import initial from '../src/features/resources/queries/fixtures/data-build-search-base.json' with { type: 'json' }
 import ring from '../src/features/resources/queries/fixtures/data-build-search-ring.json' with { type: 'json' }
 import byName from '../src/features/resources/queries/fixtures/data-build-search-name.json' with { type: 'json' }
