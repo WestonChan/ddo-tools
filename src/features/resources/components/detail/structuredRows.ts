@@ -1,3 +1,4 @@
+import { ITEM_FIELDS } from '../itemFields'
 import type { ApiEffectDetail } from '../../../../lib/api'
 import type { Effect, EffectBonus, EffectDamage, Item, ResourceModifier } from '../../queries/items'
 import { numberWithPlusSign } from './numberWithPlusSign'
@@ -25,12 +26,13 @@ export function itemEnhancementRow(
       : item.category === 'Armor'
         ? `${value} enhancement bonus to Armor Class.`
         : null
+  const name = ITEM_FIELDS['/enhancement_bonus'].label
   return {
-    name: 'Enhancement Bonus',
+    name,
     type: 'Enhancement',
     value,
     amount,
-    verboseName: `${value} Enhancement Bonus`,
+    verboseName: `${value} ${name}`,
     description,
   }
 }

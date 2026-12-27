@@ -2,6 +2,8 @@ import { it, expect } from 'vitest'
 import { apiFixture } from '../../../test/apiFixture'
 import type { ApiItemRow } from '../../../lib/api'
 import { toItemSummary } from '../queries/items'
+import level from '../queries/fixtures/data-build-search-level.json'
+import armor from '../queries/fixtures/data-build-search-armor.json'
 import ring from '../queries/fixtures/data-build-search-ring.json'
 import mixed from '../queries/fixtures/data-build-search-mixed.json'
 import tiers from '../queries/fixtures/data-build-search-tiers.json'
@@ -13,6 +15,13 @@ import setMatch from '../queries/fixtures/items-match-slavelords-set.json'
 import { itemMatchReasons } from './itemMatchReasons'
 
 const columns = ['name', 'slot', 'pack']
+it.each([
+  [level.items[0], 'ML 29'],
+  [armor.items[0], 'Armor bonus 12'],
+] as const)('uses the card label when the figure has no visible column', (row, label) => {
+  const item = toItemSummary(apiFixture(row) as ApiItemRow)
+  expect(itemMatchReasons(item, columns).map((reason) => reason.text)).toEqual([label])
+})
 it.each([...ring.items, ...mixed.items])(
   'leaves the visible slot out of $name and answers Wisdom once',
   (row) => {

@@ -1,3 +1,4 @@
+import { ITEM_FIELDS } from '../itemFields'
 import { searchRanges } from '../../../../lib/searchWords'
 import { useQueries } from '@tanstack/react-query'
 import { socketChoicesQueryOptions } from '../../queries/useSocketChoices'
@@ -37,7 +38,6 @@ import type {
   ItemSourceKind,
   ItemClickie,
   ItemWeaponStats,
-  ItemArmorStats,
 } from '../../queries/items'
 import { resourceCostLines } from './resourceCostLines'
 import { recipeCostLines } from './recipeCostLines'
@@ -55,18 +55,9 @@ import {
   type SocketPicksInput,
 } from './socketPicks'
 
-const ITEM_SOURCE_LABELS: Record<ItemSourceKind, string | null> = {
-  adventurePack: 'Anywhere in the pack',
-  craftingSystem: 'Crafted at',
-  challengePack: 'Challenge rewards',
-  vendor: 'Sold by',
-  event: 'Event reward',
-  starter: null,
-}
-
 function itemSourceDescriptorParts(itemSource: ItemSource): string[] {
   return [
-    ITEM_SOURCE_LABELS[itemSource.kind],
+    itemSource.lootLabel,
     itemSource.vendorLocation,
     itemSource.chest ? sentenceCased(itemSource.chest) : null,
   ].filter((descriptorPart): descriptorPart is string => Boolean(descriptorPart))
@@ -88,9 +79,14 @@ function itemDetailKind(item: Item): ItemDetailKind {
 
 function toItemAttributeStats(item: Item): DetailStat[] {
   const attributes: DetailStat[] = []
-  if (item.material) attributes.push({ label: 'Material', value: item.material, isNumeric: false })
+  if (item.material)
+    attributes.push({ ...ITEM_FIELDS['/material'], value: item.material, isNumeric: false })
   if (item.requiredRace)
-    attributes.push({ label: 'Race', value: item.requiredRace, isNumeric: false })
+    attributes.push({
+      ...ITEM_FIELDS['/race_required'],
+      value: item.requiredRace,
+      isNumeric: false,
+    })
   return attributes
 }
 
@@ -122,7 +118,11 @@ function toPrimaryWeaponStats(
       damageMultiplier !== null && damageMultiplier !== 1 ? `${damageMultiplier}[${dice}]` : dice
     const totalBonus = (baseDiceBonus ?? 0) + (enhancementBonus ?? 0)
     const bonus = totalBonus ? `${totalBonus > 0 ? '+' : ''}${totalBonus}` : ''
-    primaryStats.push({ label: 'Damage', value: `${multipliedDice}${bonus}`, isNumeric: true })
+    primaryStats.push({
+      ...ITEM_FIELDS['/weapon/damage'],
+      value: `${multipliedDice}${bonus}`,
+      isNumeric: true,
+    })
   }
 
   const critical = weaponStats.critical?.trim()
@@ -161,11 +161,11 @@ function toPrimaryWeaponStats(
       isNumeric: true,
     })
   if (!range && !multiplier && critical) {
-    primaryStats.push({ label: 'Critical', value: critical, isNumeric: false })
+    primaryStats.push({ ...ITEM_FIELDS['/weapon/critical'], value: critical, isNumeric: false })
   }
   for (const [label, abilities] of [
-    ['Attack mod', weaponStats.attackAbilities],
-    ['Damage mod', weaponStats.damageAbilities],
+    [ITEM_FIELDS['/weapon/attack_abilities'].label, weaponStats.attackAbilities],
+    [ITEM_FIELDS['/weapon/damage_abilities'].label, weaponStats.damageAbilities],
   ] as const) {
     if (abilities.length > 0) {
       primaryStats.push({
@@ -184,9 +184,9 @@ function toPrimaryWeaponStats(
 function toExtraWeaponStats(weaponStats: ItemWeaponStats): DetailStat[] {
   const rows: DetailStat[] = []
   const details = [
-    ['Type', weaponStats.weaponType],
-    ['Proficiency', weaponStats.proficiency],
-    ['Handedness', weaponStats.handedness],
+    [ITEM_FIELDS['/weapon/weapon_type'].label, weaponStats.weaponType],
+    [ITEM_FIELDS['/weapon/proficiency'].label, weaponStats.proficiency],
+    [ITEM_FIELDS['/weapon/handedness'].label, weaponStats.handedness],
   ] as const
   for (const [label, rawValue] of details) {
     const value = rawValue?.trim()
@@ -209,37 +209,37 @@ function itemStatSection(
 ): ItemStatSection {
   const itemAttributes = toItemAttributeStats(item)
   const equipmentAttributes = itemAttributes.filter(
-    (stat) => stat.label === 'Material' || fields.includes('/race_required'),
+    (stat) => stat.label === ITEM_FIELDS['/material'].label || fields.includes('/race_required'),
   )
-  const labeledArmorStats = item.armorStats ? toLabeledArmorStats(item.armorStats) : []
+  const armor = item.armorStats
   const isShield = kind === 'shield'
   let primaryStats: DetailStat[] = []
   let extraStats: DetailStat[] = itemAttributes
   const damageReductionBypasses = item.weaponStats?.damageReductionBypasses ?? []
-  if (kind === 'armor' || kind === 'shield') {
-    const primaryLabels = isShield
-      ? ['Shield bonus', 'Max Dex bonus']
-      : ['Armor bonus', 'Max Dex bonus']
-    const extraLabels = ['Arcane spell failure', 'Armor check penalty', 'Damage reduction']
+  if (armor && (kind === 'armor' || isShield)) {
     primaryStats = [
-      ...primaryLabels.flatMap((label) => labeledArmorStats.filter((stat) => stat.label === label)),
+      ...(isShield
+        ? armorStat('/armor/shield_bonus', armor.shieldBonus)
+        : armorStat('/armor/armor_bonus', armor.armorBonus)),
+      ...armorStat('/armor/max_dex_bonus', armor.maximumDexterityBonus),
     ]
     extraStats = [
-      ...extraLabels.flatMap((label) => labeledArmorStats.filter((stat) => stat.label === label)),
+      ...armorStat('/armor/arcane_spell_failure', armor.arcaneSpellFailurePercent),
+      ...armorStat('/armor/armor_check_penalty', armor.armorCheckPenalty),
+      ...armorStat('/armor/damage_reduction', armor.damageReduction),
       ...equipmentAttributes,
     ]
   } else if (kind === 'weapon' && item.weaponStats) {
     primaryStats = toPrimaryWeaponStats(item.weaponStats, item.enhancementBonus)
     extraStats = [...toExtraWeaponStats(item.weaponStats), ...equipmentAttributes]
   }
-  const armor = item.armorStats
-  for (const [path, label, value] of [
-    ['/armor/adamantine_body', 'Adamantine body', armor?.adamantineBody],
-    ['/armor/mithral_body', 'Mithral body', armor?.mithralBody],
-    ['/armor/armor_type', 'Armor type', armor?.armorType !== item.type ? armor?.armorType : null],
-    ['/category', 'Category', item.type ? item.category : null],
-    ['/weapon/damage', 'Damage', item.weaponStats?.damage],
-    ['/weapon/critical', 'Critical', item.weaponStats?.critical],
+  for (const [path, value] of [
+    ['/armor/adamantine_body', armor?.adamantineBody],
+    ['/armor/mithral_body', armor?.mithralBody],
+    ['/armor/armor_type', armor?.armorType !== item.type ? armor?.armorType : null],
+    ['/category', item.type ? item.category : null],
+    ['/weapon/damage', item.weaponStats?.damage],
+    ['/weapon/critical', item.weaponStats?.critical],
   ] as const) {
     if (value == null || !fields.includes(path)) continue
     if (
@@ -247,6 +247,7 @@ function itemStatSection(
       primaryStats.some((stat) => stat.displayLabel === 'Crit range')
     )
       continue
+    const { label } = ITEM_FIELDS[path]
     const displayed = primaryStats.find((stat) => stat.label === label)
     if (displayed) displayed.hint = String(value)
     else extraStats.push({ label, value, isNumeric: typeof value === 'number' })
@@ -254,48 +255,15 @@ function itemStatSection(
   return { itemSlug: item.slug, primaryStats, extraStats, damageReductionBypasses }
 }
 
-function toLabeledArmorStats(armorStats: ItemArmorStats): DetailStat[] {
-  const labeledStats: DetailStat[] = []
-  if (armorStats.armorBonus !== null)
-    labeledStats.push({
-      label: 'Armor bonus',
-      value: armorStats.armorBonus,
+function armorStat(path: keyof typeof ITEM_FIELDS, value: number | null): DetailStat[] {
+  if (value === null) return []
+  return [
+    {
+      ...ITEM_FIELDS[path],
+      value: path === '/armor/arcane_spell_failure' ? `${value}%` : value,
       isNumeric: true,
-    })
-  if (armorStats.shieldBonus !== null)
-    labeledStats.push({
-      label: 'Shield bonus',
-      value: armorStats.shieldBonus,
-      isNumeric: true,
-    })
-  if (armorStats.maximumDexterityBonus !== null)
-    labeledStats.push({
-      label: 'Max Dex bonus',
-      value: armorStats.maximumDexterityBonus,
-      isNumeric: true,
-    })
-  if (armorStats.arcaneSpellFailurePercent !== null)
-    labeledStats.push({
-      label: 'Arcane spell failure',
-      displayLabel: 'Spell failure',
-      value: `${armorStats.arcaneSpellFailurePercent}%`,
-      isNumeric: true,
-    })
-  if (armorStats.armorCheckPenalty !== null)
-    labeledStats.push({
-      label: 'Armor check penalty',
-      displayLabel: 'Check penalty',
-      value: armorStats.armorCheckPenalty,
-      isNumeric: true,
-    })
-  if (armorStats.damageReduction !== null)
-    labeledStats.push({
-      label: 'Damage reduction',
-      displayLabel: 'DR',
-      value: armorStats.damageReduction,
-      isNumeric: true,
-    })
-  return labeledStats
+    },
+  ]
 }
 
 interface ItemSourceEntry {
@@ -307,7 +275,7 @@ interface ItemSourceEntry {
   noRecipeReason?: string | null
   chests: string[]
   hasWikiPage: boolean
-  isRaid: boolean
+  raidLabel: string | null
   isRareLoot: boolean
   level: number | null
   epicLevel: number | null
@@ -351,7 +319,7 @@ function itemSourceEntries(
       chests: [],
       hasWikiPage:
         source.wikiUrl !== null || SOURCE_KINDS_WITH_WIKI_PAGE_NAMED_AFTER_SOURCE.has(source.kind),
-      isRaid: false,
+      raidLabel: null,
       isRareLoot: source.isRareLoot,
       level: null,
       epicLevel: null,
@@ -382,12 +350,12 @@ function itemSourceEntries(
       name: quest.name,
       descriptorParts: [
         ...quest.chests.map(sentenceCased),
-        ...(quest.isEndReward ? ['End reward'] : []),
+        ...(quest.rewardLabel ? [quest.rewardLabel] : []),
       ],
       chests: quest.chests.map(sentenceCased),
       costLines: [],
       hasWikiPage: true,
-      isRaid: quest.isRaid,
+      raidLabel: quest.raidLabel,
       isRareLoot: quest.isRareLoot,
       level: quest.level,
       epicLevel: quest.epicLevel,
@@ -403,11 +371,11 @@ function itemSourceEntries(
     ...item.questChains.map((chain) => ({
       key: `chain-${chain.slug}`,
       name: chain.name,
-      descriptorParts: ['Chain end reward'],
+      descriptorParts: chain.lootLabel ? [chain.lootLabel] : [],
       costLines: [],
       chests: [],
       hasWikiPage: true,
-      isRaid: false,
+      raidLabel: null,
       isRareLoot: chain.isRareLoot,
       level: null,
       epicLevel: null,
@@ -422,11 +390,14 @@ function itemSourceEntries(
     ...item.sagas.map((saga) => ({
       key: `saga-${saga.slug}-${saga.tier}`,
       name: saga.name,
-      descriptorParts: ['Saga reward', ...(saga.tier ? [sentenceCased(saga.tier)] : [])],
+      descriptorParts: [
+        ...(saga.lootLabel ? [saga.lootLabel] : []),
+        ...(saga.tier ? [sentenceCased(saga.tier)] : []),
+      ],
       costLines: [],
       chests: [],
       hasWikiPage: true,
-      isRaid: false,
+      raidLabel: null,
       isRareLoot: saga.isRareLoot,
       level: null,
       epicLevel: null,
@@ -498,11 +469,11 @@ function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): 
             )}
           </span>
         ))
-        if (entry.isRaid)
+        if (entry.raidLabel)
           descriptors.push(
             <span className="resources-item-source-raid">
               {' '}
-              <SearchText text="Raid" />
+              <SearchText text={entry.raidLabel} />
             </span>,
           )
         if (entry.isRareLoot)
@@ -709,21 +680,17 @@ function useItemDetailDefinition({
     : { slugs: [], hasSuppressor: false }
   const setMatch = hasSuppressor ? null : itemMatch
   const setQueries = useSets(setSlugs)
-  const levelHint =
-    itemMatch?.search?.fields.includes('/minimum_level') && item?.minimumLevel != null
-      ? `Minimum level ${item.minimumLevel}`
-      : undefined
   const facts: DetailCardFact[] = [
     {
-      label: 'ML',
+      ...ITEM_FIELDS['/minimum_level'],
       value:
         item?.minimumLevel == null ? null : (
-          <span className="num" title={levelHint}>
-            <SearchText text={String(item.minimumLevel)} hint={levelHint} />
+          <span className="num">
+            <SearchText text={item.minimumLevel} />
           </span>
         ),
     },
-    { label: 'Gear slot', value: item?.equipmentSlot.trim() ? item.equipmentSlot : null },
+    { ...ITEM_FIELDS['/slot'], value: item?.equipmentSlot.trim() ? item.equipmentSlot : null },
     { label: 'Raid', value: item?.quests.some((quest) => quest.isRaid) ? 'Yes' : null },
     {
       label: 'Rare',
@@ -787,7 +754,7 @@ function useItemDetailDefinition({
           entry.patron,
           ...entry.descriptorParts,
           entry.isRareLoot ? 'Rare' : null,
-          entry.isRaid ? 'Raid' : null,
+          entry.raidLabel,
         ].some((text) => text && searchRanges(text, words).length),
     )
   const sections = [

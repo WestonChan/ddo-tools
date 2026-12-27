@@ -1,3 +1,4 @@
+import { itemFieldLabel } from './itemFields'
 import { searchText } from '../../../lib/searchWords'
 import type { ItemSummary } from '../queries/items'
 import { itemChoiceKey, type ItemReason } from '../queries/itemSearchEvidence'
@@ -21,6 +22,7 @@ export function itemMatchReasons(
 ): { key: string; text: string; names: string; words: readonly string[] }[] {
   if (!item.matched) return []
   const cells = [item.name]
+  if (columns.includes('ml') && item.minimumLevel != null) cells.push(String(item.minimumLevel))
   if (columns.includes('slot')) cells.push(item.equipmentSlot)
   if (columns.includes('pack') && item.pack) cells.push(item.pack)
   const shown = searchText(cells.join(' ')).normalized
@@ -30,12 +32,15 @@ export function itemMatchReasons(
       reasons.set(reasonKey(reason.source), reason)
   }
   const words = item.matched.search?.words ?? []
-  return [...reasons].map(([key, reason]) => ({
-    key,
-    text: reason.text,
-    names: reason.matchingNames.join(', '),
-    words: reason.filters.length
-      ? [...words, ...searchText(reason.filters.map((filter) => filter.value).join(' ')).words]
-      : words,
-  }))
+  return [...reasons].map(([key, reason]) => {
+    const label = reason.source.kind === 'field' ? itemFieldLabel(reason.source.path) : undefined
+    return {
+      key,
+      text: label ? `${label} ${reason.text}` : reason.text,
+      names: reason.matchingNames.join(', '),
+      words: reason.filters.length
+        ? [...words, ...searchText(reason.filters.map((filter) => filter.value).join(' ')).words]
+        : words,
+    }
+  })
 }

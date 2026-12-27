@@ -26,6 +26,7 @@ import {
   type LedgerColumn,
   type LedgerSort,
 } from '../../../components'
+import { ITEM_FIELDS } from './itemFields'
 import { itemMatchReasons } from './itemMatchReasons'
 import { searchText } from '../../../lib/searchWords'
 import { DeclaredFilterChipRow } from '../filters/DeclaredFilterChipRow'
@@ -155,14 +156,16 @@ const ITEM_COLUMNS = [
   },
   {
     key: 'ml',
-    label: 'ML',
+    ...ITEM_FIELDS['/minimum_level'],
     width: 44,
     minWidth: 40,
     isMonospaced: true,
     align: 'right',
     defaultSortDirection: 'desc',
     sortValue: (item) => item.minimumLevel,
-    render: (item) => item.minimumLevel ?? '—',
+    render: (item) => (
+      <SearchText text={item.minimumLevel ?? '—'} words={item.matched?.search?.words} />
+    ),
   },
   {
     key: 'slot',

@@ -38,7 +38,6 @@ import {
   ApiError,
   API_RESPONSE_ERROR,
   type ApiEquipmentSlot,
-  type ApiLootQuest,
   type ApiModifier,
   type ApiQuestSummary,
   type ApiEffectDamage,
@@ -242,7 +241,8 @@ export interface LootQuest {
   epicLevel: number | null
   pack: string | null
   patron: string | null
-  isEndReward: boolean
+  rewardLabel: string | null
+  raidLabel: string | null
   isRaid: boolean
   isRareLoot: boolean
   isFreeToPlay: boolean
@@ -250,6 +250,7 @@ export interface LootQuest {
 }
 
 export interface RewardingQuestChain {
+  lootLabel: string | null
   slug: Slug
   name: string
   isRareLoot: boolean
@@ -257,6 +258,7 @@ export interface RewardingQuestChain {
 }
 
 export interface RewardingSaga {
+  lootLabel: string | null
   slug: Slug
   name: string
   tier: string | null
@@ -268,6 +270,7 @@ export type ItemSourceKind =
   'adventurePack' | 'craftingSystem' | 'challengePack' | 'vendor' | 'event' | 'starter'
 
 export interface ItemSource {
+  lootLabel: string | null
   kind: ItemSourceKind
   slug: Slug | null
   key: string
@@ -580,6 +583,7 @@ export function toItem(
     armor: 'nullable-object',
     sets: 'array',
   })
+  const sourcesBeyondQuests = toSourcesBeyondQuests(apiItemDetail, path)
   if (apiItemDetail.weapon)
     assertApiResponseFields(
       apiItemDetail.weapon,
@@ -654,14 +658,16 @@ export function toItem(
       toEffect(effect, index, path, `effects[${index}].`),
     ),
     clickies: apiItemDetail.clickies.map((c) => ({ name: c.name, description: c.description })),
-    quests: toLootQuests(apiItemDetail.quests),
+    quests: toLootQuests(apiItemDetail),
     questChains: apiItemDetail.quest_chains.map((c) => ({
+      lootLabel: lootLabel(apiItemDetail, 'quest_chain', c),
       slug: c.slug,
       name: c.name,
       isRareLoot: c.is_rare,
       wikiUrl: c.wiki_url,
     })),
     sagas: apiItemDetail.sagas.map((s) => ({
+      lootLabel: lootLabel(apiItemDetail, 'saga', s),
       slug: s.slug,
       name: s.name,
       tier: s.tier,
@@ -669,20 +675,41 @@ export function toItem(
       wikiUrl: s.wiki_url,
     })),
     adventurePackDrops: apiItemDetail.adventure_packs.map((p, index) => ({
-      ...namedSource('adventurePack', p),
+      ...namedSource('adventurePack', p, lootLabel(apiItemDetail, 'adventure_pack', p)),
       key: `adventurePack-${p.slug}-${index}`,
       chest: p.chest,
     })),
-    sourcesBeyondQuests: toSourcesBeyondQuests(apiItemDetail, path),
+    sourcesBeyondQuests,
   }
+}
+
+function lootLabel(
+  item: ApiItemDetail,
+  kind: ApiItemSource['kind'],
+  owner: Pick<ApiItemSource, 'slug'> &
+    Partial<Pick<ApiItemSource, 'tier' | 'chest' | 'loot_type' | 'character_level'>>,
+): string | null {
+  return (
+    item.sources.find(
+      (source) =>
+        source.kind === kind &&
+        source.slug === owner.slug &&
+        (owner.tier === undefined || source.tier === owner.tier) &&
+        (owner.chest === undefined || source.chest === owner.chest) &&
+        (owner.loot_type === undefined || source.loot_type === owner.loot_type) &&
+        (owner.character_level === undefined || source.character_level === owner.character_level),
+    )?.loot_label ?? null
+  )
 }
 
 function namedSource(
   kind: ItemSourceKind,
   apiSource:
     ApiItemAdventurePack | ApiItemSource | ApiItemChallengePack | ApiItemVendor | ApiItemEvent,
+  lootLabel: string | null,
 ): ItemSource {
   return {
+    lootLabel,
     kind,
     slug: apiSource.slug,
     key: `${kind}-${apiSource.slug}`,
@@ -702,7 +729,12 @@ function toSourcesBeyondQuests(apiItemDetail: ApiItemDetail, path: string): Item
   return [
     ...apiItemDetail.sources.flatMap((source, index) => {
       const prefix = `sources[${index}].`
-      assertApiResponseFields(source, path, { kind: 'string' }, prefix)
+      assertApiResponseFields(
+        source,
+        path,
+        { kind: 'string', loot_label: 'nullable-string' },
+        prefix,
+      )
       if (source.kind !== 'crafting_system') return []
       assertApiResponseFields(
         source,
@@ -719,7 +751,7 @@ function toSourcesBeyondQuests(apiItemDetail: ApiItemDetail, path: string): Item
       )
       return [
         {
-          ...namedSource('craftingSystem', source),
+          ...namedSource('craftingSystem', source, source.loot_label),
           recipes: source.recipes!.map((recipe, recipeIndex) =>
             toCraftingRecipeEntry(recipe, path, `${prefix}recipes[${recipeIndex}].`),
           ),
@@ -727,17 +759,25 @@ function toSourcesBeyondQuests(apiItemDetail: ApiItemDetail, path: string): Item
         },
       ]
     }),
-    ...apiItemDetail.challenge_packs.map((c) => namedSource('challengePack', c)),
+    ...apiItemDetail.challenge_packs.map((c) =>
+      namedSource('challengePack', c, lootLabel(apiItemDetail, 'challenge', c)),
+    ),
     ...apiItemDetail.vendors.map((vendor, vendorIndex) => ({
-      ...namedSource('vendor', vendor),
+      ...namedSource('vendor', vendor, lootLabel(apiItemDetail, 'vendor', vendor)),
       vendorLocation: vendor.location,
       price: vendor.price.map((line, lineIndex) =>
         toCostLine(line, path, `vendors[${vendorIndex}].price[${lineIndex}].`),
       ),
     })),
-    ...apiItemDetail.events.map((e) => namedSource('event', e)),
+    ...apiItemDetail.events.map((e) =>
+      namedSource('event', e, lootLabel(apiItemDetail, 'event', e)),
+    ),
     ...apiItemDetail.starter_rewards.map((s) => ({
       kind: 'starter' as const,
+      lootLabel: lootLabel(apiItemDetail, 'starter', {
+        slug: null,
+        character_level: s.character_level,
+      }),
       slug: null,
       key: `starter-${s.character_level}`,
       name: `Starter gear at level ${s.character_level}`,
@@ -753,9 +793,9 @@ function toSourcesBeyondQuests(apiItemDetail: ApiItemDetail, path: string): Item
   ]
 }
 
-function toLootQuests(apiLootQuests: ApiLootQuest[]): LootQuest[] {
+function toLootQuests(item: ApiItemDetail): LootQuest[] {
   const lootQuestsBySlug = new Map<Slug, LootQuest>()
-  for (const apiLootQuest of apiLootQuests) {
+  for (const apiLootQuest of item.quests) {
     const lootQuest = lootQuestsBySlug.get(apiLootQuest.slug) ?? {
       slug: apiLootQuest.slug,
       name: apiLootQuest.name,
@@ -763,13 +803,16 @@ function toLootQuests(apiLootQuests: ApiLootQuest[]): LootQuest[] {
       epicLevel: apiLootQuest.epic_level,
       pack: apiLootQuest.pack,
       patron: apiLootQuest.patron,
-      isEndReward: false,
+      rewardLabel: null,
+      raidLabel: null,
       isRaid: false,
       isRareLoot: false,
       isFreeToPlay: apiLootQuest.is_free_to_play,
       chests: [],
     }
-    lootQuest.isEndReward ||= apiLootQuest.loot_type === 'reward'
+    const label = lootLabel(item, 'quest', apiLootQuest)
+    if (apiLootQuest.loot_type === 'raid') lootQuest.raidLabel ??= label
+    else lootQuest.rewardLabel ??= label
     lootQuest.isRaid ||= apiLootQuest.is_raid
     lootQuest.isRareLoot ||= apiLootQuest.is_rare
     if (apiLootQuest.chest && !lootQuest.chests.includes(apiLootQuest.chest))

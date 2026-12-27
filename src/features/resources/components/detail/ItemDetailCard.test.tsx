@@ -139,7 +139,7 @@ const fieldTargets: Record<string, string> = {
   '/weapon/dr_bypass/N': '.detail-dr-bypass',
   '/sources/N/name': '.resources-item-source-title',
   '/sources/N/chest': '.resources-item-source-chest,.resources-item-source-descriptor',
-  '/sources/N/loot_type': '.resources-item-source-raid',
+  '/sources/N/loot_label': '.resources-item-source-raid,.resources-item-source-descriptor',
   '/sources/N/is_rare': '.resources-item-source-rare',
   '/sources/N/tier': '.resources-item-source-descriptor',
   '/sources/N/recipes/N/system': '.resources-item-source-title',
@@ -174,7 +174,7 @@ function fieldHasMark(card: HTMLElement, item: Item, path: string, raw: ApiItemD
     case '/sources/N/recipes/N/system':
     case '/sources/N/tier':
     case '/sources/N/chest':
-    case '/sources/N/loot_type':
+    case '/sources/N/loot_label':
     case '/sources/N/is_rare':
     case '/quests/N/pack': {
       const source = raw.sources[index]
@@ -244,7 +244,10 @@ const cardCaptures = import.meta.glob<{ items: (ApiItemDetail & { matched: ApiIt
   { eager: true, import: 'default' },
 )
 const cases = [
-  ...Object.values(cardCaptures).flatMap((page) => page.items),
+  ...Object.entries(cardCaptures).map(([name, page]) => {
+    if (page.items.length !== 1) throw new Error(`Expected one item in ${name}`)
+    return page.items[0]
+  }),
   ...ringSearch.items,
   ...[command, diplomacy, insightful, typed, baphomet, seasonSearch].flatMap(
     (page) => page.items as unknown as (ApiItemDetail & { matched: ApiItemMatch })[],
@@ -497,9 +500,9 @@ describe.each([
     const extras = container.querySelector('.detail-extras')!
     expect(extras).toHaveTextContent(`Adamantine body${docent.armor.adamantine_body}`)
     expect(extras).toHaveTextContent(docent.race_required)
-    const level = container.querySelector('.detail-card__fact [title] mark')
+    const level = container.querySelector('.detail-card__fact mark')
     expect(level).toHaveTextContent(String(docent.minimum_level))
-    expect(level?.parentElement).toHaveAttribute('title', `Minimum level ${docent.minimum_level}`)
+    expect(level?.parentElement).not.toHaveAttribute('title')
     expect(extras.querySelectorAll('mark')).toHaveLength(2)
     rerender(<Card item={item} />)
     expect(container).not.toHaveTextContent('Adamantine body')
@@ -643,7 +646,8 @@ function quest(overrides: Partial<LootQuest> = {}): LootQuest {
     isRaid: false,
     isRareLoot: false,
     isFreeToPlay: false,
-    isEndReward: false,
+    rewardLabel: null,
+    raidLabel: null,
     chests: [],
     ...overrides,
   }
@@ -651,6 +655,7 @@ function quest(overrides: Partial<LootQuest> = {}): LootQuest {
 function itemSource(overrides: Partial<ItemSource> = {}): ItemSource {
   return {
     kind: 'craftingSystem',
+    lootLabel: 'Crafted at',
     slug: slugFromPathSegment('test-32')!,
     key: 'craftingSystem-test-32',
     name: 'Thunder-Forged',
@@ -668,6 +673,7 @@ function itemSource(overrides: Partial<ItemSource> = {}): ItemSource {
 function packDrop(overrides: Partial<ItemSource> = {}): ItemSource {
   return itemSource({
     kind: 'adventurePack',
+    lootLabel: 'Anywhere in the pack',
     slug: slugFromPathSegment('test-25')!,
     key: 'adventurePack-test-25',
     name: 'The Isle of Dread',
@@ -1277,12 +1283,31 @@ describe('ItemDetailCard obtained-from layout', () => {
     expect(sourceSection.briefEntryLimit).toBe(3)
     sectionSpy.mockRestore()
   })
+  it('uses only the served loot label, even when a raid has none', () => {
+    const detail = apiFixture(capturedNecklace) as ApiItemDetail
+    const item = toItem({
+      ...detail,
+      quests: detail.quests.map((quest) => ({ ...quest, is_raid: true })),
+      sources: detail.sources.map((source) => ({ ...source, loot_label: null })),
+    })
+    const { container } = renderItemDetailCard(item)
+    expect(container.querySelector('.resources-item-source-raid')).toBeNull()
+    expect(container.querySelector('.resources-item-source-details')).toHaveTextContent(
+      /^End chest$/,
+    )
+  })
   it('places mapped quest details and raid and rare words in two columns without chips', async () => {
     const apiItem = capturedNecklace as ApiItemDetail
     const item = toItem({
       ...apiItem,
+      sources: apiItem.sources.map((source) => ({
+        ...source,
+        loot_type: 'raid',
+        loot_label: 'Raid',
+      })),
       quests: apiItem.quests.map((lootQuest) => ({
         ...lootQuest,
+        loot_type: 'raid',
         is_raid: true,
         is_rare: true,
       })),
@@ -1441,7 +1466,7 @@ describe('ItemDetailCard drop locations', () => {
   it('marks a raid drop beneath the quest name', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
-      quests: [quest({ patron: 'The Free Agents', isRaid: true })],
+      quests: [quest({ patron: 'The Free Agents', raidLabel: 'Raid', isRaid: true })],
     })
     expect(
       container.querySelector('.resources-item-source-details .resources-item-source-raid'),
@@ -1454,7 +1479,7 @@ describe('ItemDetailCard drop locations', () => {
   it('marks a rare drop after the raid word', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
-      quests: [quest({ isRaid: true, isRareLoot: true })],
+      quests: [quest({ raidLabel: 'Raid', isRaid: true, isRareLoot: true })],
     })
     expect(container.querySelector('.resources-item-source-details')).toHaveTextContent(
       /Raid, Rare/,
@@ -1476,7 +1501,7 @@ describe('ItemDetailCard drop locations', () => {
   it('labels an end reward beneath the name when there is no chest', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
-      quests: [quest({ isEndReward: true })],
+      quests: [quest({ rewardLabel: 'End reward' })],
     })
     expect(container.querySelector('.resources-item-source-details')).toHaveTextContent(
       /^End reward$/,
@@ -1496,7 +1521,7 @@ describe('ItemDetailCard drop locations', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
     const { container } = renderItemDetailCard({
       ...plainItem,
-      quests: [quest({ chests: ['end chest'], isEndReward: true, isRareLoot: true })],
+      quests: [quest({ chests: ['end chest'], rewardLabel: 'End reward', isRareLoot: true })],
     })
     const rows = container.querySelectorAll('.resources-item-source-row')
     expect(rows).toHaveLength(1)
@@ -1516,6 +1541,7 @@ describe('ItemDetailCard drop locations', () => {
         {
           slug: slugFromPathSegment('test-3')!,
           name: 'The Lost Seekers',
+          lootLabel: 'Chain end reward',
           isRareLoot: true,
           wikiUrl: null,
         },
@@ -1542,6 +1568,7 @@ describe('ItemDetailCard drop locations', () => {
           slug: slugFromPathSegment('test-1')!,
           name: 'Masterminds of Sharn',
           tier: 'epic',
+          lootLabel: 'Saga reward',
           isRareLoot: false,
           wikiUrl: null,
         },
@@ -1549,6 +1576,7 @@ describe('ItemDetailCard drop locations', () => {
           slug: slugFromPathSegment('test-1')!,
           name: 'Masterminds of Sharn',
           tier: 'legendary',
+          lootLabel: 'Saga reward',
           isRareLoot: true,
           wikiUrl: null,
         },
@@ -1580,6 +1608,7 @@ describe('ItemDetailCard drop locations', () => {
           slug: slugFromPathSegment('test-1')!,
           name: 'Masterminds of Sharn',
           tier: null,
+          lootLabel: 'Saga reward',
           isRareLoot: false,
           wikiUrl: null,
         },
@@ -1624,6 +1653,7 @@ describe('ItemDetailCard drop locations', () => {
         {
           slug: slugFromPathSegment('test-3')!,
           name: 'The Lost Seekers',
+          lootLabel: 'Chain end reward',
           isRareLoot: false,
           wikiUrl: 'https://ddowiki.com/page/The_Lost_Seekers_(chain)',
         },
@@ -1633,6 +1663,7 @@ describe('ItemDetailCard drop locations', () => {
           slug: slugFromPathSegment('test-1')!,
           name: 'Masterminds of Sharn',
           tier: 'epic',
+          lootLabel: 'Saga reward',
           isRareLoot: false,
           wikiUrl: 'https://ddowiki.com/page/Masterminds_of_Sharn_(saga)',
         },
@@ -1653,6 +1684,7 @@ describe('ItemDetailCard drop locations', () => {
         {
           slug: slugFromPathSegment('test-3')!,
           name: 'The Lost Seekers',
+          lootLabel: 'Chain end reward',
           isRareLoot: false,
           wikiUrl: null,
         },
@@ -1662,6 +1694,7 @@ describe('ItemDetailCard drop locations', () => {
           slug: slugFromPathSegment('test-1')!,
           name: 'Masterminds of Sharn',
           tier: null,
+          lootLabel: 'Saga reward',
           isRareLoot: false,
           wikiUrl: null,
         },
@@ -1719,6 +1752,7 @@ describe('ItemDetailCard sources beyond quests', () => {
       sourcesBeyondQuests: [
         itemSource({
           kind: 'challengePack',
+          lootLabel: 'Challenge rewards',
           key: 'challengePack-test-62',
           name: 'Secrets of the Artificers',
           isRareLoot: true,
@@ -1735,6 +1769,7 @@ describe('ItemDetailCard sources beyond quests', () => {
       sourcesBeyondQuests: [
         itemSource({
           kind: 'vendor',
+          lootLabel: 'Sold by',
           key: 'vendor-test-1',
           name: 'Morten Edgewright',
           vendorLocation: 'The Harbor',
@@ -1750,7 +1785,9 @@ describe('ItemDetailCard sources beyond quests', () => {
   it('lists a vendor with no location or cost as Sold by alone', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
-      sourcesBeyondQuests: [itemSource({ kind: 'vendor', key: 'vendor-test-1', name: 'Morten' })],
+      sourcesBeyondQuests: [
+        itemSource({ kind: 'vendor', lootLabel: 'Sold by', key: 'vendor-test-1', name: 'Morten' }),
+      ],
     })
     expect(rowDescriptorText(container)).toEqual(['Sold by'])
   })
@@ -1758,7 +1795,12 @@ describe('ItemDetailCard sources beyond quests', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
       sourcesBeyondQuests: [
-        itemSource({ kind: 'event', key: 'event-test-4', name: 'The Night Revels' }),
+        itemSource({
+          kind: 'event',
+          lootLabel: 'Event reward',
+          key: 'event-test-4',
+          name: 'The Night Revels',
+        }),
       ],
     })
     expect(rowDescriptorText(container)).toEqual(['Event reward'])
@@ -1769,6 +1811,7 @@ describe('ItemDetailCard sources beyond quests', () => {
       sourcesBeyondQuests: [
         itemSource({
           kind: 'starter',
+          lootLabel: null,
           key: 'starter-15',
           name: 'Starter gear at level 15',
           characterLevel: 15,
@@ -1790,6 +1833,7 @@ describe('ItemDetailCard sources beyond quests', () => {
         {
           slug: slugFromPathSegment('test-3')!,
           name: 'The Lost Seekers',
+          lootLabel: 'Chain end reward',
           isRareLoot: false,
           wikiUrl: null,
         },
@@ -1799,6 +1843,7 @@ describe('ItemDetailCard sources beyond quests', () => {
           slug: slugFromPathSegment('test-1')!,
           name: 'Masterminds of Sharn',
           tier: null,
+          lootLabel: 'Saga reward',
           isRareLoot: false,
           wikiUrl: null,
         },
