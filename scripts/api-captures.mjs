@@ -106,6 +106,20 @@ export const manifest = {
     '/v1/items/rune-arm-of-the-great-decay',
   'src/features/resources/queries/fixtures/equipment-slots.json': '/v1/equipment-slots?limit=20',
   'src/lib/api/openapi/v1.json': '/v1/openapi.json',
+  'src/features/resources/queries/fixtures/data-build-search-ring.json':
+    '/v1/items?slug=amaras-band&slug=chieftain&q=ring%20wisdom&limit=2',
+  'src/features/resources/queries/fixtures/data-build-search-ring-full.json':
+    '/v1/items?slug=amaras-band&slug=chieftain&q=ring%20wisdom&limit=2&view=full',
+  'src/features/resources/queries/fixtures/data-build-search-tiers.json':
+    '/v1/items?slug=bittersnow&slug=silverthread-cloak&q=wisdom%20fortification&limit=2',
+  'src/features/resources/queries/fixtures/data-build-search-mixed.json':
+    '/v1/items?slug=amaras-band&q=ring%20wisdom&bonus=Wisdom&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-late.json':
+    '/v1/items?q=wisdom&offset=200&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-pack.json':
+    '/v1/items?slug=bittersnow&q=feywild&limit=1',
+  'src/features/resources/queries/fixtures/data-build-search-choice.json':
+    '/v1/items?slug=chieftain&q=imperial%20blood&limit=1',
   'src/features/resources/queries/fixtures/items-match-adversion-set-tier.json':
     '/v1/items?slug=adversion&bonus=Melee%20Power&include_set_bonuses=true&limit=1',
   'src/features/resources/queries/fixtures/items-match-collective-sight-crafting.json':

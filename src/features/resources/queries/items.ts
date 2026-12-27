@@ -54,6 +54,15 @@ import { toSocket, type Socket } from './sockets'
 import { toEntityReference, type EntityReference } from './entityReferences'
 import { toMatchEvidence, type MatchEvidence } from './matchEvidence'
 
+import {
+  toItemReason,
+  toSearchSlot,
+  toItemSearchEvidence,
+  type SearchSlot,
+  type ItemReason,
+  type ItemSearchEvidence,
+} from './itemSearchEvidence'
+
 export interface ItemSummary {
   matched: ItemMatch | null
   slug: Slug
@@ -68,17 +77,15 @@ export interface ItemSummary {
 }
 
 export interface ItemMatch extends MatchEvidence {
+  reasons: ItemReason[]
+  search: ItemSearchEvidence | null
   augmentSockets: MatchedSlot[]
   craftingSlots: MatchedSlot[]
   randomEffects: MatchedSlot[]
 }
 
-export interface MatchedSlot {
-  sortOrder: number
-  count: number
-  first: { name: string; matched: MatchEvidence } & (
-    { kind: 'augment'; slug: Slug } | { kind: 'option'; optionSetSlug: Slug; position: number }
-  )
+export interface MatchedSlot extends SearchSlot {
+  first: SearchSlot['first'] & { matched: MatchEvidence }
 }
 
 export interface ItemAttributes {
@@ -308,48 +315,12 @@ export function itemSlotCollections(
 }
 
 function toMatchedSlot(slot: ApiMatchedSlot, prefix: string): MatchedSlot {
-  const path = '/v1/items'
-  assertApiResponseFields(
-    slot,
-    path,
-    { sort_order: 'number', count: 'number', first: 'nullable-object' },
-    prefix,
-  )
-  const first = slot.first
-  assertApiResponseFields(
-    first,
-    path,
-    { kind: 'string', name: 'string', matched: 'nullable-object' },
-    `${prefix}first.`,
-  )
-  const choice = {
-    name: first.name,
-    matched: toMatchEvidence(first.matched, path, `${prefix}first.matched.`),
-  }
-  if (first.kind === 'augment') {
-    assertApiResponseFields(first, path, { slug: 'string' }, `${prefix}first.`)
-    return {
-      sortOrder: slot.sort_order,
-      count: slot.count,
-      first: { ...choice, kind: first.kind, slug: first.slug },
-    }
-  }
-  if (first.kind !== 'option')
-    throw new ApiError(API_RESPONSE_ERROR, 0, `Invalid response for ${path}: ${prefix}first.kind`)
-  assertApiResponseFields(
-    first,
-    path,
-    { option_set_slug: 'string', position: 'number' },
-    `${prefix}first.`,
-  )
+  const mapped = toSearchSlot(slot, prefix)
   return {
-    sortOrder: slot.sort_order,
-    count: slot.count,
+    ...mapped,
     first: {
-      ...choice,
-      kind: first.kind,
-      optionSetSlug: first.option_set_slug,
-      position: first.position,
+      ...mapped.first,
+      matched: toMatchEvidence(slot.first.matched, '/v1/items', `${prefix}first.matched.`),
     },
   }
 }
@@ -359,11 +330,21 @@ export function toItemMatch(match: ApiItemMatch | null, prefix = 'matched.'): It
   assertApiResponseFields(
     match,
     '/v1/items',
-    { augment_sockets: 'array', crafting_slots: 'array', random_effects: 'array' },
+    {
+      reasons: 'array',
+      search: 'nullable-object',
+      augment_sockets: 'array',
+      crafting_slots: 'array',
+      random_effects: 'array',
+    },
     prefix,
   )
   return {
     ...toMatchEvidence(match, '/v1/items', prefix),
+    reasons: match.reasons.map((reason, index) =>
+      toItemReason(reason, `${prefix}reasons[${index}].`),
+    ),
+    search: match.search === null ? null : toItemSearchEvidence(match.search, prefix + 'search.'),
     augmentSockets: match.augment_sockets.map((slot, index) =>
       toMatchedSlot(slot, `${prefix}augment_sockets[${index}].`),
     ),
@@ -514,16 +495,35 @@ export function toItemSummary(apiItemRow: ApiItemRow, rowIndex = 0): ItemSummary
   }
 }
 
+export async function fetchItemSummaries(
+  parameters: ApiQueryParameters,
+): Promise<{ items: ItemSummary[]; total: number }> {
+  let items: ItemSummary[] = []
+  let error: string | null = null
+  const page = await fetchApiPage<ApiItemRow, 'items'>('/v1/items', 'items', parameters, {
+    isValidPage: ({ rows }) => {
+      error = responseErrorMessage(() => {
+        items = rows.map(toItemSummary)
+      })
+      return error === null
+    },
+    get responseErrorMessage() {
+      return error ?? 'Invalid item rows for /v1/items'
+    },
+  })
+  return { items, total: page.total }
+}
+
 export async function fetchItemMatch(
   slug: Slug,
   parameters: ApiQueryParameters,
 ): Promise<ItemMatch | null> {
-  const page = await fetchApiPage<ApiItemRow, 'items'>('/v1/items', 'items', {
+  const page = await fetchItemSummaries({
     ...parameters,
     slug: [slug],
     limit: 1,
   })
-  return page.rows.length ? toItemSummary(page.rows[0]).matched : null
+  return page.items[0]?.matched ?? null
 }
 
 export function toItem(

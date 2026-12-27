@@ -257,6 +257,8 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
       effects: [0, 5],
       sets: [],
       setTiers: [],
+      reasons: [],
+      search: null,
       augmentSockets: [],
       craftingSlots: [],
       randomEffects: [],
