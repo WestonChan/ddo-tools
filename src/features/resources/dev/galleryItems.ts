@@ -440,8 +440,7 @@ const COLORLESS_AUGMENT: AugmentDetail = {
 const setAugmentSlugs = new Set<string>(
   GALLERY_SETS.flatMap((set) => set.augments.map(({ slug }) => slug)),
 )
-const greenSteelAugments = [tierOne, tierTwo, tierThree]
-  .flatMap((tier) => tier.augments)
+const greenSteelAugments = [...tierOne.augments, ...tierTwo.augments, ...tierThree.augments]
   .filter((augment) => setAugmentSlugs.has(augment.slug))
   .map((augment): AugmentDetail => ({
     ...toAugmentSummary(augment as unknown as ApiAugment),
