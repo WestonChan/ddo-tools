@@ -1,4 +1,5 @@
-import { SearchText, useSearchWords } from '../SearchText'
+import { SearchText } from '../SearchText'
+import { useSearchWords } from '../cardSearch'
 import { searchRanges } from '../../lib/searchWords'
 import type { JSX } from 'react'
 import { Fold } from '../Fold'

@@ -161,7 +161,7 @@ test('note space goes to marked names first without moving the baseline or chang
         const label = textBounds(source)
         const names = suffix && textBounds(suffix)
         const mark = note.querySelector('mark')!
-        const fits = names
+        const doesFit = names
           ? names.width >= names.textWidth - 0.5
           : mark.getBoundingClientRect().right <= source.getBoundingClientRect().right
         const room = summary.getBoundingClientRect().right - name.getBoundingClientRect().right
@@ -171,7 +171,7 @@ test('note space goes to marked names first without moving the baseline or chang
         const plainWidth = name.getBoundingClientRect().width
         note.style.removeProperty('display')
         return {
-          fits,
+          doesFit,
           name: name.textContent,
           height,
           plainHeight,
@@ -192,7 +192,7 @@ test('note space goes to marked names first without moving the baseline or chang
             notes.map((note) => getComputedStyle(note).visibility === 'visible'),
           ),
       )
-      .toEqual(rows.map((row) => row.fits))
+      .toEqual(rows.map((row) => row.doesFit))
     for (const { name, height, plainHeight, plainWidth, title, label, names, room, gap } of rows) {
       const check = expect.configure({ soft: true, message: `${width}px ${name}` })
       check(gap).toBeGreaterThan(0)

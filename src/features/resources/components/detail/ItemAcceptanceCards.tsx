@@ -1,8 +1,8 @@
-import { SearchText } from '../../../../components'
 import type { JSX, ReactNode } from 'react'
 import type { ItemListDefinition, ItemRuleDefinition } from '../../queries/sources'
 import type { Slug } from '../../../../lib/api'
 import {
+  SearchText,
   StructuredDetailCard,
   detailCardSection,
   type DetailCardDefinition,

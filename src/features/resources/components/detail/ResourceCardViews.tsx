@@ -1,6 +1,5 @@
-import { SearchText } from '../../../../components'
 import type { JSX } from 'react'
-import { DetailValueRow } from '../../../../components'
+import { SearchText, DetailValueRow } from '../../../../components'
 
 export function DamageView({ entries }: { entries: readonly string[] }): JSX.Element {
   return (

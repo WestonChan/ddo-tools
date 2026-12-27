@@ -1,4 +1,3 @@
-import { SearchText } from '../../../../components'
 import { RecipeRow } from './RecipeRow'
 import type { RecipeRowProps } from './RecipeRowViews'
 import { useOpenItemFromCard, type OpenItem } from './useOpenItemFromCard'
@@ -9,6 +8,7 @@ import type { ComponentProps, JSX, ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { apiDetailPath, type Slug, type ApiQueryParameters } from '../../../../lib/api'
 import {
+  SearchText,
   ApiErrorNotice,
   AugmentSlotDisplay,
   StructuredDetailCard,

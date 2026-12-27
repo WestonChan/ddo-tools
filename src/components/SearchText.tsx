@@ -1,14 +1,8 @@
-import { createContext, memo, useContext, type ReactNode } from 'react'
+import { memo, type ReactNode } from 'react'
 import { searchRanges, searchText } from '../lib/searchWords'
 import './SearchText.css'
 
-export const CardSearch = createContext<readonly string[]>([])
-
-export const SearchWords = createContext<readonly string[]>([])
-
-export function useSearchWords(): readonly string[] {
-  return useContext(SearchWords)
-}
+import { SearchWords, useSearchWords } from './cardSearch'
 
 export function SearchFilters({
   values,

@@ -1,9 +1,14 @@
-import { SearchText } from '../../../../components'
 import type { JSX } from 'react'
 import type { Recipe, RecipeOutput } from '../../queries/recipes'
 import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
 import type { OpenItem } from './useOpenItemFromCard'
-import { CostLineList, Fold, foldedCountLabel, SeparatedFacts } from '../../../../components'
+import {
+  SearchText,
+  CostLineList,
+  Fold,
+  foldedCountLabel,
+  SeparatedFacts,
+} from '../../../../components'
 import { recipeCostLines } from './recipeCostLines'
 import { recipeHeading } from './recipeHeading'
 import { slotName } from './slotName'

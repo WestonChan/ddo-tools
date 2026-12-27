@@ -1,7 +1,6 @@
-import { SearchText } from '../../../../components'
 import { useEffect, useRef, useState, type JSX } from 'react'
 import { Check, Flag, Link as LinkIcon, Link2Off } from 'lucide-react'
-import { HintAnchor } from '../../../../components'
+import { SearchText, HintAnchor } from '../../../../components'
 import { githubIssueUrls } from '../../../../lib/githubIssue'
 import { useDetailNavigation } from '../../contexts/DetailNavigationContext'
 

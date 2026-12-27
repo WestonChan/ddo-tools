@@ -1,5 +1,6 @@
 import type { ComponentProps, JSX } from 'react'
-import { SearchText, useSearchWords } from '../SearchText'
+import { SearchText } from '../SearchText'
+import { useSearchWords } from '../cardSearch'
 import { HINT_OPEN_DELAY_MS, useHoverCard } from './HoverCard'
 
 export function HintMark({

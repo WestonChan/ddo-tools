@@ -1,6 +1,11 @@
-import { SearchText } from '../../../../components'
 import { useId, useRef, useState, type JSX, type RefObject } from 'react'
-import { AnchoredMenu, FoldArrow, SeparatedFacts, useClearHoverCards } from '../../../../components'
+import {
+  SearchText,
+  AnchoredMenu,
+  FoldArrow,
+  SeparatedFacts,
+  useClearHoverCards,
+} from '../../../../components'
 import { recipeDifferences, type RecipeAlternative } from './recipeAlternatives'
 
 const RECIPE_LIST_WIDTH_PX = 360

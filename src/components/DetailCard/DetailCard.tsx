@@ -1,4 +1,5 @@
-import { CardSearch, SearchText, SearchWords } from '../SearchText'
+import { SearchText } from '../SearchText'
+import { CardSearch, SearchWords } from '../cardSearch'
 import { useContext, useState, type JSX, type ReactNode } from 'react'
 import { Fold, foldedCountLabel } from '../Fold'
 import { FoldArrow } from '../FoldArrow'

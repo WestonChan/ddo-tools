@@ -1,5 +1,6 @@
 import { createRef } from 'react'
-import { CardSearch, SearchText } from '../SearchText'
+import { SearchText } from '../SearchText'
+import { CardSearch } from '../cardSearch'
 import { AnchoredMenu } from '../AnchoredMenu'
 import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'

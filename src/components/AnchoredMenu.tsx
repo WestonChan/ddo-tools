@@ -7,7 +7,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
-import { SearchWords } from './SearchText'
+import { SearchWords } from './cardSearch'
 import './AnchoredMenu.css'
 
 export type AnchoredMenuPlacement = 'below' | 'above'

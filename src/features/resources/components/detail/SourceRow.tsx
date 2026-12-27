@@ -1,6 +1,11 @@
-import { SearchText } from '../../../../components'
 import type { JSX, ReactNode } from 'react'
-import { CostLineList, type CostLineListEntry, Fold, WikiLinkIcon } from '../../../../components'
+import {
+  SearchText,
+  CostLineList,
+  type CostLineListEntry,
+  Fold,
+  WikiLinkIcon,
+} from '../../../../components'
 
 export function SourceRow({
   sourceKey,

@@ -1,7 +1,7 @@
-import { SearchText } from '../../../../components'
 import type { JSX } from 'react'
 import { apiDetailPath, type Slug } from '../../../../lib/api'
 import {
+  SearchText,
   ApiErrorNotice,
   StructuredDetailCard,
   detailCardSection,

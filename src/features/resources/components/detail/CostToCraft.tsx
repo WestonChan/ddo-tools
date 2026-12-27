@@ -1,4 +1,3 @@
-import { SearchText } from '../../../../components'
 import {
   useLayoutEffect,
   useMemo,
@@ -8,7 +7,7 @@ import {
   type JSX,
   type RefObject,
 } from 'react'
-import { CostLineList, Fold } from '../../../../components'
+import { SearchText, CostLineList, Fold } from '../../../../components'
 import { costLineKey, type CostLine } from '../../../../lib/costLine'
 import type { SocketPicksInput } from './socketPicks'
 import {

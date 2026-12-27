@@ -105,7 +105,7 @@ const ItemName = memo(function ItemName({
   useLayoutEffect(() => {
     const note = noteRef.current
     if (!note || typeof ResizeObserver === 'undefined') return
-    const measure = () => {
+    const measure = (): void => {
       note.style.visibility = noteFits(note) ? '' : 'hidden'
     }
     const observer = new ResizeObserver(measure)

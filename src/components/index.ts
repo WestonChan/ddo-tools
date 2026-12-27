@@ -51,7 +51,8 @@ export {
   type LedgerSort,
 } from './LedgerTable'
 export { PageSection } from './PageSection'
-export { CardSearch, SearchFilters, SearchText, SearchWords, useSearchWords } from './SearchText'
+export { SearchFilters, SearchText } from './SearchText'
+export { CardSearch, SearchWords, useSearchWords } from './cardSearch'
 export { SeparatedFacts } from './SeparatedFacts'
 export { factsAsPlainText } from './factsAsPlainText'
 export { WireframePlaceholder } from './WireframePlaceholder'

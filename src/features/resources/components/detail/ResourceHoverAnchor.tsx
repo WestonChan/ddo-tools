@@ -1,6 +1,5 @@
-import { SearchText } from '../../../../components'
 import type { JSX, ReactNode } from 'react'
-import { useHoverCard, type HoverCardOptions } from '../../../../components'
+import { SearchText, useHoverCard, type HoverCardOptions } from '../../../../components'
 
 export function ResourceHoverAnchor({
   card,
