@@ -569,12 +569,17 @@ export interface ItemDetailCardProps {
 }
 
 function itemCardSetSlugs(item: Item, slotRows: readonly EffectRow[], picks: SocketPicks): Slug[] {
-  const hasSuppressor = slotRows.some((row) => {
-    const pick = row.socket && picks.get(row.key)
-    return pick?.kind === 'augment' && pick.augment.doesSuppressItemSets
-  })
+  const suppressorSocketKeys = new Set(
+    slotRows.flatMap((row) => {
+      const pick = row.socket && picks.get(row.key)
+      return pick?.kind === 'augment' && pick.augment.doesSuppressItemSets ? [row.key] : []
+    }),
+  )
+  const hasSuppressor = suppressorSocketKeys.size > 0
   const slugs = new Set(hasSuppressor ? [] : item.sets.map((set) => set.slug))
-  for (const row of slotRows) if (row.choicePart === 'set' && row.setSlug) slugs.add(row.setSlug)
+  for (const { choicePart, setSlug, socketKey } of slotRows)
+    if (choicePart === 'set' && setSlug && (!hasSuppressor || suppressorSocketKeys.has(socketKey!)))
+      slugs.add(setSlug)
   return [...slugs]
 }
 
