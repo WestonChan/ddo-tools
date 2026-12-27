@@ -30,6 +30,8 @@ import festiveBonus from '../../queries/fixtures/search-chieftain-festive-bonus.
 import insightBonus from '../../queries/fixtures/search-chieftain-insight-bonus.json'
 import meleePowerBonus from '../../queries/fixtures/search-chieftain-melee-power-bonus.json'
 import futureSet from '../../queries/fixtures/search-chieftain-future-set.json'
+import wisdomDiplomacy from '../../queries/fixtures/search-chieftain-wisdom-diplomacy.json'
+import strengthDiplomacy from '../../queries/fixtures/search-chieftain-strength-diplomacy.json'
 import chieftainBonuses from '../../queries/fixtures/items-match-chieftain-bonuses.json'
 import collectiveMatch from '../../queries/fixtures/items-match-collective-sight-crafting.json'
 import strengthMatch from '../../queries/fixtures/items-match-strength-page.json'
@@ -237,6 +239,28 @@ describe.each([
             (filter.count > 1 ? ` and ${filter.count - 1} more` : ''),
         )
       expect(description?.textContent).toBe(`can take ${expected.join(', ')}`)
+    },
+  )
+  it.each([
+    ['one the item lacks', wisdomDiplomacy, 'Diamond of Diplomacy and 8 more'],
+    [
+      'two the item lacks',
+      strengthDiplomacy,
+      'Globe of Imperial Blood: Strength, Diamond of Diplomacy and 7 more',
+    ],
+  ] as const)(
+    'names the choices that met the filters when every filter must match (%s)',
+    (_, response, filterPart) => {
+      const captured = response.items[0]
+      const item = toItem(apiFixture(captured) as ApiItemDetail)
+      const itemMatch = toItemMatch(apiFixture(captured.matched) as ApiItemMatch)
+      const { container } = render(<Card item={item} itemMatch={itemMatch} />)
+      const [slot] = captured.matched.augment_sockets
+      expect(
+        container.querySelector(
+          `[data-row-key="socket-${slot.sort_order}"] .resources-socket-description`,
+        )?.textContent,
+      ).toBe(`can take +2 Festive Wisdom and 8 more, ${filterPart}`)
     },
   )
   it('marks only the bonuses supplied by the first choice even when the item also grants them', () => {
