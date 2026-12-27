@@ -1,5 +1,4 @@
 import {
-  Fragment,
   memo,
   useCallback,
   useEffect,
@@ -76,21 +75,18 @@ const EMPTY_ITEMS: ItemSummary[] = []
 
 const ITEM_LIST_SCOPE = { canListWeapons: true }
 
-function noteFits(note: HTMLElement): boolean {
+function reasonFits(reason: HTMLElement, limit: number): boolean {
+  const part = reason.lastElementChild!
+  const edge = Math.min(part.getBoundingClientRect().right, limit)
   const range = document.createRange()
-  for (const part of note.children) {
-    if (part.nextElementSibling?.classList.contains('resources-item-reason-names')) continue
-    const edge = Math.min(part.getBoundingClientRect().right, note.getBoundingClientRect().right)
-    range.selectNodeContents(part)
-    if (range.getBoundingClientRect().right <= edge + 0.5) continue
-    if (part.classList.contains('resources-item-reason-names')) return false
-    const mark = part.querySelector('mark:last-of-type')
-    if (!mark) return false
-    const context = document.createElement('canvas').getContext('2d')!
-    context.font = getComputedStyle(part).font
-    if (mark.getBoundingClientRect().right + context.measureText('…').width > edge) return false
-  }
-  return true
+  range.selectNodeContents(part)
+  if (range.getBoundingClientRect().right <= edge + 0.5) return true
+  if (part.classList.contains('resources-item-reason-names')) return false
+  const mark = part.querySelector('mark:last-of-type')
+  if (!mark) return false
+  const context = document.createElement('canvas').getContext('2d')!
+  context.font = getComputedStyle(part).font
+  return mark.getBoundingClientRect().right + context.measureText('…').width <= edge
 }
 
 const ItemName = memo(function ItemName({
@@ -106,12 +102,18 @@ const ItemName = memo(function ItemName({
   useLayoutEffect(() => {
     const note = noteRef.current
     if (!note || typeof ResizeObserver === 'undefined') return
+    const parts = note.querySelectorAll<HTMLElement>('.resources-item-reason')
     const measure = (): void => {
-      note.style.visibility = noteFits(note) ? '' : 'hidden'
+      const limit = note.getBoundingClientRect().right
+      const firstClipped = [...parts].findIndex((reason) => !reasonFits(reason, limit))
+      note.style.visibility = firstClipped === 0 ? 'hidden' : ''
+      parts.forEach((reason, index) => {
+        reason.style.visibility = firstClipped >= 0 && index >= firstClipped ? 'hidden' : ''
+      })
     }
     const observer = new ResizeObserver(measure)
     observer.observe(note)
-    for (const part of note.children) observer.observe(part)
+    for (const part of parts) observer.observe(part)
     document.fonts?.addEventListener('loadingdone', measure)
     return () => {
       observer.disconnect()
@@ -126,7 +128,7 @@ const ItemName = memo(function ItemName({
       {reasons.length > 0 && (
         <span ref={noteRef} className="resources-item-reasons">
           {reasons.map(({ key, text, names, words }, index) => (
-            <Fragment key={key}>
+            <span className="resources-item-reason" key={key}>
               {index > 0 && ', '}
               <span className="resources-item-reason-source">
                 <SearchText text={text} words={words} />
@@ -136,7 +138,7 @@ const ItemName = memo(function ItemName({
                   : <SearchText text={names} words={words} />
                 </span>
               )}
-            </Fragment>
+            </span>
           ))}
         </span>
       )}
