@@ -108,7 +108,7 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     kind: 'item-filters',
     title: 'Every chip',
     branch:
-      'Open any chip to browse its seeded options; search and Any/All use the same controls as Resources',
+      'Search Raid for “gallery raid” to mark both words. Expand Strength in Bonuses to see nested labels and captions.',
     filters: EMPTY_ITEM_FILTERS,
   },
   {
