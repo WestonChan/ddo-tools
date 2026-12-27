@@ -11,6 +11,8 @@ import {
   positionedCardBeside,
   useHoverCardControl,
 } from './HoverCard'
+import { searchText } from '../lib/searchWords'
+import { SearchText } from './SearchText'
 import { SeparatedFacts } from './SeparatedFacts'
 import './Combobox.css'
 
@@ -194,21 +196,7 @@ export function Combobox(props: ComboboxProps): JSX.Element {
         ? firstUnpinnedIndex - 1
         : -1
 
-  function highlightedLabel(optionLabel: string): ReactNode {
-    const matchIndex = optionLabel
-      .toLocaleLowerCase()
-      .indexOf(searchQuery.trim().toLocaleLowerCase())
-    if (!searchQuery.trim() || matchIndex < 0) return optionLabel
-    return (
-      <>
-        {optionLabel.slice(0, matchIndex)}
-        <mark className="combobox-match">
-          {optionLabel.slice(matchIndex, matchIndex + searchQuery.trim().length)}
-        </mark>
-        {optionLabel.slice(matchIndex + searchQuery.trim().length)}
-      </>
-    )
-  }
+  const { words } = searchText(searchQuery)
 
   function setCaptionHint(caption: HTMLElement, option: FilterOption): boolean {
     const text = caption.querySelector('.combobox-option-caption-text')?.firstElementChild
@@ -466,9 +454,11 @@ export function Combobox(props: ComboboxProps): JSX.Element {
                       {isSelected && <Check size={11} aria-hidden />}
                     </span>
                     <span className="combobox-option-label">
-                      {renderOption
-                        ? renderOption(option)
-                        : highlightedLabel(option.nestedLabel ?? option.label)}
+                      {renderOption ? (
+                        renderOption(option)
+                      ) : (
+                        <SearchText text={option.nestedLabel ?? option.label} words={words} />
+                      )}
                     </span>
                     {option.itemCount !== undefined && (
                       <span className="combobox-option-count">{option.itemCount}</span>
@@ -488,7 +478,9 @@ export function Combobox(props: ComboboxProps): JSX.Element {
                       >
                         <span className="combobox-option-caption-text">
                           <SeparatedFacts
-                            facts={option.caption}
+                            facts={option.caption.map(
+                              (fact) => fact && <SearchText text={fact} words={words} />,
+                            )}
                             isOneLine
                             isContinued={isAliasShown}
                           />
@@ -505,7 +497,9 @@ export function Combobox(props: ComboboxProps): JSX.Element {
                       </span>
                     )}
                     {isAliasShown && (
-                      <span className="combobox-option-alias">also: {option.matchedAlias}</span>
+                      <span className="combobox-option-alias">
+                        also: <SearchText text={option.matchedAlias!} words={words} />
+                      </span>
                     )}
                   </div>
                 </div>

@@ -1,0 +1,5 @@
+.search-match {
+  color: var(--text-body);
+  background-color: color-mix(in srgb, var(--accent-fill) 30%, var(--surface-card));
+  border-radius: var(--radius-xs);
+}

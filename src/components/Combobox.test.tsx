@@ -196,6 +196,31 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+it('marks each occurrence in the returned label, caption and alias without filtering the results', () => {
+  render(
+    <MultiPicker
+      shouldFilterLocally={false}
+      pickerOptions={[
+        {
+          value: 'lore',
+          label: 'Lore of Lore',
+          caption: ['Stat', 'Insight'],
+          matchedAlias: 'Arcane Lore',
+        },
+        { value: 'other', label: 'Other' },
+      ]}
+    />,
+  )
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'lore ins' } })
+  expect(screen.getAllByRole('option')).toHaveLength(2)
+  expect(Array.from(document.querySelectorAll('mark'), (mark) => mark.textContent)).toEqual([
+    'Lore',
+    'Lore',
+    'Ins',
+    'Lore',
+  ])
+})
+
 it('draws a nested bonus type while searching and naming its full label', () => {
   render(
     <MultiPicker
