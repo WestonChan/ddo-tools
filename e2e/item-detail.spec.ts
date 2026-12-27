@@ -130,6 +130,12 @@ for (const width of [1440, 375]) {
 
 for (const { stray, css, surface, width = 375 } of [
   {
+    stray: 'a set type shifted without a value',
+    width: 1440,
+    css: '.detail-card--pane [data-row-key$="/set-0"] .resources-effect-type { position: relative; left: 6px }',
+    surface: '"Set bonus" type starts at',
+  },
+  {
     stray: 'a type shifted by 6px',
     width: 1440,
     css: '.detail-card--pane [data-row-key$="/effect-1"] .resources-effect-type { position: relative; left: 6px }',

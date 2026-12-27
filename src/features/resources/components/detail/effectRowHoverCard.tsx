@@ -24,7 +24,7 @@ export function effectRowHoverCard(
       isReady: () => isDetailQueryReady(queryClient, augmentDetailQueryOptions(augmentSlug)),
       render: () => <AugmentHoverCard augmentSlug={augmentSlug} />,
     }
-  return row.headingKind === 'set'
+  return row.headingKind === 'set' || row.choicePart === 'set'
     ? {
         kind: 'set',
         delayMs: NESTED_CARD_OPEN_DELAY_MS,
