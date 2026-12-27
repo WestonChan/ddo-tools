@@ -71,11 +71,13 @@ export function isChoiceLine(row: EffectRow): row is ChoiceLineRow {
   return row.choicePart !== null && CHOICE_LEVELS[row.choicePart] === 'line'
 }
 
+function matchedFilters(match?: ItemMatch | null): ItemMatch['reasons'][number]['filters'] {
+  return match?.reasons.flatMap((reason) => reason.filters) ?? []
+}
+
 function matchedBonusValues(match?: ItemMatch | null): string[] {
-  return (
-    match?.reasons.flatMap((reason) =>
-      reason.filters.flatMap((filter) => (filter.filter === 'bonus' ? [filter.value] : [])),
-    ) ?? []
+  return matchedFilters(match).flatMap((filter) =>
+    filter.filter === 'bonus' ? [filter.value] : [],
   )
 }
 
@@ -117,25 +119,26 @@ function slotDescription(
   const label = (choice: ChoiceSlot['first'], names = choice.matchingNames): string =>
     names.length ? `${choice.name}: ${names.join(', ')}` : choice.name
   const more = (count: number): string => (count > 0 ? ` and ${count} more` : '')
-  const [filterChoice, ...otherFilterChoices] = filter?.choices ?? []
-  if (
-    filter &&
-    search &&
-    !otherFilterChoices.length &&
-    itemChoiceKey(filterChoice) === itemChoiceKey(search.first)
-  ) {
-    const names = [...new Set([...search.first.matchingNames, ...filterChoice.matchingNames])]
-    const counts =
-      filter.count === search.count
-        ? more(filter.count - 1)
-        : ` (${search.count} search, ${filter.count} filter)`
-    return `can take ${label(filterChoice, names)}${counts}`
-  }
+  const isSearchChoice = (choice: ChoiceSlot['first']): boolean =>
+    search !== undefined && itemChoiceKey(choice) === itemChoiceKey(search.first)
+  const sharedChoice = filter?.choices.find(isSearchChoice)
+  const otherChoices = filter?.choices.filter((choice) => !isSearchChoice(choice)) ?? []
   const parts = []
-  if (search) parts.push(label(search.first) + more(search.count - 1))
-  if (filter)
+  if (search) {
+    const names = [
+      ...new Set([...search.first.matchingNames, ...(sharedChoice?.matchingNames ?? [])]),
+    ]
+    const hasOwnFilterCount = sharedChoice && !otherChoices.length && filter?.count !== search.count
     parts.push(
-      filter.choices.map((choice) => label(choice)).join(', ') +
+      label(search.first, names) +
+        (hasOwnFilterCount
+          ? ` (${search.count} search, ${filter?.count} filter)`
+          : more(search.count - 1)),
+    )
+  }
+  if (filter && otherChoices.length)
+    parts.push(
+      otherChoices.map((choice) => label(choice)).join(', ') +
         more(filter.count - filter.choices.length),
     )
   return parts.length ? `can take ${parts.join(', ')}` : null
@@ -276,7 +279,9 @@ export function itemSlotRows(
       const printedChoice = searchText(filterChoice.name).normalized
       return [
         ...filterChoice.matchingNames,
-        ...matchedBonusValues(itemMatch).filter((value) => isNamePrinted(value, printedChoice)),
+        ...matchedFilters(itemMatch)
+          .map((filter) => filter.value)
+          .filter((value) => isNamePrinted(value, printedChoice)),
       ]
     })
     if (matchedSlot) filters.push(...matchedSlot.first.matched.sets.map((set) => set.name))
