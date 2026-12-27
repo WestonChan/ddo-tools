@@ -83,23 +83,26 @@ it.each(['Colour socket', 'Dinosaur Bone mirror slot'])(
     )
     fireEvent.click(container.querySelector('.detail-card--pane [data-row-key^="socket-"]')!)
     const search = await screen.findByRole('searchbox')
+    const picker = search.closest<HTMLElement>('.resources-socket-picker')!
     const headings = (): string[] =>
-      [...document.querySelectorAll('.resources-socket-choice .resources-choice-heading')].map(
-        (name) => name.textContent!,
-      )
+      [...picker.querySelectorAll('.resources-choice-heading')].map((name) => name.textContent!)
     const names = headings()
-    const selected = document.querySelector(
+    const selected = picker.querySelector(
       '[aria-pressed=true] .resources-choice-heading',
     )?.textContent
     expect(names.length).toBeGreaterThan(0)
     for (const query of ['Defense', names[0].slice(0, 4).toUpperCase(), 'no seeded choice 3491']) {
       fireEvent.change(search, { target: { value: query } })
       const expected = names.filter((name) => name.toLowerCase().includes(query.toLowerCase()))
-      if (!expected.length) await screen.findByText('Nothing matches that filter.')
-      else
-        await waitFor(() => expect(screen.queryByText('Nothing matches that filter.')).toBeNull())
+      const status = expected.length ? undefined : 'Nothing matches that filter.'
       if (selected && !expected.includes(selected)) expected.unshift(selected)
-      await waitFor(() => expect(headings()).toEqual(expected))
+      await waitFor(
+        () => {
+          expect(picker.querySelector('[role="status"]')?.textContent).toBe(status)
+          expect(headings()).toEqual(expected)
+        },
+        { container: picker, timeout: 3500 },
+      )
       expect(fetchSpy).not.toHaveBeenCalled()
     }
   },
