@@ -80,13 +80,13 @@ function pickerProps(): Omit<SocketPickerProps, 'anchorRef'> {
     onClose: vi.fn(),
   }
 }
-it('chooses through the input and shows only returned picks as pressed without menu chrome', async () => {
+it('chooses through the input and keeps narrowed picks as pressed without menu chrome', async () => {
   const props = pickerProps()
   const { rerender } = render(<Picker {...props} />)
   expect(screen.getByRole('group', { name: `${slotName(fixedSocket)} choices` })).toBeVisible()
   expect(screen.queryByText(slotName(fixedSocket))).toBeNull()
   expect(screen.queryByText(`${fixedChoices.length} choices`)).toBeNull()
-  expect(screen.queryByRole('searchbox')).toBeNull()
+  expect(screen.getByRole('searchbox')).toBeVisible()
   const pick = { ...fixedChoices[0], recipePosition: 0 }
   if (pick.kind !== 'option') throw new Error('Expected a fixed option')
   const choice = screen.getByRole('button', {
@@ -104,6 +104,16 @@ it('chooses through the input and shows only returned picks as pressed without m
   expect(choice).toHaveAttribute('aria-pressed', 'true')
   expect(choice).toHaveClass('anchored-menu-row--selected')
   expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull()
+  rerender(
+    <Picker
+      {...props}
+      searchQuery="other"
+      state={{ kind: 'ready', choices: [], total: 0 }}
+      input={{ ...props.input, picks: new Map([[props.socketKey, pick]]) }}
+    />,
+  )
+  expect(screen.getByRole('button', { pressed: true })).toHaveTextContent(pick.option.name)
+  expect(screen.getByRole('status')).toHaveTextContent('Nothing matches')
 })
 
 it('lists a choice’s minimum level beside its name, and its bonus type only on its lines', () => {

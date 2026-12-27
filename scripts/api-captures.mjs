@@ -178,6 +178,10 @@ export const manifest = {
     '/v1/items?slug=legendary-green-steel-belt&set=Material&include_crafting=true&limit=1&view=full',
   'src/features/resources/queries/fixtures/augments-picker-blue.json':
     '/v1/augments?slot=blue&sort=min_level&sort=name&limit=10000',
+  'src/features/resources/queries/fixtures/augments-picker-blue-wisdom.json':
+    '/v1/augments?slot=blue&sort=min_level&sort=name&q=wisdom&limit=10000',
+  'src/features/resources/queries/fixtures/augments-picker-blue-30.json':
+    '/v1/augments?slot=blue&sort=min_level&sort=name&q=30&limit=10000',
   'src/features/resources/queries/fixtures/augments-picker-blue-defense.json':
     '/v1/augments?slot=blue&sort=min_level&sort=name&q=Defense&limit=10000',
   'src/features/resources/queries/fixtures/augments-picker-purple.json':

@@ -1140,7 +1140,6 @@ for (const partition of Array.from({ length: pickerPartitionCount }, (_, index) 
       expect(slots.length).toBeGreaterThan(0)
       for (const [index, slot] of slots.entries()) {
         if (index % pickerPartitionCount !== partition) continue
-        if (searchKind !== 'initial' && slot.kind !== 'augment') continue
         const specimen = page
           .locator('.component-gallery__specimen')
           .filter({ has: page.getByRole('heading', { name: slot.title, exact: true }) })
@@ -1149,9 +1148,7 @@ for (const partition of Array.from({ length: pickerPartitionCount }, (_, index) 
         const picker = page.locator('.resources-socket-picker')
         await expect(picker).toBeVisible()
         await expect(picker.getByText('Loading choices…')).toHaveCount(0)
-        await expect(picker.locator('input[type="search"]')).toHaveCount(
-          slot.kind === 'augment' ? 1 : 0,
-        )
+        await expect(picker.getByRole('searchbox')).toBeFocused()
         if (slot.title === 'Picked matching choice' && slot.isPicked) {
           await expect(picker.locator('.resources-socket-choice:has(mark)')).toHaveCount(1)
         }
@@ -1165,13 +1162,17 @@ for (const partition of Array.from({ length: pickerPartitionCount }, (_, index) 
               : searchKind === 'empty'
                 ? 'no seeded choice 3491'
                 : (names[0]?.slice(0, 4).toUpperCase() ?? 'UNSEEDED')
+          const selected = await picker
+            .locator('[aria-pressed=true] .resources-choice-heading')
+            .allTextContents()
           await picker.getByRole('searchbox').fill(query)
           const expected = names.filter((name) => name.toLowerCase().includes(query.toLowerCase()))
+          const empty = expected.length === 0
+          if (selected.length && !expected.includes(selected[0])) expected.unshift(selected[0])
           await expect(
             picker.locator('.resources-socket-choice__name > span:first-child'),
           ).toHaveText(expected)
-          if (expected.length === 0)
-            await expect(picker.getByText('Nothing matches that filter.')).toBeVisible()
+          if (empty) await expect(picker.getByText('Nothing matches that filter.')).toBeVisible()
           expect(requests, `${slot.title}: ${slot.key}: ${query}`).toEqual([])
         }
         expect(requests, `${slot.title}: ${slot.key}`).toEqual([])
