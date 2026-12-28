@@ -2,6 +2,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentProps,
   type JSX,
   type KeyboardEvent,
   type MouseEvent,
@@ -17,6 +18,7 @@ import {
   SeparatedFacts,
   type AnchoredMenuCloseReason,
   type FilterOption,
+  type HoverCard,
 } from '../../../components'
 import { useRovingGroup } from '../../../hooks'
 import {
@@ -49,13 +51,11 @@ export interface FilterChipRowProps<Values extends { [Key in keyof Values]: Filt
   pickerErrors?: Record<string, ReactNode>
   resultCount?: ReactNode
   onPickerSearch?: (key: keyof Values, searchQuery: string) => void
-  renderPickerHover?: (key: keyof Values, option: FilterOption) => ReactNode
-  prefetchPickerHover?: (
+  pickerOptionCard?: (
     key: keyof Values,
     option: FilterOption,
     nearbyOptions: readonly FilterOption[],
-  ) => Promise<unknown>
-  isPickerHoverReady?: (key: keyof Values, option: FilterOption) => boolean
+  ) => HoverCard | null
 }
 
 function MatchModeControl({
@@ -103,12 +103,7 @@ interface FilterChipProps {
   onNavigateChip: (event: KeyboardEvent<HTMLButtonElement>) => void
   onAnchorChange: (button: HTMLButtonElement | null) => void
   onSearchChange?: (searchQuery: string) => void
-  renderHoverCard?: (option: FilterOption) => ReactNode
-  prefetchHoverCard?: (
-    option: FilterOption,
-    nearbyOptions: readonly FilterOption[],
-  ) => Promise<unknown>
-  isHoverCardReady?: (option: FilterOption) => boolean
+  optionCard?: ComponentProps<typeof Combobox>['optionCard']
 }
 
 function RangePopover({
@@ -214,9 +209,7 @@ function FilterChip({
   onNavigateChip,
   onAnchorChange,
   onSearchChange,
-  renderHoverCard,
-  prefetchHoverCard,
-  isHoverCardReady,
+  optionCard,
 }: FilterChipProps): JSX.Element {
   const anchorRef = useRef<HTMLButtonElement>(null)
   const isSelected = isFilterSet(definition, value)
@@ -315,10 +308,7 @@ function FilterChip({
           shouldFilterLocally={!definition.isServerSearched}
           shouldPreserveOptionOrder={definition.shouldPreserveOptionOrder}
           optionCount={definition.optionCount}
-          renderHoverCard={renderHoverCard}
-          prefetchHoverCard={prefetchHoverCard}
-          isHoverCardReady={isHoverCardReady}
-          hoverKind={definition.hoverKind}
+          optionCard={optionCard}
         />
       )}
       {isOpen && definition.kind === 'multi' && (
@@ -338,10 +328,7 @@ function FilterChip({
           shouldFilterLocally={!definition.isServerSearched}
           shouldPreserveOptionOrder={definition.shouldPreserveOptionOrder}
           optionCount={definition.optionCount}
-          renderHoverCard={renderHoverCard}
-          prefetchHoverCard={prefetchHoverCard}
-          isHoverCardReady={isHoverCardReady}
-          hoverKind={definition.hoverKind}
+          optionCard={optionCard}
         />
       )}
     </div>
@@ -379,9 +366,7 @@ export function FilterChipRow<Values extends { [Key in keyof Values]: FilterValu
   pickerErrors,
   resultCount,
   onPickerSearch,
-  renderPickerHover,
-  prefetchPickerHover,
-  isPickerHoverReady,
+  pickerOptionCard,
 }: FilterChipRowProps<Values>): JSX.Element {
   const [openKey, setOpenKey] = useState<string | null>(null)
   const [isAppliedOpen, setIsAppliedOpen] = useState(false)
@@ -505,20 +490,9 @@ export function FilterChipRow<Values extends { [Key in keyof Values]: FilterValu
                     ? (searchQuery) => onPickerSearch?.(definition.key, searchQuery)
                     : undefined
                 }
-                renderHoverCard={
-                  renderPickerHover
-                    ? (option) => renderPickerHover(definition.key, option)
-                    : undefined
-                }
-                prefetchHoverCard={
-                  prefetchPickerHover
-                    ? (option, nearbyOptions) =>
-                        prefetchPickerHover(definition.key, option, nearbyOptions)
-                    : undefined
-                }
-                isHoverCardReady={
-                  isPickerHoverReady
-                    ? (option) => isPickerHoverReady(definition.key, option)
+                optionCard={
+                  pickerOptionCard
+                    ? (option, nearby) => pickerOptionCard(definition.key, option, nearby)
                     : undefined
                 }
                 tabIndex={chipGroup.tabStopKey === String(definition.key) ? 0 : -1}

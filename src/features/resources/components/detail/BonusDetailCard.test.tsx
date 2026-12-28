@@ -20,7 +20,7 @@ import mightyResponse from '../../queries/fixtures/effects-page-mighty.json'
 import { effectVocabularyQueryOptions } from '../../queries/itemFilterVocabularies'
 import { EMPTY_ITEM_FILTERS, ITEM_LIST_FILTERS } from '../../queries/itemList'
 import { effectDetailQueryOptions } from '../../queries/useItems'
-import { FILTER_OPTION_CARDS } from '../filterOptionCards'
+import { filterOptionCard } from '../filterOptionCards'
 import { BonusDetailCard, BonusHoverCard } from './BonusDetailCard'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
@@ -158,7 +158,7 @@ it('opens gallery options with and without a matched alias', () => {
   const cardAliases = options.map((option: FilterOption) => {
     const { container, unmount } = render(
       <QueryClientProvider client={client}>
-        {FILTER_OPTION_CARDS.bonus.render(option)}
+        {filterOptionCard(client, 'enchantment', option, options)?.render()}
       </QueryClientProvider>,
     )
     const alias =
