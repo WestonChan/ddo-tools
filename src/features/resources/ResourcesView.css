@@ -1168,6 +1168,10 @@ button.resources-hover-anchor {
   padding-right: calc(var(--detail-end-gutter) - var(--space-px));
   overflow-wrap: anywhere;
 
+  &:not(.anchored-menu-row--selected):hover {
+    background: transparent;
+  }
+
   &:not(:has(.resources-effect-line)) {
     --focus-ring-proxy-top: calc(-1 * var(--space-0-5));
   }

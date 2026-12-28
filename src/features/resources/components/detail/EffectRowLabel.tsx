@@ -1,5 +1,5 @@
 import { Fragment, type JSX, type ReactNode } from 'react'
-import { SearchText, type HoverCardAnchor } from '../../../../components'
+import { SearchText, type LedgerCell } from '../../../../components'
 import type { Note } from '../../queries/notes'
 import { NoteMarker } from './NoteMarker'
 
@@ -10,7 +10,7 @@ export function EffectRowLabel({
 }: {
   name: string
   notes: readonly Note[]
-  nameProps?: HoverCardAnchor['nameProps']
+  nameProps?: LedgerCell['nameProps']
 }): JSX.Element {
   if (notes.length === 0)
     return (
@@ -44,7 +44,7 @@ function CardName({
   nameProps,
   children,
 }: {
-  nameProps?: HoverCardAnchor['nameProps']
+  nameProps?: LedgerCell['nameProps']
   children: ReactNode
 }): JSX.Element {
   return nameProps ? (
