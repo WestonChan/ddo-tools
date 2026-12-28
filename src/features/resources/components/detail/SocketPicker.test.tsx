@@ -484,6 +484,18 @@ it('clears the card on picking and accepts a mouse move on reopening the picked 
   expect(screen.getByRole('dialog')).toHaveTextContent(GALLERY_AUGMENTS[0].name)
 })
 
+it('cancels a pending choice card when Escape closes the list from the search field', async () => {
+  const { first, search, row } = openFilledSocket()
+  moveTo(first.firstElementChild!, 1)
+  expect(search).toHaveFocus()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.keyDown(search, { key: 'Escape' })
+  expect(search).not.toBeInTheDocument()
+  expect(row).toHaveFocus()
+  await afterCardDelay()
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
 it('moves the open card to the next choice on Tab', async () => {
   const { first, last, search, choices } = augmentPicker()
   fireEvent.keyDown(search, { key: 'ArrowDown' })
