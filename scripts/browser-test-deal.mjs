@@ -1,12 +1,14 @@
 export function parsedBrowserArguments(args) {
   const playwrightArguments = []
   let shard
+  let hasTestList = false
   for (let index = 0; index < args.length; index++) {
     const argument = args[index]
     if (argument === '--') {
       playwrightArguments.push(...args.slice(index))
       break
     }
+    if (argument === '--test-list' || argument.startsWith('--test-list=')) hasTestList = true
     if (argument !== '--shard' && !argument.startsWith('--shard=')) {
       playwrightArguments.push(argument)
       continue
@@ -20,6 +22,7 @@ export function parsedBrowserArguments(args) {
       throw new Error('Expected --shard=N/M with whole numbers 1 <= N <= M')
     shard = { number, count }
   }
+  if (shard && hasTestList) throw new Error('Cannot combine --shard with --test-list')
   return { playwrightArguments, shard }
 }
 

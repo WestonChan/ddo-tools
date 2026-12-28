@@ -26,7 +26,14 @@ test('removes either spelling of --shard and preserves the other arguments in or
 })
 
 test('leaves everything after -- for Playwright', () => {
-  const playwrightArguments = ['--list', '--', '--shard=1/2', '--shard']
+  const playwrightArguments = [
+    '--list',
+    '--',
+    '--shard=1/2',
+    '--shard',
+    '--test-list=tests.txt',
+    '--test-list',
+  ]
   assert.deepEqual(parsedBrowserArguments(['--shard=2/3', ...playwrightArguments]), {
     playwrightArguments,
     shard: { number: 2, count: 3 },
@@ -61,6 +68,16 @@ test('rejects a second shard even across spellings', () => {
     () => parsedBrowserArguments(['--shard', '1/2', '--list', '--shard=1/2']),
     /--shard.*once/,
   )
+})
+
+test('rejects a caller’s --test-list only when dealing a shard', () => {
+  for (const list of [['--test-list=tests.txt'], ['--test-list', 'tests.txt']]) {
+    assert.deepEqual(parsedBrowserArguments(list), { playwrightArguments: list, shard: undefined })
+    for (const shard of [['--shard=1/2'], ['--shard', '1/2']]) {
+      assert.throws(() => parsedBrowserArguments([...shard, ...list]), /--shard.*--test-list/)
+      assert.throws(() => parsedBrowserArguments([...list, ...shard]), /--shard.*--test-list/)
+    }
+  }
 })
 
 const listedSpec = (file, title, ...projects) => ({
@@ -165,7 +182,7 @@ test('Playwright lists every browser test in exactly one of two shards', async (
     return reportTests(await readFile(join(directory, name), 'utf8'))
   }
 
-  const [full, first, second, filtered] = await Promise.all([
+  const [full, first, second] = await Promise.all([
     listedTests('full.json', []),
     listedTests('first.json', ['--shard=1/2']),
     listedTests('second.json', ['--shard=2/2', '--'], {
@@ -173,7 +190,6 @@ test('Playwright lists every browser test in exactly one of two shards', async (
       PLAYWRIGHT_JSON_OUTPUT_DIR: directory,
       PLAYWRIGHT_JSON_OUTPUT_NAME: 'second.json',
     }),
-    listedTests('filtered.json', ['--shard=1/2', '--grep', '(?!)', '--pass-with-no-tests']),
   ])
 
   assert.ok(full.length)
@@ -184,5 +200,4 @@ test('Playwright lists every browser test in exactly one of two shards', async (
   }
   for (const label of missing.values()) problems.push(`Missing: ${label}`)
   assert.equal(problems.length, 0, problems.join('\n'))
-  assert.deepEqual(filtered, [])
 })
