@@ -13,98 +13,82 @@ import { capturedApiRejections } from './eslint-rules/captured-api-rejections.js
 
 const FEATURE_NAMES = ['build', 'character', 'gear', 'landing', 'resources', 'settings']
 
-function restrictedImportRegexes(restrictions, canImportFilterChipRow = false) {
-  if (!canImportFilterChipRow)
-    restrictions = [
-      ...restrictions,
-      {
-        regex: '(^|/)FilterChipRow(\\.[cm]?[jt]sx?)?$',
-        message:
-          'Mount DeclaredFilterChipRow so every filter declares its option loading and error handling.',
-      },
-    ]
-  return ['error', { patterns: restrictions.map(({ regex, message }) => ({ regex, message })) }]
+const filterChipRowRestriction = {
+  regex: '(^|/)FilterChipRow(\\.[cm]?[jt]sx?)?$',
+  message:
+    'Mount DeclaredFilterChipRow so every filter declares its option loading and error handling.',
+}
+const hoverCardControlRestriction = {
+  regex: '(^|/)HoverCard(/|\\.|$)',
+  importNames: ['useHoverCardControl'],
+  message:
+    'useHoverCard opens cards for both pointer and keyboard; useHoverCardControl is only for a list whose highlight is not DOM focus, in Combobox.',
+}
+const cardConstructorRestriction = {
+  regex: '(^|/)(components|HoverCard)(/index)?(\\.[cm]?[jt]sx?)?/?$',
+  importNames: ['createHoverCard'],
+  message:
+    'Declare resource cards in referenceCards and open them through ReferenceName or referenceHoverCard.',
 }
 
-const sharedCodeImportRestriction = {
-  files: ['src/components/**', 'src/hooks/**', 'src/lib/**', 'src/stores/**', 'src/test/**'],
-  rules: {
-    'no-restricted-imports': restrictedImportRegexes([
-      {
-        regex: '^(\\.\\./)+(features|app)(/|$)',
-        message: 'Shared code never imports from features/ or app/.',
-      },
-    ]),
-  },
+function importRestrictions(files, patterns, ignores = []) {
+  return { files, ignores, rules: { 'no-restricted-imports': ['error', { patterns }] } }
 }
+
+const sharedImports = [
+  {
+    regex: '^(\\.\\./)+(features|app)(/|$)',
+    message: 'Shared code never imports from features/ or app/.',
+  },
+  filterChipRowRestriction,
+]
 
 const featureImportRestrictions = FEATURE_NAMES.flatMap((featureName) => {
-  const restrictions = [
+  const imports = [
     { regex: '^(\\.\\./)+app(/|$)', message: 'Features never import from app/.' },
     {
       regex: `^(\\.\\./)+(features/)?(${FEATURE_NAMES.filter((other) => other !== featureName).join('|')})(/|$)`,
       message:
         'Features never import from each other; move shared code to src/components, src/hooks or src/lib.',
     },
+    hoverCardControlRestriction,
   ]
+  const feature = [...imports, filterChipRowRestriction]
+  const root = `src/features/${featureName}`
+  if (featureName !== 'resources') return [importRestrictions([`${root}/**`], feature)]
   return [
-    {
-      files: [`src/features/${featureName}/**`],
-      rules: { 'no-restricted-imports': restrictedImportRegexes(restrictions) },
-    },
-    ...(featureName === 'resources'
-      ? [
-          {
-            files: ['src/features/resources/filters/**'],
-            rules: { 'no-restricted-imports': restrictedImportRegexes(restrictions, true) },
-          },
-        ]
-      : []),
+    importRestrictions([`${root}/**`], [...feature, cardConstructorRestriction]),
+    importRestrictions(
+      [`${root}/**/*.test.tsx`, `${root}/components/detail/referenceCards.tsx`],
+      feature,
+    ),
+    importRestrictions([`${root}/filters/**`], [...imports, cardConstructorRestriction]),
+    importRestrictions([`${root}/filters/**/*.test.tsx`], imports),
   ]
 })
 
-const lazyViewImportRestriction = {
-  files: ['src/*.{ts,tsx}', 'src/app/**'],
-  ignores: ['**/*.test.{ts,tsx}'],
-  rules: {
-    'no-restricted-imports': restrictedImportRegexes([
+const importRestrictionGroups = [
+  importRestrictions(['**/*.{js,jsx,mjs,cjs,ts,tsx}'], [hoverCardControlRestriction]),
+  importRestrictions(
+    ['src/components/**', 'src/hooks/**', 'src/lib/**', 'src/stores/**', 'src/test/**'],
+    [...sharedImports, hoverCardControlRestriction],
+  ),
+  importRestrictions(['src/components/Combobox.tsx', 'src/components/HoverCard/**'], sharedImports),
+  ...featureImportRestrictions,
+  importRestrictions(
+    ['src/*.{ts,tsx}', 'src/app/**'],
+    [
       {
         regex: '^(\\.\\.?/)+features/[^/]+/.+',
         message:
           'Import a feature through its barrel; load its lazyViews only with import(), so its views stay out of the startup bundle.',
       },
-    ]),
-  },
-}
-
-const hoverCardControlImportRestrictions = [
-  {
-    files: ['**/*.{js,jsx,mjs,cjs,ts,tsx}'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [] }] },
-  },
-  sharedCodeImportRestriction,
-  ...featureImportRestrictions,
-  lazyViewImportRestriction,
-].map(({ files, ignores = [], rules }) => ({
-  files,
-  ignores: [...ignores, 'src/components/Combobox.tsx', 'src/components/HoverCard/**'],
-  rules: {
-    'no-restricted-imports': [
-      'error',
-      {
-        patterns: [
-          ...rules['no-restricted-imports'][1].patterns,
-          {
-            regex: '(^|/)HoverCard(/|\\.|$)',
-            importNames: ['useHoverCardControl'],
-            message:
-              'useHoverCard opens cards for both pointer and keyboard; useHoverCardControl is only for a list whose highlight is not DOM focus, in Combobox.',
-          },
-        ],
-      },
+      filterChipRowRestriction,
+      hoverCardControlRestriction,
     ],
-  },
-}))
+    ['**/*.test.{ts,tsx}'],
+  ),
+]
 
 const SENTRY_REPLAY_RESTRICTED_PROPERTIES = ['getReplay', 'replayIntegration'].map((property) => ({
   object: 'Sentry',
@@ -441,10 +425,7 @@ export default defineConfig([
       'no-console': ['error', { allow: ['info', 'warn', 'error'] }],
     },
   },
-  sharedCodeImportRestriction,
-  ...featureImportRestrictions,
-  lazyViewImportRestriction,
-  ...hoverCardControlImportRestrictions,
+  ...importRestrictionGroups,
   ...browserAccessRestrictions,
   capturedRejectionRestriction,
   barrelReExportRestriction,
