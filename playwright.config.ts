@@ -31,7 +31,12 @@ export default defineConfig({
     : 'test-results',
   use: {
     baseURL: `${origin}/`,
-    trace: 'retain-on-failure',
+    trace: {
+      mode: 'retain-on-failure',
+      screenshots: true,
+      snapshots: false,
+      sources: true,
+    },
     screenshot: 'only-on-failure',
     ...(process.env.PLAYWRIGHT_WS_ENDPOINT
       ? { connectOptions: { wsEndpoint: process.env.PLAYWRIGHT_WS_ENDPOINT } }
