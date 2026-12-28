@@ -1,11 +1,16 @@
 import { useContext, useRef, useState, useCallback, type JSX, type RefObject } from 'react'
-import { useClearHoverCards, type LedgerRowDisclosure } from '../../../../components'
+import {
+  useClearHoverCards,
+  type FittedLedgerColumns,
+  type LedgerRowDisclosure,
+} from '../../../../components'
 import { SocketPicksContext } from '../../contexts/SocketPicksContext'
 import type { EffectRow } from './effectRows'
 import { SocketChoicesPicker } from './SocketChoicesPicker'
 
 export function useSocketPicker(entries: readonly EffectRow[]): {
   ledgerRef: RefObject<HTMLDivElement | null>
+  onFittedColumnsChange?: (columns: FittedLedgerColumns<EffectRow>) => void
   rowDisclosure: (row: EffectRow) => LedgerRowDisclosure | null
   picker: JSX.Element | null
 } {
@@ -13,6 +18,7 @@ export function useSocketPicker(entries: readonly EffectRow[]): {
   const ledgerRef = useRef<HTMLDivElement>(null)
   const anchorRef = useRef<HTMLElement>(null)
   const [activeRowKey, setActiveRowKey] = useState<string | null>(null)
+  const [fittedColumns, setFittedColumns] = useState<FittedLedgerColumns<EffectRow> | null>(null)
   const choiceRows =
     input.kind === 'preview' ? entries.filter((row) => row.socket?.choiceAddress) : []
   const activeRow = choiceRows.find((row) => row.key === activeRowKey)
@@ -51,12 +57,14 @@ export function useSocketPicker(entries: readonly EffectRow[]): {
   }
   return {
     ledgerRef,
+    onFittedColumnsChange: choiceRows.length ? setFittedColumns : undefined,
     rowDisclosure,
     picker:
-      activeRow && input.kind === 'preview' ? (
+      activeRow && fittedColumns && input.kind === 'preview' ? (
         <SocketChoicesPicker
           key={activeRow.key}
           row={activeRow}
+          fittedColumns={fittedColumns}
           input={input}
           anchorRef={anchorRef}
           onClose={closePicker}

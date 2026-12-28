@@ -17,11 +17,13 @@ function EffectLedger({
   entries,
   hasColumnHeaders = true,
   rowDisclosure = () => null,
+  onFittedColumnsChange,
   insertedLine,
 }: {
   entries: readonly EffectRow[]
   hasColumnHeaders?: boolean
   rowDisclosure?: (row: EffectRow) => LedgerRowDisclosure | null
+  onFittedColumnsChange?: ComponentProps<typeof LedgerTable<EffectRow>>['onFittedColumnsChange']
   insertedLine?: ComponentProps<typeof LedgerTable>['insertedLine']
 }): JSX.Element {
   const queryClient = useQueryClient()
@@ -42,6 +44,7 @@ function EffectLedger({
         renderStart: (row) => <SlotMark row={row} />,
       }}
       shouldFitColumns
+      onFittedColumnsChange={onFittedColumnsChange}
       isVirtualized={false}
       isDense
       hasColumnHeaders={hasColumnHeaders}
@@ -53,11 +56,11 @@ function EffectLedger({
 }
 
 export function EffectListFullView({ entries }: { entries: readonly EffectRow[] }): JSX.Element {
-  const { ledgerRef, rowDisclosure, picker } = useSocketPicker(entries)
+  const { ledgerRef, picker, ...ledgerProps } = useSocketPicker(entries)
   return (
     <>
       <div className="resources-effect-ledger" ref={ledgerRef}>
-        <EffectLedger entries={entries} rowDisclosure={rowDisclosure} />
+        <EffectLedger entries={entries} {...ledgerProps} />
       </div>
       {picker}
     </>

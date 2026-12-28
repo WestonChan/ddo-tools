@@ -1,2 +1,7 @@
-export { LedgerTable, type LedgerColumnLayout, type LedgerRowDisclosure } from './LedgerTable'
-export type { LedgerCell, LedgerColumn, LedgerSort } from './ledgerModel'
+export {
+  LedgerTable,
+  LedgerRowCells,
+  type LedgerColumnLayout,
+  type LedgerRowDisclosure,
+} from './LedgerTable'
+export type { FittedLedgerColumns, LedgerCell, LedgerColumn, LedgerSort } from './ledgerModel'

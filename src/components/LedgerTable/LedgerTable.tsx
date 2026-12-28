@@ -45,6 +45,8 @@ import {
   visibleLedgerRows,
   resolvedLedgerColumns,
   fittedLedgerColumns,
+  type FittedLedgerColumns,
+  type LedgerCell,
   type LedgerColumn,
   type LedgerRowKind,
   type LedgerSort,
@@ -65,6 +67,7 @@ interface LedgerTableProps<Row> extends Partial<LedgerColumnLayout> {
   rowKey: (row: Row) => string | number
   gutters?: LedgerGutters<Row>
   shouldFitColumns?: boolean
+  onFittedColumnsChange?: (columns: FittedLedgerColumns<Row>) => void
   navigationInputRef?: RefObject<HTMLInputElement | null>
   selectedRowKey?: string | number | null
   sort?: LedgerSort | null
@@ -112,13 +115,11 @@ type LedgerBody =
 interface LedgerRowProps<Row> {
   visibleColumnKeys: readonly string[]
   rows: Row[]
-  columns: LedgerColumn<Row>[]
-  widths: Record<string, number>
+  fittedColumns: FittedLedgerColumns<Row>
   rowKey: (row: Row) => string | number
   onRowActivate?: (row: Row, activationSource: 'pointer' | 'keyboard') => void
   rowDisclosure?: (row: Row) => LedgerRowDisclosure | null
   gutters?: LedgerGutters<Row>
-  stackedColumns: LedgerColumn<Row>[]
   shouldFitColumns: boolean
   onRowKeyDown: (event: KeyboardEvent<HTMLDivElement>, index: number) => void
   onFocusedIndexChange: (index: number) => void
@@ -148,18 +149,66 @@ function columnStyle<Row>(
       }
 }
 
+export function LedgerRowCells<Row>({
+  row,
+  fittedColumns: { columns, widths, stackedColumns },
+  shouldFitColumns,
+  primaryCell,
+  renderInline,
+}: {
+  row: Row
+  fittedColumns: FittedLedgerColumns<Row>
+  shouldFitColumns: boolean
+  primaryCell?: LedgerCell
+  renderInline?: (key: string, content: ReactNode) => ReactNode
+}): JSX.Element {
+  const Cell = renderInline ? 'span' : 'div'
+  return (
+    <>
+      {columns.map((column) => {
+        const content = column.render(row, column.isPrimary ? primaryCell : undefined)
+        return (
+          <Cell
+            key={column.key}
+            role={renderInline ? undefined : 'cell'}
+            className={
+              'ledger-cell' +
+              (column.isPrimary ? ' ledger-cell--primary' : '') +
+              (column.align === 'right' ? ' ledger-cell--right' : '') +
+              (column.isMonospaced ? ' num' : '')
+            }
+            style={{
+              ...columnStyle(column, widths, shouldFitColumns),
+              textAlign: column.align ?? 'left',
+            }}
+          >
+            {renderInline ? renderInline(column.key, content) : content}
+            {column.isPrimary &&
+              stackedColumns.map(({ key, stacked }) => {
+                const stackedContent = stacked && 'render' in stacked && stacked.render(row)
+                return (
+                  <Cell className="ledger-stacked-cell" key={key} data-column-key={key}>
+                    {renderInline ? renderInline(key, stackedContent) : stackedContent}
+                  </Cell>
+                )
+              })}
+          </Cell>
+        )
+      })}
+    </>
+  )
+}
+
 function LedgerRow<Row>({
   visibleColumnKeys,
   index,
   style,
   rows,
-  columns,
-  widths,
+  fittedColumns,
   rowKey,
   onRowActivate,
   rowDisclosure,
   gutters,
-  stackedColumns,
   shouldFitColumns,
   onRowKeyDown,
   onFocusedIndexChange,
@@ -208,6 +257,7 @@ function LedgerRow<Row>({
       className={
         'ledger-row focus-ring-proxy focus-ring-row' +
         (doesRowAct ? '' : ' focus-ring-row--inert') +
+        (gutters ? ' ledger-row--gutters' : '') +
         (isActionable ? ' ledger-row--actionable' : '') +
         (disclosure?.isExpanded ? ' ledger-row--open' : '') +
         (isSelected ? ' ledger-row--selected' : '') +
@@ -259,7 +309,7 @@ function LedgerRow<Row>({
     >
       {isHeading ? (
         <div role="cell" className="ledger-heading-cell">
-          {columns[0]?.render(row, isCollapsibleHeading ? { isExpanded } : undefined)}
+          {fittedColumns.columns[0]?.render(row, isCollapsibleHeading ? { isExpanded } : undefined)}
         </div>
       ) : (
         <>
@@ -268,41 +318,12 @@ function LedgerRow<Row>({
               {gutters.renderStart?.(row)}
             </span>
           )}
-          {columns.map((column) => (
-            <div
-              key={column.key}
-              role="cell"
-              className={
-                'ledger-cell' +
-                (column.isPrimary ? ' ledger-cell--primary' : '') +
-                (column.align === 'right' ? ' ledger-cell--right' : '') +
-                (column.isMonospaced ? ' num' : '')
-              }
-              style={{
-                ...columnStyle(column, widths, shouldFitColumns),
-                textAlign: column.align ?? 'left',
-              }}
-            >
-              {column.render(
-                row,
-                column.isPrimary
-                  ? { visibleColumnKeys, nameProps: nameCard?.nameProps }
-                  : undefined,
-              )}
-              {column.isPrimary &&
-                stackedColumns.map((stackedColumn) => (
-                  <div
-                    className="ledger-stacked-cell"
-                    key={stackedColumn.key}
-                    data-column-key={stackedColumn.key}
-                  >
-                    {stackedColumn.stacked &&
-                      'render' in stackedColumn.stacked &&
-                      stackedColumn.stacked.render(row)}
-                  </div>
-                ))}
-            </div>
-          ))}
+          <LedgerRowCells
+            row={row}
+            fittedColumns={fittedColumns}
+            shouldFitColumns={shouldFitColumns}
+            primaryCell={{ visibleColumnKeys, nameProps: nameCard?.nameProps }}
+          />
           {(gutters || disclosure) && (
             <span
               className="ledger-end-gutter"
@@ -522,6 +543,7 @@ export function LedgerTable<Row>({
   rowDisclosure,
   gutters,
   shouldFitColumns = false,
+  onFittedColumnsChange,
   navigationInputRef,
   selectedRowKey = null,
   sort: controlledSort,
@@ -603,7 +625,10 @@ export function LedgerTable<Row>({
       requestedWidths,
     ],
   )
-  const { columns: visibleColumns, stackedColumns, widths } = fittedColumns
+  useLayoutEffect(() => {
+    onFittedColumnsChange?.(fittedColumns)
+  }, [fittedColumns, onFittedColumnsChange])
+  const { columns: visibleColumns, widths } = fittedColumns
   const visibleColumnKeys = useMemo(
     () => visibleColumns.map((column) => column.key),
     [visibleColumns],
@@ -916,14 +941,12 @@ export function LedgerTable<Row>({
 
   const rowProps: LedgerRowProps<Row> = {
     rows: sortedRows,
-    columns: visibleColumns,
+    fittedColumns,
     visibleColumnKeys,
-    widths,
     rowKey,
     onRowActivate,
     rowDisclosure,
     gutters,
-    stackedColumns,
     shouldFitColumns,
     onRowKeyDown,
     onFocusedIndexChange: (index) => {

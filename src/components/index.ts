@@ -44,6 +44,8 @@ export { AnchoredMenu, type AnchoredMenuCloseReason } from './AnchoredMenu'
 export { Combobox, type FilterOption } from './Combobox'
 export {
   LedgerTable,
+  LedgerRowCells,
+  type FittedLedgerColumns,
   type LedgerCell,
   type LedgerColumn,
   type LedgerColumnLayout,
