@@ -1,3 +1,4 @@
+import { GALLERY_REFERENCES, type GalleryReference } from './galleryReferences'
 import { EMPTY_ITEM_FILTERS, type ItemListFilters } from '../queries/itemList'
 import type { Slug, ApiQueryParameters } from '../../../lib/api'
 import type { ItemMatch } from '../queries/items'
@@ -27,7 +28,7 @@ import type { ItemDefinitionState } from '../components/detail/itemDefinitionSta
 export type GalleryItemState = 'loading' | 'unavailable' | 'item-error'
 
 export interface GalleryItemSpecimen {
-  section: Exclude<ComponentGallerySectionId, 'filters' | 'facts' | 'source-cards'>
+  section: Exclude<ComponentGallerySectionId, 'filters' | 'facts' | 'source-cards' | 'references'>
   title: string
   branch: string
   itemSlug: Slug | null
@@ -41,6 +42,7 @@ export type GallerySpecimen =
   | GalleryItemSpecimen
   | { section: 'header'; kind: 'card-keys'; title: string; branch: string }
   | GalleryFactsRow
+  | GalleryReference
   | GalleryFoldSpecimenDefinition
   | {
       section: 'folds'
@@ -87,6 +89,7 @@ export const GALLERY_SECTION_SUBTITLES: Record<ComponentGallerySectionId, string
   'source-cards': 'accepted items, recipe outputs and every kind of cost',
   clickies: 'display under review',
   status: 'loading, missing and failed',
+  references: 'the card each kind of name opens',
 }
 
 const defenseSlot = galleryItemBySlug(gallerySlug('filled-sockets')).craftingSlots.find(
@@ -681,4 +684,5 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     target: 'itemRule',
     state: 'failed',
   },
+  ...GALLERY_REFERENCES,
 ]
