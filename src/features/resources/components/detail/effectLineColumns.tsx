@@ -6,6 +6,7 @@ import {
   type LedgerCell,
   type LedgerColumn,
 } from '../../../../components'
+import { ReferenceName } from './ReferenceName'
 import type { EffectRow } from './effectRows'
 import { DetailHintMark } from './DetailHintMark'
 import { EffectRowLabel } from './EffectRowLabel'
@@ -109,7 +110,16 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
           </span>
         ) : row.headingKind ? (
           <span className="resources-set-tier-heading">
-            <SearchText text={row.name} />
+            {row.craftingSystem ? (
+              <ReferenceName
+                card={{ kind: 'craftingSystem', ...row.craftingSystem, onOpenItem: row.onOpenItem }}
+                hasInlineText
+              >
+                {row.name}
+              </ReferenceName>
+            ) : (
+              <SearchText text={row.name} />
+            )}
           </span>
         ) : (
           effectName(row, cell?.nameProps)

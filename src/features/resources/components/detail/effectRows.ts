@@ -48,6 +48,7 @@ export interface EffectRow {
   value: string
   effect: Effect | null
   enhancement: ItemEnhancementRow | null
+  craftingSystem?: EntityReference | null
   headingKind: 'set' | 'tier' | 'sockets' | null
   socketKey?: string
   socket?: {
@@ -359,7 +360,14 @@ export function itemSlotRows(
       groups.set(key, group)
     }
     return [...groups].flatMap(([key, group]) => [
-      { ...baseRow, key: `slots-${key}`, name: group.name },
+      {
+        ...baseRow,
+        key: `slots-${key}`,
+        name: group.name,
+        craftingSystem:
+          group.slots[0].kind === 'crafting_slot' ? group.slots[0].craftingSystem : null,
+        onOpenItem,
+      },
       ...group.slots.flatMap((slot) =>
         slotRows(slot, `socket-${slot.sortOrder}`, group.name, slot),
       ),

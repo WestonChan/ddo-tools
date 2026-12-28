@@ -592,6 +592,13 @@
   text-transform: uppercase;
 }
 
+.resources-set-tier-heading .resources-hover-anchor {
+  --focus-ring-proxy-top: calc(-1 * var(--space-1-5));
+  --focus-ring-proxy-bottom: calc(-1 * var(--space-1));
+
+  color: inherit;
+}
+
 .resources-effect-ledger .resources-effect-name {
   display: block;
   color: var(--text-heading);
