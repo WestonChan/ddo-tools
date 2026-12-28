@@ -28,7 +28,7 @@ each fitting a different shape of "state":
 3. **Shared async/external state** (`useSyncExternalStore` + module store)
    — values that multiple components subscribe to, derived from an async
    source or imperative side-channel, and where every consumer should see
-   the _current_ value synchronously on first render. **This document
+   the *current* value synchronously on first render. **This document
    focuses on #3 because it's the one most easily implemented wrong.**
 
 ---
@@ -74,7 +74,7 @@ export function useDatabase() {
 
 Looks fine, but: **every component that calls `useDatabase()` has its own
 `useState`**. On first render, that local state is `{ db: null, loading: true }`.
-Only on the _next_ render — after the effect fires and `setState` runs —
+Only on the *next* render — after the effect fires and `setState` runs —
 does the local state catch up to the module-level promise's resolved value.
 
 So even if the DB has been loaded for ages, a newly-mounting component
@@ -88,11 +88,7 @@ A module-level store + `useSyncExternalStore`:
 ```ts
 import { useSyncExternalStore } from 'react'
 
-interface State {
-  db: Database | null
-  loading: boolean
-  error: Error | null
-}
+interface State { db: Database | null; loading: boolean; error: Error | null }
 
 let _state: State = { db: null, loading: true, error: null }
 const _listeners = new Set<() => void>()
@@ -113,14 +109,10 @@ function ensureLoad(): void {
 
 function subscribe(listener: () => void): () => void {
   _listeners.add(listener)
-  return () => {
-    _listeners.delete(listener)
-  }
+  return () => { _listeners.delete(listener) }
 }
 
-function getSnapshot(): State {
-  return _state
-}
+function getSnapshot(): State { return _state }
 
 export function useDatabase(): State {
   ensureLoad()
@@ -176,7 +168,7 @@ When writing a new hook of this shape:
   [`src/features/resources/queries/useItems.ts`](../src/features/resources/queries/useItems.ts);
   the `QueryClient` in `main.tsx` is the shared external store (dedupes
   in-flight requests, caches forever since the data is immutable per
-  deployment). The pattern below is for state that is _not_ server data.
+  deployment). The pattern below is for state that is *not* server data.
   (`useDatabase`, the former reference example of "async resource +
   multiple consumers", was removed with sql.js in V6; the code samples
   below keep its name as a worked example.)
