@@ -5,7 +5,12 @@ import type { PlaceholderAbility } from '../data/placeholderAbilities'
 import type { HotbarSlotAddress } from '../hotbars'
 import { AbilityCode } from './AbilityCode'
 import { AbilityDetailCard } from './AbilityDetailCard'
-import { factsAsPlainText, ROW_CARD_OPEN_DELAY_MS, useHoverCard } from '../../../components'
+import {
+  createHoverCard,
+  factsAsPlainText,
+  ROW_CARD_OPEN_DELAY_MS,
+  useHoverCard,
+} from '../../../components'
 import {
   hotbarSlotDragId,
   type HotbarDragPayload,
@@ -42,11 +47,13 @@ function FilledHotbarSlot({
   const buttonRef = useRef<HTMLButtonElement | null>(null)
   const navigate = useNavigate()
   const statBlockId = useId()
-  const { actingProps: hoverAnchor } = useHoverCard({
-    kind: 'ability',
-    delayMs: ROW_CARD_OPEN_DELAY_MS,
-    render: () => <AbilityDetailCard ability={ability} />,
-  })
+  const { actingProps: hoverAnchor } = useHoverCard(
+    createHoverCard({
+      kind: 'ability',
+      delayMs: ROW_CARD_OPEN_DELAY_MS,
+      render: () => <AbilityDetailCard ability={ability} />,
+    }),
+  )
   const lastPointerTypeRef = useRef<string | null>(null)
   const slotNumber = slot.slotIndex + 1
 

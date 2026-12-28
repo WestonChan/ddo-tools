@@ -1,7 +1,7 @@
 import type { ComponentProps, JSX } from 'react'
 import { SearchText } from '../SearchText'
 import { useSearchWords } from '../cardSearch'
-import { HINT_OPEN_DELAY_MS, useHoverCard } from './HoverCard'
+import { createHoverCard, HINT_OPEN_DELAY_MS, useHoverCard } from './HoverCard'
 
 export function HintMark({
   text,
@@ -12,11 +12,13 @@ export function HintMark({
   hasTabStop?: boolean
 }): JSX.Element {
   const words = useSearchWords()
-  const { isOpen, nameProps, keyboardProps } = useHoverCard({
-    kind: 'hint',
-    delayMs: HINT_OPEN_DELAY_MS,
-    render: () => (words.length ? <SearchText text={text} words={words} /> : text),
-  })
+  const { isOpen, nameProps, keyboardProps } = useHoverCard(
+    createHoverCard({
+      kind: 'hint',
+      delayMs: HINT_OPEN_DELAY_MS,
+      render: () => (words.length ? <SearchText text={text} words={words} /> : text),
+    }),
+  )
   return (
     <span
       {...attributes}

@@ -48,12 +48,25 @@ interface CardEntry {
   isLoading: boolean
 }
 
-export interface HoverCardOptions {
+interface CardContent {
   kind: string
   delayMs: number
   render: () => ReactNode
   prefetch?: () => Promise<unknown>
   isReady?: () => boolean
+}
+
+class CardIdentity {
+  declare private readonly identity: void
+}
+
+export type HoverCard = CardIdentity & Readonly<CardContent>
+
+export function createHoverCard(content: CardContent): HoverCard {
+  return Object.assign(new CardIdentity(), content)
+}
+
+export interface HoverCardAnchoring {
   placement?: 'beside'
   isRow?: boolean
   getBesideElement?: (anchor: HTMLElement) => HTMLElement | null
@@ -274,7 +287,7 @@ function besideRowRect(
   box: FixedBox,
   anchorRect: FixedRect,
   row: HTMLElement,
-  getBesideElement?: HoverCardOptions['getBesideElement'],
+  getBesideElement?: HoverCardAnchoring['getBesideElement'],
 ): FixedRect {
   const beside = getBesideElement?.(row)
   return beside ? box.rect(beside.getBoundingClientRect()) : anchorRect
@@ -1364,17 +1377,20 @@ export interface HoverCardAnchor {
     }
 }
 
-export function useHoverCard({
-  kind,
-  delayMs,
-  render,
-  prefetch,
-  isReady,
-  placement,
-  isRow = false,
-  getBesideElement,
-  getFocusElement = (name) => name,
-}: HoverCardOptions): HoverCardAnchor {
+export function useHoverCard(hoverCard: HoverCard, anchoring?: HoverCardAnchoring): HoverCardAnchor
+export function useHoverCard(
+  hoverCard: HoverCard | null,
+  anchoring?: HoverCardAnchoring,
+): HoverCardAnchor | null
+export function useHoverCard(
+  hoverCard: HoverCard | null,
+  {
+    placement,
+    isRow = false,
+    getBesideElement,
+    getFocusElement = (name) => name,
+  }: HoverCardAnchoring = {},
+): HoverCardAnchor | null {
   const controller = useContext(ControllerContext)
   const measureBox = controller?.measureBox ?? documentBox
   const depth = useContext(DepthContext)
@@ -1388,6 +1404,8 @@ export function useHoverCard({
     [removeAnchor, anchorId],
   )
 
+  if (!hoverCard) return null
+  const { kind, delayMs, render, prefetch, isReady } = hoverCard
   const card = { kind, anchorId, depth, placement, render, prefetch, isReady }
 
   function cardAtPointer(event: React.MouseEvent<HTMLElement>): RequestedCard {
@@ -1513,7 +1531,7 @@ export function useHoverCardControl({
   placement,
   isRow = false,
   getBesideElement,
-}: Omit<HoverCardOptions, 'getFocusElement'>): {
+}: CardContent & Omit<HoverCardAnchoring, 'getFocusElement'>): {
   canFitBeside: (menu: HTMLElement) => boolean
   show: (
     anchor: HTMLElement,
