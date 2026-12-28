@@ -39,6 +39,8 @@ export function SocketChoicesPicker({
   return (
     <SocketPicker
       fittedColumns={fittedColumns}
+      itemName={row.itemName}
+      onOpenItem={row.onOpenItem}
       words={words}
       slotName={socket.displayName}
       socketKey={row.socketKey!}
