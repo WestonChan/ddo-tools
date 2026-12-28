@@ -1324,17 +1324,23 @@ it.each(
   ),
 )(
   'opens an item, and its tooltip, only from its name in $heading of $place in the $variant card',
-  ({ heading, cards, variant }) => {
+  ({ heading, cards, variant, place }) => {
     vi.useFakeTimers()
     const onOpenItem = vi.fn()
     render(<HoverCardProvider>{cards[variant](onOpenItem)}</HoverCardProvider>)
     const section = screen.getByRole('heading', { name: heading }).closest('section')!
     const rows = [...section.querySelectorAll('.resources-source-item-row')]
     expect(rows.length).toBeGreaterThan(0)
-    for (const row of rows) {
-      const name = cardNameIn(row)
+    for (const [index, row] of rows.entries()) {
+      const name = cardNameIn(row.firstElementChild!)
       expect(name.tagName).toBe('BUTTON')
-      expect([...row.querySelectorAll('a, button, [tabindex]')]).toEqual([name])
+      const prices =
+        place === 'a vendor'
+          ? stepsVendor.items[index].price.filter((line) => line.kind === 'item_list')
+          : []
+      const links = [...row.querySelectorAll('.cost-line__name .resources-hover-anchor')]
+      expect(links.map((link) => link.textContent)).toEqual(prices.map((line) => line.name))
+      expect([...row.querySelectorAll('a, button, [tabindex]')]).toEqual([name, ...links])
       expect(row.matches('button, [tabindex], .focus-ring-row')).toBe(false)
     }
     const openCard = (): HTMLElement | null =>
@@ -1347,7 +1353,7 @@ it.each(
       return isOpen
     }
     for (const row of rows.slice(0, 5)) {
-      const name = cardNameIn(row)
+      const name = cardNameIn(row.firstElementChild!)
       const besideName = [row, ...row.querySelectorAll('*')].filter((part) => !name.contains(part))
       for (const part of besideName) {
         expect(isCardOpenOver(part), part.outerHTML).toBe(false)
@@ -1366,6 +1372,35 @@ it.each(
     }
   },
 )
+
+it('opens the Steps Obliss list price from the cached owner without fetching', () => {
+  vi.useFakeTimers()
+  const source = toVendor(stepsVendor as ApiVendorDetail)
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+  client.setQueryData(['sources', 'vendor', source.slug], source)
+  const fetchQuery = vi.spyOn(client, 'fetchQuery')
+  const onOpenItem = vi.fn()
+  const { container } = render(
+    <QueryClientProvider client={client}>
+      <HoverCardProvider>
+        <SourceDetailCard source={source} onOpenItem={onOpenItem} />
+      </HoverCardProvider>
+    </QueryClientProvider>,
+  )
+  const price = container.querySelector('.cost-line__name .resources-hover-anchor')
+  expect(price).toBeInTheDocument()
+  const line = stepsVendor.items[0].price[0]
+  const list = stepsVendor.item_lists.find((list) => list.slug === line.slug)!
+  fireEvent.mouseEnter(price!)
+  act(() => vi.advanceTimersByTime(120))
+  const card = screen.getByRole('dialog')
+  expect(card).toHaveAttribute('data-kind', 'itemList')
+  expect(card.querySelector('.detail-card__name')).toHaveTextContent(list.name)
+  expect(fetchQuery).not.toHaveBeenCalled()
+  const [member] = list.items
+  fireEvent.click(within(card).getByRole('button', { name: member.name }))
+  expect(onOpenItem).toHaveBeenCalledWith(member.slug, member.name)
+})
 
 it.each(['pane', 'hover'] as const)(
   'opens each accepted list once outside the item buttons in the %s vendor card',
