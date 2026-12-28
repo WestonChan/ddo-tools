@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { HoverCardProvider } from '../../../../components'
@@ -160,9 +160,13 @@ it.each([
   },
 ])(
   'toggles the $kind card in $place',
-  async ({ content, target, kind, address, response, hasInlineText }) => {
+  async ({ place, content, target, kind, address, response, hasInlineText }) => {
     const requests = pane(content, response)
-    const name = screen.getByRole('button', { name: target.name })
+    const scope =
+      place === 'Accepted items'
+        ? within(screen.getByText(place).closest<HTMLElement>('section')!)
+        : screen
+    const name = scope.getByRole('button', { name: target.name })
     expect(name.tagName).toBe('SPAN')
     expect(name.className).toBe(
       'resources-hover-anchor' +

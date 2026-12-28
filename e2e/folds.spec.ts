@@ -1012,7 +1012,7 @@ test('an item in a list has the hand, the full underline and its tooltip on its 
     .filter({ has: page.locator('.cost-line-list') })
     .filter({ has: page.locator('.resources-source-item-details') })
     .first()
-  const name = row.locator('.resources-hover-anchor')
+  const name = row.getByRole('button', { name: 'Gallery Vendor And Crafted', exact: true })
   const tooltip = page.locator('.hover-card[data-kind="item"]')
   const isUnderlineFull = (): Promise<boolean> =>
     name.evaluate((name) => {

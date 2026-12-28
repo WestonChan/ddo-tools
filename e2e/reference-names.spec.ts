@@ -41,3 +41,12 @@ test('Makes links open item, augment and upgraded item cards without fetching', 
   }
   expect(requests).toEqual([])
 })
+test('vendor prices open their list, rule and item cards', async ({ page }) => {
+  await page.goto('/dev/components')
+  const prices = specimen(page, 'Vendor accepted items').locator(
+    '[data-section-key="items"] .cost-line__name .resources-hover-anchor',
+  )
+  const kinds = ['itemList', 'itemRule', 'itemList', 'item']
+  await expect(prices).toHaveCount(kinds.length)
+  for (const [index, kind] of kinds.entries()) await checkCard(page, prices.nth(index), kind)
+})
