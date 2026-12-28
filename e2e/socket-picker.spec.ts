@@ -17,6 +17,126 @@ import capturedWrath from '../src/features/resources/queries/fixtures/item-legen
 import wrathOptions from '../src/features/resources/queries/fixtures/options-nearly-finished-legendary-stygian-wrath.json' with { type: 'json' }
 import everyItemOptions from '../src/features/resources/queries/fixtures/options-nearly-finished-legendary-resplendant-fury-every-item.json' with { type: 'json' }
 
+async function openBlueChoices(
+  page: Page,
+): Promise<{ row: Locator; picker: Locator; choice: Locator }> {
+  await page.goto('/dev/components')
+  const row = page.locator(
+    '.component-gallery__specimen:has(h3:text-is("Filled socket choices")) .detail-card--pane [data-row-key="socket-0"]',
+  )
+  await row.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  await row.press('Enter')
+  const picker = page.getByRole('group', { name: 'Blue Augment Slot choices', exact: true })
+  await expect(picker.getByRole('searchbox')).toBeFocused()
+  const choice = picker.locator('.resources-socket-choice').filter({ hasText: 'Blue Warding Gem' })
+  await expect(choice).toBeVisible()
+  return { row, picker, choice }
+}
+
+for (const width of [1440, 375]) {
+  test(`Where it sits at ${width}px keeps the pointed choice clear`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const { picker } = await openBlueChoices(page)
+    const choice = picker
+      .locator('.resources-socket-choice')
+      .filter({ hasText: 'Unverified Skill Gem' })
+    const parts = choice.locator('.resources-socket-choice__name, .resources-effect-line')
+    await expect(parts).toHaveCount(2)
+    const card = page.locator('.hover-card:not(.hover-card--preview)')
+    for (const part of await parts.all()) {
+      await part.hover({ position: { x: 5, y: 5 } })
+      await expect(card.locator('.detail-card__name')).toBeVisible()
+      const anchor = (await choice.boundingBox())!
+      const menu = (await picker.boundingBox())!
+      const box = (await card.boundingBox())!
+      if (width === 1440) {
+        expect(box.x >= menu.x + menu.width || box.x + box.width <= menu.x).toBe(true)
+        expect(box.y).toBeCloseTo(menu.y, 0)
+      } else {
+        expect
+          .soft(
+            box.y >= anchor.y + anchor.height || box.y + box.height <= anchor.y,
+            JSON.stringify({ box, anchor }),
+          )
+          .toBe(true)
+      }
+      await page.mouse.move(0, 0)
+      await expect(card).toHaveCount(0)
+    }
+  })
+}
+
+test.describe('touch choices', () => {
+  test.use({ hasTouch: true })
+  test('a touch tap picks without opening a choice card', async ({ page }) => {
+    await page.clock.install()
+    const { row, picker, choice } = await openBlueChoices(page)
+    await choice.scrollIntoViewIfNeeded()
+    await page.evaluate(() => {
+      const opened = new MutationObserver((records) => {
+        for (const { addedNodes } of records)
+          if (
+            [...addedNodes].some(
+              (node) => node instanceof Element && node.matches('[data-hover-card]'),
+            )
+          )
+            document.body.dataset.openedCard = 'yes'
+      })
+      opened.observe(document.body, { childList: true, subtree: true })
+    })
+    const session = await page.context().newCDPSession(page)
+    const box = (await choice.locator('.resources-socket-choice__name').boundingBox())!
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: x + 2, y }],
+    })
+    await page.clock.runFor(200)
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(row).toContainText('Blue Warding Gem')
+    await expect(picker).toHaveCount(0)
+    await page.clock.runFor(500)
+    await expect(page.locator('body')).not.toHaveAttribute('data-opened-card', 'yes')
+  })
+})
+
+test('a still mouse opens no card as choices open, scroll and resize', async ({ page }) => {
+  await page.clock.install()
+  await page.setViewportSize({ width: 375, height: 450 })
+  await page.goto('/dev/components')
+  const row = page.locator(
+    '.component-gallery__specimen:has(h3:text-is("Every choice shape")) .detail-card--pane [data-row-key="socket-0"]',
+  )
+  await row.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  await row.press('Enter')
+  const options = page.locator('.resources-socket-options')
+  const line = options.locator('.resources-effect-line').first()
+  await expect(line).toBeVisible()
+  const box = (await line.boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.keyboard.press('Escape')
+  await expect(options).toHaveCount(0)
+  await page.mouse.move(x, y)
+  await row.press('Enter')
+  await expect(line).toBeVisible()
+  await expect(page.locator('.resources-effect-line:hover')).toHaveCount(1)
+  const card = page.locator('.hover-card:not(.hover-card--preview)')
+  await page.clock.runFor(500)
+  await expect(card).toHaveCount(0)
+  await options.evaluate((element) => (element.scrollTop = element.scrollHeight))
+  await expect.poll(() => options.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+  await page.setViewportSize({ width: 390, height: 450 })
+  await page.clock.runFor(500)
+  await expect(card).toHaveCount(0)
+  await options.evaluate((element) => (element.scrollTop = 0))
+  await expect(page.locator('.resources-effect-line:hover')).toHaveCount(1)
+  await page.clock.runFor(500)
+  await expect(card).toHaveCount(0)
+})
+
 async function menuAppearance(menu: Locator): Promise<{
   frame: string[]
   block: string[] | null

@@ -25,6 +25,7 @@ import type { MatchEvidence } from '../../queries/matchEvidence'
 import type { Note } from '../../queries/notes'
 import { effectValue, itemEnhancementRow, type ItemEnhancementRow } from './structuredRows'
 import { EMPTY_SOCKET_PICKS, type SocketPicks } from './socketPicks'
+import type { NameCard } from './cardReferences'
 import { slotName } from './slotName'
 import { searchRanges, searchText } from '../../../../lib/searchWords'
 const CHOICE_LEVELS = { name: 'heading', effect: 'line', set: 'line' } as const
@@ -60,7 +61,7 @@ export interface EffectRow {
     groupHeading: string
     isEmpty: boolean
     description: string | null
-    augmentSlug: Slug | null
+    card: NameCard
   }
   matchingNames?: string[]
   hasMatch?: boolean
@@ -178,21 +179,32 @@ export const SLOT_ROW_DECLARATIONS = {
   }
 >
 
+export interface ChoiceNameRow {
+  choicePart: Exclude<ChoicePart, ChoiceLinePart>
+  name: string
+  filterValues: readonly string[]
+  card: NameCard
+}
+
+function socketChoiceCard(choice: SocketChoice): NameCard {
+  return choice.kind === 'augment'
+    ? { kind: 'augment', slug: choice.augment.slug }
+    : { cardless: 'fixedOption' }
+}
+
 export function socketChoiceRows(
   choice: SocketChoice,
   matched: MatchEvidence | null,
+  { itemName, onOpenItem }: Pick<EffectRow, 'itemName' | 'onOpenItem'>,
   words: readonly string[] = [],
 ): {
-  nameRow: {
-    choicePart: Exclude<ChoicePart, ChoiceLinePart>
-    name: string
-    filterValues: readonly string[]
-  }
+  nameRow: ChoiceNameRow
   lineRows: ChoiceLineRow[]
 } {
   const { name, effects, sets } = choice.kind === 'option' ? choice.option : choice.augment
   return {
     nameRow: {
+      card: socketChoiceCard(choice),
       choicePart: 'name',
       name,
       filterValues: matched?.bonuses?.map((hit) => hit.value) ?? [],
@@ -202,6 +214,8 @@ export function socketChoiceRows(
         ...toEffectRow(effect, position, { matched, words, isChoice: true }),
         key: `effect-${position}`,
         choicePart: 'effect',
+        itemName,
+        onOpenItem,
       })),
       ...sets.map((set, position): ChoiceLineRow => {
         const isDirect = matched?.sets.some((hit) => hit.slug === set.slug)
@@ -214,6 +228,8 @@ export function socketChoiceRows(
           ...setRow(set),
           key: `set-${position}`,
           choicePart: 'set',
+          itemName,
+          onOpenItem,
           type: 'Set bonus',
           hasMatch,
           filterValues: [
@@ -270,7 +286,8 @@ export function itemSlotRows(
     const slotHit = options
       ? search?.[declaration.collection].find((hit) => hit.sortOrder === options.sortOrder)
       : undefined
-    const choiceRows = pick && socketChoiceRows(pick, matched, search?.words)
+    const choiceRows =
+      pick && socketChoiceRows(pick, matched, { itemName: item.name, onOpenItem }, search?.words)
     const searchSlot = pick ? undefined : slotHit
     const displayName = slotName(options ?? socket)
     const filterChoices = matchedSlot
@@ -299,14 +316,16 @@ export function itemSlotRows(
           searchSlot.words.every((word) => words.includes(word))
         )
       })
+    const { card, ...nameRow } = choiceRows?.nameRow ?? { card: { cardless: 'emptySlot' } as const }
     const row: EffectRow = {
       ...baseRow,
+      onOpenItem,
       key,
       socketKey: key,
       headingKind: null,
       filterValues: filters,
       name: socket.kind === 'augment_socket' ? `Empty ${displayName}` : displayName,
-      ...choiceRows?.nameRow,
+      ...nameRow,
       socket: {
         matchParameters,
         searchWords: slotHit?.words,
@@ -318,7 +337,7 @@ export function itemSlotRows(
         displayName,
         groupHeading,
         isEmpty: !choice,
-        augmentSlug: pick?.kind === 'augment' ? pick.augment.slug : null,
+        card,
         description:
           slotDescription(
             matchedSlot && !doesSearchExplainFilter
@@ -341,9 +360,7 @@ export function itemSlotRows(
       ...(choiceRows?.lineRows.map((lineRow) => ({
         ...lineRow,
         key: `${key}/${lineRow.key}`,
-        onOpenItem,
         socketKey: key,
-        itemName: item.name,
       })) ?? []),
       ...(choice?.grantedSockets.flatMap((grant, position) =>
         slotRows(grant, `${key}/grant-${position}`, groupHeading),

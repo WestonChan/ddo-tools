@@ -28,6 +28,7 @@ interface CardEntry {
   elementRef: RefObject<HTMLDivElement | null>
   anchorId: string | null
   anchorElement: HTMLElement | null
+  controlTarget?: HTMLElement
   placementElement?: HTMLElement
   kind: string
   depth: number
@@ -75,7 +76,7 @@ export interface HoverCardAnchoring {
 
 type RequestedCard = Omit<CardEntry, 'id' | 'elementRef' | 'isPinned' | 'isLoading'>
 
-type CardOpenTrigger = 'mouseEnter' | 'focus' | 'pin' | 'control'
+type CardOpenTrigger = 'mouseEnter' | 'focus' | 'pin'
 
 interface CardController {
   measureBox: () => FixedBox
@@ -85,6 +86,7 @@ interface CardController {
   closeFocusOpenedFrom: (anchorId: string, depth: number, nextFocus: EventTarget | null) => void
   removeAnchor: (anchorId: string) => void
   clear: () => void
+  controlTarget: (anchorId: string) => HTMLElement | null
   dismiss: (anchorId: string) => boolean
   isInsideCardFrom: (owner: HTMLElement, target: EventTarget | null) => boolean
   isNavigationFocus: (target: EventTarget | null) => boolean
@@ -939,6 +941,14 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
     cancelPending()
     setCards([])
   }, [cancelPending])
+  const controlTarget = useCallback((anchorId: string): HTMLElement | null => {
+    const pending = pendingCard.current?.entry
+    const entry =
+      pending?.anchorId === anchorId
+        ? pending
+        : cardsRef.current.find((card) => card.anchorId === anchorId)
+    return entry?.controlTarget ?? null
+  }, [])
   const dismiss = useCallback(
     (anchorId: string): boolean => {
       const index = cards.findIndex((card) => card.anchorId === anchorId)
@@ -1319,6 +1329,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
         closeFocusOpenedFrom,
         removeAnchor,
         clear,
+        controlTarget,
         dismiss,
         isInsideCardFrom,
         isNavigationFocus,
@@ -1538,12 +1549,14 @@ export function useHoverCardControl({
   getBesideElement,
 }: Pick<HoverCardAnchoring, 'isRow' | 'getBesideElement'> = {}): {
   isNavigationFocus: CardController['isNavigationFocus']
+  target: () => HTMLElement | null
   canFitBeside: (menu: HTMLElement) => boolean
   show: (
     anchor: HTMLElement,
     card: HoverCard,
     options: {
       placement?: HoverCardAnchoring['placement']
+      target?: HTMLElement
       placementAnchor?: HTMLElement
       openedBy: CardEntry['openedBy']
     },
@@ -1555,15 +1568,17 @@ export function useHoverCardControl({
   const measureBox = controller?.measureBox ?? documentBox
   const depth = useContext(DepthContext)
   const anchorId = useId()
-  const anchorElement = useRef<HTMLElement | null>(null)
+  const controlTarget = controller?.controlTarget
   const removeAnchor = controller?.removeAnchor
   useEffect(
     () => () => {
-      if (anchorElement.current && !anchorElement.current.isConnected) removeAnchor?.(anchorId)
+      const target = controlTarget?.(anchorId)
+      if (target && !target.isConnected) removeAnchor?.(anchorId)
     },
-    [removeAnchor, anchorId],
+    [controlTarget, removeAnchor, anchorId],
   )
   return {
+    target: () => controlTarget?.(anchorId) ?? null,
     isNavigationFocus: (target) => controller?.isNavigationFocus(target) ?? false,
     canFitBeside: (menu) => {
       const box = measureBox()
@@ -1573,7 +1588,6 @@ export function useHoverCardControl({
       )
     },
     show: (anchor, { kind, delayMs, render, prefetch, isReady }, options) => {
-      anchorElement.current = anchor
       const box = measureBox()
       const anchorRect = box.rect((options.placementAnchor ?? anchor).getBoundingClientRect())
       controller?.open(
@@ -1581,6 +1595,7 @@ export function useHoverCardControl({
           kind,
           anchorId,
           anchorElement: anchor,
+          controlTarget: options.target ?? anchor,
           placementElement: options.placementAnchor,
           depth,
           anchorRect,
@@ -1599,7 +1614,7 @@ export function useHoverCardControl({
           isReady,
         },
         delayMs,
-        'control',
+        options.openedBy === 'pointer' ? 'mouseEnter' : 'focus',
       )
     },
     hide: () => controller?.closeFrom(depth),
