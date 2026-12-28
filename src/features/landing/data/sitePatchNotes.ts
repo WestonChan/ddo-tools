@@ -5,6 +5,12 @@ export interface PatchNote {
 
 export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
+    date: '2026-12-28',
+    changes: [
+      'Fit more choices in the list under an augment or crafting slot, with each minimum level beside its name',
+    ],
+  },
+  {
     date: '2026-12-27',
     changes: [
       'Find an item by anything its card says and by the names of its sets, crafting choices and augments, with the best matches first',
