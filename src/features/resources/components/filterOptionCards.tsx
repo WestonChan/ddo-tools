@@ -12,6 +12,7 @@ const FILTER_OPTION_REFERENCES: {
   [Kind in ItemFilterCardKind]: (slug: Slug, option: FilterOption) => CardReference<Kind>
 } = {
   quest: (slug) => ({ kind: 'quest', slug }),
+  craftingSystem: (slug, option) => ({ kind: 'craftingSystem', slug, name: option.label }),
   socket: (slug) => ({ kind: 'socket', slug }),
   enchantment: (slug, option) => ({
     kind: 'enchantment',

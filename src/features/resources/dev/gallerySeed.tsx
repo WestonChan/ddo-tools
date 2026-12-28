@@ -14,7 +14,7 @@ import {
 } from '../components/detail/ResourceHoverCards'
 import { itemSlots, type Effect, type Item, type ItemSource } from '../queries/items'
 import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query'
-import { GALLERY_SOCKET_TYPES } from './galleryFilters'
+import { GALLERY_CRAFTING_SYSTEMS, GALLERY_SOCKET_TYPES } from './galleryFilters'
 import { GALLERY_SPECIMENS } from './gallerySpecimens'
 import { itemSlotRows, SLOT_ROW_DECLARATIONS } from '../components/detail/effectRows'
 import { socketChoiceKey, type SocketChoice } from '../queries/socketChoices'
@@ -222,6 +222,11 @@ export function galleryCardEntries(): GalleryCardEntry[] {
     ),
     ...[
       ...GALLERY_ITEMS.flatMap(sourceReferences),
+      ...GALLERY_CRAFTING_SYSTEMS.map(({ slug, name }) => ({
+        kind: 'craftingSystem' as const,
+        slug,
+        name,
+      })),
       ...GALLERY_SOCKET_TYPES.flatMap((socket) =>
         socket.crafting_system
           ? [{ kind: 'craftingSystem' as const, ...socket.crafting_system }]

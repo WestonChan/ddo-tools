@@ -78,6 +78,11 @@ export const GALLERY_SOCKET_TYPES: ApiAugmentSlotType[] = [
   },
 ]
 
+export const GALLERY_CRAFTING_SYSTEMS = [
+  { slug: gallerySlug('thunder-forged'), name: 'Thunder-Forged', item_count: 12 },
+  { slug: gallerySlug('dinosaur-bone'), name: 'Dinosaur Bone', item_count: 8 },
+]
+
 export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
   queryClient.setQueryData(equipmentSlotNamesQueryOptions().queryKey, ['Weapon', 'Ring', 'Trinket'])
   queryClient.setQueryData(adventurePackNamesQueryOptions().queryKey, ['Ravenloft', 'Sharn'])
@@ -203,8 +208,8 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
     { name: 'Adamantine'.repeat(4), sort_order: 3, item_count: 12345 },
   ])
   queryClient.setQueryData(socketTypesQueryOptions().queryKey, GALLERY_SOCKET_TYPES)
-  queryClient.setQueryData(craftingSystemVocabularyQueryOptions().queryKey, [
-    { slug: gallerySlug('thunder-forged'), name: 'Thunder-Forged', item_count: 12 },
-    { slug: gallerySlug('dinosaur-bone'), name: 'Dinosaur Bone', item_count: 8 },
-  ])
+  queryClient.setQueryData(
+    craftingSystemVocabularyQueryOptions().queryKey,
+    GALLERY_CRAFTING_SYSTEMS,
+  )
 }
