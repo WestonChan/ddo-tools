@@ -5,7 +5,12 @@ import { setCutTextHint } from '../lib/cutTextHint'
 import { hoverPrefetchNeighbours } from '../lib/hoverPrefetchNeighbours'
 import { AnchoredMenu } from './AnchoredMenu'
 import { factsAsPlainText } from './factsAsPlainText'
-import { HINT_OPEN_DELAY_MS, NESTED_CARD_OPEN_DELAY_MS, useHoverCardControl } from './HoverCard'
+import {
+  HINT_OPEN_DELAY_MS,
+  createHoverCard,
+  type HoverCard,
+  useHoverCardControl,
+} from './HoverCard'
 import { searchText } from '../lib/searchWords'
 import { SearchText } from './SearchText'
 import { SeparatedFacts } from './SeparatedFacts'
@@ -38,13 +43,7 @@ interface ComboboxCommonProps {
   shouldFilterLocally?: boolean
   shouldPreserveOptionOrder?: boolean
   optionCount?: number
-  renderHoverCard?: (option: FilterOption) => ReactNode
-  prefetchHoverCard?: (
-    option: FilterOption,
-    nearbyOptions: readonly FilterOption[],
-  ) => Promise<unknown>
-  isHoverCardReady?: (option: FilterOption) => boolean
-  hoverKind?: string
+  optionCard?: (option: FilterOption, nearbyOptions: readonly FilterOption[]) => HoverCard | null
 }
 
 type ComboboxProps = ComboboxCommonProps &
@@ -69,10 +68,7 @@ export function Combobox(props: ComboboxProps): JSX.Element {
     shouldFilterLocally = true,
     shouldPreserveOptionOrder = false,
     optionCount,
-    renderHoverCard,
-    prefetchHoverCard,
-    isHoverCardReady,
-    hoverKind,
+    optionCard,
   } = props
   const [searchQuery, setSearchQuery] = useState('')
   const [expandedOptions, setExpandedOptions] = useState<ReadonlyMap<string, boolean>>(
@@ -98,19 +94,9 @@ export function Combobox(props: ComboboxProps): JSX.Element {
   const cardOptionIndex = useRef<number | null>(null)
   const isKeyboardHighlight = useRef(false)
   const pointerPosition = useRef<{ x: number; y: number } | null>(null)
-  const hover = useHoverCardControl({
-    kind: hoverKind ?? 'option',
-    delayMs: NESTED_CARD_OPEN_DELAY_MS,
-    placement: 'beside',
-    render: () => cardOption.current && renderHoverCard?.(cardOption.current),
-  })
+  const hover = useHoverCardControl({ placement: 'beside' })
   const keyboardCardAnchor = useRef<HTMLElement | null>(null)
-  const captionHintAnchor = useRef<HTMLElement | null>(null)
-  const captionHint = useHoverCardControl({
-    kind: 'hint',
-    delayMs: HINT_OPEN_DELAY_MS,
-    render: () => captionHintAnchor.current?.dataset.tip,
-  })
+  const captionHint = useHoverCardControl()
   const isMultiple = props.values !== undefined
   const selectedValues: string[] = isMultiple ? props.values : props.value ? [props.value] : []
   const pinnedParentValues = new Set(
@@ -198,6 +184,18 @@ export function Combobox(props: ComboboxProps): JSX.Element {
     return Boolean(text && setCutTextHint(caption, text, factsAsPlainText(option.caption ?? [])))
   }
 
+  function showCaptionHint(anchor: HTMLElement, openedBy: 'focus' | 'pointer'): void {
+    captionHint.show(
+      anchor,
+      createHoverCard({
+        kind: 'hint',
+        delayMs: HINT_OPEN_DELAY_MS,
+        render: () => anchor.dataset.tip,
+      }),
+      { openedBy },
+    )
+  }
+
   function hideOptionCards(): void {
     cardOptionIndex.current = null
     keyboardCardAnchor.current = null
@@ -211,18 +209,13 @@ export function Combobox(props: ComboboxProps): JSX.Element {
   ): boolean {
     const option = availableOptions[index]
     const menu = anchor.closest<HTMLElement>('.combobox-menu')
-    if (!renderHoverCard || !option?.detailSlug || !menu || !hover.canFitBeside(menu)) return false
+    if (!optionCard || !option || !menu || !hover.canFitBeside(menu)) return false
+    const card = optionCard(option, hoverPrefetchNeighbours(availableOptions, index))
+    if (!card) return false
     cardOption.current = option
     cardOptionIndex.current = index
     if (openedBy === 'focus') keyboardCardAnchor.current = anchor
-    hover.show(anchor, {
-      placementAnchor: menu,
-      openedBy,
-      prefetch: prefetchHoverCard
-        ? () => prefetchHoverCard(option, hoverPrefetchNeighbours(availableOptions, index))
-        : undefined,
-      isReady: isHoverCardReady ? () => isHoverCardReady(option) : undefined,
-    })
+    hover.show(anchor, card, { placementAnchor: menu, openedBy })
     return true
   }
 
@@ -263,8 +256,7 @@ export function Combobox(props: ComboboxProps): JSX.Element {
     const caption = nextOption?.querySelector<HTMLElement>('.combobox-option-caption')
     if (caption && setCaptionHint(caption, availableOptions[nextIndex])) {
       keyboardCardAnchor.current = caption
-      captionHintAnchor.current = caption
-      captionHint.show(caption, { openedBy: 'focus' })
+      showCaptionHint(caption, 'focus')
     }
   }
 
@@ -296,8 +288,7 @@ export function Combobox(props: ComboboxProps): JSX.Element {
         setCaptionHint(region, availableOptions[index])
       ) {
         hideOptionCards()
-        captionHintAnchor.current = region
-        captionHint.show(region, { openedBy: 'pointer' })
+        showCaptionHint(region, 'pointer')
       }
     }
     function enterPointer(event: MouseEvent): void {

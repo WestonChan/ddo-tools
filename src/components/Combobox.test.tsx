@@ -4,7 +4,12 @@ import userEvent from '@testing-library/user-event'
 import { useRef, useState, type JSX, type ComponentProps } from 'react'
 import { slugFromPathSegment } from '../lib/api'
 import { Combobox, type FilterOption } from './Combobox'
-import { HINT_OPEN_DELAY_MS, NESTED_CARD_OPEN_DELAY_MS, HoverCardProvider } from './HoverCard'
+import {
+  createHoverCard,
+  HINT_OPEN_DELAY_MS,
+  NESTED_CARD_OPEN_DELAY_MS,
+  HoverCardProvider,
+} from './HoverCard'
 import { matchingFacts } from '../test/matchingFacts'
 
 const options = [
@@ -144,13 +149,11 @@ function HoverPicker({
       children: [{ value: 'Strength:Insight', label: 'Strength (Insight)' }],
     },
   ],
-  prefetchHoverCard,
-  isHoverCardReady,
+  prefetch,
 }: {
   isInitiallyOpen?: boolean
   pickerOptions?: FilterOption[]
-  prefetchHoverCard?: ComponentProps<typeof Combobox>['prefetchHoverCard']
-  isHoverCardReady?: ComponentProps<typeof Combobox>['isHoverCardReady']
+  prefetch?: () => Promise<unknown>
 }): React.JSX.Element {
   const anchorRef = useRef<HTMLButtonElement>(null)
   const [isOpen, setIsOpen] = useState(isInitiallyOpen)
@@ -180,10 +183,16 @@ function HoverPicker({
               Include set bonuses
             </label>
           }
-          renderHoverCard={(option) => <span>{option.label} detail</span>}
-          prefetchHoverCard={prefetchHoverCard}
-          isHoverCardReady={isHoverCardReady}
-          hoverKind="stat"
+          optionCard={(option) =>
+            option.detailSlug
+              ? createHoverCard({
+                  kind: 'stat',
+                  delayMs: NESTED_CARD_OPEN_DELAY_MS,
+                  render: () => <span>{option.label} detail</span>,
+                  prefetch,
+                })
+              : null
+          }
         />
       )}
     </HoverCardProvider>
@@ -289,6 +298,16 @@ it('names the alias a stat was found by under the stat, and not under its bonus 
   expect(within(otherStat).getByText(matchingFacts('Stat', 'Any type'))).toBeVisible()
 })
 
+it('requires a constructed option card', () => {
+  // @ts-expect-error a filter cannot make its own card
+  const optionCard: ComponentProps<typeof Combobox>['optionCard'] = () => ({
+    kind: 'item',
+    delayMs: 120,
+    render: () => null,
+  })
+  expect(optionCard).toBeDefined()
+})
+
 it.each([0, 12345])('shows an item count of %i', (itemCount) => {
   render(<MultiPicker pickerOptions={[{ value: 'Material', label: 'Material', itemCount }]} />)
   expect(within(screen.getByRole('option')).getByText(String(itemCount))).toBeVisible()
@@ -304,13 +323,15 @@ it.each(['pointer', 'keyboard'])(
       detailSlug: slugFromPathSegment(`bonus-${index}`)!,
     }))
     let finishPrefetch: () => void = () => {}
-    const prefetch = vi.fn(
+    const prefetch = vi.fn<
+      (option: FilterOption, nearby: readonly FilterOption[]) => Promise<void>
+    >(
       () =>
         new Promise<void>((resolve) => {
           finishPrefetch = resolve
         }),
     )
-    const isReady = vi.fn(() => false)
+    const isReady = vi.fn<(option: FilterOption) => boolean>(() => false)
     render(
       <HoverCardProvider>
         <Combobox
@@ -322,9 +343,15 @@ it.each(['pointer', 'keyboard'])(
           searchPlaceholder="Find bonus"
           onRequestClose={() => {}}
           shouldPreserveOptionOrder
-          renderHoverCard={() => <span>Bonus detail</span>}
-          prefetchHoverCard={prefetch}
-          isHoverCardReady={isReady}
+          optionCard={(option, nearby) =>
+            createHoverCard({
+              kind: 'option',
+              delayMs: NESTED_CARD_OPEN_DELAY_MS,
+              render: () => <span>Bonus detail</span>,
+              prefetch: () => prefetch(option, nearby),
+              isReady: () => isReady(option),
+            })
+          }
         />
       </HoverCardProvider>,
     )
@@ -507,21 +534,19 @@ describe('Combobox', () => {
         detailSlug: slugFromPathSegment('dodge')!,
       }
       const prefetch = vi.fn().mockResolvedValue(undefined)
-      const view = render(<HoverPicker pickerOptions={[original]} prefetchHoverCard={prefetch} />)
+      const view = render(<HoverPicker pickerOptions={[original]} prefetch={prefetch} />)
       const originalMatchedByAlias = { ...original, matchedAlias: 'Mighty' }
       for (const nextOptions of [[replacement], [originalMatchedByAlias], []]) {
-        view.rerender(<HoverPicker pickerOptions={[original]} prefetchHoverCard={prefetch} />)
+        view.rerender(<HoverPicker pickerOptions={[original]} prefetch={prefetch} />)
         fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
         if (cardState === 'open') {
           await act(() => vi.runAllTimersAsync())
           expect(screen.getByRole('dialog')).toHaveTextContent('Strength detail')
         }
-        view.rerender(
-          <HoverPicker pickerOptions={[{ ...original }]} prefetchHoverCard={prefetch} />,
-        )
+        view.rerender(<HoverPicker pickerOptions={[{ ...original }]} prefetch={prefetch} />)
         if (cardState === 'open') expect(screen.getByRole('dialog')).toBeVisible()
         prefetch.mockClear()
-        view.rerender(<HoverPicker pickerOptions={nextOptions} prefetchHoverCard={prefetch} />)
+        view.rerender(<HoverPicker pickerOptions={nextOptions} prefetch={prefetch} />)
         await act(() => vi.runAllTimersAsync())
         expect(screen.queryByRole('dialog')).toBeNull()
         expect(prefetch).not.toHaveBeenCalled()
@@ -673,7 +698,7 @@ describe('Combobox', () => {
         new DOMRect(left, 32, 268, 320),
       )
       const prefetch = vi.fn().mockResolvedValue(undefined)
-      render(<HoverPicker prefetchHoverCard={prefetch} />)
+      render(<HoverPicker prefetch={prefetch} />)
       if (interaction === 'pointer')
         fireEvent.mouseEnter(screen.getByRole('option', { name: 'Strength' }))
       else fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
