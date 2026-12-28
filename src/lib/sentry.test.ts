@@ -11,13 +11,14 @@ import {
 } from './sentry'
 
 describe('initializeSentry', () => {
+  const configuredDsn = 'https://key@o0.ingest.sentry.io/0'
   const sentryInitSpy = vi.mocked(Sentry.init)
   let consoleInfoSpy: ReturnType<typeof vi.spyOn>
   let consoleWarnSpy: ReturnType<typeof vi.spyOn>
 
   beforeEach(async () => {
     await vi.dynamicImportSettled()
-    vi.stubEnv('SENTRY_DSN', 'https://key@o0.ingest.sentry.io/0')
+    vi.stubEnv('SENTRY_DSN', configuredDsn)
     sentryInitSpy.mockClear()
     vi.mocked(Sentry.browserTracingIntegration).mockClear()
     vi.mocked(Sentry.replayIntegration).mockClear()
@@ -125,6 +126,8 @@ describe('initializeSentry', () => {
       await vi.dynamicImportSettled()
       expect(sentryInitSpy).toHaveBeenCalledOnce()
       const [options] = sentryInitSpy.mock.calls[0]
+      expect(options.dsn).toBe(configuredDsn)
+      expect(options.enabled).not.toBe(false)
       expect(options.environment).toBe(mode)
       expect(options.integrations).toBeUndefined()
       expect(options.tracesSampleRate).toBeUndefined()
