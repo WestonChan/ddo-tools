@@ -776,7 +776,13 @@ describe('LedgerTable', () => {
   })
 
   describe('when the selected row is offscreen', () => {
-    function renderLedger() {
+    function renderLedger(): {
+      user: ReturnType<typeof userEvent.setup>
+      standIn: HTMLElement
+      selected: HTMLElement
+      header: HTMLElement
+      onRowActivate: ReturnType<typeof vi.fn>
+    } {
       const user = userEvent.setup()
       const onRowActivate = vi.fn()
       render(

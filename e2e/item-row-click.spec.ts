@@ -5,9 +5,9 @@ import rings from '../src/features/resources/queries/fixtures/data-build-search-
 import details from '../src/features/resources/queries/fixtures/data-build-search-details.json' with { type: 'json' }
 
 test.use({
-  launchOptions: async ({ browserName, launchOptions }, use) => {
-    if (browserName !== 'chromium') return use(launchOptions)
-    await use({
+  launchOptions: async ({ browserName, launchOptions }, provideFixture) => {
+    if (browserName !== 'chromium') return provideFixture(launchOptions)
+    await provideFixture({
       ...launchOptions,
       args: [...(launchOptions.args ?? []), '--blink-settings=accessibilityAlwaysShowFocus=true'],
     })
