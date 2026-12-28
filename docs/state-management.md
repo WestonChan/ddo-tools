@@ -28,12 +28,12 @@ each fitting a different shape of "state":
 3. **Shared async/external state** (`useSyncExternalStore` + module store)
    — values that multiple components subscribe to, derived from an async
    source or imperative side-channel, and where every consumer should see
-   the *current* value synchronously on first render. **This document
+   the _current_ value synchronously on first render. **This document
    focuses on #3 because it's the one most easily implemented wrong.**
 
 ---
 
-Example of #2 across two storage areas: `features/resources/resourceListState.ts` keeps each resource category's list state in one record family keyed by category. Filters, sort, the set-bonus option and the column widths and order live in `localStorage`, so a new tab or the next visit restores them; search and scroll live in `sessionStorage`, so they survive a reload but a new tab starts with an empty search at the top. Each field carries its own version and validator, so one bad field never resets the others, and a scroll write never touches `localStorage`. Each save merges this tab's changes into the latest stored fields of each affected area, so changing column widths preserves filters saved by another tab. Changes that fail to write stay in this tab's snapshot until the next successful save to that area. Filters in the URL are a separate, later item.
+Example of #2 across two storage areas: `features/resources/resourceListState.ts` keeps each resource category's list state in one record family keyed by category. Filters, sort, the set-bonus option and the column widths and order live in `localStorage`, so a new tab or the next visit restores them; search and scroll live in `sessionStorage`, so they survive a reload but a new tab starts with an empty search at the top. Each field carries its own version and validator, so one bad field never resets the others, and a scroll write never touches `localStorage`. Each save merges this tab's changes into the latest stored fields of each affected area, so changing column widths preserves filters saved by another tab. Changes that fail to write stay in this tab's snapshot until the next successful save to that area. The read and the write are not one locked step, so two tabs saving in the same instant can still overwrite each other; closing that would take a cross-tab lock and an asynchronous `save`, and one person using two tabs does not reach it. Filters in the URL are a separate, later item.
 
 ## Pattern: `useSyncExternalStore` for shared/async state
 
@@ -74,7 +74,7 @@ export function useDatabase() {
 
 Looks fine, but: **every component that calls `useDatabase()` has its own
 `useState`**. On first render, that local state is `{ db: null, loading: true }`.
-Only on the *next* render — after the effect fires and `setState` runs —
+Only on the _next_ render — after the effect fires and `setState` runs —
 does the local state catch up to the module-level promise's resolved value.
 
 So even if the DB has been loaded for ages, a newly-mounting component
@@ -88,7 +88,11 @@ A module-level store + `useSyncExternalStore`:
 ```ts
 import { useSyncExternalStore } from 'react'
 
-interface State { db: Database | null; loading: boolean; error: Error | null }
+interface State {
+  db: Database | null
+  loading: boolean
+  error: Error | null
+}
 
 let _state: State = { db: null, loading: true, error: null }
 const _listeners = new Set<() => void>()
@@ -109,10 +113,14 @@ function ensureLoad(): void {
 
 function subscribe(listener: () => void): () => void {
   _listeners.add(listener)
-  return () => { _listeners.delete(listener) }
+  return () => {
+    _listeners.delete(listener)
+  }
 }
 
-function getSnapshot(): State { return _state }
+function getSnapshot(): State {
+  return _state
+}
 
 export function useDatabase(): State {
   ensureLoad()
@@ -168,7 +176,7 @@ When writing a new hook of this shape:
   [`src/features/resources/queries/useItems.ts`](../src/features/resources/queries/useItems.ts);
   the `QueryClient` in `main.tsx` is the shared external store (dedupes
   in-flight requests, caches forever since the data is immutable per
-  deployment). The pattern below is for state that is *not* server data.
+  deployment). The pattern below is for state that is _not_ server data.
   (`useDatabase`, the former reference example of "async resource +
   multiple consumers", was removed with sql.js in V6; the code samples
   below keep its name as a worked example.)
