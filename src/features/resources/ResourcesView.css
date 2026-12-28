@@ -1136,12 +1136,6 @@ button.resources-hover-anchor {
   text-align: left;
 }
 
-.resources-socket-choice__name {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
 .resources-socket-choice {
   --focus-ring-proxy-right: var(--space-6);
 
@@ -1221,6 +1215,7 @@ button.resources-hover-anchor {
 }
 
 .resources-socket-choice__details {
+  white-space: nowrap;
   color: var(--text-muted);
   font-size: var(--fs-label);
 }

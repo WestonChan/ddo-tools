@@ -2,9 +2,10 @@ import * as reader from '../../../../lib/searchWords'
 import { itemSlots, toItem, toAugmentSummary, toSlotOption } from '../../queries/items'
 import { useRef, type JSX } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, screen, fireEvent, waitFor } from '@testing-library/react'
+import { cleanup, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { render } from '../../../../test/renderWithQueryClient'
+import { matchingFacts } from '../../../../test/matchingFacts'
 import { apiFixture } from '../../../../test/apiFixture'
 import {
   API_NETWORK_ERROR,
@@ -120,15 +121,13 @@ it('lists a choice’s minimum level beside its name, and its bonus type only on
       state={{ kind: 'ready', choices: strengthChoices, total: strengthChoices.length }}
     />,
   )
-  const details = [...document.querySelectorAll('.resources-socket-choice__details')].map(
-    (element) => element.textContent,
-  )
-  expect(details).toEqual(
-    strengthResponse.augments.map((augment) =>
-      augment.min_level === null ? '' : `ML ${augment.min_level}`,
-    ),
-  )
-  expect(details.some((text) => text !== '')).toBe(true)
+  const headings = document.querySelectorAll<HTMLElement>('.resources-socket-choice__name')
+  expect(headings).toHaveLength(strengthResponse.augments.length)
+  strengthResponse.augments.forEach(({ name, min_level: minimumLevel }, index) => {
+    const facts = minimumLevel === null ? [name] : [name, `ML ${minimumLevel}`]
+    const heading = within(headings[index]).getByText(matchingFacts(...facts))
+    expect(heading.querySelectorAll('.separated-facts__separator')).toHaveLength(facts.length - 1)
+  })
 })
 it('shows a line’s note in the list without a second tab stop inside the choice', () => {
   const augment = GALLERY_AUGMENTS[0]
@@ -268,14 +267,17 @@ it.each(GALLERY_CHOICE_SHAPES)(
     expect(choice.querySelector('.resources-choice-heading mark')).toBeInTheDocument()
     const listRows = [...choice.children].map((row) => {
       if (row.matches('.resources-socket-choice__name'))
-        return [row.getAttribute('data-choice-part'), row.firstElementChild?.textContent]
+        return [
+          row.getAttribute('data-choice-part'),
+          row.querySelector('.resources-choice-heading')?.textContent,
+        ]
       return [
         row.querySelector('[data-line-probe]')?.getAttribute('data-choice-part'),
         ...cells(row),
       ]
     })
     expect(choice.querySelector('.resources-socket-choice__details')?.textContent).toBe(
-      minimumLevel === null ? '' : `ML ${minimumLevel}`,
+      minimumLevel === null ? undefined : `ML ${minimumLevel}`,
     )
     const expected = [
       ['name', name],

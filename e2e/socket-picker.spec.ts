@@ -220,6 +220,9 @@ for (const width of [1440, 375]) {
       expect(await valueAppearance(picker.locator('.resources-effect-value').first())).toEqual(
         await valueAppearance(pickedValue),
       )
+      expect(
+        await picker.locator('.resources-socket-choice').evaluateAll(choiceSpacingIssues),
+      ).toEqual([])
       for (const shouldForceScrollbar of [false, true]) {
         if (shouldForceScrollbar)
           await picker.locator('.resources-socket-options').evaluate((element) => {
@@ -228,12 +231,12 @@ for (const width of [1440, 375]) {
             options.style.scrollbarGutter = 'stable'
             options.style.maxHeight = '40px'
             for (const name of options.querySelectorAll<HTMLElement>(
-              '.resources-socket-choice__name > span:first-child',
+              '.resources-socket-choice__name',
             ))
               name.style.width = '60px'
           })
         for (const choice of await picker.locator('.resources-socket-choice').all()) {
-          const name = choice.locator('.resources-socket-choice__name > span').first()
+          const name = choice.locator('.resources-choice-heading')
           expect((await name.boundingBox())!.x - bounds.x).toBeCloseTo(48, 1)
           if (shouldForceScrollbar)
             expect(
@@ -255,6 +258,35 @@ for (const width of [1440, 375]) {
       }
     })
   }
+}
+
+function choiceSpacingIssues(choices: Element[]): string[] {
+  const issues: string[] = []
+  const separatorWidth = 17
+  for (const choice of choices) {
+    const heading = choice.querySelector('.resources-socket-choice__name')!
+    const name = heading.querySelector('.resources-choice-heading')!
+    const level = heading.querySelector('.resources-socket-choice__details')
+    if (level) {
+      const range = document.createRange()
+      range.selectNodeContents(name)
+      const end = [...range.getClientRects()].at(-1)!
+      range.selectNodeContents(level)
+      const start = range.getBoundingClientRect()
+      const bounds = heading.getBoundingClientRect()
+      if ((start.top + start.bottom) / 2 < end.bottom) {
+        if (Math.abs(start.left - end.right - separatorWidth) > 0.5)
+          issues.push(
+            `${name.textContent}: level starts ${start.left - end.right}px after the name`,
+          )
+      } else if (
+        end.right + separatorWidth + start.width <= bounds.right ||
+        Math.abs(start.left - bounds.left) > 0.5
+      )
+        issues.push(`${name.textContent}: misplaced wrapped level`)
+    }
+  }
+  return issues
 }
 
 interface ChoiceAppearance {
@@ -280,7 +312,7 @@ function choiceGroupIssues(
   for (const group of groups) {
     const isList = group.matches('.resources-socket-choice')
     const name = group.querySelector(
-      isList ? '.resources-socket-choice__name > span:first-child' : '.resources-effect-name__text',
+      isList ? '.resources-choice-heading' : '.resources-effect-name__text',
     )!
     const nameStyle = getComputedStyle(name)
     const left = name.getBoundingClientRect().left
@@ -297,9 +329,11 @@ function choiceGroupIssues(
     }
     const description = group.querySelector(
       '.resources-socket-description, .resources-socket-choice__details',
-    )!
-    const detail = getComputedStyle(description)
-    check(detail.fontWeight === '400' && detail.color === muted, 'needs regular muted details')
+    )
+    if (description || !isList) {
+      const detail = getComputedStyle(description!)
+      check(detail.fontWeight === '400' && detail.color === muted, 'needs regular muted details')
+    }
     const lines = isList
       ? [...group.querySelectorAll('.resources-effect-line')]
       : [
@@ -414,6 +448,7 @@ for (const width of [1440, 375]) {
         await expect(choices).toHaveCount(await group.count())
         await expect(picker.locator('[aria-pressed="true"]')).toHaveCount(1)
         expect(await picker.evaluate(auditDetailOverflow)).toEqual([])
+        expect(await choices.evaluateAll(choiceSpacingIssues)).toEqual([])
         expect(await choices.evaluateAll(choiceGroupIssues, appearance)).toEqual([])
         await page.keyboard.press('Escape')
         await expect(picker).toHaveCount(0)

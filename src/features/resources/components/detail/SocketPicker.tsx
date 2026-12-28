@@ -1,6 +1,7 @@
 import { memo, useId, useRef, type JSX, type RefObject } from 'react'
 import { Search } from 'lucide-react'
 import {
+  SeparatedFacts,
   SearchText,
   SearchFilters,
   SearchWords,
@@ -157,14 +158,20 @@ const SocketChoiceContents = memo(function SocketChoiceContents({
   return (
     <>
       <span className="resources-socket-choice__name" data-choice-part={nameRow.choicePart}>
-        <span className="resources-choice-heading">
-          <SearchFilters values={nameRow.filterValues}>
-            <SearchText text={nameRow.name} />
-          </SearchFilters>
-        </span>
-        <span className="resources-socket-choice__details">
-          {level && <SearchText text={level} />}
-        </span>
+        <SeparatedFacts
+          facts={[
+            <span key="name" className="resources-choice-heading">
+              <SearchFilters values={nameRow.filterValues}>
+                <SearchText text={nameRow.name} />
+              </SearchFilters>
+            </span>,
+            level && (
+              <span key="level" className="resources-socket-choice__details">
+                <SearchText text={level} />
+              </span>
+            ),
+          ]}
+        />
       </span>
       <HintMarkContext value="insideButton">
         {lineRows.map((lineRow) => (
