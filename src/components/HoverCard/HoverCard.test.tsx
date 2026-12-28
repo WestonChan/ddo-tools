@@ -990,6 +990,40 @@ it('reopens a dismissed focus card on first mouse entry or returning focus', () 
   expect(screen.getByRole('dialog')).toBeInTheDocument()
 })
 
+it.each(['pinned', 'disconnected'])(
+  'keeps a pointer-opened control card at the row’s left edge when %s before placement',
+  (state) => {
+    vi.useFakeTimers()
+    const { result: control } = renderHook(
+      () =>
+        useHoverCardControl({
+          kind: 'option',
+          isRow: true,
+          delayMs: 120,
+          render: () => 'Row details',
+        }),
+      { wrapper: HoverCardProvider },
+    )
+    const row = render(
+      <div role="option" aria-selected="false">
+        Strength
+      </div>,
+    )
+    const anchor = screen.getByRole('option')
+    vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 200, 240, 30))
+    act(() => control.current.show(anchor, { openedBy: 'pointer' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    if (state === 'pinned') tapPinKey(document)
+    else {
+      row.unmount()
+      act(() => vi.advanceTimersByTime(120))
+    }
+    const card = screen.getByRole('dialog')
+    if (state === 'pinned') expect(card).toHaveClass('hover-card--pinned')
+    expect(card).toHaveStyle({ left: '100px', top: '236px' })
+  },
+)
+
 it('keeps a dismissed focus card closed when the control shows the same anchor again', () => {
   vi.useFakeTimers()
   const { result: control } = renderHook(

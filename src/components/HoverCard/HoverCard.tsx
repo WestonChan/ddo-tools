@@ -270,15 +270,14 @@ export function positionedCardBeside(
   }
 }
 
-function cardRects(
+function besideRowRect(
   box: FixedBox,
-  anchor: HTMLElement,
+  anchorRect: FixedRect,
+  row: HTMLElement,
   getBesideElement?: HoverCardOptions['getBesideElement'],
-  placementElement: HTMLElement = anchor,
-): Pick<CardEntry, 'anchorRect' | 'besideRect'> {
-  const anchorRect = box.rect(placementElement.getBoundingClientRect())
-  const beside = getBesideElement?.(anchor)
-  return { anchorRect, besideRect: beside ? box.rect(beside.getBoundingClientRect()) : anchorRect }
+): FixedRect {
+  const beside = getBesideElement?.(row)
+  return beside ? box.rect(beside.getBoundingClientRect()) : anchorRect
 }
 
 function hasRectChanged(previous: DOMRect, current: DOMRect): boolean {
@@ -393,17 +392,19 @@ function CardLayer({
   const cardPosition = useCallback(
     (box: FixedBox, { width, height }: { width: number; height: number }) => {
       const placementElement = card.placementElement ?? card.anchorElement
-      const { anchorRect, besideRect } =
+      const anchorRect =
         !card.isPinned && placementElement?.isConnected
-          ? cardRects(
-              box,
-              card.anchorElement ?? placementElement,
-              card.isRow && card.pointerOffsetX === null ? card.getBesideElement : undefined,
-              placementElement,
-            )
-          : card
+          ? box.rect(placementElement.getBoundingClientRect())
+          : card.anchorRect
       if (card.placement === 'beside')
         return positionedCardBeside(anchorRect, height, box.width, box.height)
+      const besideRect =
+        !card.isPinned &&
+        card.isRow &&
+        card.pointerOffsetX === null &&
+        card.anchorElement?.isConnected
+          ? besideRowRect(box, anchorRect, card.anchorElement, card.getBesideElement)
+          : card.besideRect
       return positionedCard({
         anchorRect,
         besideRect,
@@ -1422,10 +1423,13 @@ export function useHoverCard({
   function cardAtFocus(event: React.SyntheticEvent<HTMLElement>): RequestedCard {
     const anchor = event.currentTarget
     anchorElement.current = anchor
+    const box = measureBox()
+    const anchorRect = box.rect(anchor.getBoundingClientRect())
     return {
       ...card,
       anchorElement: anchor,
-      ...cardRects(measureBox(), anchor, isRow ? getBesideElement : undefined),
+      anchorRect,
+      besideRect: isRow ? besideRowRect(box, anchorRect, anchor, getBesideElement) : undefined,
       pointerOffsetX: null,
       isRow,
       getBesideElement,
@@ -1545,6 +1549,8 @@ export function useHoverCardControl({
     },
     show: (anchor, options) => {
       anchorElement.current = anchor
+      const box = measureBox()
+      const anchorRect = box.rect((options.placementAnchor ?? anchor).getBoundingClientRect())
       controller?.open(
         {
           kind,
@@ -1552,12 +1558,11 @@ export function useHoverCardControl({
           anchorElement: anchor,
           placementElement: options.placementAnchor,
           depth,
-          ...cardRects(
-            measureBox(),
-            anchor,
-            isRow && options.openedBy === 'focus' ? getBesideElement : undefined,
-            options.placementAnchor,
-          ),
+          anchorRect,
+          besideRect:
+            isRow && options.openedBy === 'focus'
+              ? besideRowRect(box, anchorRect, anchor, getBesideElement)
+              : undefined,
           getBesideElement,
           pointerOffsetX: null,
           isRow,
