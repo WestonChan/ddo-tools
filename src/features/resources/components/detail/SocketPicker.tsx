@@ -90,7 +90,6 @@ export function SocketPicker({
   const id = useId()
   const queryClient = useQueryClient()
   const hover = useHoverCardControl()
-  const pointedElement = useRef<HTMLElement | null>(null)
   const pointerPosition = useRef<{ x: number; y: number } | null>(null)
   const selected = input.picks.get(socketKey)
   const searchRef = useRef<HTMLInputElement>(null)
@@ -103,12 +102,11 @@ export function SocketPicker({
     !choices.some((choice) => socketChoiceKey(choice) === socketChoiceKey(selected))
   const rows = showSelected ? [selected, ...choices] : choices
   function hideCard(): void {
-    if (!pointedElement.current) return
-    pointedElement.current = null
-    hover.hide()
+    if (hover.target()) hover.hide()
   }
   useLayoutEffect(() => {
-    if (pointedElement.current && !pointedElement.current.isConnected) hideCard()
+    const target = hover.target()
+    if (target && !target.isConnected) hover.hide()
   })
   function showCard(nameRow: ChoiceNameRow, row: ChoicePartRow, event: ChoiceEvent): void {
     const element = event.currentTarget
@@ -118,18 +116,15 @@ export function SocketPicker({
       const { clientX: x, clientY: y } = event
       if (pointerPosition.current?.x === x && pointerPosition.current.y === y) return
       pointerPosition.current = { x, y }
-      if (event.target instanceof Element && event.target.closest('[data-tip]')) {
-        pointedElement.current = null
-        return
-      }
+      if (event.target instanceof Element && event.target.closest('[data-tip]')) return
     } else if (!hover.isNavigationFocus(event.target)) return
     const pointed = pointedCard(nameRow, row, element)
-    if (pointedElement.current === pointed.element) return
+    if (hover.target() === pointed.element) return
     const card = pointed.card && nameHoverCard(queryClient, pointed.card)
     if (!card) return hideCard()
     const choice = pointed.element.closest('button')!
-    pointedElement.current = pointed.element
     hover.show(choice, card, {
+      target: pointed.element,
       openedBy: isPointer ? 'pointer' : 'focus',
       ...choiceCardPlacement(choice, hover.canFitBeside),
     })
@@ -146,11 +141,7 @@ export function SocketPicker({
       widthPx="anchor"
       label={`${slotName} choices`}
       className="combobox-menu resources-socket-picker"
-      onEscape={() => {
-        if (!hover.dismiss()) return false
-        pointedElement.current = null
-        return true
-      }}
+      onEscape={hover.dismiss}
       onClose={(reason) => (reason === 'escape' ? closeAndFocusSocket() : onClose())}
     >
       <div className="combobox-search-wrap">
@@ -186,6 +177,9 @@ export function SocketPicker({
       </div>
       <div
         ref={optionsRef}
+        onMouseOver={(event) => {
+          if (event.target instanceof Element && event.target.closest('[data-tip]')) hideCard()
+        }}
         className="resources-socket-options"
         data-column-layout={fittedColumns.layout}
       >

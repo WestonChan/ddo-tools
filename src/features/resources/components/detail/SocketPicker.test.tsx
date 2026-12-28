@@ -1,5 +1,6 @@
 import * as reader from '../../../../lib/searchWords'
 import { itemSlots, toItem, toAugmentSummary, toSlotOption } from '../../queries/items'
+import { useSocketPreview } from '../../hooks/useSocketPreview'
 import { useRef, type JSX } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, screen, fireEvent, waitFor } from '@testing-library/react'
@@ -16,6 +17,9 @@ import {
 } from '../../../../lib/api'
 
 import {
+  galleryItemBySlug,
+  gallerySlug,
+  GALLERY_FILLED_SOCKET_PICKS,
   GALLERY_AUGMENTS,
   GALLERY_CHOICE_SHAPES,
   GALLERY_CHOICE_SHAPES_ITEM,
@@ -337,6 +341,108 @@ function augmentPicker(): {
     refresh: () => rerender(view()),
   }
 }
+
+it.each(['Escape', 'pointer exit after releasing', 'Shift+Tab after releasing'])(
+  'opens the same choice on the next mouse move after %s',
+  async (exit) => {
+    const { first, choices, search } = augmentPicker()
+    fireEvent.keyDown(search, { key: 'ArrowDown' })
+    await afterCardDelay()
+    const card = screen.getByRole('dialog')
+    expect(card).toHaveTextContent(choices[0].augment.name)
+    if (exit === 'Escape') fireEvent.keyDown(first, { key: 'Escape' })
+    else {
+      tapPinKey(first)
+      expect(card).toHaveFocus()
+      tapPinKey(card)
+      expect(first).toHaveFocus()
+      expect(card).toHaveClass('hover-card--released')
+      if (exit === 'Shift+Tab after releasing') {
+        vi.useRealTimers()
+        await userEvent.tab({ shift: true })
+        expect(search).toHaveFocus()
+        vi.useFakeTimers()
+      } else fireEvent.pointerLeave(first, { pointerType: 'mouse' })
+    }
+    expect(screen.queryByRole('dialog')).toBeNull()
+    for (const y of [1, 2]) {
+      moveTo(first.firstElementChild!, y)
+      await afterCardDelay()
+      expect(screen.getByRole('dialog')).toHaveTextContent(choices[0].augment.name)
+      fireEvent.pointerLeave(first, { pointerType: 'mouse' })
+      expect(screen.queryByRole('dialog')).toBeNull()
+    }
+  },
+)
+
+it.each(['return', 'leave', 'search', 'remove choice'])(
+  'clears the previous card when crossing a note quickly to %s',
+  async (action) => {
+    const { first, last, props, choices, refresh, search } = augmentPicker()
+    const line = first.querySelector('.resources-effect-line')!
+    const mark = line.querySelector('.resources-note-marker')!
+    moveTo(line, 1)
+    await afterCardDelay()
+    const title = screen.getByRole('dialog').querySelector('.detail-card__name')!.textContent!
+    fireEvent.mouseOver(mark, { relatedTarget: line })
+    moveTo(mark, 2)
+    fireEvent.mouseOut(mark, { relatedTarget: action === 'return' ? line : search })
+    if (action === 'leave') fireEvent.pointerLeave(first, { pointerType: 'mouse' })
+    if (action === 'search') fireEvent.change(search, { target: { value: 'Blue' } })
+    if (action === 'remove choice') {
+      props.state = { kind: 'ready', choices: [choices[1]], total: 1 }
+      refresh()
+      expect(first).not.toBeInTheDocument()
+    }
+    await afterCardDelay()
+    expect(screen.queryByRole('tooltip')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    moveTo(action === 'return' ? line : last.firstElementChild!, 3)
+    await afterCardDelay()
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      action === 'return' ? title : choices[1].augment.name,
+    )
+  },
+)
+
+it('clears the card on picking and accepts a mouse move on reopening the picked slot', async () => {
+  vi.useFakeTimers()
+  function Preview(): JSX.Element {
+    const input = useSocketPreview(GALLERY_FILLED_SOCKET_PICKS)
+    return (
+      <ItemDetailCard item={galleryItemBySlug(gallerySlug('filled-sockets'))} socketPicks={input} />
+    )
+  }
+  const { container } = render(
+    <QueryClientProvider client={new GalleryQueryClient()}>
+      <HoverCardProvider>
+        <Preview />
+      </HoverCardProvider>
+    </QueryClientProvider>,
+  )
+  const row = container.querySelector('[data-row-key="socket-0"]')!
+  fireEvent.click(row)
+  const search = screen.getByRole('searchbox')
+  fireEvent.keyDown(search, { key: 'ArrowDown' })
+  await afterCardDelay()
+  const first = document.activeElement!
+  expect(screen.getByRole('dialog')).toHaveTextContent(GALLERY_AUGMENTS[0].name)
+  fireEvent.keyDown(first, { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  moveTo(first.firstElementChild!, 1)
+  await afterCardDelay()
+  expect(screen.getByRole('dialog')).toHaveTextContent(GALLERY_AUGMENTS[0].name)
+  fireEvent.click(first)
+  expect(row).toHaveTextContent(GALLERY_AUGMENTS[0].name)
+  expect(search).not.toBeInTheDocument()
+  await afterCardDelay()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.click(row)
+  const picked = container.querySelector('.resources-socket-choice[aria-pressed=true]')!
+  moveTo(picked.firstElementChild!, 2)
+  await afterCardDelay()
+  expect(screen.getByRole('dialog')).toHaveTextContent(GALLERY_AUGMENTS[0].name)
+})
 
 it('moves the open card to the next choice on Tab', async () => {
   const { first, last, search, choices } = augmentPicker()
