@@ -163,6 +163,13 @@ for (const width of [1440, 375]) {
     await expect(choice).toBeFocused()
     await expectWholeRowRing(choice, '.resources-socket-options')
   })
+}
+
+for (const [width, layout] of [
+  [1440, 'full'],
+  [510, 'compact'],
+  [375, 'stacked'],
+] as const) {
   for (const placement of ['below', 'above']) {
     test(`choice lists follow the row and shared text lines ${placement} at ${width}px`, async ({
       page,
@@ -258,13 +265,6 @@ for (const width of [1440, 375]) {
       }
     })
   }
-}
-
-for (const [width, layout] of [
-  [1440, 'full'],
-  [510, 'compact'],
-  [375, 'stacked'],
-] as const) {
   for (const title of ['Every choice shape', 'Filled socket choices']) {
     test(`keyboard focus rings stay clear in ${title} at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 })
@@ -347,6 +347,7 @@ function choiceLayoutIssues(choices: Element[]): string[] {
     .querySelector('.ledger-row--nested .resources-effect-value')!
     .getBoundingClientRect().right
   const tolerance = 0.5
+  const maxPadding = isStacked ? 6 : 4
   let widestLineGap = 0
   let narrowestChoiceGap = Infinity
   let previousBottom: number | undefined
@@ -403,8 +404,11 @@ function choiceLayoutIssues(choices: Element[]): string[] {
       const textHeight = Math.max(...textCenters) - Math.min(...textCenters) + lineHeight
       check(box.height <= textHeight + 1, `extra height on ${line.textContent}`)
     }
-    if (previousBottom !== undefined)
-      narrowestChoiceGap = Math.min(narrowestChoiceGap, bounds.top - previousBottom)
+    if (previousBottom !== undefined) {
+      const gap = bounds.top - previousBottom
+      check(gap <= 2 * maxPadding + tolerance, `${gap}px between choices`)
+      narrowestChoiceGap = Math.min(narrowestChoiceGap, gap)
+    }
     let lineBottom = bounds.bottom
     for (const line of choice.querySelectorAll('.resources-effect-line')) {
       const box = line.getBoundingClientRect()
@@ -429,6 +433,9 @@ function choiceLayoutIssues(choices: Element[]): string[] {
           'value off the card column',
         )
     }
+    const row = choice.getBoundingClientRect()
+    check(bounds.top - row.top <= maxPadding + tolerance, 'extra padding above choice')
+    check(row.bottom - lineBottom <= maxPadding + tolerance, 'extra padding below choice')
     previousBottom = lineBottom
   }
   if ((!isStacked && widestLineGap > 2) || widestLineGap >= narrowestChoiceGap)
