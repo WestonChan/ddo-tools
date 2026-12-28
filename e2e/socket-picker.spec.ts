@@ -33,6 +33,32 @@ async function openBlueChoices(
   return { row, picker, choice }
 }
 
+test('a choice name matches the picked link, leaves the row untinted and picks on click', async ({
+  page,
+}) => {
+  const { row, choice, picker } = await openBlueChoices(page)
+  const picked = page.locator(
+    '.component-gallery__specimen:has(h3:text-is("Filled socket choices")) .detail-card--pane [data-row-key="socket-0/effect-0"] .resources-hover-anchor',
+  )
+  const name = choice.locator('.resources-choice-heading .resources-hover-anchor')
+  const background = await choice.evaluate((element) => getComputedStyle(element).backgroundColor)
+  const style = (element: Element): string[] => {
+    const { color, textDecorationLine, textDecorationColor } = getComputedStyle(element)
+    return [color, textDecorationLine, textDecorationColor]
+  }
+  await expect(name).toHaveCount(1)
+  const normal = await picked.evaluate(style)
+  expect(await name.evaluate(style)).toEqual(normal)
+  expect(normal[1]).toBe('underline')
+  await name.hover()
+  await expect(page.locator('.hover-card[data-kind="augment"]')).toBeVisible()
+  await expect(name).toHaveCSS('text-decoration-color', normal[0])
+  await expect(choice).toHaveCSS('background-color', background)
+  await name.click()
+  await expect(picker).toHaveCount(0)
+  await expect(row).toContainText('Blue Warding Gem')
+})
+
 for (const width of [1440, 375]) {
   test(`Where it sits at ${width}px keeps the pointed choice clear`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
@@ -40,7 +66,7 @@ for (const width of [1440, 375]) {
     const choice = picker
       .locator('.resources-socket-choice')
       .filter({ hasText: 'Unverified Skill Gem' })
-    const parts = choice.locator('.resources-socket-choice__name, .resources-effect-line')
+    const parts = choice.locator('.resources-hover-anchor')
     await expect(parts).toHaveCount(2)
     const card = page.locator('.hover-card:not(.hover-card--preview)')
     for (const part of await parts.all()) {
@@ -85,7 +111,9 @@ test.describe('touch choices', () => {
       opened.observe(document.body, { childList: true, subtree: true })
     })
     const session = await page.context().newCDPSession(page)
-    const box = (await choice.locator('.resources-socket-choice__name').boundingBox())!
+    const box = (await choice
+      .locator('.resources-choice-heading .resources-hover-anchor')
+      .boundingBox())!
     const x = box.x + box.width / 2
     const y = box.y + box.height / 2
     await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
@@ -112,7 +140,7 @@ test('a still mouse opens no card as choices open, scroll and resize', async ({ 
   await row.evaluate((element) => element.scrollIntoView({ block: 'center' }))
   await row.press('Enter')
   const options = page.locator('.resources-socket-options')
-  const line = options.locator('.resources-effect-line').first()
+  const line = options.locator('.resources-effect-line .resources-hover-anchor').first()
   await expect(line).toBeVisible()
   const box = (await line.boundingBox())!
   const x = box.x + box.width / 2
@@ -122,7 +150,9 @@ test('a still mouse opens no card as choices open, scroll and resize', async ({ 
   await page.mouse.move(x, y)
   await row.press('Enter')
   await expect(line).toBeVisible()
-  await expect(page.locator('.resources-effect-line:hover')).toHaveCount(1)
+  await expect(options.locator('.resources-effect-line .resources-hover-anchor:hover')).toHaveCount(
+    1,
+  )
   const card = page.locator('.hover-card:not(.hover-card--preview)')
   await page.clock.runFor(500)
   await expect(card).toHaveCount(0)
@@ -132,7 +162,9 @@ test('a still mouse opens no card as choices open, scroll and resize', async ({ 
   await page.clock.runFor(500)
   await expect(card).toHaveCount(0)
   await options.evaluate((element) => (element.scrollTop = 0))
-  await expect(page.locator('.resources-effect-line:hover')).toHaveCount(1)
+  await expect(options.locator('.resources-effect-line .resources-hover-anchor:hover')).toHaveCount(
+    1,
+  )
   await page.clock.runFor(500)
   await expect(card).toHaveCount(0)
 })
@@ -726,14 +758,11 @@ function choiceGroupIssues(
       }
     }
     for (const line of lines) {
-      const text = line.querySelector(
-        isList ? '.resources-effect-name' : '.resources-effect-name .resources-hover-anchor',
-      )!
+      const text = line.querySelector('.resources-effect-name .resources-hover-anchor')!
       const style = getComputedStyle(text)
       check(style.fontSize === label && style.fontWeight === '400', 'needs a regular label')
       check(
-        style.color === (isList ? muted : link) &&
-          style.textDecorationLine === (isList ? 'none' : 'underline'),
+        style.color === link && style.textDecorationLine === 'underline',
         'has the wrong link style',
       )
       const bounds = text.getBoundingClientRect()
