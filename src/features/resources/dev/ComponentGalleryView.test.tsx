@@ -547,7 +547,7 @@ describe('gallery specimens', () => {
           ? [
               ...foldedVariants,
               ...outputs.map((output) =>
-                output.kind === 'setOption' && output.itemName === null
+                output.kind === 'setOption' && output.item === null
                   ? output.doesVaryByItem
                     ? 'varyingSetOption'
                     : 'sharedSetOption'
@@ -1040,6 +1040,19 @@ describe('gallery queries', () => {
           if (pick.kind === 'augment')
             require('picked augment', augmentDetailQueryOptions(pick.augment.slug).queryKey)
       }
+    for (const specimen of GALLERY_SPECIMENS) {
+      if (specimen.section !== 'source-cards') continue
+      const { kind, slug } = specimen.source
+      const source = queryClient.getQueryData<SourceDetail>(
+        sourceDetailQueryOptions(kind, slug).queryKey,
+      )!
+      for (const output of source.recipes.flatMap((recipe) => recipe.outputs)) {
+        if (output.kind === 'item') requireItem(output)
+        if (output.kind === 'augment')
+          require('recipe augment', augmentDetailQueryOptions(output.slug).queryKey)
+        if (output.kind === 'setOption' && output.item) requireItem(output.item)
+      }
+    }
     for (const set of GALLERY_SETS) {
       for (const piece of set.items) requireItem(piece)
       for (const piece of set.augments) {

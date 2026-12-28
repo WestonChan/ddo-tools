@@ -552,9 +552,21 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
   SET_BONUS_AUGMENT,
   toAugmentDetail(clawCapture as unknown as ApiAugmentDetail),
 ]
+const skillAugments = ['Balance', 'Bluff', 'Concentration', 'Diplomacy', 'Disable Device'].map(
+  (skill, index): AugmentDetail => ({
+    ...GALLERY_AUGMENTS[1],
+    slug: gallerySlug('gallery-skill-' + index),
+    name: `Gallery ${skill} +10`,
+    description: null,
+    effects: [galleryEffect('gallery-skill-' + index, skill, 'Enhancement', 10, 0)],
+  }),
+)
 export const GALLERY_AUGMENT_DETAILS = [
   ...new Map(
-    [...GALLERY_AUGMENTS, ...greenSteelAugments].map((augment) => [augment.slug, augment]),
+    [...GALLERY_AUGMENTS, ...greenSteelAugments, ...skillAugments].map((augment) => [
+      augment.slug,
+      augment,
+    ]),
   ).values(),
 ]
 const GALLERY_LONG_COST_ITEM = galleryItem(
@@ -1639,11 +1651,16 @@ const GALLERY_ITEM_RULES: ItemRuleDefinition[] = [
   },
   GALLERY_ATTUNED_ARMOR,
 ]
+const craftedItem = galleryItemBySlug(gallerySlug('crafted-one-line'))
+export const GALLERY_LONG_UPGRADE = galleryItem(
+  'long-upgrade',
+  'Gallery Crafted Item, a Quarterstaff with a Name Long Enough to Wrap',
+)
 const GALLERY_RECIPES: Recipe[] = [
   {
     ...GALLERY_RECIPE_BASE,
     name: 'Gallery Mixed Costs Recipe',
-    outputs: [{ kind: 'item', name: 'Gallery Crafted Item' }],
+    outputs: [{ kind: 'item', slug: craftedItem.slug, name: craftedItem.name }],
     costLines: GALLERY_MIXED_COSTS,
   },
   {
@@ -1652,7 +1669,7 @@ const GALLERY_RECIPES: Recipe[] = [
     tier: 'heroic',
     recipeGroup: 'Prefix',
     outputs: [
-      { kind: 'augment', name: GALLERY_AUGMENTS[0].name },
+      { kind: 'augment', slug: GALLERY_AUGMENTS[0].slug, name: GALLERY_AUGMENTS[0].name },
       {
         kind: 'socket',
         socket: {
@@ -1677,7 +1694,7 @@ const GALLERY_RECIPES: Recipe[] = [
     outputs: [
       {
         kind: 'setOption',
-        itemName: 'Gallery Crafted Item',
+        item: { slug: craftedItem.slug, name: craftedItem.name },
         choiceNames: ['Gallery Warding', 'Gallery Power'],
         doesVaryByItem: false,
       },
@@ -1754,7 +1771,7 @@ const GALLERY_RECIPES: Recipe[] = [
     outputs: [
       {
         kind: 'setOption',
-        itemName: null,
+        item: null,
         choiceNames: ['Gallery Warding', 'Gallery Power'],
         doesVaryByItem: false,
       },
@@ -1767,7 +1784,7 @@ const GALLERY_RECIPES: Recipe[] = [
     outputs: [
       {
         kind: 'setOption',
-        itemName: null,
+        item: null,
         choiceNames: ['Gallery Warding', 'Gallery Power'],
         doesVaryByItem: true,
       },
@@ -1777,10 +1794,7 @@ const GALLERY_RECIPES: Recipe[] = [
   {
     ...GALLERY_RECIPE_BASE,
     name: 'Gallery Five Outputs Recipe',
-    outputs: ['Balance', 'Bluff', 'Concentration', 'Diplomacy', 'Disable Device'].map((skill) => ({
-      kind: 'augment',
-      name: `Gallery ${skill} +10`,
-    })),
+    outputs: skillAugments.map(({ slug, name }) => ({ kind: 'augment', slug, name })),
     costLines: [createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 8)],
   },
   {
@@ -1789,7 +1803,7 @@ const GALLERY_RECIPES: Recipe[] = [
     outputs: [
       {
         kind: 'setOption',
-        itemName: 'Gallery Crafted Item, a Quarterstaff with a Name Long Enough to Wrap',
+        item: { slug: GALLERY_LONG_UPGRADE.slug, name: GALLERY_LONG_UPGRADE.name },
         choiceNames: [
           'Combustion +120',
           'Corrosion +120',
