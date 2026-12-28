@@ -69,9 +69,9 @@ for (const width of [1440, 375]) {
 test.describe('touch choices', () => {
   test.use({ hasTouch: true })
   test('a touch tap picks without opening a choice card', async ({ page }) => {
+    await page.clock.install()
     const { row, picker, choice } = await openBlueChoices(page)
     await choice.scrollIntoViewIfNeeded()
-    await page.clock.install()
     await page.evaluate(() => {
       const opened = new MutationObserver((records) => {
         for (const { addedNodes } of records)
@@ -84,7 +84,17 @@ test.describe('touch choices', () => {
       })
       opened.observe(document.body, { childList: true, subtree: true })
     })
-    await choice.tap()
+    const session = await page.context().newCDPSession(page)
+    const box = (await choice.locator('.resources-socket-choice__name').boundingBox())!
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x: x + 2, y }],
+    })
+    await page.clock.runFor(200)
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await expect(row).toContainText('Blue Warding Gem')
     await expect(picker).toHaveCount(0)
     await page.clock.runFor(500)
@@ -93,6 +103,7 @@ test.describe('touch choices', () => {
 })
 
 test('a still mouse opens no card as choices open, scroll and resize', async ({ page }) => {
+  await page.clock.install()
   await page.setViewportSize({ width: 375, height: 450 })
   await page.goto('/dev/components')
   const row = page.locator(
@@ -112,7 +123,6 @@ test('a still mouse opens no card as choices open, scroll and resize', async ({ 
   await row.press('Enter')
   await expect(line).toBeVisible()
   await expect(page.locator('.resources-effect-line:hover')).toHaveCount(1)
-  await page.clock.install()
   const card = page.locator('.hover-card:not(.hover-card--preview)')
   await page.clock.runFor(500)
   await expect(card).toHaveCount(0)
