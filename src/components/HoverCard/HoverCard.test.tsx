@@ -1,5 +1,5 @@
 import { FixedBox, type FixedRect } from '../fixedBox'
-import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import {
   act,
@@ -27,11 +27,6 @@ import { LedgerTable } from '../LedgerTable'
 import { StructuredDetailCard, detailCardSection } from '../DetailCard'
 import { matchingFacts } from '../../test/matchingFacts'
 import { tapPinKey } from '../../test/tapPinKey'
-
-beforeEach(() => {
-  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024)
-  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(768)
-})
 
 afterEach(() => {
   cleanup()
@@ -2243,8 +2238,8 @@ it('pins a delayed card using the fixed origin at the time of the request', () =
   vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue(
     Object.assign([bounds], { item: (index: number) => (index === 0 ? bounds : null) }),
   )
-  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(402)
-  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(714)
+  vi.stubGlobal('innerWidth', 402)
+  vi.stubGlobal('innerHeight', 714)
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
@@ -2378,8 +2373,6 @@ it('places a short loading card on the side with more room', () => {
 })
 
 it('keeps a pointer row card in place when clicking focuses its row', () => {
-  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024)
-  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(768)
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
@@ -2435,8 +2428,6 @@ it('keeps a pointer row card in place when clicking focuses its row', () => {
 
 it('follows a pointer row after content shifts it and freezes after pinning', async () => {
   vi.useFakeTimers()
-  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024)
-  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(768)
   const frames = stubAnimationFrames()
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
@@ -2522,7 +2513,7 @@ it('does not keep measuring an idle unpinned card', () => {
 
 it('caps a card released before its loading frame appears as the data arrives', async () => {
   vi.useFakeTimers()
-  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(900)
+  vi.stubGlobal('innerHeight', 900)
   let finish!: () => void
   const pending = new Promise<void>((resolve) => {
     finish = resolve
@@ -2549,13 +2540,13 @@ it('caps a card released before its loading frame appears as the data arrives', 
   const top = Number.parseFloat(card.style.top)
   await act(async () => finish())
   expect(card.style.top).toBe(`${top}px`)
-  expect(card.style.maxHeight).toBe(`${900 - 8 - top}px`)
+  expect(card.style.maxHeight).toBe(`${window.innerHeight - 8 - top}px`)
 })
 
 it('keeps a directly pinned loading card inside the viewport as its content grows', () => {
   vi.useFakeTimers()
-  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(375)
-  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(900)
+  vi.stubGlobal('innerWidth', 375)
+  vi.stubGlobal('innerHeight', 900)
   let notifyResize = (): void => {}
   vi.stubGlobal(
     'ResizeObserver',
@@ -2617,8 +2608,6 @@ it('keeps a directly pinned loading card inside the viewport as its content grow
 
 it('re-reads the name cell when a keyboard row moves', async () => {
   vi.useFakeTimers()
-  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024)
-  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(768)
   const frames = stubAnimationFrames()
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
@@ -2700,8 +2689,8 @@ it('moves an initially short card above when its loaded content no longer fits b
     const anchor = useHoverCard({ kind: 'item', delayMs: 0, render: () => <AsyncCardContent /> })
     return <button {...anchor.actingProps}>Async anchor</button>
   }
-  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1440)
-  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(900)
+  vi.stubGlobal('innerWidth', 1440)
+  vi.stubGlobal('innerHeight', 900)
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -2756,8 +2745,8 @@ it('moves an initially short card above when its loaded content no longer fits b
 it('keeps a too-tall card capped after measuring its displayed box again', () => {
   let notifyResize = (): void => {}
   vi.useFakeTimers()
-  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1440)
-  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(900)
+  vi.stubGlobal('innerWidth', 1440)
+  vi.stubGlobal('innerHeight', 900)
   const frames = stubAnimationFrames()
   vi.stubGlobal(
     'ResizeObserver',
@@ -2852,7 +2841,7 @@ it('keeps floating and preview card widths equal across viewport changes', async
   const card = screen.getByRole('dialog')
   const preview = screen.getByText('Preview facts').closest<HTMLElement>('.hover-card')!
   for (const width of [1440, 768, 436, 375, 16, 8, 1024]) {
-    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width)
+    vi.stubGlobal('innerWidth', width)
     fireEvent.resize(window)
     const expectedWidth = Math.max(0, Math.min(420, width - 16))
     expect(card.style.width).toBe(`${expectedWidth}px`)
@@ -2930,8 +2919,7 @@ it.each([
 ])(
   'places a $openBy row card beside its name cell or falls back at $viewportWidth px from $rowLeft',
   ({ viewportWidth, rowLeft, expectedLeft, expectedTop, openBy }) => {
-    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(viewportWidth)
-    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(768)
+    vi.stubGlobal('innerWidth', viewportWidth)
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
