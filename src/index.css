@@ -114,6 +114,7 @@
   --fs-h1: 26px;
   --fs-h2: 20px;
   --fs-h3: 16px;
+  --fs-touch-input: max(1em, 16px);
   --fs-hover-title: 15px;
   --fs-set-name: 13.5px;
   --fs-set-eyebrow: 10.5px;
@@ -333,6 +334,33 @@ input,
 select,
 textarea {
   font-family: var(--font-ui);
+}
+
+@media (pointer: coarse) {
+  :is(body, #root)
+    :is(
+      input:not(
+        [type='button'],
+        [type='checkbox'],
+        [type='color'],
+        [type='file'],
+        [type='hidden'],
+        [type='image'],
+        [type='radio'],
+        [type='range'],
+        [type='reset'],
+        [type='submit']
+      ),
+      textarea,
+      select,
+      [contenteditable]:not([contenteditable='false' i])
+    ) {
+    font-size: var(--fs-touch-input);
+  }
+
+  .search-well-input::placeholder {
+    font-size: var(--fs-body-sm);
+  }
 }
 
 h1 {
