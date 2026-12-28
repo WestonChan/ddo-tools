@@ -116,6 +116,27 @@ describe('AnchoredMenu', () => {
     expect(exampleMenu()).not.toBeInTheDocument()
   })
 
+  it('returns to an ordinary menu anchor after pinning from a field', async () => {
+    render(
+      <HoverCardProvider>
+        <MenuWithToggle>
+          <input aria-label="Search" />
+          <ChoiceWithCard />
+        </MenuWithToggle>
+      </HoverCardProvider>,
+    )
+    const search = screen.getByRole('textbox')
+    await userEvent.click(search)
+    const choice = screen.getByRole('button', { name: 'Choice' })
+    await userEvent.hover(choice)
+    const card = await screen.findByRole('dialog')
+    tapPinKey(search)
+    expect(card).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    expect(choice).toHaveFocus()
+    expect(exampleMenu()).toBeVisible()
+  })
+
   it('keeps the menu through pinning and reading a choice card until the second Escape', async () => {
     render(
       <HoverCardProvider>
