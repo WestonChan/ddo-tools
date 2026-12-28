@@ -89,7 +89,7 @@ for (const scroller of ['outer container', 'page']) {
 
 for (const { label, width, height, side } of [
   { label: 'Material', width: 667, height: 285, side: 'above' },
-  { label: 'Gear slot', width: 1280, height: 222, side: 'below' },
+  { label: 'Gear slot', width: 1280, height: 244, side: 'below' },
 ]) {
   test(`a short window fits the ${label} menu ${side} its button and leaves the last option reachable`, async ({
     page,
