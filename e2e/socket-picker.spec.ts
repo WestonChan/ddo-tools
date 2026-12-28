@@ -456,8 +456,8 @@ test('choice lines follow resized and moved columns in the card body', async ({ 
   const pane = page.locator(
     '.component-gallery__specimen:has(h3:text-is("Filled socket choices")) .detail-card--pane',
   )
-  const table = pane.getByRole('table', { name: 'Enchantments' })
-  const grip = table.getByRole('separator', { name: 'Resize Type' })
+  const table = pane.getByRole('table', { name: 'Enchantments', exact: true })
+  const grip = table.getByRole('separator', { name: 'Resize Type', exact: true })
   await grip.scrollIntoViewIfNeeded()
   await page.evaluate(() => document.fonts.ready)
   const type = table.locator('.ledger-row--nested .resources-effect-type').first()
@@ -473,7 +473,7 @@ test('choice lines follow resized and moved columns in the card body', async ({ 
 
   const slot = table.locator('[data-row-key="socket-0"]')
   const choices = page.locator('.resources-socket-choice')
-  const value = table.getByRole('columnheader', { name: 'Value' })
+  const value = table.getByRole('columnheader', { name: 'Value', exact: true })
   for (const position of [3, 2, 1]) {
     if (position !== 3) await value.press('Shift+ArrowLeft')
     await expect(table.getByRole('columnheader').nth(position - 1)).toHaveAccessibleName('Value')
