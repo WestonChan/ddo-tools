@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { selectNodeRuntime } from './node-runtime.mjs'
 
-function reportTests(json) {
+export function reportTests(json) {
   const report = JSON.parse(json)
   const tests = []
   const visitSuites = (suites) => {
@@ -93,17 +93,15 @@ export function browserShardCoverage(listJson, shardReports) {
   return { listedCount: listedTests.size, runCount: runsByTest.size, shards, problems }
 }
 
-export function playwrightListing(playwrightArguments = [], env = process.env) {
+export function playwrightListing(env = process.env) {
+  const listingEnv = { ...env }
+  delete listingEnv.PLAYWRIGHT_JSON_OUTPUT_FILE
+  delete listingEnv.PLAYWRIGHT_JSON_OUTPUT_DIR
+  delete listingEnv.PLAYWRIGHT_JSON_OUTPUT_NAME
   const list = spawnSync(
     process.execPath,
-    [
-      'node_modules/@playwright/test/cli.js',
-      'test',
-      ...playwrightArguments,
-      '--list',
-      '--reporter=json',
-    ],
-    { env, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
+    ['node_modules/@playwright/test/cli.js', 'test', '--list', '--reporter=json'],
+    { env: listingEnv, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
   )
   if (list.error) throw list.error
   if (list.status !== 0)

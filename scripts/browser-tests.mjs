@@ -21,12 +21,12 @@ const env = { ...process.env, DDO_E2E_PORT: String(port), DDO_E2E_ARTIFACTS: art
 try {
   const { playwrightArguments, shard } = parsedBrowserArguments(process.argv.slice(2))
   if (shard) {
-    const { suites } = JSON.parse(playwrightListing(playwrightArguments, env))
+    const { suites } = JSON.parse(playwrightListing(env))
     const lines = shardTestList(suites, shard)
     const testList = join(artifacts, 'test-list.txt')
     mkdirSync(artifacts, { recursive: true })
     writeFileSync(testList, lines.join('\n') + '\n')
-    playwrightArguments.push('--test-list', testList)
+    playwrightArguments.unshift('--test-list', testList)
   }
   const child = spawn(
     process.execPath,

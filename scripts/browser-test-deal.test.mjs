@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
+import { promisify } from 'node:util'
+import { reportTests } from './browser-shards.mjs'
 import { parsedBrowserArguments, shardTestList } from './browser-test-deal.mjs'
 
 test('removes either spelling of --shard and preserves the other arguments in order', () => {
@@ -14,6 +19,18 @@ test('removes either spelling of --shard and preserves the other arguments in or
       },
     )
   }
+  assert.deepEqual(parsedBrowserArguments(playwrightArguments), {
+    playwrightArguments,
+    shard: undefined,
+  })
+})
+
+test('leaves everything after -- for Playwright', () => {
+  const playwrightArguments = ['--list', '--', '--shard=1/2', '--shard']
+  assert.deepEqual(parsedBrowserArguments(['--shard=2/3', ...playwrightArguments]), {
+    playwrightArguments,
+    shard: { number: 2, count: 3 },
+  })
   assert.deepEqual(parsedBrowserArguments(playwrightArguments), {
     playwrightArguments,
     shard: undefined,
@@ -121,9 +138,51 @@ test('refuses a shard when the listing is empty', () => {
 test('reports Playwright’s own diagnostic when listing fails', () => {
   const listing = spawnSync(
     process.execPath,
-    ['scripts/browser-tests.mjs', '--shard=1/2', '--invalid-listing-option'],
-    { encoding: 'utf8' },
+    ['scripts/browser-tests.mjs', '--shard=1/2', '--list'],
+    {
+      encoding: 'utf8',
+      env: { ...process.env, PW_TEST_REPORTER: './missing-listing-reporter.mjs' },
+    },
   )
   assert.equal(listing.status, 1)
-  assert.match(listing.stderr, /listing failed.*unknown option.*--invalid-listing-option/is)
+  assert.match(listing.stderr, /listing failed.*missing-listing-reporter/is)
+})
+
+test('Playwright lists every browser test in exactly one of two shards', async (context) => {
+  const directory = await mkdtemp(join(tmpdir(), 'ddo-browser-lists-'))
+  context.after(() => rm(directory, { recursive: true, force: true }))
+
+  async function listedTests(
+    name,
+    args,
+    destination = { PLAYWRIGHT_JSON_OUTPUT_FILE: join(directory, name) },
+  ) {
+    await promisify(execFile)(
+      process.execPath,
+      ['scripts/browser-tests.mjs', '--list', '--reporter=json', ...args],
+      { env: { ...process.env, ...destination } },
+    )
+    return reportTests(await readFile(join(directory, name), 'utf8'))
+  }
+
+  const [full, first, second, filtered] = await Promise.all([
+    listedTests('full.json', []),
+    listedTests('first.json', ['--shard=1/2']),
+    listedTests('second.json', ['--shard=2/2', '--'], {
+      PLAYWRIGHT_JSON_OUTPUT_FILE: undefined,
+      PLAYWRIGHT_JSON_OUTPUT_DIR: directory,
+      PLAYWRIGHT_JSON_OUTPUT_NAME: 'second.json',
+    }),
+    listedTests('filtered.json', ['--shard=1/2', '--grep', '(?!)', '--pass-with-no-tests']),
+  ])
+
+  assert.ok(full.length)
+  const missing = new Map(full.map(({ key, label }) => [key, label]))
+  const problems = []
+  for (const { key, label } of [...first, ...second]) {
+    if (!missing.delete(key)) problems.push(`Duplicate or unlisted: ${label}`)
+  }
+  for (const label of missing.values()) problems.push(`Missing: ${label}`)
+  assert.equal(problems.length, 0, problems.join('\n'))
+  assert.deepEqual(filtered, [])
 })

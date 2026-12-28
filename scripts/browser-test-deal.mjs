@@ -3,6 +3,10 @@ export function parsedBrowserArguments(args) {
   let shard
   for (let index = 0; index < args.length; index++) {
     const argument = args[index]
+    if (argument === '--') {
+      playwrightArguments.push(...args.slice(index))
+      break
+    }
     if (argument !== '--shard' && !argument.startsWith('--shard=')) {
       playwrightArguments.push(argument)
       continue
