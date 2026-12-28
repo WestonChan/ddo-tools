@@ -2,15 +2,34 @@ import { useId, useRef, useState, type JSX } from 'react'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createHoverCard, HoverCardProvider, useHoverCard } from './HoverCard'
+import { tapPinKey } from '../test/tapPinKey'
 import { AnchoredMenu, type AnchoredMenuPlacement } from './AnchoredMenu'
 
+function ChoiceWithCard(): JSX.Element {
+  const anchor = useHoverCard(
+    createHoverCard({
+      kind: 'item',
+      delayMs: 0,
+      render: () => <button type="button">Read details</button>,
+    }),
+  )
+  return (
+    <button type="button" {...anchor.actingProps}>
+      Choice
+    </button>
+  )
+}
+
 interface MenuWithToggleProps {
+  children?: React.ReactNode
   selectedRowLabel?: string
   placement?: AnchoredMenuPlacement
   widthPx?: number | 'anchor'
 }
 
 function MenuWithToggle({
+  children,
   selectedRowLabel,
   placement = 'below',
   widthPx = 200,
@@ -47,6 +66,7 @@ function MenuWithToggle({
           <button type="button" className="anchored-menu-row" onClick={() => setIsOpen(false)}>
             Pick and close
           </button>
+          {children}
           <p>Menu note</p>
         </AnchoredMenu>
       )}
@@ -94,6 +114,33 @@ describe('AnchoredMenu', () => {
     await userEvent.click(screen.getByText('Outside text'))
 
     expect(exampleMenu()).not.toBeInTheDocument()
+  })
+
+  it('keeps the menu through pinning and reading a choice card until the second Escape', async () => {
+    render(
+      <HoverCardProvider>
+        <MenuWithToggle>
+          <ChoiceWithCard />
+        </MenuWithToggle>
+      </HoverCardProvider>,
+    )
+    await userEvent.tab()
+    await userEvent.tab()
+    await userEvent.tab()
+    const choice = screen.getByRole('button', { name: 'Choice' })
+    expect(choice).toHaveFocus()
+    const card = await screen.findByRole('dialog')
+    tapPinKey(choice)
+    expect(card).toHaveFocus()
+    expect(screen.getByRole('group')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Read details' }))
+    expect(screen.getByRole('group')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(choice).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('group')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Toggle menu' })).toHaveFocus()
   })
 
   it('closes on Escape without reaching document-level listeners, returning focus to the anchor', async () => {

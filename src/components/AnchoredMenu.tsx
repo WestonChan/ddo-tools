@@ -7,6 +7,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
+import { useCardContainment } from './HoverCard'
 import { SearchWords } from './cardSearch'
 import { useFixedBox, subscribeToVisualViewport, type FixedBox, type FixedRect } from './fixedBox'
 import './AnchoredMenu.css'
@@ -94,6 +95,7 @@ export function AnchoredMenu({
   children,
 }: AnchoredMenuProps): JSX.Element {
   const { probe, measure } = useFixedBox()
+  const isInsideCardFrom = useCardContainment()
   const menuRef = useRef<HTMLDivElement | null>(null)
   const chosenPlacement = useRef<AnchoredMenuPlacement | null>(null)
   const heightFloorPx = useRef<number | null>(null)
@@ -165,8 +167,11 @@ export function AnchoredMenu({
   useEffect(() => {
     const menu = menuRef.current
     const anchor = anchorRef.current
+    function isInsideMenuCard(target: EventTarget | null): boolean {
+      return !!menu && !!isInsideCardFrom?.(menu, target)
+    }
     function isInsideMenuOrAnchor(node: Node): boolean {
-      return !!menu?.contains(node) || !!anchor?.contains(node)
+      return !!menu?.contains(node) || !!anchor?.contains(node) || isInsideMenuCard(node)
     }
     function closeFromOutside(): void {
       wasClosedFromOutsideRef.current = true
@@ -176,7 +181,8 @@ export function AnchoredMenu({
       if (e.target instanceof Node && !isInsideMenuOrAnchor(e.target)) closeFromOutside()
     }
     function closeOnEscape(e: KeyboardEvent): void {
-      if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return
+      if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented || isInsideMenuCard(e.target))
+        return
       if (onEscape?.()) {
         e.preventDefault()
         e.stopImmediatePropagation()
@@ -207,7 +213,7 @@ export function AnchoredMenu({
       menu?.removeEventListener('focusout', closeOnFocusLeaving)
       anchor?.removeEventListener('focusout', closeOnFocusLeaving)
     }
-  }, [anchorRef, onClose, onEscape])
+  }, [anchorRef, isInsideCardFrom, onClose, onEscape])
 
   return (
     <>

@@ -18,14 +18,15 @@ const filterChipRowRestriction = {
   message:
     'Mount DeclaredFilterChipRow so every filter declares its option loading and error handling.',
 }
+const hoverCardPath = '(^|/)(components|HoverCard)(/index)?(\\.[cm]?[jt]sx?)?/?$'
 const hoverCardControlRestriction = {
-  regex: '(^|/)HoverCard(/|\\.|$)',
+  regex: hoverCardPath,
   importNames: ['useHoverCardControl'],
   message:
-    'useHoverCard opens cards for both pointer and keyboard; useHoverCardControl is only for a list whose highlight is not DOM focus, in Combobox.',
+    'Use useHoverCard for pointer and keyboard. Reserve useHoverCardControl for a list with one card for many options.',
 }
 const cardConstructorRestriction = {
-  regex: '(^|/)(components|HoverCard)(/index)?(\\.[cm]?[jt]sx?)?/?$',
+  regex: hoverCardPath,
   importNames: ['createHoverCard'],
   message:
     'Declare resource cards in referenceCards and open them through ReferenceName or referenceHoverCard.',
@@ -44,15 +45,15 @@ const sharedImports = [
 ]
 
 const featureImportRestrictions = FEATURE_NAMES.flatMap((featureName) => {
-  const imports = [
+  const boundaries = [
     { regex: '^(\\.\\./)+app(/|$)', message: 'Features never import from app/.' },
     {
       regex: `^(\\.\\./)+(features/)?(${FEATURE_NAMES.filter((other) => other !== featureName).join('|')})(/|$)`,
       message:
         'Features never import from each other; move shared code to src/components, src/hooks or src/lib.',
     },
-    hoverCardControlRestriction,
   ]
+  const imports = [...boundaries, hoverCardControlRestriction]
   const feature = [...imports, filterChipRowRestriction]
   const root = `src/features/${featureName}`
   if (featureName !== 'resources') return [importRestrictions([`${root}/**`], feature)]
@@ -61,6 +62,10 @@ const featureImportRestrictions = FEATURE_NAMES.flatMap((featureName) => {
     importRestrictions(
       [`${root}/**/*.test.tsx`, `${root}/components/detail/referenceCards.tsx`],
       feature,
+    ),
+    importRestrictions(
+      [`${root}/components/detail/SocketPicker.tsx`],
+      [...boundaries, filterChipRowRestriction, cardConstructorRestriction],
     ),
     importRestrictions([`${root}/filters/**`], [...imports, cardConstructorRestriction]),
     importRestrictions([`${root}/filters/**/*.test.tsx`], imports),
@@ -73,7 +78,10 @@ const importRestrictionGroups = [
     ['src/components/**', 'src/hooks/**', 'src/lib/**', 'src/stores/**', 'src/test/**'],
     [...sharedImports, hoverCardControlRestriction],
   ),
-  importRestrictions(['src/components/Combobox.tsx', 'src/components/HoverCard/**'], sharedImports),
+  importRestrictions(
+    ['src/components/index.ts', 'src/components/Combobox.tsx', 'src/components/HoverCard/**'],
+    sharedImports,
+  ),
   ...featureImportRestrictions,
   importRestrictions(
     ['src/*.{ts,tsx}', 'src/app/**'],
