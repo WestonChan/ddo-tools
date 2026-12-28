@@ -27,45 +27,47 @@ interface AnchoredMenuProps {
 }
 
 const ANCHOR_GAP_PX = 4
-const MINIMUM_ROOM_BEFORE_FLIPPING_PX = 160
+const MINIMUM_MENU_HEIGHT_PX = 160
 const FOCUSABLE_ROW_SELECTOR =
   'input:not(:disabled), button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])'
 
+function openingPlacement(
+  requestedPlacement: AnchoredMenuPlacement,
+  uncoveredRect: DOMRect,
+): AnchoredMenuPlacement {
+  const roomBelowPx = window.innerHeight - uncoveredRect.bottom - ANCHOR_GAP_PX
+  const roomAbovePx = uncoveredRect.top - ANCHOR_GAP_PX
+  const [requestedRoomPx, otherRoomPx] =
+    requestedPlacement === 'below' ? [roomBelowPx, roomAbovePx] : [roomAbovePx, roomBelowPx]
+  if (requestedRoomPx >= MINIMUM_MENU_HEIGHT_PX || requestedRoomPx >= otherRoomPx)
+    return requestedPlacement
+  return requestedPlacement === 'below' ? 'above' : 'below'
+}
+
 function placeMenuAgainstAnchor(
   menu: HTMLElement,
-  anchor: HTMLElement,
-  requestedPlacement: AnchoredMenuPlacement,
+  anchorRect: DOMRect,
+  placement: AnchoredMenuPlacement,
   widthPx: number | 'anchor',
-  endAlignedWithin: HTMLElement | null,
+  endAlignedWithin: DOMRect | undefined,
 ): void {
-  const anchorRect = anchor.getBoundingClientRect()
-  const uncoveredRect = endAlignedWithin?.getBoundingClientRect() ?? anchorRect
+  const uncoveredRect = endAlignedWithin ?? anchorRect
   const requestedWidth = widthPx === 'anchor' ? anchorRect.width : widthPx
   const menuWidth = endAlignedWithin
     ? Math.min(requestedWidth, uncoveredRect.width)
     : requestedWidth
   menu.style.width = `min(${menuWidth}px, calc(100vw - ${ANCHOR_GAP_PX * 2}px))`
-  const roomBelowPx = window.innerHeight - uncoveredRect.bottom - ANCHOR_GAP_PX
-  const roomAbovePx = uncoveredRect.top - ANCHOR_GAP_PX
-  const [requestedRoomPx, otherRoomPx] =
-    requestedPlacement === 'below' ? [roomBelowPx, roomAbovePx] : [roomAbovePx, roomBelowPx]
-  const shouldFlip =
-    requestedRoomPx < MINIMUM_ROOM_BEFORE_FLIPPING_PX && otherRoomPx > requestedRoomPx
-  const isBelow = (requestedPlacement === 'below') !== shouldFlip
-
   const rightmostLeftPx =
     window.innerWidth - Math.min(menuWidth, window.innerWidth - ANCHOR_GAP_PX * 2) - ANCHOR_GAP_PX
   const alignedLeftPx = endAlignedWithin ? anchorRect.right - menuWidth : anchorRect.left
   menu.style.left = `${Math.max(ANCHOR_GAP_PX, Math.min(alignedLeftPx, rightmostLeftPx))}px`
-  const roomOnChosenSidePx = isBelow ? roomBelowPx : roomAbovePx
-  menu.style.maxHeight = `${Math.max(0, roomOnChosenSidePx - ANCHOR_GAP_PX)}px`
-  if (isBelow) {
-    menu.style.top = `${uncoveredRect.bottom + ANCHOR_GAP_PX}px`
-    menu.style.bottom = ''
-  } else {
-    menu.style.bottom = `${window.innerHeight - uncoveredRect.top + ANCHOR_GAP_PX}px`
-    menu.style.top = ''
-  }
+  const isBelow = placement === 'below'
+  const insetPx =
+    (isBelow ? uncoveredRect.bottom : window.innerHeight - uncoveredRect.top) + ANCHOR_GAP_PX
+  const availableHeightPx = window.innerHeight - insetPx - ANCHOR_GAP_PX
+  menu.style.maxHeight = `${Math.max(MINIMUM_MENU_HEIGHT_PX, availableHeightPx)}px`
+  menu.style.top = isBelow ? `${insetPx}px` : ''
+  menu.style.bottom = isBelow ? '' : `${insetPx}px`
 }
 
 const MOUSE_FOCUSABLE_SELECTOR =
@@ -97,6 +99,7 @@ export function AnchoredMenu({
   children,
 }: AnchoredMenuProps): JSX.Element {
   const menuRef = useRef<HTMLDivElement | null>(null)
+  const chosenPlacement = useRef<AnchoredMenuPlacement | null>(null)
   const hadNothingToFocusRef = useRef(false)
   const wasClosedFromOutsideRef = useRef(false)
 
@@ -104,14 +107,11 @@ export function AnchoredMenu({
     function followAnchor(): void {
       const menu = menuRef.current
       const anchor = anchorRef.current
-      if (menu && anchor)
-        placeMenuAgainstAnchor(
-          menu,
-          anchor,
-          placement,
-          widthPx,
-          endAlignedWithinRef?.current ?? null,
-        )
+      if (!menu || !anchor) return
+      const anchorRect = anchor.getBoundingClientRect()
+      const endAlignedWithin = endAlignedWithinRef?.current?.getBoundingClientRect()
+      chosenPlacement.current ??= openingPlacement(placement, endAlignedWithin ?? anchorRect)
+      placeMenuAgainstAnchor(menu, anchorRect, chosenPlacement.current, widthPx, endAlignedWithin)
     }
     followAnchor()
     window.addEventListener('resize', followAnchor)

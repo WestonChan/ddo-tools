@@ -290,13 +290,48 @@ describe('AnchoredMenu placement', () => {
     expect(menu.style.maxHeight).toBe('692px')
   })
 
-  it('collapses to no height when the anchor is scrolled so far that neither side has room', () => {
+  it.each(['scroll', 'resize'])(
+    'keeps the opening side through %s and chooses again on reopening',
+    (event) => {
+      setViewport(1000, 800)
+      stubAnchorRect({ top: 606, bottom: 636, left: 50 })
+      const { rerender } = render(<MenuWithToggle />)
+      const menu = exampleMenu()!
+      expect(menu.style.top).toBe('640px')
+
+      stubAnchorRect({ top: 750, bottom: 780, left: 90 })
+      act(() => window.dispatchEvent(new Event(event)))
+      expect(menu.style.top).toBe('784px')
+      expect(menu.style.left).toBe('90px')
+      expect(menu.style.maxHeight).toBe('160px')
+      rerender(<MenuWithToggle widthPx={240} />)
+      expect(menu.style.top).toBe('784px')
+
+      const toggle = screen.getByRole('button', { name: 'Toggle menu' })
+      act(() => toggle.click())
+      expect(exampleMenu()).toBeNull()
+      act(() => toggle.click())
+      const reopened = exampleMenu()!
+      expect(reopened.style.bottom).toBe('54px')
+
+      stubAnchorRect({ top: 20, bottom: 50, left: 30 })
+      act(() => window.dispatchEvent(new Event(event)))
+      expect(reopened.style.bottom).toBe('784px')
+      expect(reopened.style.maxHeight).toBe('160px')
+      setViewport(1000, 900)
+      stubAnchorRect({ top: 300, bottom: 330, left: 30 })
+      act(() => window.dispatchEvent(new Event('resize')))
+      expect(reopened.style.bottom).toBe('604px')
+      expect(reopened.style.maxHeight).toBe('292px')
+    },
+  )
+
+  it('leaves room for up to 160px of content even when neither side has room', () => {
     setViewport(1000, 800)
     stubAnchorRect({ top: -40, bottom: 840, left: 50 })
+    render(<MenuWithToggle />)
 
-    expect(() => render(<MenuWithToggle />)).not.toThrow()
-
-    expect(exampleMenu()!.style.maxHeight).toBe('0px')
+    expect(exampleMenu()!.style.maxHeight).toBe('160px')
   })
 
   it('keeps the menu inside the right edge of the viewport', () => {
