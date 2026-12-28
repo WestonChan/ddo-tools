@@ -591,6 +591,10 @@
   text-transform: uppercase;
 }
 
+.resources-set-tier-heading .resources-hover-anchor {
+  color: inherit;
+}
+
 .resources-effect-ledger .resources-effect-name {
   display: block;
   color: var(--text-heading);

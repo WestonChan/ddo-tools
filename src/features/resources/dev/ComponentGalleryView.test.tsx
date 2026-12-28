@@ -52,6 +52,7 @@ import { ITEM_LIST_FILTERS, EMPTY_ITEM_FILTERS, declaredItemFilters } from '../q
 import { EMPTY_SOCKET_PICKS } from '../components/detail/socketPicks'
 import { seedGalleryFilterVocabularies } from './galleryFilters'
 import { itemSlotRows } from '../components/detail/effectRows'
+import { socketTypesQueryOptions } from '../queries/itemFilterVocabularies'
 import { socketChoicesQueryOptions } from '../queries/useSocketChoices'
 import type { SocketChoice } from '../queries/socketChoices'
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
@@ -1013,7 +1014,19 @@ describe('gallery queries', () => {
     function requireItem(item: Pick<Item, 'slug'>): void {
       require('item', itemDetailQueryOptions(item.slug).queryKey)
     }
+    seedGalleryFilterVocabularies(queryClient)
+    for (const socket of queryClient.getQueryData(socketTypesQueryOptions().queryKey)!) {
+      if (socket.crafting_system)
+        require('socket crafting system', sourceDetailQueryOptions(
+          'craftingSystem',
+          socket.crafting_system.slug,
+        ).queryKey)
+    }
     for (const item of GALLERY_ITEMS) {
+      for (const slot of item.craftingSlots)
+        if (slot.craftingSystem)
+          require('heading', sourceDetailQueryOptions('craftingSystem', slot.craftingSystem.slug)
+            .queryKey)
       requireItem(item)
       for (const set of item.sets) require('set', setDetailQueryOptions(set.slug).queryKey)
       for (const effect of item.effects)

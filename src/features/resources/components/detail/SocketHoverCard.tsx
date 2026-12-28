@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { Slug } from '../../../../lib/api'
 import { StructuredDetailCard, detailCardSection } from '../../../../components'
 import { socketTypesQueryOptions } from '../../queries/itemFilterVocabularies'
+import { ReferenceName } from './ReferenceName'
 import { CountsView } from './ResourceCardViews'
 import { slotName } from './slotName'
 
@@ -18,7 +19,23 @@ export function SocketHoverCard({ detailSlug }: { detailSlug: Slug }): JSX.Eleme
       facts={[
         { label: 'Family', value: socket.family },
         ...(socket.crafting_system
-          ? [{ label: 'Crafting system', value: socket.crafting_system.name }]
+          ? [
+              {
+                label: 'Crafting system',
+                value: (
+                  <ReferenceName
+                    card={{
+                      kind: 'craftingSystem',
+                      slug: socket.crafting_system.slug,
+                      name: socket.crafting_system.name,
+                    }}
+                    hasInlineText
+                  >
+                    {socket.crafting_system.name}
+                  </ReferenceName>
+                ),
+              },
+            ]
           : []),
       ]}
       sections={[
