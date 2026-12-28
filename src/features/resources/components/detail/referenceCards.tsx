@@ -84,8 +84,8 @@ export const REFERENCE_CARDS: { [Kind in CardKind]: ReferenceCard<Kind> } = {
   },
   enchantment: {
     request: (identity) => {
-      if ('enhancement' in identity) return null
-      const slug = 'effect' in identity ? identity.effect.slug : identity.slug
+      if (identity.enhancement) return null
+      const slug = identity.effect ? identity.effect.slug : identity.slug
       return {
         prefetch: (client, nearby) =>
           nearby ? prefetchEffect(client, slug, nearby()) : prefetchEffect(client, slug),
@@ -93,7 +93,7 @@ export const REFERENCE_CARDS: { [Kind in CardKind]: ReferenceCard<Kind> } = {
       }
     },
     render: (reference) =>
-      'slug' in reference ? (
+      reference.slug !== undefined ? (
         <BonusHoverCard
           detailSlug={reference.slug}
           matchedAlias={reference.matchedAlias}

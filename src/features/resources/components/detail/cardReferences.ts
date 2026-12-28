@@ -13,7 +13,10 @@ type CardIdentities = Record<SourceDetailKind, BySlug & { name: string }> & {
   itemList: Definition
   itemRule: Definition
   augment: BySlug
-  enchantment: { effect: Effect } | BySlug | { enhancement: ItemEnhancementRow }
+  enchantment:
+    | { effect: Effect; slug?: never; enhancement?: never }
+    | { slug: Slug; effect?: never; enhancement?: never }
+    | { enhancement: ItemEnhancementRow; slug?: never; effect?: never }
   set: BySlug
   quest: BySlug
   socket: BySlug

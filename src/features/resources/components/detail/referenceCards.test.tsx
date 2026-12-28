@@ -1,9 +1,22 @@
-import { CARDLESS_REASONS } from './cardReferences'
-import { expect, it, vi } from 'vitest'
+import { CARDLESS_REASONS, type CardReference } from './cardReferences'
+import type { Slug } from '../../../../lib/api'
+import type { Effect } from '../../queries/items'
+import type { ItemEnhancementRow } from './structuredRows'
+import { expect, expectTypeOf, it, vi } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 import { ReferenceName } from './ReferenceName'
 import { REFERENCE_CARDS, nameHoverCard } from './referenceCards'
 import { render } from '../../../../test/renderWithQueryClient'
+
+it('rejects every pair of enchantment identities', () => {
+  type Enchantment = CardReference<'enchantment'>
+  type BySlug = { kind: 'enchantment'; slug: Slug }
+  type ByEffect = { kind: 'enchantment'; effect: Effect }
+  type ByEnhancement = { kind: 'enchantment'; enhancement: ItemEnhancementRow }
+  expectTypeOf<BySlug & ByEffect>().not.toExtend<Enchantment>()
+  expectTypeOf<BySlug & ByEnhancement>().not.toExtend<Enchantment>()
+  expectTypeOf<ByEffect & ByEnhancement>().not.toExtend<Enchantment>()
+})
 
 it('requires a card for each kind and a decision at each name', () => {
   const { item, ...withoutItem } = REFERENCE_CARDS
