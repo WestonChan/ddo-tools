@@ -8,7 +8,7 @@ import {
   type LedgerRowDisclosure,
 } from '../../../../components'
 import { isChoiceLine, type EffectRow } from './effectRows'
-import { EFFECT_LINE_COLUMNS } from './effectLineColumns'
+import { EFFECT_LINE_COLUMNS, effectHeading } from './effectLineColumns'
 import { effectRowHoverCard } from './effectRowHoverCard'
 import { useSocketPicker } from './useSocketPicker'
 import { SlotMark } from './SlotMark'
@@ -36,6 +36,7 @@ function EffectLedger({
       rowKind={(row) =>
         row.headingKind === 'set' ? 'collapsibleHeading' : row.headingKind ? 'subheading' : 'row'
       }
+      renderHeading={effectHeading}
       isNestedRow={isChoiceLine}
       rowDisclosure={rowDisclosure}
       gutters={{

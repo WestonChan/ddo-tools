@@ -73,6 +73,40 @@ function effectType(row: EffectRow): JSX.Element | null {
   ) : null
 }
 
+export function effectHeading(row: EffectRow, isExpanded?: boolean): JSX.Element {
+  return (
+    <SearchFilters values={row.filterValues}>
+      {row.headingKind === 'set' ? (
+        <span className="resources-set-heading">
+          <span className="resources-set-name">
+            <SearchText text={row.name} />
+          </span>
+          <span className="resources-set-eyebrow">
+            <SearchText text="Set" />
+          </span>
+          <span className="resources-set-spacer" />
+          <span className="resources-set-toggle">
+            <SearchText
+              text={
+                isExpanded
+                  ? 'Hide'
+                  : row.hasMatchingTier
+                    ? 'Contains a match'
+                    : `${row.bonusCount} ${row.bonusCount === 1 ? 'bonus' : 'bonuses'}`
+              }
+            />
+            <FoldArrow isExpanded={isExpanded ?? false} />
+          </span>
+        </span>
+      ) : (
+        <span className="resources-set-tier-heading">
+          <SearchText text={row.name} />
+        </span>
+      )}
+    </SearchFilters>
+  )
+}
+
 export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
   {
     key: 'name',
@@ -84,37 +118,7 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
     stacked: { minWidth: 96 },
     sortValue: (row) => (row.socketKey ? null : row.name),
     render: (row, cell) => (
-      <SearchFilters values={row.filterValues}>
-        {row.headingKind === 'set' ? (
-          <span className="resources-set-heading">
-            <span className="resources-set-name">
-              <SearchText text={row.name} />
-            </span>
-            <span className="resources-set-eyebrow">
-              <SearchText text="Set" />
-            </span>
-            <span className="resources-set-spacer" />
-            <span className="resources-set-toggle">
-              <SearchText
-                text={
-                  cell?.isExpanded
-                    ? 'Hide'
-                    : row.hasMatchingTier
-                      ? 'Contains a match'
-                      : `${row.bonusCount} ${row.bonusCount === 1 ? 'bonus' : 'bonuses'}`
-                }
-              />
-              <FoldArrow isExpanded={cell?.isExpanded ?? false} />
-            </span>
-          </span>
-        ) : row.headingKind ? (
-          <span className="resources-set-tier-heading">
-            <SearchText text={row.name} />
-          </span>
-        ) : (
-          effectName(row, cell?.nameProps)
-        )}
-      </SearchFilters>
+      <SearchFilters values={row.filterValues}>{effectName(row, cell?.nameProps)}</SearchFilters>
     ),
   },
   {
@@ -125,7 +129,7 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
     compact: { minWidth: 90, width: 90 },
     stacked: { render: effectType },
     sortValue: (row) => (row.socketKey ? null : (row.type ?? '')),
-    render: (row) => (row.headingKind || row.socket ? null : (effectType(row) ?? emptyBonusCell())),
+    render: (row) => (row.socket ? null : (effectType(row) ?? emptyBonusCell())),
   },
   {
     key: 'value',
@@ -141,7 +145,7 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
         ? null
         : (row.enhancement?.amount ?? row.effect?.value ?? Number.NEGATIVE_INFINITY),
     render: (row) =>
-      row.headingKind || row.socket || row.choicePart === 'set' ? null : !row.value ? (
+      row.socket || row.choicePart === 'set' ? null : !row.value ? (
         emptyBonusCell()
       ) : (
         <SearchFilters values={row.filterValues}>
