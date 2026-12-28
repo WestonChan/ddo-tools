@@ -1158,8 +1158,12 @@ button.resources-hover-anchor {
   padding-block: var(--space-1);
 }
 
-.resources-socket-choice__name > .hidden-comma {
-  word-spacing: var(--space-2);
+.resources-socket-choice__name {
+  margin-right: var(--space-1);
+
+  & > .hidden-comma {
+    word-spacing: var(--space-2);
+  }
 }
 
 :is(.resources-effect-ledger .ledger-row--nested, .resources-effect-line) .ledger-cell--primary {
@@ -1186,6 +1190,10 @@ button.resources-hover-anchor {
 
 .resources-effect-line {
   display: flex;
+
+  & .ledger-cell.num {
+    font-family: var(--font-ui);
+  }
 }
 
 .resources-socket-options[data-column-layout='stacked'] .resources-effect-line {
