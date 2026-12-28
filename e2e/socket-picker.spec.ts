@@ -33,6 +33,35 @@ async function openBlueChoices(
   return { row, picker, choice }
 }
 
+test('Alt from search pins a choice link until Escape returns to the list', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const { row, picker } = await openBlueChoices(page)
+  const search = picker.getByRole('searchbox')
+  const name = picker
+    .locator('.resources-choice-heading .resources-hover-anchor')
+    .filter({ hasText: 'Unverified Skill Gem' })
+  await name.hover()
+  const card = page.locator('.hover-card[data-kind="augment"]')
+  await expect(card).toBeVisible()
+  await expect(search).toBeFocused()
+  await page.keyboard.press('Alt')
+  await expect(card).toBeFocused()
+  const link = card.locator('.resources-hover-effect-row .resources-hover-anchor').first()
+  await link.hover()
+  const detail = page.locator('.hover-card[data-kind="enchantment"]')
+  await expect(detail).toBeVisible()
+  await link.click()
+  await expect(detail).toHaveCount(0)
+  await expect(picker).toBeVisible()
+  await expect(card).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(card).toHaveCount(0)
+  await expect(search).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(picker).toHaveCount(0)
+  await expect(row).toBeFocused()
+})
+
 test('a choice name matches the picked link, leaves the row untinted and picks on click', async ({
   page,
 }) => {

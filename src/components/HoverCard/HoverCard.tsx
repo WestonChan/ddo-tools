@@ -29,6 +29,7 @@ interface CardEntry {
   anchorId: string | null
   anchorElement: HTMLElement | null
   controlTarget?: HTMLElement
+  returnFocusElement?: HTMLElement
   placementElement?: HTMLElement
   kind: string
   depth: number
@@ -146,13 +147,20 @@ function isHeldByTap(card: CardEntry): boolean {
 }
 
 function isPinKeyPressedAlone(event: KeyboardEvent): boolean {
-  return (
-    event.key === PIN_KEY &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.shiftKey &&
-    !isTypingTarget(event.target)
-  )
+  return event.key === PIN_KEY && !event.ctrlKey && !event.metaKey && !event.shiftKey
+}
+
+function controlFocusAtPin(card: RequestedCard): HTMLElement | undefined {
+  const focused = document.activeElement
+  return card.controlTarget && focused instanceof HTMLElement ? focused : undefined
+}
+
+function restoreCardFocus({
+  anchorElement,
+  returnFocusElement,
+}: Pick<CardEntry, 'anchorElement' | 'returnFocusElement'>): void {
+  const target = returnFocusElement?.isConnected ? returnFocusElement : anchorElement
+  if (target?.isConnected) target.focus({ preventScroll: true })
 }
 
 function topPinnableCardIndex(cards: readonly CardEntry[]): number {
@@ -389,7 +397,7 @@ function CardLayer({
     event.preventDefault()
     openWikiCompareWindow(wikiPage)
   }
-  const { elementRef } = card
+  const { elementRef, anchorElement, returnFocusElement } = card
   const contentRef = useRef<HTMLDivElement>(null)
   const measureBox = useContext(ControllerContext)?.measureBox ?? documentBox
   const width = useCardWidth(measureBox)
@@ -587,10 +595,10 @@ function CardLayer({
     if (!card.isPinned) return
     const cardElement = elementRef.current
     return () => {
-      if (card.anchorElement?.isConnected && cardElement?.contains(document.activeElement))
-        card.anchorElement.focus({ preventScroll: true })
+      if (cardElement?.contains(document.activeElement))
+        restoreCardFocus({ anchorElement, returnFocusElement })
     }
-  }, [card.anchorElement, card.isPinned, elementRef])
+  }, [anchorElement, returnFocusElement, card.isPinned, elementRef])
   useLayoutEffect(() => {
     if (!card.isReleased) return
     const anchor = card.placementElement ?? card.anchorElement
@@ -873,8 +881,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
         const index = current.findIndex((card) => card.anchorId === anchorId)
         return index < 0 ? current : current.slice(0, index)
       })
-      if (card?.isPinned && card.anchorElement?.isConnected)
-        card.anchorElement.focus({ preventScroll: true })
+      if (card?.isPinned) restoreCardFocus(card)
     },
     [cancelPending],
   )
@@ -962,8 +969,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
       cancelPending()
       dismissedFocusAnchor.current = card.openedBy === 'focus' ? card.anchorElement : null
       setCards((current) => current.slice(0, index))
-      if (card.isPinned && card.anchorElement?.isConnected)
-        card.anchorElement.focus({ preventScroll: true })
+      if (card.isPinned) restoreCardFocus(card)
       return true
     },
     [cards, cancelPending],
@@ -1027,8 +1033,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
           })
           if (fixedCard.isReleased && fixedCard.openedBy === 'focus')
             dismissedFocusAnchor.current = fixedCard.anchorElement
-          if (fixedCard.anchorElement?.isConnected)
-            fixedCard.anchorElement.focus({ preventScroll: true })
+          restoreCardFocus(fixedCard)
         } else {
           const focusedCardIndex = cards.reduce(
             (index, card, cardIndex) =>
@@ -1079,6 +1084,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
         pending.isPinned = !pending.isPinned
         pending.entry.isReleased = !pending.isPinned
         if (!pending.isPinned) return
+        pending.entry.returnFocusElement = controlFocusAtPin(pending.entry)
         if (pending.delayTimer !== null) window.clearTimeout(pending.delayTimer)
         pending.delayTimer = null
         pending.isDelayElapsed = true
@@ -1090,12 +1096,15 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
       if (!topCard || topCard.isPinned) return
       event.preventDefault()
       event.stopImmediatePropagation()
-      cardToPin.current = topCard
+      const pin = {
+        isPinned: true,
+        isReleased: false,
+        returnFocusElement: controlFocusAtPin(topCard),
+      }
+      cardToPin.current = { ...topCard, ...pin }
       if (pending?.openedCardId === topCard.id) pending.isPinned = true
       setCards((current) =>
-        current.map((card) =>
-          card.id === topCard.id ? { ...card, isPinned: true, isReleased: false } : card,
-        ),
+        current.map((card) => (card.id === topCard.id ? { ...card, ...pin } : card)),
       )
     }
     function unpinOnUnusedTap(event: KeyboardEvent): void {
@@ -1104,7 +1113,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
       if (!topCard?.isPinned) return
       event.preventDefault()
       const pending = pendingCard.current
-      if (topCard.anchorElement?.isConnected) topCard.anchorElement.focus({ preventScroll: true })
+      restoreCardFocus(topCard)
       if (pending?.openedCardId === topCard.id) pending.isPinned = false
       else cancelPending()
       setCards((current) =>
