@@ -12,6 +12,7 @@ export {
   HoverCardPreview,
   HoverCardKeys,
   useHoverCard,
+  useHoverCardControl,
   useClearHoverCards,
   ROW_CARD_OPEN_DELAY_MS,
   NESTED_CARD_OPEN_DELAY_MS,

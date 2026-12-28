@@ -86,6 +86,7 @@ interface CardController {
   removeAnchor: (anchorId: string) => void
   clear: () => void
   dismiss: (anchorId: string) => boolean
+  isInsideCardFrom: (owner: HTMLElement, target: EventTarget | null) => boolean
   isNavigationFocus: (target: EventTarget | null) => boolean
   isPinKeyTap: (event: KeyboardEvent) => boolean
   pinnedAnchorIds: ReadonlySet<string>
@@ -685,6 +686,11 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
   const nextId = useRef(0)
   const anchorIdsOpenAtPress = useRef<ReadonlySet<string>>(new Set())
   const isTappingPointerInUse = useRef(false)
+  const isInsideCardFrom = useCallback<CardController['isInsideCardFrom']>((owner, target) => {
+    const stack = cardsRef.current
+    const root = stack.find((card) => owner.contains(card.anchorElement))
+    return !!root && isInsideCardStack(stack, root.depth, target)
+  }, [])
   const isNavigationFocus = useCallback(
     (target: EventTarget | null) => target !== null && navigationFocusedElement.current === target,
     [],
@@ -1314,6 +1320,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
         removeAnchor,
         clear,
         dismiss,
+        isInsideCardFrom,
         isNavigationFocus,
         isPinKeyTap,
         pinnedAnchorIds: anchorIdsOf(cards.filter((card) => card.isPinned)),
@@ -1522,16 +1529,21 @@ export function useHoverCard(
   }
 }
 
+export function useCardContainment(): CardController['isInsideCardFrom'] | undefined {
+  return useContext(ControllerContext)?.isInsideCardFrom
+}
+
 export function useHoverCardControl({
-  placement,
   isRow = false,
   getBesideElement,
-}: Omit<HoverCardAnchoring, 'getFocusElement'> = {}): {
+}: Pick<HoverCardAnchoring, 'isRow' | 'getBesideElement'> = {}): {
+  isNavigationFocus: CardController['isNavigationFocus']
   canFitBeside: (menu: HTMLElement) => boolean
   show: (
     anchor: HTMLElement,
     card: HoverCard,
     options: {
+      placement?: HoverCardAnchoring['placement']
       placementAnchor?: HTMLElement
       openedBy: CardEntry['openedBy']
     },
@@ -1552,6 +1564,7 @@ export function useHoverCardControl({
     [removeAnchor, anchorId],
   )
   return {
+    isNavigationFocus: (target) => controller?.isNavigationFocus(target) ?? false,
     canFitBeside: (menu) => {
       const box = measureBox()
       return (
@@ -1580,7 +1593,7 @@ export function useHoverCardControl({
           isRow,
           wasOpenedWithKeyboard: options.openedBy === 'focus',
           openedBy: options.openedBy,
-          placement,
+          placement: options.placement,
           render,
           prefetch,
           isReady,

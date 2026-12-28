@@ -21,9 +21,9 @@ import {
   positionedCard,
   positionedCardBeside,
   useHoverCard,
-  useHoverCardControl,
   type HoverCard,
 } from './HoverCard'
+import { useHoverCardControl } from '../index'
 import { LedgerTable } from '../LedgerTable'
 import { StructuredDetailCard, detailCardSection } from '../DetailCard'
 import { matchingFacts } from '../../test/matchingFacts'
@@ -1031,6 +1031,29 @@ it.each(['pinned', 'disconnected'])(
     expect(card).toHaveStyle({ left: '100px', top: '236px' })
   },
 )
+
+it('reports navigation focus to a list control only after keyboard navigation', async () => {
+  const focus = vi.fn()
+  function Options(): React.JSX.Element {
+    const { isNavigationFocus } = useHoverCardControl()
+    return (
+      <div onFocus={(event) => focus(event.target, isNavigationFocus(event.target))}>
+        <button>First</button>
+        <button>Next</button>
+      </div>
+    )
+  }
+  render(
+    <HoverCardProvider>
+      <Options />
+    </HoverCardProvider>,
+  )
+  const [first, next] = screen.getAllByRole('button')
+  act(() => first.focus())
+  expect(focus).toHaveBeenLastCalledWith(first, false)
+  await userEvent.tab()
+  expect(focus).toHaveBeenLastCalledWith(next, true)
+})
 
 it('keeps a dismissed focus card closed when the control shows the same anchor again', () => {
   vi.useFakeTimers()
