@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import userEvent from '@testing-library/user-event'
 import { StrictMode, useRef, type ComponentProps } from 'react'
 import { LedgerTable } from './LedgerTable'
-import { HoverCardProvider } from '../HoverCard'
+import { createHoverCard, HoverCardProvider } from '../HoverCard'
 import type { LedgerColumn } from './ledgerModel'
 import { DETAIL_LINE_PROPERTIES } from '..'
 import { tapPinKey } from '../../test/tapPinKey'
@@ -255,7 +255,7 @@ describe('LedgerTable', () => {
         isVirtualized={false}
         hoverCard={(row) =>
           targets[row.id - 1]
-            ? { kind: targets[row.id - 1]!, delayMs: 0, render: () => row.name }
+            ? createHoverCard({ kind: targets[row.id - 1]!, delayMs: 0, render: () => row.name })
             : null
         }
       />,
@@ -511,7 +511,7 @@ describe('LedgerTable', () => {
           hoverCard={(name) =>
             name === 'Has nothing'
               ? null
-              : { kind: 'enchantment', delayMs: 0, render: () => `${name} card` }
+              : createHoverCard({ kind: 'enchantment', delayMs: 0, render: () => `${name} card` })
           }
           isVirtualized={false}
           hasColumnHeaders={false}
@@ -586,11 +586,13 @@ describe('LedgerTable', () => {
           rowAt={(index) => rows[index]}
           rowKey={(row) => row.id}
           rowDisclosure={() => null}
-          hoverCard={(row) => ({
-            kind: 'enchantment',
-            delayMs: 100_000,
-            render: () => `${row.name} card`,
-          })}
+          hoverCard={(row) =>
+            createHoverCard({
+              kind: 'enchantment',
+              delayMs: 100_000,
+              render: () => `${row.name} card`,
+            })
+          }
           isVirtualized={false}
           hasColumnHeaders={false}
         />
@@ -671,11 +673,13 @@ describe('LedgerTable', () => {
             rowAt={(index) => rows[index]}
             rowKey={(row) => row.id}
             onRowActivate={vi.fn()}
-            hoverCard={(row) => ({
-              kind: 'item',
-              delayMs: 260,
-              render: () => <span>{row.name} card</span>,
-            })}
+            hoverCard={(row) =>
+              createHoverCard({
+                kind: 'item',
+                delayMs: 260,
+                render: () => <span>{row.name} card</span>,
+              })
+            }
             isVirtualized={false}
           />
         </HoverCardProvider>,
@@ -718,11 +722,13 @@ describe('LedgerTable', () => {
             rowAt={(index) => rows[index]}
             rowKey={(row) => row.id}
             onRowActivate={vi.fn()}
-            hoverCard={(row) => ({
-              kind: 'item',
-              delayMs: 260,
-              render: () => <span>{row.name} card</span>,
-            })}
+            hoverCard={(row) =>
+              createHoverCard({
+                kind: 'item',
+                delayMs: 260,
+                render: () => <span>{row.name} card</span>,
+              })
+            }
             isVirtualized={false}
           />
         </HoverCardProvider>,
@@ -753,11 +759,13 @@ describe('LedgerTable', () => {
             rowAt={(index) => rows[index]}
             rowKey={(row) => row.id}
             onRowActivate={vi.fn()}
-            hoverCard={(row) => ({
-              kind: 'item',
-              delayMs: 260,
-              render: () => <span>{row.name} card</span>,
-            })}
+            hoverCard={(row) =>
+              createHoverCard({
+                kind: 'item',
+                delayMs: 260,
+                render: () => <span>{row.name} card</span>,
+              })
+            }
             isVirtualized={false}
           />
         </HoverCardProvider>,
@@ -915,11 +923,13 @@ describe('LedgerTable', () => {
               rowKey={(row) => row.id}
               onRowActivate={vi.fn()}
               navigationInputRef={navigationInputRef}
-              hoverCard={(row) => ({
-                kind: 'item',
-                delayMs: 260,
-                render: () => <span>{row.name} card</span>,
-              })}
+              hoverCard={(row) =>
+                createHoverCard({
+                  kind: 'item',
+                  delayMs: 260,
+                  render: () => <span>{row.name} card</span>,
+                })
+              }
             />
           </HoverCardProvider>
         )

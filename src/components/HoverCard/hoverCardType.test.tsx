@@ -1,0 +1,23 @@
+import type { ComponentProps } from 'react'
+import { expect, it } from 'vitest'
+import { LedgerTable } from '../LedgerTable'
+import { useHoverCard, createHoverCard, type HoverCard } from './HoverCard'
+
+function UncheckedAnchor(): null {
+  // @ts-expect-error inline cards bypass the constructor
+  useHoverCard({ kind: 'item', delayMs: 120, render: () => 'Item' })
+  return null
+}
+
+it('requires constructed cards for names and ledger rows, including copies', () => {
+  // @ts-expect-error a plain object has no card identity
+  const plain: HoverCard = { kind: 'item', delayMs: 120, render: () => 'Item' }
+  type RowCard = ComponentProps<typeof LedgerTable<string>>['hoverCard']
+  // @ts-expect-error the ledger cannot make a card inline
+  const rowCard: RowCard = (name) => ({ kind: 'item', delayMs: 120, render: () => name })
+  // @ts-expect-error spreading a card drops its identity
+  const copy: HoverCard = { ...createHoverCard(plain), render: () => 'Another item' }
+  expect(UncheckedAnchor).toBeDefined()
+  expect(rowCard?.('A')?.render()).toBe('A')
+  expect(copy.render()).toBe('Another item')
+})
