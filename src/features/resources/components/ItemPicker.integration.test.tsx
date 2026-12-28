@@ -19,6 +19,7 @@ import slotsResponse from '../queries/fixtures/equipment-slots.json'
 import abilitiesResponse from '../queries/fixtures/weapon-abilities.json'
 import materialsResponse from '../queries/fixtures/item-materials.json'
 import socketsResponse from '../queries/fixtures/augment-slot-types-filter-families.json'
+import slaveLords from '../queries/fixtures/crafting-system-slave-lords-crafting.json'
 import craftingResponse from '../queries/fixtures/crafting-systems.json'
 import packsResponse from '../../../lib/api/fixtures/adventure-packs.json'
 import raidsResponse from '../queries/fixtures/quests-page-raid-and-quest.json'
@@ -198,6 +199,41 @@ describe('ItemPicker name cards', () => {
     fireEvent.click(option)
     expect(option).toHaveAttribute('aria-selected', 'true')
   })
+})
+
+it('opens the crafting system once and still selects its filter option', async () => {
+  resetPersistedStateForTests()
+  const detailPath = '/v1/crafting-systems/' + slaveLords.slug
+  const details: string[] = []
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const url = new URL(String(input))
+    if (url.pathname.startsWith('/v1/crafting-systems/')) details.push(url.pathname + url.search)
+    if (url.pathname === detailPath) return Response.json(slaveLords)
+    if (url.pathname === '/v1/crafting-systems') return Response.json(craftingResponse)
+    return Response.json({ items: [], total: 0, limit: 200, offset: 0 })
+  })
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const user = userEvent.setup()
+  const view = render(
+    <QueryClientProvider client={client}>
+      <HoverCardProvider>
+        <ItemPickerHarness />
+      </HoverCardProvider>
+    </QueryClientProvider>,
+  )
+  await user.click(await screen.findByRole('button', { name: 'Crafting system' }))
+  const option = await screen.findByRole('option', { name: new RegExp(slaveLords.name) })
+  expect(details).toEqual([])
+  await user.hover(option)
+  const card = await screen.findByRole('dialog')
+  expect(card).toHaveAttribute('data-kind', 'craftingSystem')
+  expect(within(card).getByRole('heading', { name: slaveLords.name })).toBeVisible()
+  expect(details).toEqual([detailPath])
+  await user.click(option)
+  expect(option).toHaveAttribute('aria-selected', 'true')
+  view.unmount()
+  client.clear()
+  resetPersistedStateForTests()
 })
 
 describe('ItemPicker Raid hover cards', () => {
