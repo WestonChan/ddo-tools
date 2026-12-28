@@ -775,31 +775,74 @@ describe('LedgerTable', () => {
     }
   })
 
-  it('keeps focus on a pressed stand-in row but redirects Tab to the selected row', async () => {
-    const user = userEvent.setup()
-    const onRowActivate = vi.fn()
-    render(
-      <LedgerTable
-        columns={columns}
-        rowCount={rows.length}
-        rowAt={(index) => rows[index]}
-        rowKey={(row) => row.id}
-        selectedRowKey={rows[2].id}
-        onRowActivate={onRowActivate}
-      />,
-    )
-    const standIn = screen.getByRole('row', { name: /Belt/ })
-    expect(standIn).toHaveAttribute('tabindex', '0')
-    await user.pointer({ target: within(standIn).getByText('Belt'), keys: '[MouseLeft>]' })
-    expect(standIn).toHaveFocus()
-    expect(onRowActivate).not.toHaveBeenCalled()
-    await user.pointer('[/MouseLeft]')
-    expect(onRowActivate).toHaveBeenCalledWith(rows[0], 'pointer')
+  describe('when the selected row is offscreen', () => {
+    function renderLedger() {
+      const user = userEvent.setup()
+      const onRowActivate = vi.fn()
+      render(
+        <LedgerTable
+          columns={columns}
+          rowCount={rows.length}
+          rowAt={(index) => rows[index]}
+          rowKey={(row) => row.id}
+          selectedRowKey={rows[2].id}
+          onRowActivate={onRowActivate}
+        />,
+      )
+      const standIn = screen.getByRole('row', { name: /Belt/ })
+      expect(standIn).toHaveAttribute('tabindex', '0')
+      const header = screen.getByRole('columnheader', { name: 'Name' })
+      const selected = screen.getByRole('row', { name: /Body/ })
+      return { user, standIn, selected, header, onRowActivate }
+    }
 
-    await user.click(standIn)
-    act(() => screen.getByRole('columnheader', { name: 'Name' }).focus())
-    await user.tab()
-    expect(screen.getByRole('row', { name: /Body/ })).toHaveFocus()
+    it('keeps focus on a pressed stand-in row until the click activates it', async () => {
+      const { user, standIn, onRowActivate } = renderLedger()
+      await user.pointer({ target: within(standIn).getByText('Belt'), keys: '[MouseLeft>]' })
+      expect(standIn).toHaveFocus()
+      expect(onRowActivate).not.toHaveBeenCalled()
+      await user.pointer('[/MouseLeft]')
+      expect(onRowActivate).toHaveBeenCalledWith(rows[0], 'pointer')
+    })
+
+    it.each(['release outside', 'cancel', 'drag', 'scroll'])(
+      'redirects Tab after a press on an already focused row ends with %s',
+      async (ending) => {
+        const { user, standIn, selected, header } = renderLedger()
+        await user.click(standIn)
+        expect(standIn).toHaveFocus()
+        fireEvent.pointerDown(standIn, { buttons: 1 })
+        fireEvent.mouseDown(standIn, { buttons: 1 })
+        if (ending === 'release outside') {
+          fireEvent.pointerUp(document.body)
+          fireEvent.mouseUp(document.body)
+        }
+        if (ending === 'cancel') fireEvent.pointerCancel(document.body)
+        if (ending === 'drag') fireEvent.dragStart(standIn)
+        if (ending === 'scroll') fireEvent.scroll(standIn.parentElement!)
+        act(() => header.focus())
+        await user.tab()
+        expect(selected).toHaveFocus()
+      },
+    )
+
+    it('redirects a later programmatic focus even while the mouse button is held', async () => {
+      const { user, standIn, selected, header } = renderLedger()
+      await user.pointer({ target: standIn, keys: '[MouseLeft>]' })
+      expect(standIn).toHaveFocus()
+      act(() => header.focus())
+      act(() => standIn.focus())
+      expect(selected).toHaveFocus()
+    })
+
+    it('focuses the stand-in on compatibility mousedown after a touch release', () => {
+      const { standIn } = renderLedger()
+      const cell = within(standIn).getByText('Belt')
+      fireEvent.pointerDown(cell, { pointerType: 'touch' })
+      fireEvent.pointerUp(cell, { pointerType: 'touch' })
+      fireEvent.mouseDown(cell, { buttons: 1 })
+      expect(standIn).toHaveFocus()
+    })
   })
 
   it('opens cards after focus jumps and tabs back to an offscreen active row', async () => {

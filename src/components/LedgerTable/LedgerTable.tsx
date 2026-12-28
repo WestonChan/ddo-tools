@@ -11,6 +11,7 @@ import {
   type FocusEvent,
   type JSX,
   type KeyboardEvent,
+  type MouseEvent,
   type PointerEvent,
   type ReactNode,
   type RefObject,
@@ -123,6 +124,7 @@ interface LedgerRowProps<Row> {
   onRowKeyDown: (event: KeyboardEvent<HTMLDivElement>, index: number) => void
   onFocusedIndexChange: (index: number) => void
   tabStopIndex: number | null
+  onRowMouseDown: (event: MouseEvent<HTMLDivElement>, index: number) => void
   onTabStopFocus: (index: number) => boolean
   bodyId: string
   selectedRowKey: string | number | null
@@ -164,6 +166,7 @@ function LedgerRow<Row>({
   onRowKeyDown,
   onFocusedIndexChange,
   tabStopIndex,
+  onRowMouseDown,
   onTabStopFocus,
   bodyId,
   selectedRowKey,
@@ -222,10 +225,10 @@ function LedgerRow<Row>({
       aria-description={disclosure?.description}
       aria-current={isSelected || undefined}
       data-hover-card-pinned={cardFocus?.['data-hover-card-pinned']}
+      onMouseDown={(event) => onRowMouseDown(event, index)}
       onFocus={(event) => {
         if (event.target !== event.currentTarget || !isNavigable) return
-        const isPointerFocus = event.currentTarget.matches(':active:not(:focus-visible)')
-        if (!isPointerFocus && onTabStopFocus(index)) return
+        if (onTabStopFocus(index)) return
         onFocusedIndexChange(index)
         cardFocus?.onFocus(event)
       }}
@@ -706,6 +709,7 @@ export function LedgerTable<Row>({
             index <= visibleRowRange.stop,
         )
   const tabStopIndex = renderedActiveRowIndex ?? null
+  const standInIndex = activeRowIndex === tabStopIndex ? null : tabStopIndex
 
   useEffect(() => {
     const input = navigationInputRef?.current
@@ -918,10 +922,22 @@ export function LedgerTable<Row>({
       setFocusedIndex(index)
     },
     tabStopIndex,
+    onRowMouseDown: (event, index) => {
+      if (index !== standInIndex || event.button !== 0 || event.defaultPrevented) return
+      pendingFocusIndex.current = index
+      try {
+        event.currentTarget.focus({ preventScroll: true })
+      } finally {
+        pendingFocusIndex.current = null
+      }
+    },
     onTabStopFocus: (index) => {
-      if (index !== tabStopIndex || activeRowIndex === undefined || index === activeRowIndex)
+      if (
+        index !== standInIndex ||
+        activeRowIndex === undefined ||
+        pendingFocusIndex.current === index
+      )
         return false
-      if (pendingFocusIndex.current === index) return false
       rowGroup.focusKey(rowKey(sortedRows[activeRowIndex]))
       return true
     },
