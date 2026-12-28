@@ -137,7 +137,7 @@ it('moves each of the seven folds of a card from its line, and from nothing else
     stats: [],
     enchantments: ['calculatedHint', 'cardName', 'noteBadge'],
     source: ['cardName', 'wikiIcon'],
-    makes: [],
+    makes: ['cardName'],
     total: ['cardName'],
   })
 })

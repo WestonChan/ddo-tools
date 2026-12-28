@@ -42,6 +42,7 @@ import {
   GALLERY_FAILED_SET_OPTION,
   GALLERY_SLOT_EXAMPLES,
   GALLERY_ITEMS,
+  GALLERY_LONG_UPGRADE,
   GALLERY_SETS,
   gallerySourceDetail,
   gallerySlug,
@@ -169,7 +170,7 @@ export function galleryCardEntries(): GalleryCardEntry[] {
     for (const effect of item.effects)
       effectCarrierCounts.set(effect.slug, (effectCarrierCounts.get(effect.slug) ?? 0) + 1)
   return [
-    ...GALLERY_ITEMS.map((item) => ({
+    ...[...GALLERY_ITEMS, GALLERY_LONG_UPGRADE].map((item) => ({
       kind: 'item' as const,
       renderPair: () => (
         <>
