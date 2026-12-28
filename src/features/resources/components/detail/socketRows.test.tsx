@@ -9,7 +9,7 @@ import {
 } from '../../queries/items'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '../../../../test/renderWithQueryClient'
@@ -64,15 +64,19 @@ import {
   GALLERY_ITEMS,
   GALLERY_SETS,
   GALLERY_FILLED_SOCKET_PICKS,
+  gallerySourceDetail,
   galleryItemBySlug,
   gallerySlug,
 } from '../../dev/galleryItems'
+import { sourceDetailQueryOptions } from '../../queries/useItems'
 import { GalleryQueryClient } from '../../dev/GalleryQueryClient'
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 beforeEach(() => {
   vi.spyOn(globalThis, 'fetch').mockReturnValue(new Promise(() => {}))
 })
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 
@@ -366,6 +370,63 @@ describe.each([
     expect(row?.querySelector('mark')).toBeNull()
     expect(row).not.toHaveTextContent('can take')
   })
+  it.each([...capturedItems, galleryItemBySlug(gallerySlug('socketed-bracers'))])(
+    'opens only served crafting headings of $name and keeps the item callback',
+    (item) => {
+      vi.useFakeTimers()
+      const client = new GalleryQueryClient()
+      const systems = new Map(
+        item.craftingSlots.flatMap((slot) =>
+          slot.craftingSystem ? [[slot.craftingSystem.slug, slot.craftingSystem] as const] : [],
+        ),
+      )
+      for (const system of systems.values())
+        client.setQueryData(
+          sourceDetailQueryOptions('craftingSystem', system.slug).queryKey,
+          gallerySourceDetail('craftingSystem', system.slug, system.name),
+        )
+      const onOpenItem = vi.fn()
+      const { container } = render(
+        <QueryClientProvider client={client}>
+          <HoverCardProvider>
+            <Card item={item} onOpenItem={onOpenItem} />
+          </HoverCardProvider>
+        </QueryClientProvider>,
+      )
+      const section = container.querySelector('[data-section-key="enchantments"]')!
+      const expand = section.querySelector('.resources-effect-ledger > .fold__line .fold__control')
+      if (expand) fireEvent.click(expand)
+      const headings = section.querySelectorAll('[data-row-key^="slots-"]')
+      expect(headings.length).toBeGreaterThan(0)
+      expect(
+        section.querySelectorAll('[data-row-key^="slots-"] .resources-hover-anchor'),
+      ).toHaveLength(systems.size)
+      for (const system of systems.values()) {
+        const heading = section.querySelector('[data-row-key="slots-' + system.slug + '"]')!
+        expect(heading).not.toHaveAttribute('data-hover-card-kind')
+        const link = within(heading as HTMLElement).getByRole('button', { name: system.name })
+        fireEvent.mouseEnter(link)
+        act(() => vi.advanceTimersByTime(120))
+        const card = screen.getByRole('dialog')
+        expect(card).toHaveAttribute('data-kind', 'craftingSystem')
+        expect(card.querySelector('.detail-card__name')).toHaveTextContent(system.name)
+        const [member] = client.getQueryData(
+          sourceDetailQueryOptions('craftingSystem', system.slug).queryKey,
+        )!.items
+        if (system.slug === gallerySlug('gallery-forge')) {
+          expect(member).toBeDefined()
+          fireEvent.click(
+            within(card.querySelector<HTMLElement>('[data-section-key="items"]')!).getByRole(
+              'button',
+              { name: member.name },
+            ),
+          )
+          expect(onOpenItem).toHaveBeenCalledWith(member.slug, member.name)
+        } else fireEvent.click(link)
+        fireEvent.mouseLeave(link)
+      }
+    },
+  )
   it.each(capturedItems)(
     'places every socket of $name after its effects, outside the header',
     (item) => {

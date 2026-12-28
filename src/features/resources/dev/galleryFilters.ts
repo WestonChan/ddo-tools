@@ -1,6 +1,6 @@
 import type { EffectVocabularyRow } from '../queries/items'
 import type { QuestDetail } from '../queries/quests'
-import type { ApiEffectDetail } from '../../../lib/api'
+import type { ApiEffectDetail, ApiAugmentSlotType } from '../../../lib/api'
 import { effectDetailQueryOptions, questDetailQueryOptions } from '../queries/useItems'
 import type { QueryClient } from '@tanstack/react-query'
 import {
@@ -15,6 +15,68 @@ import {
   weaponAbilitiesQueryOptions,
 } from '../queries/itemFilterVocabularies'
 import { GALLERY_SETS, gallerySlug } from './galleryItems'
+
+export const GALLERY_SOCKET_TYPES: ApiAugmentSlotType[] = [
+  {
+    slug: gallerySlug('upgrade-tier-2-vaults'),
+    kind: 'crafting_slot',
+    label: 'upgrade: tier 2 (vaults of the artificers)',
+    family: 'upgrade',
+    item_count: 112,
+    crafting_system: {
+      slug: gallerySlug('vaults-of-the-artificers'),
+      name: 'Vaults of the Artificers',
+    },
+  },
+  {
+    slug: gallerySlug('red'),
+    kind: 'augment_socket',
+    label: 'red',
+    family: 'standard',
+    crafting_system: null,
+    item_count: 15,
+  },
+  {
+    slug: gallerySlug('blue'),
+    kind: 'augment_socket',
+    label: 'blue',
+    family: 'standard',
+    crafting_system: null,
+    item_count: 9,
+  },
+  {
+    slug: gallerySlug('dino'),
+    kind: 'crafting_slot',
+    label: 'isle of dread: fang (weapon)',
+    family: 'dino',
+    crafting_system: { slug: gallerySlug('dinosaur-bone'), name: 'Dinosaur Bone' },
+    item_count: 8,
+  },
+  {
+    slug: gallerySlug('lamordia'),
+    kind: 'crafting_slot',
+    label: 'lamordia: dolorous (weapon)',
+    family: 'lamordia',
+    crafting_system: { slug: gallerySlug('viktranium'), name: 'Viktranium Experiment Crafting' },
+    item_count: 6,
+  },
+  {
+    slug: gallerySlug('upgrade'),
+    kind: 'crafting_slot',
+    label: 'upgrade',
+    family: 'upgrade',
+    crafting_system: null,
+    item_count: 2,
+  },
+  {
+    slug: gallerySlug('upgrade-tier-2-toee'),
+    kind: 'crafting_slot',
+    label: 'upgrade: tier 2 (toee)',
+    family: 'upgrade',
+    crafting_system: null,
+    item_count: 0,
+  },
+]
 
 export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
   queryClient.setQueryData(equipmentSlotNamesQueryOptions().queryKey, ['Weapon', 'Ring', 'Trinket'])
@@ -140,67 +202,7 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
     { name: 'Crystal', sort_order: 2, item_count: 0 },
     { name: 'Adamantine'.repeat(4), sort_order: 3, item_count: 12345 },
   ])
-  queryClient.setQueryData(socketTypesQueryOptions().queryKey, [
-    {
-      slug: gallerySlug('upgrade-tier-2-vaults'),
-      kind: 'crafting_slot',
-      label: 'upgrade: tier 2 (vaults of the artificers)',
-      family: 'upgrade',
-      item_count: 112,
-      crafting_system: {
-        slug: gallerySlug('vaults-of-the-artificers'),
-        name: 'Vaults of the Artificers',
-      },
-    },
-    {
-      slug: gallerySlug('red'),
-      kind: 'augment_socket',
-      label: 'red',
-      family: 'standard',
-      crafting_system: null,
-      item_count: 15,
-    },
-    {
-      slug: gallerySlug('blue'),
-      kind: 'augment_socket',
-      label: 'blue',
-      family: 'standard',
-      crafting_system: null,
-      item_count: 9,
-    },
-    {
-      slug: gallerySlug('dino'),
-      kind: 'crafting_slot',
-      label: 'isle of dread: fang (weapon)',
-      family: 'dino',
-      crafting_system: { slug: gallerySlug('dinosaur-bone'), name: 'Dinosaur Bone' },
-      item_count: 8,
-    },
-    {
-      slug: gallerySlug('lamordia'),
-      kind: 'crafting_slot',
-      label: 'lamordia: dolorous (weapon)',
-      family: 'lamordia',
-      crafting_system: { slug: gallerySlug('viktranium'), name: 'Viktranium Experiment Crafting' },
-      item_count: 6,
-    },
-    {
-      slug: gallerySlug('upgrade'),
-      kind: 'crafting_slot',
-      label: 'upgrade',
-      family: 'upgrade',
-      crafting_system: null,
-      item_count: 2,
-    },
-    {
-      slug: gallerySlug('upgrade-tier-2-toee'),
-      kind: 'crafting_slot',
-      label: 'upgrade: tier 2 (toee)',
-      family: 'upgrade',
-      crafting_system: null,
-      item_count: 0,
-    },
-  ])
+  queryClient.setQueryData(socketTypesQueryOptions().queryKey, GALLERY_SOCKET_TYPES)
   queryClient.setQueryData(craftingSystemVocabularyQueryOptions().queryKey, [
     { slug: gallerySlug('thunder-forged'), name: 'Thunder-Forged', item_count: 12 },
     { slug: gallerySlug('dinosaur-bone'), name: 'Dinosaur Bone', item_count: 8 },

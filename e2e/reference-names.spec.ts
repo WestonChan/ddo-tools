@@ -8,7 +8,7 @@ function specimen(page: Page, title: string): Locator {
 }
 
 async function checkCard(page: Page, link: Locator, kind: string): Promise<void> {
-  const name = await link.innerText()
+  const name = (await link.textContent())!
   const card = page.locator('.hover-card[data-kind="' + kind + '"]')
   await link.hover()
   await expect(card.locator('.detail-card__name')).toHaveText(name)
@@ -49,4 +49,13 @@ test('vendor prices open their list, rule and item cards', async ({ page }) => {
   const kinds = ['itemList', 'itemRule', 'itemList', 'item']
   await expect(prices).toHaveCount(kinds.length)
   for (const [index, kind] of kinds.entries()) await checkCard(page, prices.nth(index), kind)
+})
+
+test('crafting slot headings open their system in the gallery', async ({ page }) => {
+  await page.goto('/dev/components')
+  const heading = specimen(page, 'Colour and crafting slots')
+    .locator('.resources-set-tier-heading .resources-hover-anchor')
+    .first()
+  await expect(heading).toBeVisible()
+  await checkCard(page, heading, 'craftingSystem')
 })

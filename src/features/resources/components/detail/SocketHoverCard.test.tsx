@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { ApiAugmentSlotType } from '../../../../lib/api'
 import { apiFixture } from '../../../../test/apiFixture'
@@ -8,7 +8,12 @@ import { socketTypesQueryOptions } from '../../queries/itemFilterVocabularies'
 import { SocketHoverCard } from './SocketHoverCard'
 import { slotName } from './slotName'
 
+import { HoverCardProvider } from '../../../../components'
+import { sourceDetailQueryOptions } from '../../queries/useItems'
+import { gallerySourceDetail } from '../../dev/galleryItems'
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
   vi.restoreAllMocks()
 })
@@ -41,4 +46,33 @@ it.each([
     expect(screen.queryByText('Crafting system')).toBeNull()
   }
   expect(fetchSpy).not.toHaveBeenCalled()
+})
+
+it('opens the socket crafting system by keyboard from the cached facts', () => {
+  vi.useFakeTimers()
+  const socket = sockets.find((socket) => socket.crafting_system)!
+  const system = socket.crafting_system!
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+  client.setQueryData(socketTypesQueryOptions().queryKey, sockets)
+  client.setQueryData(
+    sourceDetailQueryOptions('craftingSystem', system.slug).queryKey,
+    gallerySourceDetail('craftingSystem', system.slug, system.name),
+  )
+  render(
+    <QueryClientProvider client={client}>
+      <HoverCardProvider>
+        <SocketHoverCard detailSlug={socket.slug} />
+      </HoverCardProvider>
+    </QueryClientProvider>,
+  )
+  const link = screen.getByRole('button', { name: system.name })
+  fireEvent.keyDown(document, { key: 'Tab' })
+  act(() => link.focus())
+  act(() => vi.advanceTimersByTime(120))
+  expect(screen.getByRole('dialog')).toHaveAttribute('data-kind', 'craftingSystem')
+  expect(screen.getByRole('dialog').querySelector('.detail-card__name')).toHaveTextContent(
+    system.name,
+  )
+  fireEvent.click(link)
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
