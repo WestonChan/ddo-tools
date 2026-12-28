@@ -1,5 +1,5 @@
 import type { Recipe } from '../../queries/recipes'
-import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
+import type { ItemDefinitionOwner } from './cardReferences'
 import { resourceCostLines, type ResourceCostLine } from './resourceCostLines'
 import type { OpenItem } from './useOpenItemFromCard'
 

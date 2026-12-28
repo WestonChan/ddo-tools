@@ -1,6 +1,10 @@
+import { useQuery } from '@tanstack/react-query'
+import type { CardReference } from './cardReferences'
+import { sourceDetailQueryOptions } from '../../queries/useItems'
+import { itemDefinitionStatus } from './itemDefinitionStatus'
 import type { JSX, ReactNode } from 'react'
 import type { ItemListDefinition, ItemRuleDefinition } from '../../queries/sources'
-import type { Slug } from '../../../../lib/api'
+import { apiDetailPath, type Slug } from '../../../../lib/api'
 import {
   SearchText,
   StructuredDetailCard,
@@ -21,6 +25,41 @@ type ItemListCardProps = (
 
 type ItemRuleCardProps =
   { rule: ItemRuleDefinition } | { rule: null; name: string; status: ReactNode }
+
+export function OwnedItemDefinitionCard({
+  kind: target,
+  name,
+  slug,
+  owner,
+  onOpenItem,
+}: CardReference<'itemList' | 'itemRule'>): JSX.Element {
+  const query = useQuery(sourceDetailQueryOptions(owner.kind, owner.slug))
+  const status = itemDefinitionStatus(
+    target,
+    query.error
+      ? {
+          state: 'failed',
+          error: query.error,
+          path: apiDetailPath(owner.kind === 'vendor' ? 'vendors' : 'crafting-systems', owner.slug),
+          onRetry: () => void query.refetch(),
+        }
+      : { state: query.isPending ? 'loading' : 'unavailable' },
+  )
+  if (target === 'itemList') {
+    const list = query.data?.itemLists.find((list) => list.slug === slug)
+    return list ? (
+      <ItemListHoverCard list={list} onOpenItem={onOpenItem} />
+    ) : (
+      <ItemListHoverCard list={null} name={name} status={status} />
+    )
+  }
+  const rule = query.data?.itemRules.find((rule) => rule.slug === slug)
+  return rule ? (
+    <ItemRuleHoverCard rule={rule} />
+  ) : (
+    <ItemRuleHoverCard rule={null} name={name} status={status} />
+  )
+}
 
 function useItemListDefinition(props: ItemListCardProps): DetailCardDefinition {
   const openItem = useOpenItemFromCard(props.onOpenItem)
