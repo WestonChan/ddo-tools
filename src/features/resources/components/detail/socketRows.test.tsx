@@ -55,10 +55,14 @@ import constitution from '../../queries/fixtures/augments-slavelords-constitutio
 import setAugmentsResponse from '../../queries/fixtures/augments-page-slavelords-set-bonus.json'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
 import { slotName } from './slotName'
-import { itemSlotRows, itemEffectRows, setEffectRows } from './effectRows'
-import { effectRowHoverCard } from './effectRowHoverCard'
+import { itemSlotRows, itemEffectRows, setEffectRows, type EffectRow } from './effectRows'
+import { GALLERY_SPECIMENS } from '../../dev/gallerySpecimens'
+import { effectRowCard } from './effectRowCard'
+import { nameHoverCard } from './referenceCards'
 import {
   GALLERY_SLOT_EXAMPLES,
+  GALLERY_ITEMS,
+  GALLERY_SETS,
   GALLERY_FILLED_SOCKET_PICKS,
   galleryItemBySlug,
   gallerySlug,
@@ -557,20 +561,45 @@ it('keeps the shipped symbol order, repeated symbols and original word order', (
       .map((row) => row.key),
   ).toEqual([2, 5, 12, 11, 10, 9, 8, 1, 7, 0, 3, 4, 6].map((position) => `socket-${position}`))
 })
+it('accounts for each gallery row with a reference, a cardless reason or a heading', () => {
+  const rows = [
+    ...GALLERY_ITEMS.flatMap((item) => [
+      ...itemEffectRows({ item, effects: item.effects }),
+      ...itemSlotRows(item),
+    ]),
+    ...GALLERY_SETS.flatMap((set) => setEffectRows(set)),
+    ...GALLERY_SPECIMENS.flatMap((specimen) =>
+      'itemSlug' in specimen && specimen.itemSlug
+        ? itemSlotRows(galleryItemBySlug(specimen.itemSlug), specimen.socketPicks)
+        : [],
+    ),
+  ]
+  const reasons = new Set<string>()
+  for (const row of rows) {
+    const card = effectRowCard(row)
+    if (row.headingKind === 'tier' || row.headingKind === 'sockets')
+      expect(card, row.key).toBeNull()
+    else if (row.socket && !row.socket.augmentSlug) {
+      expect(card, row.key).toEqual({ cardless: row.socket.isEmpty ? 'emptySlot' : 'fixedOption' })
+      if (card && 'cardless' in card) reasons.add(card.cardless)
+    } else expect(card, row.key).toHaveProperty('kind')
+  }
+  expect(reasons).toEqual(new Set(['emptySlot', 'fixedOption']))
+})
+
 it('opens the augment card for an augment pick and effect cards for option lines only', () => {
   const queryClient = new QueryClient()
+  function rowCard(row: EffectRow): ReturnType<typeof nameHoverCard> {
+    const card = effectRowCard(row)
+    return card && nameHoverCard(queryClient, card)
+  }
   const item = capturedItems[1]
   const augment = toAugmentSummary(apiFixture(setAugmentsResponse).augments[0] as ApiAugment)
   const socket = itemSlots(item).find((socket) => augment.slots.includes(socket.label))!
   const key = `socket-${socket.sortOrder}`
   const rows = itemSlotRows(item, new Map([[key, { kind: 'augment', augment, recipePosition: 0 }]]))
-  expect(
-    effectRowHoverCard(
-      rows.find((row) => row.key === key)!,
-      queryClient,
-    )?.kind,
-  ).toBe('augment')
-  for (const row of itemSlotRows(item)) expect(effectRowHoverCard(row, queryClient)).toBeNull()
+  expect(rowCard(rows.find((row) => row.key === key)!)?.kind).toBe('augment')
+  for (const row of itemSlotRows(item)) expect(rowCard(row)).toBeNull()
   const optionItem = capturedItems[2]
   for (const socket of itemSlots(optionItem)) {
     for (const [position, option] of socket.options.entries()) {
@@ -581,9 +610,7 @@ it('opens the augment card for an augment pick and effect cards for option lines
         ]),
       )
       for (const row of rows)
-        expect(effectRowHoverCard(row, queryClient)?.kind ?? null).toBe(
-          row.effect ? 'enchantment' : null,
-        )
+        expect(rowCard(row)?.kind ?? null).toBe(row.effect ? 'enchantment' : null)
     }
   }
 })

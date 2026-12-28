@@ -18,7 +18,8 @@ import {
 } from './craftingPickCosts'
 import { recipeCostLines } from './recipeCostLines'
 import { resourceCostLines } from './resourceCostLines'
-import { EffectRowHoverAnchor } from './EffectRowHoverAnchor'
+import { ReferenceName } from './ReferenceName'
+import { effectRowCard } from './effectRowCard'
 import { RecipeCount, RecipePicker } from './RecipePicker'
 import type { OpenItem } from './useOpenItemFromCard'
 
@@ -55,7 +56,9 @@ function CraftingPick({
       </div>
       <div ref={titleLineRef} className="resources-craft-pick-line">
         <span className="resources-craft-pick-title">
-          <EffectRowHoverAnchor row={row} />
+          <ReferenceName card={effectRowCard(row)!} hasInlineText>
+            {row.name}
+          </ReferenceName>
         </span>
         {alternatives.length > 1 &&
           (input.kind === 'preview' ? (
