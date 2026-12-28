@@ -13,6 +13,8 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
       'Stop an iPhone from zooming the page when you tap a search box or another text field',
       'Keep an open menu beside its button on an iPhone, with the keyboard open or the page zoomed',
       'Keep an open menu on one side of its button while you scroll, and close it when the button leaves view',
+      'Keep the list under a slot lined up with the card after you drag or move a column',
+      'Shrink a column you widened to fit when the card gets narrower, instead of hiding its values',
     ],
   },
   {
