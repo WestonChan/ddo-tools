@@ -56,6 +56,8 @@ The CI workflow ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) forw
 
 ## Environments
 
+[`initializeSentry()`](../src/lib/sentry.ts) skips `*.vercel.app` entirely. After each production deployment, an automated browser without WebAssembly opens the deployment address and would send the same warning every time. Anyone who opens that link also sends no warnings, errors, traces or replays. Capture on `ddo-tools.com` and localhost stays the same.
+
 Events carry Vite's mode as their Sentry environment: `development` from `npm run dev`, `production` from `npm run build`. The local `.env` holds the real DSN, so dev sessions report too; filter the Sentry issue list to `environment:production` to see only the live site.
 
 ## Sample rates

@@ -30,6 +30,7 @@ export function initializeSentry(): void {
     console.info('[sentry] no DSN configured; skipping init')
     return
   }
+  if (/\.vercel\.app\.?$/.test(window.location.hostname)) return
   try {
     Sentry.init({
       dsn,

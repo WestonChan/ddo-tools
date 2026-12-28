@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Sentry from '@sentry/react'
+import { answerFromServer } from './api'
 import { reportAnswerer } from './browserCopy/copyReport'
+import { startBrowserCopy } from './browserCopy/startBrowserCopy'
 import {
   captureBoundaryError,
   initializeSentry,
@@ -15,7 +17,9 @@ describe('initializeSentry', () => {
 
   beforeEach(async () => {
     await vi.dynamicImportSettled()
+    vi.stubEnv('SENTRY_DSN', 'https://key@o0.ingest.sentry.io/0')
     sentryInitSpy.mockClear()
+    vi.mocked(Sentry.browserTracingIntegration).mockClear()
     vi.mocked(Sentry.replayIntegration).mockClear()
     vi.mocked(Sentry.addIntegration).mockClear()
     consoleInfoSpy = vi.spyOn(console, 'info').mockImplementation(() => {})
@@ -26,6 +30,7 @@ describe('initializeSentry', () => {
     consoleInfoSpy.mockRestore()
     consoleWarnSpy.mockRestore()
     vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
   })
 
   it('skips init and logs an info message when no DSN is configured', () => {
@@ -35,15 +40,59 @@ describe('initializeSentry', () => {
     expect(consoleInfoSpy).toHaveBeenCalled()
   })
 
+  it.each([
+    'https://ddo-tools-abc123-dark-slime.vercel.app/',
+    'https://preview.tools.vercel.app:8443/characters',
+    'https://tools.vercel.app./',
+  ])('skips Sentry, tracing and replay on %s', async (url) => {
+    vi.stubGlobal('location', new URL(url))
+    initializeSentry()
+    await vi.dynamicImportSettled()
+    expect(sentryInitSpy).not.toHaveBeenCalled()
+    expect(Sentry.browserTracingIntegration).not.toHaveBeenCalled()
+    expect(Sentry.replayIntegration).not.toHaveBeenCalled()
+    expect(Sentry.addIntegration).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    'https://ddo-tools.com/',
+    'http://localhost:5173/',
+    'https://vercel.app.example.com/',
+    'https://notvercel.app/',
+  ])('reports a browser without WebAssembly on %s', async (url) => {
+    vi.stubGlobal('location', new URL(url))
+    vi.stubGlobal('WebAssembly', undefined)
+    vi.mocked(Sentry.captureMessage).mockClear()
+    initializeSentry()
+    expect(sentryInitSpy).toHaveBeenCalledOnce()
+    const stopReporting = reportAnswererToSentry()
+    try {
+      const source = await startBrowserCopy({
+        answerWithoutCopy: answerFromServer,
+        onCopyLost: vi.fn(),
+      })
+      expect(source).toBe(answerFromServer)
+      expect(Sentry.captureMessage).toHaveBeenCalledExactlyOnceWith(
+        'The server answers because this browser lacks something the copy needs',
+        {
+          level: 'warning',
+          tags: { copy_problem: 'unsupported-browser' },
+          extra: { detail: expect.stringContaining('WebAssembly') },
+        },
+      )
+    } finally {
+      stopReporting()
+      reportAnswerer({ kind: 'server', problem: null, detail: null })
+    }
+  })
+
   it.each(['development', 'production'])('tags events with the %s Vite mode', (mode) => {
-    vi.stubEnv('SENTRY_DSN', 'https://key@o0.ingest.sentry.io/0')
     vi.stubEnv('MODE', mode)
     initializeSentry()
     expect(sentryInitSpy).toHaveBeenCalledWith(expect.objectContaining({ environment: mode }))
   })
 
   it('starts from the restrictive data collection baseline, never the permissive default', () => {
-    vi.stubEnv('SENTRY_DSN', 'https://key@o0.ingest.sentry.io/0')
     initializeSentry()
     const [options] = sentryInitSpy.mock.calls[0]
     expect(options).toEqual(
@@ -62,7 +111,6 @@ describe('initializeSentry', () => {
   })
 
   it('adds the masked session replay after init instead of loading it at startup', async () => {
-    vi.stubEnv('SENTRY_DSN', 'https://key@o0.ingest.sentry.io/0')
     const replayIntegrationSpy = vi.mocked(Sentry.replayIntegration)
     const addIntegrationSpy = vi.mocked(Sentry.addIntegration)
     initializeSentry()
