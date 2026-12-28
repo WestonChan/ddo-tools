@@ -43,27 +43,28 @@ interface ReferenceCard<Kind extends CardKind> {
   render: (reference: CardReference<Kind>) => ReactNode
 }
 function detailRequest<Detail, Key extends QueryKey>(
-  query: FetchQueryOptions<Detail, Error, Detail, Key>,
+  query: () => FetchQueryOptions<Detail, Error, Detail, Key>,
 ): CardRequest {
   return {
-    prefetch: (client) => client.ensureQueryData(query),
-    isReady: (client) => isDetailQueryReady(client, query),
+    prefetch: (client) => client.ensureQueryData(query()),
+    isReady: (client) => isDetailQueryReady(client, query()),
   }
 }
 
 const sourceCard: ReferenceCard<SourceDetailKind> = {
-  request: ({ kind, slug }) => detailRequest(sourceDetailQueryOptions(kind, slug)),
+  request: ({ kind, slug }) => detailRequest(() => sourceDetailQueryOptions(kind, slug)),
   render: (reference) => <SourceHoverContent {...reference} />,
 }
 const definitionCard: ReferenceCard<'itemList' | 'itemRule'> = {
-  request: ({ owner }) => detailRequest(sourceDetailQueryOptions(owner.kind, owner.slug)),
+  request: ({ owner }) => detailRequest(() => sourceDetailQueryOptions(owner.kind, owner.slug)),
   render: (reference) => <OwnedItemDefinitionCard {...reference} />,
 }
 
 export const REFERENCE_CARDS: { [Kind in CardKind]: ReferenceCard<Kind> } = {
   item: {
     request: ({ slug }) => ({
-      prefetch: (client, nearby) => prefetchItemCard(client, slug, nearby?.()),
+      prefetch: (client, nearby) =>
+        nearby ? prefetchItemCard(client, slug, nearby()) : prefetchItemCard(client, slug),
       isReady: (client) => isItemCardReady(client, slug),
     }),
     render: ({ slug, itemMatch, matchParameters, onOpenItem }) => (
@@ -78,7 +79,7 @@ export const REFERENCE_CARDS: { [Kind in CardKind]: ReferenceCard<Kind> } = {
   itemList: definitionCard,
   itemRule: definitionCard,
   augment: {
-    request: ({ slug }) => detailRequest(augmentDetailQueryOptions(slug)),
+    request: ({ slug }) => detailRequest(() => augmentDetailQueryOptions(slug)),
     render: ({ slug }) => <AugmentHoverCard augmentSlug={slug} />,
   },
   enchantment: {
@@ -86,7 +87,8 @@ export const REFERENCE_CARDS: { [Kind in CardKind]: ReferenceCard<Kind> } = {
       if ('enhancement' in identity) return null
       const slug = 'effect' in identity ? identity.effect.slug : identity.slug
       return {
-        prefetch: (client, nearby) => prefetchEffect(client, slug, nearby?.()),
+        prefetch: (client, nearby) =>
+          nearby ? prefetchEffect(client, slug, nearby()) : prefetchEffect(client, slug),
         isReady: (client) => isEffectReady(client, slug),
       }
     },
@@ -102,11 +104,11 @@ export const REFERENCE_CARDS: { [Kind in CardKind]: ReferenceCard<Kind> } = {
       ),
   },
   set: {
-    request: ({ slug }) => detailRequest(setDetailQueryOptions(slug)),
+    request: ({ slug }) => detailRequest(() => setDetailQueryOptions(slug)),
     render: ({ slug, onOpenItem }) => <SetHoverCard setSlug={slug} onOpenItem={onOpenItem} />,
   },
   quest: {
-    request: ({ slug }) => detailRequest(questDetailQueryOptions(slug)),
+    request: ({ slug }) => detailRequest(() => questDetailQueryOptions(slug)),
     render: ({ slug, onOpenItem }) => <QuestHoverCard questSlug={slug} onOpenItem={onOpenItem} />,
   },
   adventurePack: sourceCard,
