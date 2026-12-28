@@ -165,7 +165,7 @@ test('Playwright lists every browser test in exactly one of two shards', async (
     return reportTests(await readFile(join(directory, name), 'utf8'))
   }
 
-  const [full, first, second, filtered] = await Promise.all([
+  const [full, first, second] = await Promise.all([
     listedTests('full.json', []),
     listedTests('first.json', ['--shard=1/2']),
     listedTests('second.json', ['--shard=2/2', '--'], {
@@ -173,7 +173,6 @@ test('Playwright lists every browser test in exactly one of two shards', async (
       PLAYWRIGHT_JSON_OUTPUT_DIR: directory,
       PLAYWRIGHT_JSON_OUTPUT_NAME: 'second.json',
     }),
-    listedTests('filtered.json', ['--shard=1/2', '--grep', '(?!)', '--pass-with-no-tests']),
   ])
 
   assert.ok(full.length)
@@ -184,5 +183,16 @@ test('Playwright lists every browser test in exactly one of two shards', async (
   }
   for (const label of missing.values()) problems.push(`Missing: ${label}`)
   assert.equal(problems.length, 0, problems.join('\n'))
-  assert.deepEqual(filtered, [])
+})
+
+test('a filtered shard needs --pass-with-no-tests before -- to allow an empty run', async () => {
+  const args = ['scripts/browser-tests.mjs', '--shard=1/2', '--grep', '(?!)', '--reporter=list']
+  const run = promisify(execFile)
+  await Promise.all([
+    run(process.execPath, [...args, '--pass-with-no-tests']),
+    assert.rejects(run(process.execPath, [...args, '--', '--pass-with-no-tests']), {
+      code: 1,
+      stderr: /No tests matched.*shard/i,
+    }),
+  ])
 })

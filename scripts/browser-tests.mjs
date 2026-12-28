@@ -2,9 +2,25 @@ import { spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { playwrightListing } from './browser-shards.mjs'
 import { parsedBrowserArguments, shardTestList } from './browser-test-deal.mjs'
 import { selectNodeRuntime } from './node-runtime.mjs'
+
+function requireShardTests(args) {
+  const separator = args.indexOf('--')
+  const options = separator === -1 ? args : args.slice(0, separator)
+  if (options.includes('--list') || options.includes('--pass-with-no-tests')) return
+  const reporter = fileURLToPath(import.meta.resolve('./empty-browser-shard.mjs'))
+  const index = options.findLastIndex(
+    (arg) => arg === '--add-reporter' || arg.startsWith('--add-reporter='),
+  )
+  if (index === -1) args.unshift('--add-reporter', reporter)
+  else {
+    const reportersIndex = options[index] === '--add-reporter' ? index + 1 : index
+    if (options[reportersIndex]) args[reportersIndex] += `,${reporter}`
+  }
+}
 
 selectNodeRuntime()
 const reservation = createServer()
@@ -26,6 +42,7 @@ try {
     const testList = join(artifacts, 'test-list.txt')
     mkdirSync(artifacts, { recursive: true })
     writeFileSync(testList, lines.join('\n') + '\n')
+    requireShardTests(playwrightArguments)
     playwrightArguments.unshift('--test-list', testList)
   }
   const child = spawn(
