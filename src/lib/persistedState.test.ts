@@ -430,11 +430,33 @@ describe('storage that refuses access', () => {
       expect(items.save({ filters: ['rare'], searchQuery: 'ring' })).toBe(false)
       expect(flagValue.save(false)).toBe(false)
       expect(seenFamily('a').save(true)).toBe(false)
-      expect(items.snapshot()).toMatchObject({ filters: ['rare'], searchQuery: 'ring' })
+      expect(items.save({ minimumLevel: 12 })).toBe(false)
+      expect(items.snapshot()).toEqual({ filters: ['rare'], minimumLevel: 12, searchQuery: 'ring' })
       expect(flagValue.snapshot()).toBe(false)
       expect(seenFamily('a').snapshot()).toBe(true)
     },
   )
+
+  it('keeps failed changes over older readable values until the area can be written', () => {
+    const items = preferencesFamily('items')
+    expect(items.save({ filters: ['epic'], minimumLevel: 3 })).toBe(true)
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+
+    expect(items.save({ filters: ['rare'] })).toBe(false)
+    expect(items.save({ minimumLevel: 12 })).toBe(false)
+    expect(items.snapshot()).toMatchObject({ filters: ['rare'], minimumLevel: 12 })
+    expect(storedPreferencesJson()).toMatchObject({
+      filters: { value: ['epic'] },
+      minimumLevel: { value: 3 },
+    })
+
+    setItem.mockRestore()
+    expect(items.save({ minimumLevel: 20 })).toBe(true)
+    reload()
+    expect(items.snapshot()).toMatchObject({ filters: ['rare'], minimumLevel: 20 })
+  })
 
   it('returns false when only one of two areas refuses the write', () => {
     const realSetItem = Storage.prototype.setItem
