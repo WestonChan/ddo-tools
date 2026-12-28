@@ -1148,6 +1148,17 @@ button.resources-hover-anchor {
   overflow-wrap: anywhere;
 }
 
+.resources-effect-ledger:has([data-column-layout]:not([data-column-layout='stacked']))
+  + .resources-socket-picker
+  .resources-socket-choice {
+  gap: var(--space-px);
+  padding-block: var(--space-1);
+}
+
+.resources-socket-choice__name > .hidden-comma {
+  word-spacing: var(--space-2);
+}
+
 .resources-effect-ledger .ledger-row--nested .ledger-cell--primary,
 .resources-effect-line {
   padding-left: var(--detail-choice-line-indent);
@@ -1216,7 +1227,7 @@ button.resources-hover-anchor {
 
 .resources-socket-choice__details {
   white-space: nowrap;
-  color: var(--text-muted);
+  color: var(--text-faint);
   font-size: var(--fs-label);
 }
 

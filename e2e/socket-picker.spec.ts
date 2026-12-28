@@ -221,7 +221,7 @@ for (const width of [1440, 375]) {
         await valueAppearance(pickedValue),
       )
       expect(
-        await picker.locator('.resources-socket-choice').evaluateAll(choiceSpacingIssues),
+        await picker.locator('.resources-socket-choice').evaluateAll(choiceLayoutIssues),
       ).toEqual([])
       for (const shouldForceScrollbar of [false, true]) {
         if (shouldForceScrollbar)
@@ -260,36 +260,120 @@ for (const width of [1440, 375]) {
   }
 }
 
-function choiceSpacingIssues(choices: Element[]): string[] {
+function choiceLayoutIssues(choices: Element[]): string[] {
   const issues: string[] = []
-  const separatorWidth = 17
+  if (!choices.length) return ['no choices to measure']
+  const pane = choices[0].closest('.detail-card--pane')!
+  const ledger = pane.querySelector('.resources-effect-ledger [data-column-layout]')!
+  const isStacked = ledger.getAttribute('data-column-layout') === 'stacked'
+  const cardGaps = new Set<number>()
+  if (isStacked) {
+    for (const row of ledger.querySelectorAll('.ledger-row--nested')) {
+      const above = row.previousElementSibling!.querySelector('.ledger-cell--primary')!
+      const below = row.querySelector('.ledger-cell--primary')!
+      cardGaps.add(
+        parseFloat(getComputedStyle(above).paddingBottom) +
+          parseFloat(getComputedStyle(below).paddingTop),
+      )
+    }
+  }
+  const typeStart = ledger
+    .querySelector('.ledger-row--nested .resources-effect-type')!
+    .getBoundingClientRect().left
+  const valueEnd = ledger
+    .querySelector('.ledger-row--nested .resources-effect-value')!
+    .getBoundingClientRect().right
+  const tolerance = 0.5
+  let widestLineGap = 0
+  let narrowestChoiceGap = Infinity
+  let previousBottom: number | undefined
+  function lastBaseline(element: Element): number {
+    const probe = document.createElement('span')
+    probe.style.display = 'inline-block'
+    element.append(probe)
+    const baseline = probe.getBoundingClientRect().bottom
+    probe.remove()
+    return baseline
+  }
+
   for (const choice of choices) {
     const heading = choice.querySelector('.resources-socket-choice__name')!
     const name = heading.querySelector('.resources-choice-heading')!
     const level = heading.querySelector('.resources-socket-choice__details')
+    function check(isValid: boolean, problem: string): void {
+      if (!isValid) issues.push(`${name.textContent}: ${problem}`)
+    }
+    const bounds = heading.getBoundingClientRect()
     if (level) {
       const range = document.createRange()
       range.selectNodeContents(name)
       const end = [...range.getClientRects()].at(-1)!
       range.selectNodeContents(level)
       const start = range.getBoundingClientRect()
-      const bounds = heading.getBoundingClientRect()
-      if ((start.top + start.bottom) / 2 < end.bottom) {
-        if (Math.abs(start.left - end.right - separatorWidth) > 0.5)
-          issues.push(
-            `${name.textContent}: level starts ${start.left - end.right}px after the name`,
-          )
-      } else if (
-        end.right + separatorWidth + start.width <= bounds.right ||
-        Math.abs(start.left - bounds.left) > 0.5
+      const gap = 8
+      const hasRoom = end.right + gap + start.width <= bounds.right
+      const expectedLeft = hasRoom ? end.right + gap : bounds.left
+      const lineHeight = parseFloat(getComputedStyle(heading).lineHeight)
+      const expectedBaseline = lastBaseline(hasRoom ? name : heading)
+      check(start.top > end.top + lineHeight / 2 === !hasRoom, 'level on the wrong line')
+      check(
+        Math.abs(start.left - expectedLeft) <= tolerance,
+        `level starts at ${start.left} instead of ${expectedLeft}`,
       )
-        issues.push(`${name.textContent}: misplaced wrapped level`)
+      check(Math.abs(lastBaseline(level) - expectedBaseline) <= tolerance, 'level off its baseline')
+      check(start.height <= lineHeight + 1, 'split level')
+      check(!heading.querySelector('.separated-facts__separator'), 'line before the level')
     }
+    for (const line of choice.children) {
+      const style = getComputedStyle(line)
+      const lineHeight =
+        parseFloat(style.fontSize) * parseFloat(style.getPropertyValue('--lh-dense'))
+      const textRows = new Set<number>()
+      const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+      const range = document.createRange()
+      const box = line.getBoundingClientRect()
+      while (walker.nextNode()) {
+        range.selectNodeContents(walker.currentNode)
+        for (const rect of range.getClientRects())
+          if (rect.width && rect.height) textRows.add(Math.round((rect.top - box.top) / lineHeight))
+      }
+      check(box.height <= textRows.size * lineHeight + 1, `extra height on ${line.textContent}`)
+    }
+    if (previousBottom !== undefined)
+      narrowestChoiceGap = Math.min(narrowestChoiceGap, bounds.top - previousBottom)
+    let lineBottom = bounds.bottom
+    for (const line of choice.querySelectorAll('.resources-effect-line')) {
+      const box = line.getBoundingClientRect()
+      const lineGap = box.top - lineBottom
+      if (isStacked)
+        check(
+          cardGaps.size === 1 && cardGaps.has(lineGap),
+          `line gap ${lineGap}px differs from card gap ${[...cardGaps]}px`,
+        )
+      widestLineGap = Math.max(widestLineGap, lineGap)
+      lineBottom = box.bottom
+      const type = line.querySelector('[data-effect-line-part="type"] > *')
+      const value = line.querySelector('[data-effect-line-part="value"] > *')
+      if (type && !(isStacked && type.matches('.resources-bonus-empty')))
+        check(
+          Math.abs(type.getBoundingClientRect().left - typeStart) <= tolerance,
+          'type off the card column',
+        )
+      if (value)
+        check(
+          Math.abs(value.getBoundingClientRect().right - valueEnd) <= tolerance,
+          'value off the card column',
+        )
+    }
+    previousBottom = lineBottom
   }
+  if ((!isStacked && widestLineGap > 2) || widestLineGap >= narrowestChoiceGap)
+    issues.push(`${widestLineGap}px between lines, ${narrowestChoiceGap}px between choices`)
   return issues
 }
 
 interface ChoiceAppearance {
+  faint: string
   muted: string
   link: string
   numeric: string
@@ -300,7 +384,7 @@ interface ChoiceAppearance {
 
 function choiceGroupIssues(
   groups: Element[],
-  { muted, link, numeric, accent, selected, isStacked }: ChoiceAppearance,
+  { faint, muted, link, numeric, accent, selected, isStacked }: ChoiceAppearance,
 ): string[] {
   const issues: string[] = []
   const sample = document.createElement('span')
@@ -330,9 +414,15 @@ function choiceGroupIssues(
     const description = group.querySelector(
       '.resources-socket-description, .resources-socket-choice__details',
     )
-    if (description || !isList) {
-      const detail = getComputedStyle(description!)
-      check(detail.fontWeight === '400' && detail.color === muted, 'needs regular muted details')
+    if (!isList) check(!!description, 'missing slot name')
+    if (description) {
+      const detail = getComputedStyle(description)
+      check(
+        detail.fontWeight === '400' &&
+          detail.fontSize === label &&
+          detail.color === (isList ? faint : muted),
+        isList ? 'needs a regular faint level' : 'needs a regular muted slot name',
+      )
     }
     const lines = isList
       ? [...group.querySelectorAll('.resources-effect-line')]
@@ -404,6 +494,7 @@ for (const width of [1440, 375]) {
       await page.evaluate(() => document.fonts.ready)
       await page.evaluate(captureRestGeometry)
       appearance = {
+        faint: await tokenColor(page, '--text-faint'),
         muted: await tokenColor(page, '--text-muted'),
         link: await tokenColor(page, '--text-link'),
         numeric: await tokenColor(page, '--text-numeric'),
@@ -448,7 +539,7 @@ for (const width of [1440, 375]) {
         await expect(choices).toHaveCount(await group.count())
         await expect(picker.locator('[aria-pressed="true"]')).toHaveCount(1)
         expect(await picker.evaluate(auditDetailOverflow)).toEqual([])
-        expect(await choices.evaluateAll(choiceSpacingIssues)).toEqual([])
+        expect(await choices.evaluateAll(choiceLayoutIssues)).toEqual([])
         expect(await choices.evaluateAll(choiceGroupIssues, appearance)).toEqual([])
         await page.keyboard.press('Escape')
         await expect(picker).toHaveCount(0)

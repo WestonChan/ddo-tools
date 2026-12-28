@@ -1161,7 +1161,7 @@ for (const partition of Array.from({ length: pickerPartitionCount }, (_, index) 
               })
               .evaluate((menu) => ({
                 names: Array.from(
-                  menu.querySelectorAll('.resources-choice-heading'),
+                  menu.querySelectorAll('.resources-socket-choice__name > span:first-child'),
                   (el) => el.textContent ?? '',
                 ),
                 selected: menu.querySelector('[aria-pressed=true] .resources-choice-heading')
@@ -1182,7 +1182,9 @@ for (const partition of Array.from({ length: pickerPartitionCount }, (_, index) 
               )
               const isEmpty = expected.length === 0
               if (selected && !expected.includes(selected)) expected.unshift(selected)
-              await expect(picker.locator('.resources-choice-heading')).toHaveText(expected)
+              await expect(
+                picker.locator('.resources-socket-choice__name > span:first-child'),
+              ).toHaveText(expected)
               if (isEmpty)
                 await expect(picker.getByText('Nothing matches that filter.')).toBeVisible()
               expect(requests, `${slot.title}: ${slot.key}: ${query}`).toEqual([])

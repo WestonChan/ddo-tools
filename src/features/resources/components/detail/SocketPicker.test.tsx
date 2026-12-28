@@ -2,10 +2,10 @@ import * as reader from '../../../../lib/searchWords'
 import { itemSlots, toItem, toAugmentSummary, toSlotOption } from '../../queries/items'
 import { useRef, type JSX } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { cleanup, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { render } from '../../../../test/renderWithQueryClient'
-import { matchingFacts } from '../../../../test/matchingFacts'
+import { factsAsPlainText } from '../../../../components'
 import { apiFixture } from '../../../../test/apiFixture'
 import {
   API_NETWORK_ERROR,
@@ -123,10 +123,15 @@ it('lists a choice’s minimum level beside its name, and its bonus type only on
   )
   const headings = document.querySelectorAll<HTMLElement>('.resources-socket-choice__name')
   expect(headings).toHaveLength(strengthResponse.augments.length)
+  const levels = strengthResponse.augments.map(({ min_level }) => min_level)
+  expect(levels).toContain(null)
+  expect(levels.some((level) => level !== null)).toBe(true)
   strengthResponse.augments.forEach(({ name, min_level: minimumLevel }, index) => {
-    const facts = minimumLevel === null ? [name] : [name, `ML ${minimumLevel}`]
-    const heading = within(headings[index]).getByText(matchingFacts(...facts))
-    expect(heading.querySelectorAll('.separated-facts__separator')).toHaveLength(facts.length - 1)
+    const level = minimumLevel === null ? null : `ML ${minimumLevel}`
+    const heading = headings[index]
+    expect(heading.textContent).toBe(factsAsPlainText([name, level]))
+    expect(heading.querySelector('.separated-facts')).toBeNull()
+    expect(heading.querySelectorAll('.hidden-comma')).toHaveLength(level ? 1 : 0)
   })
 })
 it('shows a line’s note in the list without a second tab stop inside the choice', () => {
@@ -267,10 +272,7 @@ it.each(GALLERY_CHOICE_SHAPES)(
     expect(choice.querySelector('.resources-choice-heading mark')).toBeInTheDocument()
     const listRows = [...choice.children].map((row) => {
       if (row.matches('.resources-socket-choice__name'))
-        return [
-          row.getAttribute('data-choice-part'),
-          row.querySelector('.resources-choice-heading')?.textContent,
-        ]
+        return [row.getAttribute('data-choice-part'), row.firstElementChild?.textContent]
       return [
         row.querySelector('[data-line-probe]')?.getAttribute('data-choice-part'),
         ...cells(row),
