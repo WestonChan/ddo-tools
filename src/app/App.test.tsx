@@ -6,11 +6,16 @@ import { CharacterProvider } from '../features/character'
 import { BUILD_PLAN_SECTIONS } from '../features/build'
 import { createAppRouter, router as appRouter } from '../router'
 
-function renderApp(initialPath = '/build-plan'): {
+function renderApp(initialPath = '/build-plan'): ReturnType<typeof renderAppWithRouter> {
+  return renderAppWithRouter(
+    createAppRouter(createMemoryHistory({ initialEntries: [initialPath] })),
+  )
+}
+
+function renderAppWithRouter(router: typeof appRouter): {
   unmount: () => void
-  router: ReturnType<typeof createAppRouter>
+  router: typeof appRouter
 } {
-  const router = createAppRouter(createMemoryHistory({ initialEntries: [initialPath] }))
   const { unmount } = render(
     <CharacterProvider>
       <RouterProvider router={router} />
@@ -85,6 +90,41 @@ describe('App', () => {
       expect.soft(document.querySelector('.app-nav-bar')).toHaveClass('expanded')
     },
   )
+
+  it('keeps the not-found address and broken-link report current through navigation and history', async () => {
+    const firstAddress = '/gear/foo%20one?token=private#first'
+    const nextAddress = '/overview/bar?token=secret#second'
+    const originalAddress = window.location.href
+    window.history.replaceState(window.history.state, '', firstAddress)
+    const { router, unmount } = renderAppWithRouter(appRouter)
+
+    async function expectMissingAddress(address: string): Promise<void> {
+      await waitFor(() => expect(router.state.resolvedLocation?.href).toBe(address))
+      const { pathname, origin } = new URL(address, originalAddress)
+      const report = screen.getByRole<HTMLAnchorElement>('link', { name: 'Report broken link' })
+      const issue = new URL(report.href).searchParams
+      expect
+        .soft(screen.getByRole('alert').querySelector('.error-screen-detail')?.textContent)
+        .toBe(pathname)
+      expect.soft(issue.get('title')).toBe(pathname)
+      const sections = issue.get('body')?.split('\n\n')
+      expect.soft(sections).toContain(`**Error:** 404 — ${pathname}`)
+      expect.soft(sections).toContain(`**URL:** ${origin}${pathname}`)
+    }
+
+    try {
+      await expectMissingAddress(firstAddress)
+      await act(() => router.navigate({ href: nextAddress }))
+      await expectMissingAddress(nextAddress)
+      act(() => router.history.back())
+      await expectMissingAddress(firstAddress)
+      act(() => router.history.forward())
+      await expectMissingAddress(nextAddress)
+    } finally {
+      unmount()
+      window.history.replaceState(window.history.state, '', originalAddress)
+    }
+  })
 
   it.each(PATHS_WITH_STATIC_DATA)(
     'uses the shared rail choice on an unknown child and restores the layout on return to %s',

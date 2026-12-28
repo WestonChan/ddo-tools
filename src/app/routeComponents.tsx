@@ -1,5 +1,5 @@
 import type { JSX } from 'react'
-import { Link } from '@tanstack/react-router'
+import { Link, useLocation } from '@tanstack/react-router'
 import { ErrorScreen, LoadingSkeleton, WireframePlaceholder } from '../components'
 import { useActiveCharacterSummary } from '../features/character'
 import { LandingView } from '../features/landing'
@@ -57,10 +57,7 @@ export function LandingRoute(): JSX.Element {
 }
 
 export function NotFoundView(): JSX.Element {
-  const sanitizedPath =
-    typeof window !== 'undefined'
-      ? urlWithoutQueryOrFragment(window.location.href).replace(window.location.origin, '')
-      : '/'
+  const sanitizedPath = useLocation({ select: ({ href }) => urlWithoutQueryOrFragment(href) })
   const hasNonRootPath = !!sanitizedPath && sanitizedPath !== '/'
   const notFoundError = hasNonRootPath
     ? new Error(`404 — ${sanitizedPath}`)
