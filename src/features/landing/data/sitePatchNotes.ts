@@ -10,6 +10,9 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
       'Fit more choices in the list under an augment or crafting slot, with each minimum level beside its name',
       'Fix a click or tap on a list row doing nothing when the open item was scrolled out of view',
       'Show a mistyped address under a build page as a plain not-found page, without stats',
+      'Stop an iPhone from zooming the page when you tap a search box or another text field',
+      'Keep an open menu beside its button on an iPhone, with the keyboard open or the page zoomed',
+      'Keep an open menu on one side of its button while you scroll, and close it when the button leaves view',
     ],
   },
   {
