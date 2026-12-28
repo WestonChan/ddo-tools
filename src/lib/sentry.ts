@@ -32,13 +32,20 @@ export function initializeSentry(): void {
   }
   if (/\.vercel\.app\.?$/.test(window.location.hostname)) return
   try {
+    const sampleRate = import.meta.env.DEV ? 1.0 : 0.1
+    const tracingAndReplay =
+      navigator.webdriver || navigator.userAgent.includes('Claude/')
+        ? undefined
+        : {
+            integrations: [Sentry.browserTracingIntegration()],
+            tracesSampleRate: sampleRate,
+            replaysSessionSampleRate: sampleRate,
+            replaysOnErrorSampleRate: 1.0,
+          }
     Sentry.init({
       dsn,
       environment: import.meta.env.MODE,
-      integrations: [Sentry.browserTracingIntegration()],
-      tracesSampleRate: import.meta.env.DEV ? 1.0 : 0.1,
-      replaysSessionSampleRate: import.meta.env.DEV ? 1.0 : 0.1,
-      replaysOnErrorSampleRate: 1.0,
+      ...tracingAndReplay,
       dataCollection: restrictiveDataCollection,
       beforeSend(event) {
         if (event.request?.url) {
@@ -51,7 +58,7 @@ export function initializeSentry(): void {
         return event
       },
     })
-    void addMaskedReplay()
+    if (tracingAndReplay) void addMaskedReplay()
   } catch (err) {
     console.warn('[sentry] init failed (likely malformed DSN):', err)
   }

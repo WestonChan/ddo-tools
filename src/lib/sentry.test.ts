@@ -86,12 +86,6 @@ describe('initializeSentry', () => {
     }
   })
 
-  it.each(['development', 'production'])('tags events with the %s Vite mode', (mode) => {
-    vi.stubEnv('MODE', mode)
-    initializeSentry()
-    expect(sentryInitSpy).toHaveBeenCalledWith(expect.objectContaining({ environment: mode }))
-  })
-
   it('starts from the restrictive data collection baseline, never the permissive default', () => {
     initializeSentry()
     const [options] = sentryInitSpy.mock.calls[0]
@@ -110,19 +104,66 @@ describe('initializeSentry', () => {
     expect(options).not.toHaveProperty('sendDefaultPii')
   })
 
-  it('adds the masked session replay after init instead of loading it at startup', async () => {
-    const replayIntegrationSpy = vi.mocked(Sentry.replayIntegration)
-    const addIntegrationSpy = vi.mocked(Sentry.addIntegration)
-    initializeSentry()
-    expect(replayIntegrationSpy).not.toHaveBeenCalled()
-    await vi.dynamicImportSettled()
-    expect(addIntegrationSpy).toHaveBeenCalledOnce()
-    expect(replayIntegrationSpy).toHaveBeenCalledWith({
-      maskAllText: true,
-      maskAllInputs: true,
-      blockAllMedia: false,
+  describe.each([
+    { mode: 'development', isDevelopment: true, sampleRate: 1 },
+    { mode: 'production', isDevelopment: false, sampleRate: 0.1 },
+  ])('in $mode', ({ mode, isDevelopment, sampleRate }) => {
+    beforeEach(() => {
+      vi.stubEnv('MODE', mode)
+      vi.stubEnv('DEV', isDevelopment)
     })
-    expect(addIntegrationSpy).toHaveBeenCalledWith(replayIntegrationSpy.mock.results[0].value)
+
+    it.each([
+      ['navigator.webdriver', { webdriver: true, userAgent: navigator.userAgent }],
+      [
+        'Claude/',
+        { webdriver: false, userAgent: `${navigator.userAgent} Claude/20.3155.1 Safari/537.36` },
+      ],
+    ])('keeps error capture without tracing or replay for %s', async (_, browser) => {
+      vi.stubGlobal('navigator', browser)
+      initializeSentry()
+      await vi.dynamicImportSettled()
+      expect(sentryInitSpy).toHaveBeenCalledOnce()
+      const [options] = sentryInitSpy.mock.calls[0]
+      expect(options.environment).toBe(mode)
+      expect(options.integrations).toBeUndefined()
+      expect(options.tracesSampleRate).toBeUndefined()
+      expect(options.replaysSessionSampleRate).toBeUndefined()
+      expect(options.replaysOnErrorSampleRate).toBeUndefined()
+      expect(Sentry.browserTracingIntegration).not.toHaveBeenCalled()
+      expect(Sentry.replayIntegration).not.toHaveBeenCalled()
+      expect(Sentry.addIntegration).not.toHaveBeenCalled()
+    })
+
+    it.each([false, undefined])(
+      'traces and lazily adds masked replay with webdriver %s',
+      async (isWebdriver) => {
+        vi.stubGlobal('navigator', { webdriver: isWebdriver, userAgent: navigator.userAgent })
+        const tracingSpy = vi.mocked(Sentry.browserTracingIntegration)
+        const replaySpy = vi.mocked(Sentry.replayIntegration)
+        initializeSentry()
+        expect(sentryInitSpy).toHaveBeenCalledOnce()
+        const [options] = sentryInitSpy.mock.calls[0]
+        expect(options.environment).toBe(mode)
+        expect(tracingSpy).toHaveBeenCalledOnce()
+        expect(options.integrations).toHaveLength(1)
+        expect(options.integrations).toContain(tracingSpy.mock.results[0].value)
+        expect(options.tracesSampleRate).toBe(sampleRate)
+        expect(options.replaysSessionSampleRate).toBe(sampleRate)
+        expect(options.replaysOnErrorSampleRate).toBe(1)
+        expect(replaySpy).not.toHaveBeenCalled()
+        await vi.dynamicImportSettled()
+        expect(replaySpy).toHaveBeenCalledExactlyOnceWith({
+          maskAllText: true,
+          maskAllInputs: true,
+          blockAllMedia: false,
+        })
+        expect(Sentry.addIntegration).toHaveBeenCalledOnce()
+        expect(vi.mocked(Sentry.addIntegration).mock.calls[0][0]).toBe(
+          replaySpy.mock.results[0].value,
+        )
+      },
+    )
   })
 
   it('does not crash when Sentry.init throws (e.g. malformed DSN)', () => {
@@ -174,10 +215,10 @@ describe('lastSentryEventReference', () => {
   const lastEventIdSpy = vi.mocked(Sentry.lastEventId)
   const getClientSpy = vi.mocked(Sentry.getClient)
 
-  function replayReporting(replayId: string): ReturnType<typeof Sentry.getClient> {
+  function sentryClient(replayId?: string): ReturnType<typeof Sentry.getClient> {
     return {
       getIntegrationByName: (name: string) =>
-        name === 'Replay' ? { getReplayId: () => replayId } : undefined,
+        name === 'Replay' && replayId ? { getReplayId: () => replayId } : undefined,
     } as unknown as ReturnType<typeof Sentry.getClient>
   }
 
@@ -192,16 +233,19 @@ describe('lastSentryEventReference', () => {
     expect(lastSentryEventReference()).toEqual({ eventId: undefined, replayUrl: undefined })
   })
 
-  it('returns the most recent event ID when Sentry has captured one', () => {
+  it.each([
+    ['a client', undefined],
+    ['the Replay integration', sentryClient()],
+  ])('returns the most recent event ID without %s', (_, client) => {
     lastEventIdSpy.mockReturnValueOnce('evt_test')
-    getClientSpy.mockReturnValueOnce(undefined)
-    expect(lastSentryEventReference().eventId).toBe('evt_test')
+    getClientSpy.mockReturnValueOnce(client)
+    expect(lastSentryEventReference()).toEqual({ eventId: 'evt_test', replayUrl: undefined })
   })
 
   it('returns a clickable Sentry replay URL when the Replay integration reports a replay ID and SENTRY_ORG is set', () => {
     vi.stubEnv('SENTRY_ORG', 'weston-00')
     lastEventIdSpy.mockReturnValueOnce('evt_a')
-    getClientSpy.mockReturnValueOnce(replayReporting('rep_xyz'))
+    getClientSpy.mockReturnValueOnce(sentryClient('rep_xyz'))
     const sentryEventReference = lastSentryEventReference()
     expect(sentryEventReference.eventId).toBe('evt_a')
     expect(sentryEventReference.replayUrl).toBe('https://weston-00.sentry.io/replays/rep_xyz/')
@@ -211,7 +255,7 @@ describe('lastSentryEventReference', () => {
   it('omits replayUrl when SENTRY_ORG is unset (replay ID alone is not enough to build a link)', () => {
     vi.stubEnv('SENTRY_ORG', '')
     lastEventIdSpy.mockReturnValueOnce('evt_a')
-    getClientSpy.mockReturnValueOnce(replayReporting('rep_xyz'))
+    getClientSpy.mockReturnValueOnce(sentryClient('rep_xyz'))
     const sentryEventReference = lastSentryEventReference()
     expect(sentryEventReference.eventId).toBe('evt_a')
     expect(sentryEventReference.replayUrl).toBeUndefined()
