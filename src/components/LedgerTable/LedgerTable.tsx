@@ -33,7 +33,7 @@ import {
 import { CSS } from '@dnd-kit/utilities'
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { List, type ListImperativeAPI, type RowComponentProps } from 'react-window'
-import { useHoverCard, type HoverCardOptions } from '../HoverCard'
+import { useHoverCard, type HoverCard } from '../HoverCard'
 import { useRovingGroup } from '../../hooks'
 import { FoldArrow } from '../FoldArrow'
 import {
@@ -78,7 +78,7 @@ interface LedgerTableProps<Row> extends Partial<LedgerColumnLayout> {
   viewportWidth?: number
   emptyState?: ReactNode
   label?: string
-  hoverCard?: (row: Row) => HoverCardOptions | null
+  hoverCard?: (row: Row) => HoverCard | null
   isNestedRow?: (row: Row) => boolean
   isSortedExternally?: boolean
   onNearEnd?: () => void
@@ -137,7 +137,7 @@ interface LedgerRowProps<Row> {
   renderHeading: LedgerHeadings<Row>['renderHeading']
   expandedHeadingKeys: ReadonlySet<string | number>
   onToggleHeading: (key: string | number) => void
-  hoverCard?: (row: Row) => HoverCardOptions | null
+  hoverCard?: (row: Row) => HoverCard | null
   isNestedRow?: (row: Row) => boolean
 }
 
@@ -235,9 +235,8 @@ function LedgerRow<Row>({
 }): JSX.Element | null {
   const pendingMouseFocus = useRef(false)
   const row = rows[index]
-  const hoverOptions = row ? hoverCard?.(row) : null
-  const { actingProps, nameProps, keyboardProps } = useHoverCard({
-    ...(hoverOptions ?? { kind: '', delayMs: 0, render: () => null }),
+  const card = row ? (hoverCard?.(row) ?? null) : null
+  const anchor = useHoverCard(card, {
     isRow: true,
     getBesideElement: (anchor) => anchor.querySelector<HTMLElement>('.ledger-cell--primary'),
     getFocusElement: (name) => name.closest<HTMLElement>('.ledger-row'),
@@ -252,8 +251,8 @@ function LedgerRow<Row>({
   const disclosure = isHeading ? null : rowDisclosure?.(row)
   const isActionable = !isHeading && (!!onRowActivate || !!disclosure)
   const doesRowAct = isActionable || isCollapsibleHeading
-  const rowCard = hoverOptions && doesRowAct ? actingProps : null
-  const nameCard = hoverOptions && !doesRowAct ? { nameProps, keyboardProps } : null
+  const rowCard = doesRowAct ? anchor?.actingProps : null
+  const nameCard = !doesRowAct ? anchor : null
   const cardFocus = rowCard ?? nameCard?.keyboardProps
   return (
     <div
@@ -261,7 +260,7 @@ function LedgerRow<Row>({
       id={`${bodyId}-row-${index}`}
       data-row-index={index}
       data-row-key={rowKey(row)}
-      data-hover-card-kind={hoverOptions?.kind}
+      data-hover-card-kind={card?.kind}
       className={
         'ledger-row focus-ring-proxy focus-ring-row' +
         (doesRowAct ? '' : ' focus-ring-row--inert') +

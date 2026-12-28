@@ -2,7 +2,12 @@ import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { HoverCardProvider, useHoverCard, type FilterOption } from '../../../../components'
+import {
+  createHoverCard,
+  HoverCardProvider,
+  useHoverCard,
+  type FilterOption,
+} from '../../../../components'
 import { tapPinKey } from '../../../../test/tapPinKey'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
 import { toItem } from '../../queries/items'
@@ -49,7 +54,7 @@ function WikiCardAnchor({
   kind: string
   children: ReactNode
 }): React.JSX.Element {
-  const anchor = useHoverCard({ kind, delayMs: 0, render: () => children })
+  const anchor = useHoverCard(createHoverCard({ kind, delayMs: 0, render: () => children }))
   return <button {...anchor.actingProps}>Open card</button>
 }
 
