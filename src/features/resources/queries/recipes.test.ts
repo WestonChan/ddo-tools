@@ -58,13 +58,16 @@ it.each(systems)('maps every $name recipe with its complete cost in served order
       recipeGroup: recipe.recipe_group,
       systemName: null,
       outputs: [
-        ...recipe.items.map(({ name }) => ({ kind: 'item', name })),
-        ...recipe.augments.map(({ name }) => ({ kind: 'augment', name })),
+        ...recipe.items.map(({ slug, name }) => ({ kind: 'item', slug, name })),
+        ...recipe.augments.map(({ slug, name }) => ({ kind: 'augment', slug, name })),
         ...(recipe.set_options.length
           ? [
               {
                 kind: 'setOption',
-                itemName: recipe.upgrades_items.length === 1 ? recipe.upgrades_items[0].name : null,
+                item:
+                  recipe.upgrades_items.length === 1
+                    ? { slug: recipe.upgrades_items[0].slug, name: recipe.upgrades_items[0].name }
+                    : null,
                 choiceNames: [...new Set(recipe.set_options.map(({ name }) => name))],
                 doesVaryByItem: recipe.set_options.some(({ name }) =>
                   recipe.set_options.some(
@@ -125,7 +128,7 @@ it.each(['recipe_group', 'consumed_outputs', 'yields_ingredient'] as const)(
       consumedOutputs: null,
     })
     expect(recipe.outputs).toEqual(
-      systems[0].recipes[0].augments.map(({ name }) => ({ kind: 'augment', name })),
+      systems[0].recipes[0].augments.map(({ slug, name }) => ({ kind: 'augment', slug, name })),
     )
   },
 )

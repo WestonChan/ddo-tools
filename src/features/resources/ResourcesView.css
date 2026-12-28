@@ -916,6 +916,10 @@ button.resources-hover-anchor {
     list-style: none;
   }
 
+  & li:has(.resources-hover-anchor) + li {
+    margin-top: var(--linked-name-row-gap);
+  }
+
   & .fold__control {
     --focus-ring-proxy-right: calc(-1 * (var(--space-1) + var(--space-px)));
     --focus-ring-proxy-left: calc(-1 * (var(--space-1) + var(--space-px)));
