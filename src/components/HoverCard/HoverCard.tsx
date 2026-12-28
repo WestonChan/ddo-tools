@@ -1393,6 +1393,12 @@ interface CardFocusHandlers {
   onKeyUp: (event: React.KeyboardEvent<HTMLElement>) => void
 }
 
+export interface HoverCardPointerProps {
+  ref: RefObject<HTMLSpanElement | null>
+  onPointerMove: React.PointerEventHandler<HTMLSpanElement>
+  onPointerLeave: React.PointerEventHandler<HTMLSpanElement>
+}
+
 export interface HoverCardAnchor {
   isOpen: boolean
   actingProps: PinnedMark &

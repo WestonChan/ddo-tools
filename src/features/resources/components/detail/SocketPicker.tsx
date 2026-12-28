@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import {
   useMemo,
   useLayoutEffect,
-  type PointerEvent,
+  createRef,
   type FocusEvent,
   useId,
   useRef,
@@ -20,6 +20,7 @@ import {
   AnchoredMenu,
   ApiErrorNotice,
   type FittedLedgerColumns,
+  type HoverCardPointerProps,
 } from '../../../../components'
 import { HintMarkContext } from '../../contexts/HintMarkContext'
 import type { SocketPicksInput } from './socketPicks'
@@ -32,6 +33,7 @@ import {
   type ChoiceLineRow,
   type EffectRow,
 } from './effectRows'
+import { EffectRowLabel } from './EffectRowLabel'
 import { EffectLine } from './EffectLine'
 
 export type SocketPickerState =
@@ -54,14 +56,9 @@ export interface SocketPickerProps extends Pick<EffectRow, 'itemName' | 'onOpenI
 }
 
 type ChoicePartRow = ChoiceNameRow | ChoiceLineRow
-type ChoiceEvent = PointerEvent<HTMLElement> | FocusEvent<HTMLElement>
-
-function pointedCard(
-  nameRow: ChoiceNameRow,
-  row: ChoicePartRow,
-  element: HTMLElement,
-): { card: ChoiceNameRow['card'] | null; element: HTMLElement } {
-  return { card: row.choicePart === 'name' ? nameRow.card : effectRowCard(row), element }
+interface ChoiceAnchor {
+  nameProps: HoverCardPointerProps
+  onFocus: (event: FocusEvent<HTMLButtonElement>) => void
 }
 
 function choiceCardPlacement(
@@ -108,26 +105,39 @@ export function SocketPicker({
     const target = hover.target()
     if (target && !target.isConnected) hover.hide()
   })
-  function showCard(nameRow: ChoiceNameRow, row: ChoicePartRow, event: ChoiceEvent): void {
-    const element = event.currentTarget
-    const isPointer = 'pointerType' in event
-    if (isPointer) {
-      if (event.pointerType !== 'mouse') return
-      const { clientX: x, clientY: y } = event
-      if (pointerPosition.current?.x === x && pointerPosition.current.y === y) return
-      pointerPosition.current = { x, y }
-      if (event.target instanceof Element && event.target.closest('[data-tip]')) return
-    } else if (!hover.isNavigationFocus(event.target)) return
-    const pointed = pointedCard(nameRow, row, element)
-    if (hover.target() === pointed.element) return
-    const card = pointed.card && nameHoverCard(queryClient, pointed.card)
-    if (!card) return hideCard()
-    const choice = pointed.element.closest('button')!
-    hover.show(choice, card, {
-      target: pointed.element,
-      openedBy: isPointer ? 'pointer' : 'focus',
-      ...choiceCardPlacement(choice, hover.canFitBeside),
-    })
+  function choiceAnchor(row: ChoicePartRow): ChoiceAnchor | undefined {
+    const reference = row.choicePart === 'name' ? row.card : effectRowCard(row)
+    const card = reference && nameHoverCard(queryClient, reference)
+    if (!card) return
+    const ref = createRef<HTMLSpanElement>()
+    const show = (target: HTMLElement, openedBy: 'pointer' | 'focus'): void => {
+      if (hover.target() === target) return
+      const choice = target.closest('button')!
+      hover.show(choice, card, {
+        target,
+        openedBy,
+        ...choiceCardPlacement(choice, hover.canFitBeside),
+      })
+    }
+    return {
+      nameProps: {
+        ref,
+        onPointerMove: (event) => {
+          if (event.pointerType !== 'mouse') return
+          const { clientX: x, clientY: y } = event
+          if (pointerPosition.current?.x === x && pointerPosition.current.y === y) return
+          pointerPosition.current = { x, y }
+          if (event.target instanceof Element && event.target.closest('[data-tip]')) return
+          show(event.currentTarget, 'pointer')
+        },
+        onPointerLeave: (event) => {
+          if (hover.target() === event.currentTarget) hover.hide()
+        },
+      },
+      onFocus: (event) => {
+        if (ref.current && hover.isNavigationFocus(event.target)) show(ref.current, 'focus')
+      },
+    }
   }
   function closeAndFocusSocket(): void {
     onClose()
@@ -218,7 +228,7 @@ export function SocketPicker({
                     input.choose(socketKey, { ...pick, recipePosition: 0 })
                     closeAndFocusSocket()
                   }}
-                  showCard={showCard}
+                  choiceAnchor={choiceAnchor}
                   hideCard={hideCard}
                 />
               ))}
@@ -237,13 +247,13 @@ function SocketChoiceButton({
   onOpenItem,
   isSelected,
   onPick,
-  showCard,
+  choiceAnchor,
   hideCard,
 }: Pick<SocketPickerProps, 'itemName' | 'onOpenItem' | 'fittedColumns'> & {
   choice: SocketChoice
   isSelected: boolean
   onPick: () => void
-  showCard: (name: ChoiceNameRow, row: ChoicePartRow, event: ChoiceEvent) => void
+  choiceAnchor: (row: ChoicePartRow) => ChoiceAnchor | undefined
   hideCard: () => void
 }): JSX.Element {
   const words = useSearchWords()
@@ -252,6 +262,7 @@ function SocketChoiceButton({
     () => socketChoiceRows(choice, matched, { itemName, onOpenItem }, words),
     [choice, matched, itemName, onOpenItem, words],
   )
+  const anchor = choiceAnchor(nameRow)
   const level = minimumLevel === null ? null : `ML ${minimumLevel}`
   return (
     <button
@@ -259,21 +270,13 @@ function SocketChoiceButton({
       className={`anchored-menu-row resources-socket-choice focus-ring-proxy${isSelected ? ' anchored-menu-row--selected' : ''}`}
       aria-pressed={isSelected}
       onClick={onPick}
-      onFocus={(event) => showCard(nameRow, nameRow, event)}
+      onFocus={anchor?.onFocus}
       onBlur={hideCard}
-      onPointerLeave={hideCard}
-      onPointerMove={(event) => {
-        if (event.target === event.currentTarget) showCard(nameRow, nameRow, event)
-      }}
     >
-      <span
-        className="resources-socket-choice__name"
-        onPointerMove={(event) => showCard(nameRow, nameRow, event)}
-        data-choice-part={nameRow.choicePart}
-      >
+      <span className="resources-socket-choice__name" data-choice-part={nameRow.choicePart}>
         <span className="resources-choice-heading">
           <SearchFilters values={nameRow.filterValues}>
-            <SearchText text={nameRow.name} />
+            <EffectRowLabel name={nameRow.name} notes={[]} nameProps={anchor?.nameProps} />
           </SearchFilters>
         </span>
         {level && (
@@ -288,7 +291,7 @@ function SocketChoiceButton({
       <HintMarkContext value="insideButton">
         {lineRows.map((lineRow) => (
           <EffectLine
-            onPointerMove={(event) => showCard(nameRow, lineRow, event)}
+            nameProps={choiceAnchor(lineRow)?.nameProps}
             fittedColumns={fittedColumns}
             row={lineRow}
             key={lineRow.key}

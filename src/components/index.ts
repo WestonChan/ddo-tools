@@ -1,4 +1,4 @@
-export type { HoverCardAnchor, HoverCard } from './HoverCard'
+export type { HoverCardAnchor, HoverCardPointerProps, HoverCard } from './HoverCard'
 export { ConfirmModal } from './ConfirmModal'
 export { CostLineList, type CostLineListEntry } from './CostLineList'
 export { EditableText } from './EditableText'
