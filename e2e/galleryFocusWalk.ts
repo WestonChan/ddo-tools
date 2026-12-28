@@ -56,31 +56,28 @@ async function galleryWalkReset(page: Page) {
       document.getSelection()?.removeAllRanges()
     })
     await clearGalleryFocusMarks(page)
-    await expect(
-      page.locator(
-        '.hover-card:not(.hover-card--preview), [data-hover-card-pinned], [data-gallery-focus-walk]',
-      ),
-    ).toHaveCount(0)
-    await initialScroll.evaluate((positions) => {
-      for (const { element, left, top } of positions)
-        if (element.scrollLeft !== left || element.scrollTop !== top)
-          element.scrollTo({ left, top, behavior: 'instant' })
-      if (location.hash) history.replaceState(history.state, '', location.pathname)
-    })
     await expect
       .poll(() =>
-        initialScroll.evaluate((positions) => ({
-          hash: location.hash,
-          scrollTop: document.querySelector('.app-content')?.scrollTop,
-          selection: document.getSelection()?.rangeCount,
-          bodyFocused: document.activeElement === document.body,
-          hovered: document.querySelector(':hover')?.tagName,
-          shifted: positions
-            .filter(
-              ({ element, left, top }) => element.scrollLeft !== left || element.scrollTop !== top,
-            )
-            .map(({ element }) => element.className),
-        })),
+        initialScroll.evaluate((positions) => {
+          const shifted = positions.filter(
+            ({ element, left, top }) => element.scrollLeft !== left || element.scrollTop !== top,
+          )
+          const stateBeforeRestore = {
+            hash: location.hash,
+            scrollTop: document.querySelector('.app-content')?.scrollTop,
+            selection: document.getSelection()?.rangeCount,
+            bodyFocused: document.activeElement === document.body,
+            hovered: document.querySelector(':hover')?.tagName,
+            shifted: shifted.map(({ element }) => element.className),
+            openCards: document.querySelectorAll('.hover-card:not(.hover-card--preview)').length,
+            pinnedAnchors: document.querySelectorAll('[data-hover-card-pinned]').length,
+            walkMarks: document.querySelectorAll('[data-gallery-focus-walk]').length,
+          }
+          for (const { element, left, top } of shifted)
+            element.scrollTo({ left, top, behavior: 'instant' })
+          if (stateBeforeRestore.hash) history.replaceState(history.state, '', location.pathname)
+          return stateBeforeRestore
+        }),
       )
       .toEqual({
         hash: '',
@@ -89,6 +86,9 @@ async function galleryWalkReset(page: Page) {
         bodyFocused: true,
         hovered: undefined,
         shifted: [],
+        openCards: 0,
+        pinnedAnchors: 0,
+        walkMarks: 0,
       })
   }
 }
