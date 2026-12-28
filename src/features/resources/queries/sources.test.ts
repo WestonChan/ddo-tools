@@ -164,7 +164,11 @@ describe('captured source detail responses', () => {
     })
     expect(system.recipes[0]).toMatchObject({
       name: craftingSystem.recipes[0].option,
-      outputs: craftingSystem.recipes[0].augments.map(({ name }) => ({ kind: 'augment', name })),
+      outputs: craftingSystem.recipes[0].augments.map(({ slug, name }) => ({
+        kind: 'augment',
+        slug,
+        name,
+      })),
     })
     expect(system.recipes).toHaveLength(craftingSystem.recipes.length)
   })

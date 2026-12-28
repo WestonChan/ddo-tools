@@ -6,14 +6,19 @@ import {
   type Slug,
 } from '../../../lib/api'
 import type { CostLine } from '../../../lib/costLine'
-import { toEntityReference } from './entityReferences'
+import { toEntityReference, type EntityReference } from './entityReferences'
 import { toCostLine } from './costLines'
 import { toSocket, type Socket } from './sockets'
 
 export type RecipeOutput =
-  | { kind: 'item'; name: string }
-  | { kind: 'augment'; name: string }
-  | { kind: 'setOption'; itemName: string | null; choiceNames: string[]; doesVaryByItem: boolean }
+  | ({ kind: 'item' } & EntityReference)
+  | ({ kind: 'augment' } & EntityReference)
+  | {
+      kind: 'setOption'
+      item: EntityReference | null
+      choiceNames: string[]
+      doesVaryByItem: boolean
+    }
   | { kind: 'socket'; socket: Socket }
   | { kind: 'ingredient'; name: string }
 
@@ -102,18 +107,18 @@ export function toCraftingSystemRecipe(
     outputs: [
       ...response.items.map((item, index): RecipeOutput => {
         const reference = toEntityReference(item, path, `${prefix}items[${index}].`)
-        return { kind: 'item', name: reference.name }
+        return { kind: 'item', ...reference }
       }),
       ...response.augments.map((augment, index): RecipeOutput => {
         const reference = toEntityReference(augment, path, `${prefix}augments[${index}].`)
-        return { kind: 'augment', name: reference.name }
+        return { kind: 'augment', ...reference }
       }),
       ...(choiceNames.size === 0
         ? []
         : [
             {
               kind: 'setOption' as const,
-              itemName: upgradedItems.length === 1 ? upgradedItems[0].name : null,
+              item: upgradedItems.length === 1 ? upgradedItems[0] : null,
               choiceNames: [...choiceNames],
               doesVaryByItem: [...choiceNamesBySet.values()].some(
                 (names) => names.size < choiceNames.size,
