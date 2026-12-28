@@ -5,6 +5,16 @@ export interface PatchNote {
 
 export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
+    date: '2026-12-27',
+    changes: [
+      'Find an item by anything its card says and by the names of its sets, crafting choices and augments, with the best matches first',
+      'Mark the words that matched your search or your Bonuses and Set filters, in the list, on the card and in a slot’s choices',
+      'Say beside an item’s name why the search or filter found it',
+      'Open a slot’s choices on the words you searched for',
+      'Download about 9 MB of game data on your first visit instead of about 7 MB, for the wider search',
+    ],
+  },
+  {
     date: '2026-12-26',
     changes: [
       'Say in plain words which item, stat and clickie features are coming later',
