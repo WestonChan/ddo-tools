@@ -1,10 +1,6 @@
 import type { JSX } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import {
-  SearchText,
-  NESTED_CARD_OPEN_DELAY_MS,
-  type HoverCardOptions,
-} from '../../../../components'
+import { createHoverCard, SearchText, NESTED_CARD_OPEN_DELAY_MS } from '../../../../components'
 import type { CostLine } from '../../../../lib/costLine'
 import { prefetchItemCard, isItemCardReady } from '../../queries/useItems'
 import type { OpenItem } from './useOpenItemFromCard'
@@ -45,13 +41,13 @@ function ItemCostLineHoverAnchor({
   onOpenItem,
 }: Pick<CostLineNameProps, 'line' | 'onOpenItem'>): JSX.Element {
   const queryClient = useQueryClient()
-  const card: HoverCardOptions = {
+  const card = createHoverCard({
     kind: 'item',
     delayMs: NESTED_CARD_OPEN_DELAY_MS,
     prefetch: () => prefetchItemCard(queryClient, line.slug),
     isReady: () => isItemCardReady(queryClient, line.slug),
     render: () => <ItemHoverContent itemSlug={line.slug} onOpenItem={onOpenItem} />,
-  }
+  })
   return (
     <ResourceHoverAnchor card={card} hasInlineText>
       {line.name}

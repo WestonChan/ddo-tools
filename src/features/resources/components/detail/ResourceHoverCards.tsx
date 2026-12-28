@@ -8,6 +8,7 @@ import type { ComponentProps, JSX, ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { apiDetailPath, type Slug, type ApiQueryParameters } from '../../../../lib/api'
 import {
+  createHoverCard,
   SearchText,
   ApiErrorNotice,
   AugmentSlotDisplay,
@@ -21,7 +22,6 @@ import {
   WikiLinkIcon,
   useHoverCard,
   NESTED_CARD_OPEN_DELAY_MS,
-  type HoverCardOptions,
 } from '../../../../components'
 import {
   useQuest,
@@ -208,15 +208,19 @@ function EffectCardRow({
   typePresentation?: 'tag'
 }): JSX.Element {
   const queryClient = useQueryClient()
-  const { nameProps, keyboardProps } = useHoverCard({
-    kind: 'enchantment',
-    delayMs: NESTED_CARD_OPEN_DELAY_MS,
-    isRow: true,
-    getFocusElement: (name) => name.closest<HTMLElement>('.resources-hover-effect-row'),
-    prefetch: () => prefetchEffect(queryClient, effect.slug),
-    isReady: () => isEffectReady(queryClient, effect.slug),
-    render: () => <BonusHoverCard effect={effect} originName={originName} />,
-  })
+  const { nameProps, keyboardProps } = useHoverCard(
+    createHoverCard({
+      kind: 'enchantment',
+      delayMs: NESTED_CARD_OPEN_DELAY_MS,
+      prefetch: () => prefetchEffect(queryClient, effect.slug),
+      isReady: () => isEffectReady(queryClient, effect.slug),
+      render: () => <BonusHoverCard effect={effect} originName={originName} />,
+    }),
+    {
+      isRow: true,
+      getFocusElement: (name) => name.closest<HTMLElement>('.resources-hover-effect-row'),
+    },
+  )
   return (
     <div
       className="resources-hover-effect-row focus-ring-row focus-ring-row--inert focus-ring-proxy"
@@ -249,13 +253,13 @@ export function QuestHoverAnchor({
   children: ReactNode
 }): JSX.Element {
   const queryClient = useQueryClient()
-  const card: HoverCardOptions = {
+  const card = createHoverCard({
     kind: 'quest',
     delayMs: NESTED_CARD_OPEN_DELAY_MS,
     prefetch: () => queryClient.ensureQueryData(questDetailQueryOptions(questSlug)),
     isReady: () => isDetailQueryReady(queryClient, questDetailQueryOptions(questSlug)),
     render: () => <QuestHoverCard questSlug={questSlug} onOpenItem={onOpenItem} />,
-  }
+  })
   return (
     <ResourceHoverAnchor card={card} hasInlineText={false}>
       {children}
@@ -372,13 +376,13 @@ function LinkedItemName({
   onOpenItem,
 }: Pick<LinkedItem, 'slug' | 'name' | 'onOpenItem'>): JSX.Element {
   const queryClient = useQueryClient()
-  const card: HoverCardOptions = {
+  const card = createHoverCard({
     kind: 'item',
     delayMs: NESTED_CARD_OPEN_DELAY_MS,
     prefetch: () => prefetchItemCard(queryClient, slug),
     isReady: () => isItemCardReady(queryClient, slug),
     render: () => <ItemHoverContent itemSlug={slug} onOpenItem={onOpenItem} />,
-  }
+  })
   return (
     <ResourceHoverAnchor card={card} hasInlineText onOpen={() => onOpenItem(slug, name)}>
       {name}
@@ -464,7 +468,7 @@ export function SourceHoverAnchor({
 }): JSX.Element {
   const queryClient = useQueryClient()
   const isHint = kind === 'challengePack' || kind === 'starter' || slug === null
-  const card: HoverCardOptions = {
+  const card = createHoverCard({
     kind: isHint ? 'hint' : kind,
     delayMs: NESTED_CARD_OPEN_DELAY_MS,
     prefetch:
@@ -484,7 +488,7 @@ export function SourceHoverAnchor({
       ) : (
         <SourceHoverContent kind={kind} slug={slug} name={name} onOpenItem={onOpenItem} />
       ),
-  }
+  })
   return (
     <ResourceHoverAnchor card={card} hasInlineText={false}>
       {children}
