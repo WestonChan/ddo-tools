@@ -1,16 +1,18 @@
-import type { JSX } from 'react'
+import type { JSX, PointerEventHandler } from 'react'
 import { LedgerRowCells, type FittedLedgerColumns } from '../../../../components'
 import type { ChoiceLineRow, EffectRow } from './effectRows'
 
 export function EffectLine({
   row,
   fittedColumns,
+  onPointerMove,
 }: {
+  onPointerMove: PointerEventHandler<HTMLSpanElement>
   row: ChoiceLineRow
   fittedColumns: FittedLedgerColumns<EffectRow>
 }): JSX.Element {
   return (
-    <span className="resources-effect-line ledger-row--gutters">
+    <span className="resources-effect-line ledger-row--gutters" onPointerMove={onPointerMove}>
       <LedgerRowCells
         row={row}
         fittedColumns={fittedColumns}
