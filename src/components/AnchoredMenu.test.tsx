@@ -350,16 +350,17 @@ describe('AnchoredMenu placement', () => {
     'keeps the opening side through %s and chooses again on reopening',
     (event) => {
       setViewport(1000, 800)
-      stubAnchorRect({ top: 606, bottom: 636, left: 50 })
+      stubAnchorRect({ top: 602, bottom: 632, left: 50 })
       const { rerender } = render(<MenuWithToggle />)
       const menu = exampleMenu()!
-      expect(menu.style.top).toBe('640px')
+      expect(menu.style.top).toBe('636px')
 
+      if (event === 'resize') setViewport(900, 800)
       stubAnchorRect({ top: 750, bottom: 780, left: 90 })
       act(() => window.dispatchEvent(new Event(event)))
       expect(menu.style.top).toBe('784px')
       expect(menu.style.left).toBe('90px')
-      expect(menu.style.maxHeight).toBe('160px')
+      expect(menu.style.maxHeight).toBe(event === 'scroll' ? '160px' : '12px')
       rerender(<MenuWithToggle widthPx={240} />)
       expect(menu.style.top).toBe('784px')
 
@@ -370,10 +371,11 @@ describe('AnchoredMenu placement', () => {
       const reopened = exampleMenu()!
       expect(reopened.style.bottom).toBe('54px')
 
+      if (event === 'resize') setViewport(1000, 800)
       stubAnchorRect({ top: 20, bottom: 50, left: 30 })
       act(() => window.dispatchEvent(new Event(event)))
       expect(reopened.style.bottom).toBe('784px')
-      expect(reopened.style.maxHeight).toBe('160px')
+      expect(reopened.style.maxHeight).toBe(event === 'scroll' ? '160px' : '12px')
       setViewport(1000, 900)
       stubAnchorRect({ top: 300, bottom: 330, left: 30 })
       act(() => window.dispatchEvent(new Event('resize')))
@@ -382,12 +384,39 @@ describe('AnchoredMenu placement', () => {
     },
   )
 
-  it('leaves room for up to 160px of content even when neither side has room', () => {
+  it.each(['above', 'below'] as const)(
+    'keeps the initial room %s as the floor until the next window resize',
+    (side) => {
+      function setRoom(height: number, room: number): void {
+        const top = side === 'above' ? room + 8 : height - room - 38
+        stubAnchorRect({ top, bottom: top + 30, left: 50 })
+      }
+      setViewport(667, 258)
+      setRoom(258, 120)
+      const { rerender } = render(<MenuWithToggle />)
+      const menu = exampleMenu()!
+      expect(menu.style.maxHeight).toBe('120px')
+      setRoom(258, 40)
+      act(() => window.dispatchEvent(new Event('scroll')))
+      rerender(<MenuWithToggle widthPx={240} />)
+      expect(menu.style.maxHeight).toBe('120px')
+      setViewport(667, 222)
+      setRoom(222, 80)
+      act(() => window.dispatchEvent(new Event('resize')))
+      expect(menu.style.maxHeight).toBe('80px')
+      setRoom(222, 20)
+      act(() => window.dispatchEvent(new Event('scroll')))
+      expect(menu.style.maxHeight).toBe('80px')
+      expect(side === 'above' ? menu.style.bottom : menu.style.top).toBe('198px')
+    },
+  )
+
+  it('never assigns a negative height when neither side has room', () => {
     setViewport(1000, 800)
     stubAnchorRect({ top: -40, bottom: 840, left: 50 })
     render(<MenuWithToggle />)
 
-    expect(exampleMenu()!.style.maxHeight).toBe('160px')
+    expect(exampleMenu()!.style.maxHeight).toBe('0px')
   })
 
   it('keeps the menu inside the right edge of the viewport', () => {
