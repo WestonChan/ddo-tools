@@ -1,0 +1,85 @@
+import { expect, test } from '@playwright/test'
+import bracers from '../src/features/resources/queries/fixtures/item-legendary-green-steel-bracers.json' with { type: 'json' }
+
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+test('the socket picker follows a partly clipped row and closes at the card edge', async ({
+  page,
+}) => {
+  await page.goto(`/resources/items/${bracers.slug}`)
+  const detail = page.getByRole('region', { name: 'Item details', exact: true })
+  const row = detail.locator(`[data-row-key="socket-${bracers.crafting_slots[0].sort_order}"]`)
+  await row.waitFor()
+  await page.addStyleTag({ content: '.resources-detail { padding-block: 100vh; }' })
+  await row.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+  await row.click()
+  const picker = page.locator('.resources-socket-picker')
+  await expect(picker.locator('.resources-socket-choice').first()).toBeVisible()
+
+  const scrollport = detail.locator('.resources-detail-pane-body')
+  const bottom = await scrollport.evaluate(
+    (element) => element.getBoundingClientRect().top + element.clientTop + element.clientHeight,
+  )
+  await row.evaluate((element, bottom) => {
+    element.closest('.resources-detail-pane-body')!.scrollTop +=
+      Math.ceil(element.getBoundingClientRect().top - bottom) + 1
+  }, bottom)
+  await expect(row).toBeInViewport()
+  await expect
+    .poll(async () => {
+      const anchor = (await row.boundingBox())!
+      const menu = (await picker.boundingBox())!
+      return { gap: menu.y - anchor.y - anchor.height, height: menu.height }
+    })
+    .toEqual({ gap: 4, height: 160 })
+
+  await scrollport.evaluate((element) => element.scrollBy(0, -2))
+  await expect(row).not.toBeInViewport()
+  await expect(picker).toHaveCount(0)
+  await expect(row).toBeFocused()
+  await expect(row).not.toBeInViewport()
+})
+
+for (const scroller of ['outer container', 'page']) {
+  test(`scrolling the range button out of the ${scroller} commits the draft without scrolling back`, async ({
+    page,
+  }) => {
+    await page.route('**/v1/**', (route) =>
+      route.fulfill({ json: { items: [], total: 0, limit: 200, offset: 0 } }),
+    )
+    await page.goto('/resources/items')
+    const anchor = page.getByRole('button', { name: /^Minimum level/ })
+    await anchor.waitFor()
+    await page.addStyleTag({
+      content: `
+      body { min-height: 200vh; }
+      .app-content { margin-top: 80px; }
+      .resources-view { height: 150vh; }
+      .resources-picker-inner { overflow: auto; }
+      .resources-picker-inner::after { content: ''; flex: none; height: 150vh; }
+    `,
+    })
+    await anchor.click()
+    const minimum = page.getByRole('spinbutton', { name: 'Min ML', exact: true })
+    await minimum.fill('20')
+    await expect(minimum).toBeFocused()
+    const menu = page.locator('.filter-range-menu')
+    const height = (await menu.boundingBox())!.height
+    expect(height).toBeLessThan(160)
+    const scrollport = page.locator(scroller === 'page' ? 'html' : '.app-content')
+    const edge = (await scrollport.boundingBox())!.y
+    const button = (await anchor.boundingBox())!
+    const distance = Math.ceil(button.y + button.height - edge)
+    await scrollport.evaluate((element, distance) => (element.scrollTop += distance - 1), distance)
+    await expect(anchor).toBeInViewport()
+    await expect
+      .poll(async () => (await menu.boundingBox())!.y)
+      .toBeCloseTo(button.y + button.height - distance + 1 + 4, 1)
+    expect((await menu.boundingBox())!.height).toBe(height)
+    await scrollport.evaluate((element) => (element.scrollTop += 1))
+    await expect(menu).toHaveCount(0)
+    await expect(anchor).toHaveAccessibleName('Minimum level: ≥ 20')
+    await expect(anchor).toBeFocused()
+    await expect(anchor).not.toBeInViewport()
+  })
+}
