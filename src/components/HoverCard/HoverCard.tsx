@@ -20,6 +20,7 @@ import { altKeyLabel } from '../../lib/altKeyLabel'
 import { SeparatedFacts } from '../SeparatedFacts'
 import { openWikiCompareWindow } from '../../lib/wiki/pageLinks'
 import { isTypingTarget } from '../../lib/isTypingTarget'
+import { FixedBox, useFixedBox, subscribeToVisualViewport, type FixedRect } from '../fixedBox'
 import './HoverCard.css'
 
 interface CardEntry {
@@ -30,8 +31,8 @@ interface CardEntry {
   placementElement?: HTMLElement
   kind: string
   depth: number
-  anchorRect: DOMRect
-  besideRect?: DOMRect
+  anchorRect: FixedRect
+  besideRect?: FixedRect
   getBesideElement?: (anchor: HTMLElement) => HTMLElement | null
   pointerOffsetX: number | null
   isRow: boolean
@@ -64,6 +65,7 @@ type RequestedCard = Omit<CardEntry, 'id' | 'elementRef' | 'isPinned' | 'isLoadi
 type CardOpenTrigger = 'mouseEnter' | 'focus' | 'pin' | 'control'
 
 interface CardController {
+  measureBox: () => FixedBox
   open: (entry: RequestedCard, delayMs: number, trigger: CardOpenTrigger) => void
   toggle: (entry: RequestedCard, click: { detail: number }) => void
   closeFrom: (depth: number) => void
@@ -168,8 +170,8 @@ export function positionedCard({
   shouldPreferRoomierSide = false,
   focusRingClearance = 0,
 }: {
-  anchorRect: DOMRect
-  besideRect?: DOMRect
+  anchorRect: FixedRect
+  besideRect?: FixedRect
   pointerX: number | null
   cardWidth: number
   cardHeight: number
@@ -231,8 +233,13 @@ function hoverCardWidth(viewportWidth: number): number {
   return Math.max(0, Math.min(420, viewportWidth - CARD_VIEWPORT_MARGIN * 2))
 }
 
-function viewportHoverCardWidth(): number {
-  return hoverCardWidth(window.innerWidth)
+function documentBox(): FixedBox {
+  return new FixedBox(null)
+}
+
+function useCardWidth(measureBox: () => FixedBox): number {
+  const getWidth = (): number => hoverCardWidth(measureBox().width)
+  return useSyncExternalStore(subscribeToViewportResize, getWidth, getWidth)
 }
 
 function subscribeToViewportResize(onResize: () => void): () => void {
@@ -241,11 +248,11 @@ function subscribeToViewportResize(onResize: () => void): () => void {
 }
 
 export function positionedCardBeside(
-  horizontalAnchorRect: DOMRect,
+  horizontalAnchorRect: FixedRect,
   height: number,
   viewportWidth: number,
   viewportHeight: number,
-  verticalAnchorRect: DOMRect = horizontalAnchorRect,
+  verticalAnchorRect: FixedRect = horizontalAnchorRect,
 ): { left: number; top: number } | null {
   const width = hoverCardWidth(viewportWidth)
   const margin = CARD_VIEWPORT_MARGIN
@@ -261,6 +268,17 @@ export function positionedCardBeside(
       Math.min(verticalAnchorRect.top, viewportHeight - displayedHeight - margin),
     ),
   }
+}
+
+function cardRects(
+  box: FixedBox,
+  anchor: HTMLElement,
+  getBesideElement?: HoverCardOptions['getBesideElement'],
+  placementElement: HTMLElement = anchor,
+): Pick<CardEntry, 'anchorRect' | 'besideRect'> {
+  const anchorRect = box.rect(placementElement.getBoundingClientRect())
+  const beside = getBesideElement?.(anchor)
+  return { anchorRect, besideRect: beside ? box.rect(beside.getBoundingClientRect()) : anchorRect }
 }
 
 function hasRectChanged(previous: DOMRect, current: DOMRect): boolean {
@@ -354,11 +372,8 @@ function CardLayer({
   }
   const { elementRef } = card
   const contentRef = useRef<HTMLDivElement>(null)
-  const width = useSyncExternalStore(
-    subscribeToViewportResize,
-    viewportHoverCardWidth,
-    viewportHoverCardWidth,
-  )
+  const measureBox = useContext(ControllerContext)?.measureBox ?? documentBox
+  const width = useCardWidth(measureBox)
   const [focusRingClearance] = useState(() => {
     const style = window.getComputedStyle(document.documentElement)
     return (
@@ -376,36 +391,27 @@ function CardLayer({
   } | null>(null)
   const placedPosition = useRef<typeof position>(null)
   const cardPosition = useCallback(
-    ({ width, height }: { width: number; height: number }) => {
+    (box: FixedBox, { width, height }: { width: number; height: number }) => {
       const placementElement = card.placementElement ?? card.anchorElement
-      const anchorRect =
+      const { anchorRect, besideRect } =
         !card.isPinned && placementElement?.isConnected
-          ? placementElement.getBoundingClientRect()
-          : card.anchorRect
-      if (card.placement === 'beside') {
-        const beside = positionedCardBeside(
-          anchorRect,
-          height,
-          window.innerWidth,
-          window.innerHeight,
-        )
-        return beside
-      }
-      const besideRect =
-        !card.isPinned &&
-        card.isRow &&
-        card.pointerOffsetX === null &&
-        card.anchorElement?.isConnected
-          ? (card.getBesideElement?.(card.anchorElement)?.getBoundingClientRect() ?? anchorRect)
-          : card.besideRect
+          ? cardRects(
+              box,
+              card.anchorElement ?? placementElement,
+              card.isRow && card.pointerOffsetX === null ? card.getBesideElement : undefined,
+              placementElement,
+            )
+          : card
+      if (card.placement === 'beside')
+        return positionedCardBeside(anchorRect, height, box.width, box.height)
       return positionedCard({
         anchorRect,
         besideRect,
         pointerX: card.pointerOffsetX === null ? null : anchorRect.left + card.pointerOffsetX,
         cardWidth: width,
         cardHeight: height,
-        viewportWidth: window.innerWidth,
-        viewportHeight: window.innerHeight,
+        viewportWidth: box.width,
+        viewportHeight: box.height,
         isRow: card.isRow,
         shouldPreferRoomierSide: card.isLoading,
         focusRingClearance,
@@ -424,14 +430,13 @@ function CardLayer({
       (Number.parseFloat(style.paddingBottom) || 0) +
       (Number.parseFloat(style.borderTopWidth) || 0) +
       (Number.parseFloat(style.borderBottomWidth) || 0)
-    const cardPlacement = cardPosition({
+    const box = measureBox()
+    const cardPlacement = cardPosition(box, {
       width: element.getBoundingClientRect().width,
       height: content.getBoundingClientRect().height + verticalChrome,
     })
     const nextPosition: typeof position =
-      isFixed && cardPlacement
-        ? viewportCappedPosition(cardPlacement, window.innerHeight)
-        : cardPlacement
+      isFixed && cardPlacement ? viewportCappedPosition(cardPlacement, box.height) : cardPlacement
     const previousPosition = placedPosition.current
     if (
       previousPosition?.left === nextPosition?.left &&
@@ -441,7 +446,7 @@ function CardLayer({
       return
     placedPosition.current = nextPosition
     setPosition(nextPosition)
-  }, [cardPosition, elementRef, isFixed])
+  }, [cardPosition, elementRef, isFixed, measureBox])
   const positionElement = useCallback(
     (element: HTMLDivElement | null) => {
       elementRef.current = element
@@ -454,10 +459,10 @@ function CardLayer({
   })
   useLayoutEffect(() => {
     if (!isFixed || !placedPosition.current) return
-    const cappedPosition = viewportCappedPosition(placedPosition.current, window.innerHeight)
+    const cappedPosition = viewportCappedPosition(placedPosition.current, measureBox().height)
     placedPosition.current = cappedPosition
     setPosition(cappedPosition)
-  }, [isFixed])
+  }, [isFixed, measureBox])
   useEffect(() => {
     const placementElement = card.placementElement ?? card.anchorElement
     const element = elementRef.current
@@ -534,12 +539,14 @@ function CardLayer({
     })
     const onScroll = (): void => queuePosition()
     const onViewportResize = (): void => queuePosition(true)
+    const unsubscribe = subscribeToVisualViewport(onViewportResize)
     window.addEventListener('scroll', onScroll, true)
     window.addEventListener('resize', onViewportResize)
     return () => {
       observer?.disconnect()
       mutationObserver.disconnect()
       if (frameId !== null) window.cancelAnimationFrame(frameId)
+      unsubscribe()
       window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', onViewportResize)
     }
@@ -626,11 +633,8 @@ function CardLayer({
 }
 
 export function HoverCardPreview({ children }: { children: ReactNode }): JSX.Element {
-  const width = useSyncExternalStore(
-    subscribeToViewportResize,
-    viewportHoverCardWidth,
-    viewportHoverCardWidth,
-  )
+  const measureBox = useContext(ControllerContext)?.measureBox ?? documentBox
+  const width = useCardWidth(measureBox)
   return (
     <DepthContext.Provider value={1}>
       <div
@@ -647,6 +651,7 @@ export function HoverCardPreview({ children }: { children: ReactNode }): JSX.Ele
 }
 
 export function HoverCardProvider({ children }: { children: ReactNode }): JSX.Element {
+  const { probe, measure: measureBox } = useFixedBox()
   const hasParentProvider = useContext(ControllerContext) !== null
   const [cards, setCards] = useState<CardEntry[]>([])
   const cardsRef = useRef(cards)
@@ -1221,7 +1226,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
           anchorId: null,
           anchorElement: anchor,
           depth,
-          anchorRect: anchor.getBoundingClientRect(),
+          anchorRect: measureBox().rect(anchor.getBoundingClientRect()),
           pointerOffsetX: null,
           isRow: false,
           wasOpenedWithKeyboard: trigger === 'focus',
@@ -1278,7 +1283,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
       document.removeEventListener('focusin', onFocusIn)
       document.removeEventListener('focusout', onFocusOut)
     }
-  }, [open, cancelPending, isNavigationFocus, hasParentProvider])
+  }, [open, cancelPending, isNavigationFocus, hasParentProvider, measureBox])
 
   const topPinnedCardId = cards.reduce<number | null>(
     (topId, card) => (card.isPinned ? card.id : topId),
@@ -1287,6 +1292,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
   return (
     <ControllerContext.Provider
       value={{
+        measureBox,
         open,
         toggle,
         closeFrom,
@@ -1300,6 +1306,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
         openAnchorIds: anchorIdsOf(cards),
       }}
     >
+      {createPortal(probe, document.body)}
       {children}
       {cards.map((card) =>
         createPortal(
@@ -1368,6 +1375,7 @@ export function useHoverCard({
   getFocusElement = (name) => name,
 }: HoverCardOptions): HoverCardAnchor {
   const controller = useContext(ControllerContext)
+  const measureBox = controller?.measureBox ?? documentBox
   const depth = useContext(DepthContext)
   const anchorId = useId()
   const anchorElement = useRef<HTMLElement | null>(null)
@@ -1383,12 +1391,12 @@ export function useHoverCard({
 
   function cardAtPointer(event: React.MouseEvent<HTMLElement>): RequestedCard {
     const anchor = event.currentTarget
-    const anchorRect = anchor.getBoundingClientRect()
+    const clientRect = anchor.getBoundingClientRect()
     return {
       ...card,
       anchorElement: anchor,
-      anchorRect,
-      pointerOffsetX: event.clientX - anchorRect.left,
+      anchorRect: measureBox().rect(clientRect),
+      pointerOffsetX: event.clientX - clientRect.left,
       isRow,
       getBesideElement,
       wasOpenedWithKeyboard: false,
@@ -1403,7 +1411,7 @@ export function useHoverCard({
       ...card,
       anchorElement: focusElement,
       placementElement: name,
-      anchorRect: name.getBoundingClientRect(),
+      anchorRect: measureBox().rect(name.getBoundingClientRect()),
       pointerOffsetX: null,
       isRow: false,
       wasOpenedWithKeyboard: false,
@@ -1414,14 +1422,10 @@ export function useHoverCard({
   function cardAtFocus(event: React.SyntheticEvent<HTMLElement>): RequestedCard {
     const anchor = event.currentTarget
     anchorElement.current = anchor
-    const anchorRect = anchor.getBoundingClientRect()
     return {
       ...card,
       anchorElement: anchor,
-      anchorRect,
-      besideRect: isRow
-        ? (getBesideElement?.(anchor)?.getBoundingClientRect() ?? anchorRect)
-        : undefined,
+      ...cardRects(measureBox(), anchor, isRow ? getBesideElement : undefined),
       pointerOffsetX: null,
       isRow,
       getBesideElement,
@@ -1506,6 +1510,7 @@ export function useHoverCardControl({
   isRow = false,
   getBesideElement,
 }: Omit<HoverCardOptions, 'getFocusElement'>): {
+  canFitBeside: (menu: HTMLElement) => boolean
   show: (
     anchor: HTMLElement,
     options: {
@@ -1519,6 +1524,7 @@ export function useHoverCardControl({
   dismiss: () => boolean
 } {
   const controller = useContext(ControllerContext)
+  const measureBox = controller?.measureBox ?? documentBox
   const depth = useContext(DepthContext)
   const anchorId = useId()
   const anchorElement = useRef<HTMLElement | null>(null)
@@ -1530,9 +1536,15 @@ export function useHoverCardControl({
     [removeAnchor, anchorId],
   )
   return {
+    canFitBeside: (menu) => {
+      const box = measureBox()
+      return (
+        positionedCardBeside(box.rect(menu.getBoundingClientRect()), 0, box.width, box.height) !==
+        null
+      )
+    },
     show: (anchor, options) => {
       anchorElement.current = anchor
-      const anchorRect = (options.placementAnchor ?? anchor).getBoundingClientRect()
       controller?.open(
         {
           kind,
@@ -1540,11 +1552,12 @@ export function useHoverCardControl({
           anchorElement: anchor,
           placementElement: options.placementAnchor,
           depth,
-          anchorRect,
-          besideRect:
-            isRow && options.openedBy === 'focus'
-              ? (getBesideElement?.(anchor)?.getBoundingClientRect() ?? anchorRect)
-              : undefined,
+          ...cardRects(
+            measureBox(),
+            anchor,
+            isRow && options.openedBy === 'focus' ? getBesideElement : undefined,
+            options.placementAnchor,
+          ),
           getBesideElement,
           pointerOffsetX: null,
           isRow,

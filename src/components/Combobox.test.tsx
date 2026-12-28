@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useRef, useState, type JSX, type ComponentProps } from 'react'
@@ -189,6 +189,11 @@ function HoverPicker({
     </HoverCardProvider>
   )
 }
+
+beforeEach(() => {
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024)
+  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(768)
+})
 
 afterEach(() => {
   cleanup()
@@ -449,10 +454,28 @@ describe('Combobox', () => {
     },
   )
 
+  it('fits the option card beside the menu in the fixed box while zoomed', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(375)
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024)
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(768)
+    const bounds = new DOMRect(-300, -100, 1024, 768)
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue(
+      Object.assign([bounds], { item: (index: number) => (index === 0 ? bounds : null) }),
+    )
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(350, 32, 268, 320),
+    )
+    render(<HoverPicker />)
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
+    await act(() => vi.runAllTimersAsync())
+    expect(screen.getByRole('dialog')).toHaveStyle({ left: '222px', top: '132px', width: '420px' })
+  })
+
   it.each(['pointer', 'keyboard'])(
     'places the %s card beside the menu without intersecting the listbox',
     async (interaction) => {
-      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1440)
+      vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1440)
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
         this: HTMLElement,
       ) {
@@ -651,7 +674,7 @@ describe('Combobox', () => {
     'does not open or prefetch the $interaction card without room at $width px',
     async ({ interaction, width, left }) => {
       vi.useFakeTimers()
-      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(width)
+      vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width)
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
         new DOMRect(left, 32, 268, 320),
       )
@@ -676,7 +699,7 @@ describe('Combobox', () => {
     'uses a keyboard card before a clipped-caption hint when it fits at $width px',
     async ({ width, left, hasRoom }) => {
       vi.useFakeTimers()
-      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(width)
+      vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width)
       vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
         new DOMRect(left, 32, 268, 320),
       )
