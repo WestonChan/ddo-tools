@@ -40,7 +40,7 @@ for (const shouldChangeSearch of [true, false]) {
 
     const body = list.locator('.ledger-body')
     const viewport = page.viewportSize()!
-    const rowHeight = await targetRow.evaluate((row) => row.offsetHeight)
+    const rowHeight = await targetRow.evaluate((row) => row.getBoundingClientRect().height)
     const bodyHeight = await body.evaluate((element) => element.clientHeight)
     await page.setViewportSize({
       width: viewport.width,
