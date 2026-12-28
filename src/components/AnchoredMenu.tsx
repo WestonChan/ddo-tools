@@ -8,6 +8,7 @@ import {
   type RefObject,
 } from 'react'
 import { SearchWords } from './cardSearch'
+import { useFixedBox, subscribeToVisualViewport, type FixedBox, type FixedRect } from './fixedBox'
 import './AnchoredMenu.css'
 
 export type AnchoredMenuPlacement = 'below' | 'above'
@@ -33,9 +34,10 @@ const FOCUSABLE_ROW_SELECTOR =
 
 function openingPlacement(
   requestedPlacement: AnchoredMenuPlacement,
-  uncoveredRect: DOMRect,
+  box: FixedBox,
+  uncoveredRect: FixedRect,
 ): AnchoredMenuPlacement {
-  const roomBelowPx = window.innerHeight - uncoveredRect.bottom - ANCHOR_GAP_PX
+  const roomBelowPx = box.height - uncoveredRect.bottom - ANCHOR_GAP_PX
   const roomAbovePx = uncoveredRect.top - ANCHOR_GAP_PX
   const [requestedRoomPx, otherRoomPx] =
     requestedPlacement === 'below' ? [roomBelowPx, roomAbovePx] : [roomAbovePx, roomBelowPx]
@@ -46,25 +48,29 @@ function openingPlacement(
 
 function placeMenuAgainstAnchor(
   menu: HTMLElement,
-  anchorRect: DOMRect,
+  box: FixedBox,
+  anchorRect: FixedRect,
   placement: AnchoredMenuPlacement,
   widthPx: number | 'anchor',
-  endAlignedWithin: DOMRect | undefined,
+  endAlignedWithin: FixedRect | undefined,
 ): void {
   const uncoveredRect = endAlignedWithin ?? anchorRect
   const requestedWidth = widthPx === 'anchor' ? anchorRect.width : widthPx
-  const menuWidth = endAlignedWithin
-    ? Math.min(requestedWidth, uncoveredRect.width)
-    : requestedWidth
-  menu.style.width = `min(${menuWidth}px, calc(100vw - ${ANCHOR_GAP_PX * 2}px))`
-  const rightmostLeftPx =
-    window.innerWidth - Math.min(menuWidth, window.innerWidth - ANCHOR_GAP_PX * 2) - ANCHOR_GAP_PX
+  const menuWidth = Math.max(
+    0,
+    Math.min(
+      requestedWidth,
+      endAlignedWithin?.width ?? requestedWidth,
+      box.width - ANCHOR_GAP_PX * 2,
+    ),
+  )
+  menu.style.width = `${menuWidth}px`
+  const rightmostLeftPx = box.width - menuWidth - ANCHOR_GAP_PX
   const alignedLeftPx = endAlignedWithin ? anchorRect.right - menuWidth : anchorRect.left
   menu.style.left = `${Math.max(ANCHOR_GAP_PX, Math.min(alignedLeftPx, rightmostLeftPx))}px`
   const isBelow = placement === 'below'
-  const insetPx =
-    (isBelow ? uncoveredRect.bottom : window.innerHeight - uncoveredRect.top) + ANCHOR_GAP_PX
-  const availableHeightPx = window.innerHeight - insetPx - ANCHOR_GAP_PX
+  const insetPx = (isBelow ? uncoveredRect.bottom : box.height - uncoveredRect.top) + ANCHOR_GAP_PX
+  const availableHeightPx = box.height - insetPx - ANCHOR_GAP_PX
   menu.style.maxHeight = `${Math.max(MINIMUM_MENU_HEIGHT_PX, availableHeightPx)}px`
   menu.style.top = isBelow ? `${insetPx}px` : ''
   menu.style.bottom = isBelow ? '' : `${insetPx}px`
@@ -98,6 +104,7 @@ export function AnchoredMenu({
   onEscape,
   children,
 }: AnchoredMenuProps): JSX.Element {
+  const { probe, measure } = useFixedBox()
   const menuRef = useRef<HTMLDivElement | null>(null)
   const chosenPlacement = useRef<AnchoredMenuPlacement | null>(null)
   const hadNothingToFocusRef = useRef(false)
@@ -108,19 +115,30 @@ export function AnchoredMenu({
       const menu = menuRef.current
       const anchor = anchorRef.current
       if (!menu || !anchor) return
-      const anchorRect = anchor.getBoundingClientRect()
-      const endAlignedWithin = endAlignedWithinRef?.current?.getBoundingClientRect()
-      chosenPlacement.current ??= openingPlacement(placement, endAlignedWithin ?? anchorRect)
-      placeMenuAgainstAnchor(menu, anchorRect, chosenPlacement.current, widthPx, endAlignedWithin)
+      const box = measure()
+      const anchorRect = box.rect(anchor.getBoundingClientRect())
+      const line = endAlignedWithinRef?.current
+      const endAlignedWithin = line ? box.rect(line.getBoundingClientRect()) : undefined
+      chosenPlacement.current ??= openingPlacement(placement, box, endAlignedWithin ?? anchorRect)
+      placeMenuAgainstAnchor(
+        menu,
+        box,
+        anchorRect,
+        chosenPlacement.current,
+        widthPx,
+        endAlignedWithin,
+      )
     }
     followAnchor()
+    const unsubscribe = subscribeToVisualViewport(followAnchor)
     window.addEventListener('resize', followAnchor)
     window.addEventListener('scroll', followAnchor, true)
     return () => {
+      unsubscribe()
       window.removeEventListener('resize', followAnchor)
       window.removeEventListener('scroll', followAnchor, true)
     }
-  }, [anchorRef, endAlignedWithinRef, placement, widthPx])
+  }, [anchorRef, endAlignedWithinRef, measure, placement, widthPx])
 
   useLayoutEffect(() => {
     const menu = menuRef.current
@@ -193,15 +211,18 @@ export function AnchoredMenu({
   }, [anchorRef, onClose, onEscape])
 
   return (
-    <div
-      ref={menuRef}
-      id={id}
-      role="group"
-      aria-label={label}
-      className={`anchored-menu${className ? ` ${className}` : ''}`}
-      onMouseDown={keepFocusWhenPressingWhatTakesNoFocus}
-    >
-      <SearchWords value={[]}>{children}</SearchWords>
-    </div>
+    <>
+      <div
+        ref={menuRef}
+        id={id}
+        role="group"
+        aria-label={label}
+        className={`anchored-menu${className ? ` ${className}` : ''}`}
+        onMouseDown={keepFocusWhenPressingWhatTakesNoFocus}
+      >
+        <SearchWords value={[]}>{children}</SearchWords>
+      </div>
+      {probe}
+    </>
   )
 }
