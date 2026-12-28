@@ -577,13 +577,13 @@ it.each(['t', 'Dead', 'Control'])('keeps Alt with %s from pinning while typing',
   const { first, search } = openFilledSocket()
   moveTo(choiceName(first), 1)
   await afterCardDelay()
-  const ctrlKey = key === 'Control'
-  fireEvent.keyDown(search, { key: 'Alt', altKey: true, ctrlKey })
-  if (!ctrlKey) {
+  const isControlHeld = key === 'Control'
+  fireEvent.keyDown(search, { key: 'Alt', altKey: true, ctrlKey: isControlHeld })
+  if (!isControlHeld) {
     fireEvent.keyDown(search, { key, altKey: true })
     fireEvent.keyUp(search, { key, altKey: true })
   }
-  fireEvent.keyUp(search, { key: 'Alt', ctrlKey })
+  fireEvent.keyUp(search, { key: 'Alt', ctrlKey: isControlHeld })
   expect(search).toHaveFocus()
   expect(screen.getByRole('dialog')).not.toHaveClass('hover-card--pinned')
 })
