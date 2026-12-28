@@ -1003,16 +1003,9 @@ it.each(['pinned', 'disconnected'])(
   'keeps a pointer-opened control card at the row’s left edge when %s before placement',
   (state) => {
     vi.useFakeTimers()
-    const { result: control } = renderHook(
-      () =>
-        useHoverCardControl({
-          kind: 'option',
-          isRow: true,
-          delayMs: 120,
-          render: () => 'Row details',
-        }),
-      { wrapper: HoverCardProvider },
-    )
+    const { result: control } = renderHook(() => useHoverCardControl({ isRow: true }), {
+      wrapper: HoverCardProvider,
+    })
     const row = render(
       <div role="option" aria-selected="false">
         Strength
@@ -1020,7 +1013,13 @@ it.each(['pinned', 'disconnected'])(
     )
     const anchor = screen.getByRole('option')
     vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 200, 240, 30))
-    act(() => control.current.show(anchor, { openedBy: 'pointer' }))
+    act(() =>
+      control.current.show(
+        anchor,
+        createHoverCard({ kind: 'option', delayMs: 120, render: () => 'Row details' }),
+        { openedBy: 'pointer' },
+      ),
+    )
     expect(screen.queryByRole('dialog')).toBeNull()
     if (state === 'pinned') tapPinKey(document)
     else {
@@ -1035,22 +1034,25 @@ it.each(['pinned', 'disconnected'])(
 
 it('keeps a dismissed focus card closed when the control shows the same anchor again', () => {
   vi.useFakeTimers()
-  const { result: control } = renderHook(
-    () => useHoverCardControl({ kind: 'option', delayMs: 120, render: () => 'Option details' }),
-    {
-      wrapper: ({ children }) => (
-        <HoverCardProvider>
-          <div role="option" aria-selected="false">
-            Strength
-          </div>
-          {children}
-        </HoverCardProvider>
-      ),
-    },
-  )
+  const { result: control } = renderHook(() => useHoverCardControl(), {
+    wrapper: ({ children }) => (
+      <HoverCardProvider>
+        <div role="option" aria-selected="false">
+          Strength
+        </div>
+        {children}
+      </HoverCardProvider>
+    ),
+  })
   const anchor = screen.getByRole('option')
   function showOption(): void {
-    act(() => control.current.show(anchor, { openedBy: 'focus' }))
+    act(() =>
+      control.current.show(
+        anchor,
+        createHoverCard({ kind: 'option', delayMs: 120, render: () => 'Option details' }),
+        { openedBy: 'focus' },
+      ),
+    )
     act(() => vi.advanceTimersByTime(120))
   }
   showOption()

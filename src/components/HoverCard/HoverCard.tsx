@@ -1523,23 +1523,17 @@ export function useHoverCard(
 }
 
 export function useHoverCardControl({
-  kind,
-  delayMs,
-  render,
-  prefetch,
-  isReady,
   placement,
   isRow = false,
   getBesideElement,
-}: CardContent & Omit<HoverCardAnchoring, 'getFocusElement'>): {
+}: Omit<HoverCardAnchoring, 'getFocusElement'> = {}): {
   canFitBeside: (menu: HTMLElement) => boolean
   show: (
     anchor: HTMLElement,
+    card: HoverCard,
     options: {
       placementAnchor?: HTMLElement
       openedBy: CardEntry['openedBy']
-      prefetch?: () => Promise<unknown>
-      isReady?: () => boolean
     },
   ) => void
   hide: () => void
@@ -1565,7 +1559,7 @@ export function useHoverCardControl({
         null
       )
     },
-    show: (anchor, options) => {
+    show: (anchor, { kind, delayMs, render, prefetch, isReady }, options) => {
       anchorElement.current = anchor
       const box = measureBox()
       const anchorRect = box.rect((options.placementAnchor ?? anchor).getBoundingClientRect())
@@ -1588,8 +1582,8 @@ export function useHoverCardControl({
           openedBy: options.openedBy,
           placement,
           render,
-          prefetch: options.prefetch ?? prefetch,
-          isReady: options.isReady ?? isReady,
+          prefetch,
+          isReady,
         },
         delayMs,
         'control',

@@ -1,99 +1,52 @@
-import type { ComponentProps, ReactNode } from 'react'
+import type { ComponentProps } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
-import type { FilterOption } from '../../../components'
+import type { FilterOption, HoverCard } from '../../../components'
+import type { Slug } from '../../../lib/api'
 import type { DeclaredFilterChipRow } from '../filters/DeclaredFilterChipRow'
 import type { DeclaredFilter } from '../filters/filterOptionSources'
-import type { ItemListFilters } from '../queries/itemList'
-import {
-  effectDetailQueryOptions,
-  isDetailQueryReady,
-  prefetchEffect,
-  questDetailQueryOptions,
-} from '../queries/useItems'
-import { socketTypesQueryOptions } from '../queries/itemFilterVocabularies'
-import { SocketHoverCard } from './detail/SocketHoverCard'
-import { BonusHoverCard } from './detail/BonusDetailCard'
-import { QuestHoverCard } from './detail/ResourceHoverCards'
+import type { ItemListFilters, ItemFilterCardKind } from '../queries/itemList'
+import type { CardReference } from './detail/cardReferences'
+import { referenceHoverCard } from './detail/referenceCards'
 
-interface FilterOptionCard {
-  render: (option: FilterOption) => ReactNode
-  prefetch: (
-    client: QueryClient,
-    option: FilterOption,
-    nearby: readonly FilterOption[],
-  ) => Promise<unknown>
-  isReady: (client: QueryClient, option: FilterOption) => boolean
+const FILTER_OPTION_REFERENCES: {
+  [Kind in ItemFilterCardKind]: (slug: Slug, option: FilterOption) => CardReference<Kind>
+} = {
+  quest: (slug) => ({ kind: 'quest', slug }),
+  socket: (slug) => ({ kind: 'socket', slug }),
+  enchantment: (slug, option) => ({
+    kind: 'enchantment',
+    slug,
+    matchedAlias: option.matchedAlias,
+    bonusType:
+      option.nestedLabel !== undefined && option.itemCount !== undefined
+        ? { name: option.nestedLabel, itemCount: option.itemCount }
+        : undefined,
+  }),
 }
 
-export const FILTER_OPTION_CARDS: Readonly<Record<string, FilterOptionCard>> = {
-  quest: {
-    render: (option) =>
-      option.detailSlug ? <QuestHoverCard questSlug={option.detailSlug} /> : null,
-    prefetch: (client, option) =>
-      option.detailSlug
-        ? client.ensureQueryData(questDetailQueryOptions(option.detailSlug))
-        : Promise.resolve(),
-    isReady: (client, option) =>
-      option.detailSlug
-        ? isDetailQueryReady(client, questDetailQueryOptions(option.detailSlug))
-        : true,
-  },
-  socket: {
-    render: (option) =>
-      option.detailSlug ? <SocketHoverCard detailSlug={option.detailSlug} /> : null,
-    prefetch: () => Promise.resolve(),
-    isReady: (client, option) =>
-      Boolean(
-        client
-          .getQueryData(socketTypesQueryOptions().queryKey)
-          ?.some((socket) => socket.slug === option.detailSlug),
-      ),
-  },
-  bonus: {
-    render: (option) =>
-      option.detailSlug ? (
-        <BonusHoverCard
-          detailSlug={option.detailSlug}
-          matchedAlias={option.matchedAlias}
-          bonusType={
-            option.nestedLabel !== undefined && option.itemCount !== undefined
-              ? { name: option.nestedLabel, itemCount: option.itemCount }
-              : undefined
-          }
-        />
-      ) : null,
-    prefetch: (client, option, nearby) =>
-      option.detailSlug
-        ? prefetchEffect(
-            client,
-            option.detailSlug,
-            nearby.flatMap((option) => (option.detailSlug ? [option.detailSlug] : [])),
-          )
-        : Promise.resolve(),
-    isReady: (client, option) =>
-      option.detailSlug
-        ? isDetailQueryReady(client, effectDetailQueryOptions(option.detailSlug))
-        : true,
-  },
+export function filterOptionCard(
+  client: QueryClient,
+  kind: ItemFilterCardKind,
+  option: FilterOption,
+  nearby: readonly FilterOption[],
+): HoverCard | null {
+  if (!option.detailSlug) return null
+  const reference = FILTER_OPTION_REFERENCES[kind](option.detailSlug, option)
+  return referenceHoverCard(client, reference, {
+    nearbySlugs: () => nearby.flatMap((option) => (option.detailSlug ? [option.detailSlug] : [])),
+  })
 }
 
 export function useFilterOptionCards(
-  declarations: readonly DeclaredFilter<ItemListFilters>[],
-): Pick<
-  ComponentProps<typeof DeclaredFilterChipRow<ItemListFilters>>,
-  'renderPickerHover' | 'prefetchPickerHover' | 'isPickerHoverReady'
-> {
+  declarations: readonly DeclaredFilter<ItemListFilters, ItemFilterCardKind>[],
+): Pick<ComponentProps<typeof DeclaredFilterChipRow<ItemListFilters>>, 'pickerOptionCard'> {
   const client = useQueryClient()
-  function cardFor(key: keyof ItemListFilters): FilterOptionCard | undefined {
-    const declaration = declarations.find((declaration) => declaration.key === key)
-    return declaration && 'hoverKind' in declaration && declaration.hoverKind
-      ? FILTER_OPTION_CARDS[declaration.hoverKind]
-      : undefined
-  }
   return {
-    renderPickerHover: (key, option) => cardFor(key)?.render(option) ?? null,
-    prefetchPickerHover: (key, option, nearby) =>
-      cardFor(key)?.prefetch(client, option, nearby) ?? Promise.resolve(),
-    isPickerHoverReady: (key, option) => cardFor(key)?.isReady(client, option) ?? true,
+    pickerOptionCard: (key, option, nearby) => {
+      const declaration = declarations.find((declaration) => declaration.key === key)
+      return declaration && 'hoverKind' in declaration && declaration.hoverKind
+        ? filterOptionCard(client, declaration.hoverKind, option, nearby)
+        : null
+    },
   }
 }

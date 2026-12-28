@@ -56,7 +56,10 @@ export type AnyFilterDefinition =
   | (FilterDefinitionBase<string> & { kind: 'range'; range: RangeDefinition })
   | (FilterDefinitionBase<string> & { kind: 'toggle' })
 
-export type FilterDefinition<Values extends { [Key in keyof Values]: FilterValue }> = {
+export type FilterDefinition<
+  Values extends { [Key in keyof Values]: FilterValue },
+  CardKind extends string = string,
+> = {
   [Key in keyof Values & string]: Values[Key] extends NumericRange
     ? FilterDefinitionBase<Key> & { kind: 'range'; range: RangeDefinition }
     : Values[Key] extends string[]
@@ -68,7 +71,7 @@ export type FilterDefinition<Values extends { [Key in keyof Values]: FilterValue
           isServerSearched?: boolean
           shouldPreserveOptionOrder?: boolean
           optionCount?: number
-          hoverKind?: string
+          hoverKind?: CardKind
         }
       : Values[Key] extends boolean
         ? FilterDefinitionBase<Key> & { kind: 'toggle' }
@@ -80,7 +83,7 @@ export type FilterDefinition<Values extends { [Key in keyof Values]: FilterValue
               isServerSearched?: boolean
               shouldPreserveOptionOrder?: boolean
               optionCount?: number
-              hoverKind?: string
+              hoverKind?: CardKind
             }
           : never
 }[keyof Values & string]
