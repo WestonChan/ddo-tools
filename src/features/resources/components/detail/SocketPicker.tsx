@@ -8,11 +8,12 @@ import {
   useSearchWords,
   AnchoredMenu,
   ApiErrorNotice,
+  type FittedLedgerColumns,
 } from '../../../../components'
 import { HintMarkContext } from '../../contexts/HintMarkContext'
 import type { SocketPicksInput } from './socketPicks'
 import { socketChoiceKey, type SocketChoice } from '../../queries/socketChoices'
-import { socketChoiceRows } from './effectRows'
+import { socketChoiceRows, type EffectRow } from './effectRows'
 import { EffectLine } from './EffectLine'
 
 export type SocketPickerState =
@@ -21,6 +22,7 @@ export type SocketPickerState =
   | { kind: 'ready'; choices: readonly SocketChoice[]; total: number }
 
 export interface SocketPickerProps {
+  fittedColumns: FittedLedgerColumns<EffectRow>
   words?: readonly string[]
   slotName: string
   socketKey: string
@@ -34,6 +36,7 @@ export interface SocketPickerProps {
 }
 
 export function SocketPicker({
+  fittedColumns,
   words = [],
   slotName,
   socketKey,
@@ -98,7 +101,11 @@ export function SocketPicker({
           />
         </label>
       </div>
-      <div ref={optionsRef} className="resources-socket-options">
+      <div
+        ref={optionsRef}
+        className="resources-socket-options"
+        data-column-layout={fittedColumns.layout}
+      >
         <SearchWords value={words}>
           {state.kind === 'loading' ? (
             <p role="status">Loading choices…</p>
@@ -134,7 +141,7 @@ export function SocketPicker({
                       closeAndFocusSocket()
                     }}
                   >
-                    <SocketChoiceContents choice={pick} />
+                    <SocketChoiceContents choice={pick} fittedColumns={fittedColumns} />
                   </button>
                 )
               })}
@@ -148,7 +155,9 @@ export function SocketPicker({
 
 const SocketChoiceContents = memo(function SocketChoiceContents({
   choice,
+  fittedColumns,
 }: {
+  fittedColumns: FittedLedgerColumns<EffectRow>
   choice: SocketChoice
 }): JSX.Element {
   const words = useSearchWords()
@@ -174,7 +183,7 @@ const SocketChoiceContents = memo(function SocketChoiceContents({
       </span>
       <HintMarkContext value="insideButton">
         {lineRows.map((lineRow) => (
-          <EffectLine row={lineRow} key={lineRow.key} />
+          <EffectLine fittedColumns={fittedColumns} row={lineRow} key={lineRow.key} />
         ))}
       </HintMarkContext>
     </>

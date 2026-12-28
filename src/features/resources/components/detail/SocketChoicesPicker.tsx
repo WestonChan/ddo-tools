@@ -5,15 +5,17 @@ import { useSocketChoices } from '../../queries/useSocketChoices'
 import { socketChoiceRequest } from '../../queries/socketChoices'
 import type { SocketPicksInput } from './socketPicks'
 import type { EffectRow } from './effectRows'
-import { SocketPicker, type SocketPickerState } from './SocketPicker'
+import { SocketPicker, type SocketPickerProps, type SocketPickerState } from './SocketPicker'
 
 export function SocketChoicesPicker({
   row,
+  fittedColumns,
   input,
   anchorRef,
   onClose,
 }: {
   row: EffectRow
+  fittedColumns: SocketPickerProps['fittedColumns']
   input: Extract<SocketPicksInput, { kind: 'preview' }>
   anchorRef: RefObject<HTMLElement | null>
   onClose: () => void
@@ -36,6 +38,7 @@ export function SocketChoicesPicker({
       : { kind: 'loading' }
   return (
     <SocketPicker
+      fittedColumns={fittedColumns}
       words={words}
       slotName={socket.displayName}
       socketKey={row.socketKey!}

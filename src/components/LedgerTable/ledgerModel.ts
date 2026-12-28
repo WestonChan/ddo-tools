@@ -130,17 +130,19 @@ export function resolvedLedgerColumns<Row>(
   return columns.filter((column) => !column.hiddenBelowPx || viewportWidth >= column.hiddenBelowPx)
 }
 
+export interface FittedLedgerColumns<Row> {
+  layout: 'full' | 'compact' | 'stacked'
+  columns: LedgerColumn<Row>[]
+  stackedColumns: LedgerColumn<Row>[]
+  widths: Record<string, number>
+}
+
 export function fittedLedgerColumns<Row>(
   columns: LedgerColumn<Row>[],
   tableWidth: number,
   gutterWidth: number,
   widths: Record<string, number> = {},
-): {
-  layout: 'full' | 'compact' | 'stacked'
-  columns: LedgerColumn<Row>[]
-  stackedColumns: LedgerColumn<Row>[]
-  widths: Record<string, number>
-} {
+): FittedLedgerColumns<Row> {
   if (tableWidth <= 0) return { layout: 'full', columns, stackedColumns: [], widths }
   const availableWidth = Math.floor(tableWidth - gutterWidth)
   for (const layout of ['full', 'compact', 'stacked'] as const) {

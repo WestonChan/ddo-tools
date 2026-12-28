@@ -339,6 +339,9 @@ function choiceLayoutIssues(choices: Element[]): string[] {
       )
     }
   }
+  const nameStart = ledger
+    .querySelector('.ledger-row--nested .resources-effect-name')!
+    .getBoundingClientRect().left
   const typeStart = ledger
     .querySelector('.ledger-row--nested .resources-effect-type')!
     .getBoundingClientRect().left
@@ -419,6 +422,11 @@ function choiceLayoutIssues(choices: Element[]): string[] {
         )
       widestLineGap = Math.max(widestLineGap, lineGap)
       lineBottom = box.bottom
+      const effectName = line.querySelector('.resources-effect-name')!
+      check(
+        Math.abs(effectName.getBoundingClientRect().left - nameStart) <= tolerance,
+        'name off the card column',
+      )
       const type = line.querySelector('[data-effect-line-part="type"] > *')
       const value = line.querySelector('[data-effect-line-part="value"] > *')
       if (type && !(isStacked && type.matches('.resources-bonus-empty')))
@@ -441,6 +449,41 @@ function choiceLayoutIssues(choices: Element[]): string[] {
     issues.push(`${widestLineGap}px between lines, ${narrowestChoiceGap}px between choices`)
   return issues
 }
+
+test('choice lines follow resized and moved columns in the card body', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/dev/components')
+  const pane = page.locator(
+    '.component-gallery__specimen:has(h3:text-is("Filled socket choices")) .detail-card--pane',
+  )
+  const table = pane.getByRole('table', { name: 'Enchantments', exact: true })
+  const grip = table.getByRole('separator', { name: 'Resize Type', exact: true })
+  await grip.scrollIntoViewIfNeeded()
+  await page.evaluate(() => document.fonts.ready)
+  const type = table.locator('.ledger-row--nested .resources-effect-type').first()
+  const originalStart = (await type.boundingBox())!.x
+  const box = (await grip.boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 40, y, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(async () => (await type.boundingBox())!.x).toBeLessThan(originalStart)
+
+  const slot = table.locator('[data-row-key="socket-0"]')
+  const choices = page.locator('.resources-socket-choice')
+  const value = table.getByRole('columnheader', { name: 'Value', exact: true })
+  for (const position of [3, 2, 1]) {
+    if (position !== 3) await value.press('Shift+ArrowLeft')
+    await expect(table.getByRole('columnheader').nth(position - 1)).toHaveAccessibleName('Value')
+    await slot.press('Enter')
+    await expect(choices.locator('.resources-effect-value').first()).toBeVisible()
+    expect.soft(await choices.evaluateAll(choiceLayoutIssues)).toEqual([])
+    await page.keyboard.press('Escape')
+    await expect(choices).toHaveCount(0)
+  }
+})
 
 interface ChoiceAppearance {
   faint: string
