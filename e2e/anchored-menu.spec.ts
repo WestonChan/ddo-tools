@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import slots from '../src/features/resources/queries/fixtures/equipment-slots.json' with { type: 'json' }
+import materials from '../src/features/resources/queries/fixtures/item-materials.json' with { type: 'json' }
 import raids from '../src/features/resources/queries/fixtures/quests-page-raid-and-quest.json' with { type: 'json' }
 import bracers from '../src/features/resources/queries/fixtures/item-legendary-green-steel-bracers.json' with { type: 'json' }
 
@@ -82,6 +84,46 @@ for (const scroller of ['outer container', 'page']) {
     await expect(anchor).toHaveAccessibleName('Minimum level: ≥ 20')
     await expect(anchor).toBeFocused()
     await expect(anchor).not.toBeInViewport()
+  })
+}
+
+for (const { label, width, height, side } of [
+  { label: 'Material', width: 667, height: 285, side: 'above' },
+  { label: 'Gear slot', width: 1280, height: 244, side: 'below' },
+]) {
+  test(`a short window fits the ${label} menu ${side} its button and leaves the last option reachable`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await page.route('**/v1/**', (route) =>
+      route.fulfill({ json: { items: [], total: 0, limit: 200, offset: 0 } }),
+    )
+    await page.route(
+      (url) => url.pathname === '/v1/item-materials',
+      (route) => route.fulfill({ json: materials }),
+    )
+    await page.route(
+      (url) => url.pathname === '/v1/equipment-slots',
+      (route) => route.fulfill({ json: slots }),
+    )
+    await page.goto('/resources/items')
+    const button = page.getByRole('button', { name: label, exact: true })
+    await button.click()
+    const menu = page.getByRole('group', { name: `${label} picker`, exact: true })
+    const last = menu.getByRole('option').last()
+    await expect(last).toBeVisible()
+    const anchor = (await button.boundingBox())!
+    const box = (await menu.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(4)
+    expect(box.y + box.height).toBeLessThanOrEqual(height - 4)
+    expect(
+      side === 'below' ? box.y - anchor.y - anchor.height : anchor.y - box.y - box.height,
+    ).toBe(4)
+    await expect(last).not.toBeInViewport()
+    await last.scrollIntoViewIfNeeded()
+    await expect(last).toBeInViewport({ ratio: 1 })
+    await last.click()
+    await expect(last).toHaveAttribute('aria-selected', 'true')
   })
 }
 
