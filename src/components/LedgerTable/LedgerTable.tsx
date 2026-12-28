@@ -224,7 +224,8 @@ function LedgerRow<Row>({
       data-hover-card-pinned={cardFocus?.['data-hover-card-pinned']}
       onFocus={(event) => {
         if (event.target !== event.currentTarget || !isNavigable) return
-        if (onTabStopFocus(index)) return
+        const isPointerFocus = event.currentTarget.matches(':active:not(:focus-visible)')
+        if (!isPointerFocus && onTabStopFocus(index)) return
         onFocusedIndexChange(index)
         cardFocus?.onFocus(event)
       }}

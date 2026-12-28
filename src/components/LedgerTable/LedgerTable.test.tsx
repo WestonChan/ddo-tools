@@ -775,6 +775,33 @@ describe('LedgerTable', () => {
     }
   })
 
+  it('keeps focus on a pressed stand-in row but redirects Tab to the selected row', async () => {
+    const user = userEvent.setup()
+    const onRowActivate = vi.fn()
+    render(
+      <LedgerTable
+        columns={columns}
+        rowCount={rows.length}
+        rowAt={(index) => rows[index]}
+        rowKey={(row) => row.id}
+        selectedRowKey={rows[2].id}
+        onRowActivate={onRowActivate}
+      />,
+    )
+    const standIn = screen.getByRole('row', { name: /Belt/ })
+    expect(standIn).toHaveAttribute('tabindex', '0')
+    await user.pointer({ target: within(standIn).getByText('Belt'), keys: '[MouseLeft>]' })
+    expect(standIn).toHaveFocus()
+    expect(onRowActivate).not.toHaveBeenCalled()
+    await user.pointer('[/MouseLeft]')
+    expect(onRowActivate).toHaveBeenCalledWith(rows[0], 'pointer')
+
+    await user.click(standIn)
+    act(() => screen.getByRole('columnheader', { name: 'Name' }).focus())
+    await user.tab()
+    expect(screen.getByRole('row', { name: /Body/ })).toHaveFocus()
+  })
+
   it('opens cards after focus jumps and tabs back to an offscreen active row', async () => {
     vi.useFakeTimers()
     const originalScrollTo = HTMLElement.prototype.scrollTo
