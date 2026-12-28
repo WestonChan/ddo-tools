@@ -8,7 +8,6 @@ import type { JSX, ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { apiDetailPath, type Slug, type ApiQueryParameters } from '../../../../lib/api'
 import {
-  createHoverCard,
   SearchText,
   ApiErrorNotice,
   AugmentSlotDisplay,
@@ -20,7 +19,6 @@ import {
   DetailValueRow,
   SeparatedFacts,
   useHoverCard,
-  NESTED_CARD_OPEN_DELAY_MS,
 } from '../../../../components'
 import {
   useQuest,
@@ -32,8 +30,6 @@ import {
   useCraftingSystem,
   useVendor,
   useEvent,
-  prefetchEffect,
-  isEffectReady,
 } from '../../queries/useItems'
 import type { SourceDetail, SourceDetailKind, SourceQuest } from '../../queries/sources'
 import type { Effect, ItemMatch } from '../../queries/items'
@@ -42,7 +38,7 @@ import { effectDamageText, effectValue, damageExpression } from './structuredRow
 import { ItemHoverCard } from './ItemDetailCard'
 import { useItemCardContent } from './useItemCardContent'
 import { slotName } from './slotName'
-import { BonusHoverCard } from './BonusDetailCard'
+import { referenceHoverCard } from './referenceCards'
 import { EffectRowLabel } from './EffectRowLabel'
 import { NoteBadges } from './NoteMarker'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
@@ -201,13 +197,7 @@ function EffectCardRow({
 }): JSX.Element {
   const queryClient = useQueryClient()
   const { nameProps, keyboardProps } = useHoverCard(
-    createHoverCard({
-      kind: 'enchantment',
-      delayMs: NESTED_CARD_OPEN_DELAY_MS,
-      prefetch: () => prefetchEffect(queryClient, effect.slug),
-      isReady: () => isEffectReady(queryClient, effect.slug),
-      render: () => <BonusHoverCard effect={effect} originName={originName} />,
-    }),
+    referenceHoverCard(queryClient, { kind: 'enchantment', effect, originName }),
     {
       isRow: true,
       getFocusElement: (name) => name.closest<HTMLElement>('.resources-hover-effect-row'),

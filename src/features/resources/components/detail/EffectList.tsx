@@ -9,7 +9,8 @@ import {
 } from '../../../../components'
 import { isChoiceLine, type EffectRow } from './effectRows'
 import { EFFECT_LINE_COLUMNS } from './effectLineColumns'
-import { effectRowHoverCard } from './effectRowHoverCard'
+import { nameHoverCard } from './referenceCards'
+import { effectRowCard } from './effectRowCard'
 import { useSocketPicker } from './useSocketPicker'
 import { SlotMark } from './SlotMark'
 
@@ -49,7 +50,10 @@ function EffectLedger({
       isDense
       hasColumnHeaders={hasColumnHeaders}
       label="Enchantments"
-      hoverCard={(row) => effectRowHoverCard(row, queryClient)}
+      hoverCard={(row) => {
+        const card = effectRowCard(row)
+        return card && nameHoverCard(queryClient, card)
+      }}
       insertedLine={insertedLine}
     />
   )
