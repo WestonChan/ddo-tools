@@ -36,19 +36,32 @@ async function openBlueChoices(
 for (const width of [1440, 375]) {
   test(`Where it sits at ${width}px keeps the pointed choice clear`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
-    const { picker, choice } = await openBlueChoices(page)
-    const name = choice.locator('.resources-socket-choice__name')
-    await name.hover()
-    const card = page.locator('.hover-card[data-kind="augment"]')
-    await expect(card.locator('.detail-card__name')).toHaveText('Blue Warding Gem')
-    const anchor = (await choice.boundingBox())!
-    const menu = (await picker.boundingBox())!
-    const box = (await card.boundingBox())!
-    if (width === 1440) {
-      expect(box.x >= menu.x + menu.width || box.x + box.width <= menu.x).toBe(true)
-      expect(box.y).toBeCloseTo(menu.y, 0)
-    } else {
-      expect(box.y >= anchor.y + anchor.height || box.y + box.height <= anchor.y).toBe(true)
+    const { picker } = await openBlueChoices(page)
+    const choice = picker
+      .locator('.resources-socket-choice')
+      .filter({ hasText: 'Unverified Skill Gem' })
+    const parts = choice.locator('.resources-socket-choice__name, .resources-effect-line')
+    await expect(parts).toHaveCount(2)
+    const card = page.locator('.hover-card:not(.hover-card--preview)')
+    for (const part of await parts.all()) {
+      await part.hover({ position: { x: 5, y: 5 } })
+      await expect(card.locator('.detail-card__name')).toBeVisible()
+      const anchor = (await choice.boundingBox())!
+      const menu = (await picker.boundingBox())!
+      const box = (await card.boundingBox())!
+      if (width === 1440) {
+        expect(box.x >= menu.x + menu.width || box.x + box.width <= menu.x).toBe(true)
+        expect(box.y).toBeCloseTo(menu.y, 0)
+      } else {
+        expect
+          .soft(
+            box.y >= anchor.y + anchor.height || box.y + box.height <= anchor.y,
+            JSON.stringify({ box, anchor }),
+          )
+          .toBe(true)
+      }
+      await page.mouse.move(0, 0)
+      await expect(card).toHaveCount(0)
     }
   })
 }

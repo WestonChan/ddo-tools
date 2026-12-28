@@ -65,9 +65,10 @@ function pointedCard(
 }
 
 function choiceCardPlacement(
-  menu: HTMLElement,
+  choice: HTMLButtonElement,
   canFitBeside: (menu: HTMLElement) => boolean,
 ): { placement?: 'beside'; placementAnchor?: HTMLElement } {
+  const menu = choice.closest<HTMLElement>('.anchored-menu')!
   return canFitBeside(menu) ? { placement: 'beside', placementAnchor: menu } : {}
 }
 
@@ -126,12 +127,11 @@ export function SocketPicker({
     if (pointedElement.current === pointed.element) return
     const card = pointed.card && nameHoverCard(queryClient, pointed.card)
     if (!card) return hideCard()
-    const menu = element.closest<HTMLElement>('.anchored-menu')!
+    const choice = pointed.element.closest('button')!
     pointedElement.current = pointed.element
-    hover.show(pointed.element.closest('button')!, card, {
+    hover.show(choice, card, {
       openedBy: isPointer ? 'pointer' : 'focus',
-      placementAnchor: pointed.element,
-      ...choiceCardPlacement(menu, hover.canFitBeside),
+      ...choiceCardPlacement(choice, hover.canFitBeside),
     })
   }
   function closeAndFocusSocket(): void {
