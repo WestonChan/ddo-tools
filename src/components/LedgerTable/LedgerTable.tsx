@@ -309,7 +309,9 @@ function LedgerRow<Row>({
     >
       {isHeading ? (
         <div role="cell" className="ledger-heading-cell">
-          {fittedColumns.columns[0]?.render(row, isCollapsibleHeading ? { isExpanded } : undefined)}
+          {(
+            fittedColumns.columns.find((column) => column.isPrimary) ?? fittedColumns.columns[0]
+          )?.render(row, isCollapsibleHeading ? { isExpanded } : undefined)}
         </div>
       ) : (
         <>
