@@ -1,6 +1,9 @@
 import { spawn } from 'node:child_process'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
+import { playwrightListing } from './browser-shards.mjs'
+import { parsedBrowserArguments, shardTestList } from './browser-test-deal.mjs'
 import { selectNodeRuntime } from './node-runtime.mjs'
 
 selectNodeRuntime()
@@ -14,20 +17,35 @@ await new Promise((resolve) => reservation.close(resolve))
 const artifacts = resolve(`.verification/browser-${Date.now()}-${process.pid}`)
 console.log(`Browser artifacts: ${artifacts}`)
 delete process.env.NO_COLOR
-const child = spawn(
-  process.execPath,
-  ['node_modules/@playwright/test/cli.js', 'test', ...process.argv.slice(2)],
-  {
-    stdio: 'inherit',
-    env: { ...process.env, DDO_E2E_PORT: String(port), DDO_E2E_ARTIFACTS: artifacts },
-  },
-)
-process.once('SIGINT', () => child.kill('SIGINT'))
-process.once('SIGTERM', () => child.kill('SIGTERM'))
-child.once('error', (error) => {
+const env = { ...process.env, DDO_E2E_PORT: String(port), DDO_E2E_ARTIFACTS: artifacts }
+try {
+  const { playwrightArguments, shard } = parsedBrowserArguments(process.argv.slice(2))
+  if (shard) {
+    const { suites } = JSON.parse(playwrightListing(env))
+    const lines = shardTestList(suites, shard)
+    const testList = join(artifacts, 'test-list.txt')
+    mkdirSync(artifacts, { recursive: true })
+    writeFileSync(testList, lines.join('\n') + '\n')
+    playwrightArguments.unshift('--test-list', testList)
+    console.log(
+      `Shard ${shard.number}/${shard.count} holds ${lines.length} tests; other arguments filter within them`,
+    )
+  }
+  const child = spawn(
+    process.execPath,
+    ['node_modules/@playwright/test/cli.js', 'test', ...playwrightArguments],
+    { stdio: 'inherit', env },
+  )
+  process.once('SIGINT', () => child.kill('SIGINT'))
+  process.once('SIGTERM', () => child.kill('SIGTERM'))
+  child.once('error', (error) => {
+    console.error(error.message)
+    process.exitCode = 1
+  })
+  child.once('close', (code) => {
+    process.exitCode = code ?? 1
+  })
+} catch (error) {
   console.error(error.message)
   process.exitCode = 1
-})
-child.once('close', (code) => {
-  process.exitCode = code ?? 1
-})
+}

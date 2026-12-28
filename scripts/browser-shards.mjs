@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { selectNodeRuntime } from './node-runtime.mjs'
 
-function reportTests(json) {
+export function reportTests(json) {
   const report = JSON.parse(json)
   const tests = []
   const visitSuites = (suites) => {
@@ -93,6 +93,22 @@ export function browserShardCoverage(listJson, shardReports) {
   return { listedCount: listedTests.size, runCount: runsByTest.size, shards, problems }
 }
 
+export function playwrightListing(env = process.env) {
+  const listingEnv = { ...env }
+  delete listingEnv.PLAYWRIGHT_JSON_OUTPUT_FILE
+  delete listingEnv.PLAYWRIGHT_JSON_OUTPUT_DIR
+  delete listingEnv.PLAYWRIGHT_JSON_OUTPUT_NAME
+  const list = spawnSync(
+    process.execPath,
+    ['node_modules/@playwright/test/cli.js', 'test', '--list', '--reporter=json'],
+    { env: listingEnv, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
+  )
+  if (list.error) throw list.error
+  if (list.status !== 0)
+    throw new Error(`Playwright test listing failed (${list.status}): ${list.stderr + list.stdout}`)
+  return list.stdout
+}
+
 if (import.meta.main) {
   selectNodeRuntime()
   try {
@@ -104,17 +120,7 @@ if (import.meta.main) {
       .map((entry) => join(entry.parentPath, entry.name))
       .sort()
       .map((name) => ({ name, json: readFileSync(name, 'utf8') }))
-    const list = spawnSync(
-      process.execPath,
-      ['node_modules/@playwright/test/cli.js', 'test', '--list', '--reporter=json'],
-      { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
-    )
-    if (list.error) throw list.error
-    if (list.status !== 0)
-      throw new Error(
-        `Playwright test listing failed (${list.status}): ${list.stderr || list.stdout}`,
-      )
-    const coverage = browserShardCoverage(list.stdout, shardReports)
+    const coverage = browserShardCoverage(playwrightListing(), shardReports)
     for (const shard of coverage.shards) console.log(`${shard.name}: ${shard.runCount} tests run`)
     console.log(
       `Overall: ${coverage.runCount} unique tests run; ${coverage.listedCount} tests listed`,
