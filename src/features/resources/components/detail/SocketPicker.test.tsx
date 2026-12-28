@@ -239,6 +239,10 @@ async function afterCardDelay(): Promise<void> {
   await act(() => vi.advanceTimersByTimeAsync(260))
 }
 
+function choiceName(choice: Element): Element {
+  return choice.querySelector('.resources-choice-heading .resources-hover-anchor')!
+}
+
 function moveTo(element: Element, clientY: number, pointerType = 'mouse'): void {
   fireEvent.pointerMove(element, { pointerType, clientX: 10, clientY })
 }
@@ -269,6 +273,17 @@ it.each(GALLERY_CHOICE_SHAPES)(
       </QueryClientProvider>,
     )
     const choice = container.querySelector('.resources-socket-choice')!
+    let y = 0
+    for (const space of [
+      choice,
+      ...choice.querySelectorAll(
+        '.resources-socket-choice__details, .resources-effect-type, .resources-effect-value, .resources-effect-line, .resources-socket-choice__name',
+      ),
+    ]) {
+      moveTo(space, ++y)
+      await afterCardDelay()
+      expect(screen.queryByRole('dialog')).toBeNull()
+    }
     function shownCard(): { kind: string | undefined; title: string | null | undefined } | null {
       const card = screen.queryByRole('dialog')
       if (!card) return null
@@ -290,15 +305,14 @@ it.each(GALLERY_CHOICE_SHAPES)(
         expect(expected === null).toBe(index === 0 && pick.kind === 'option')
         fireEvent.mouseOut(name)
         expect(screen.queryByRole('dialog')).toBeNull()
-        moveTo(choice.children[index], index + 1)
+        const part = choice.children[index]
+        const link = part.querySelector('.resources-hover-anchor')
+        expect(Boolean(link)).toBe(expected !== null)
+        expect(part.querySelector('[data-toggles-card]')).toBeNull()
+        moveTo(link ?? part.querySelector('.resources-choice-heading')!, ++y)
         await afterCardDelay()
         expect(shownCard()).toEqual(expected)
-        if (index > 0 && pick.kind === 'option') {
-          moveTo(choice.children[0], -index)
-          await afterCardDelay()
-          expect(shownCard()).toBeNull()
-        }
-        fireEvent.pointerLeave(choice, { pointerType: 'mouse' })
+        if (link) fireEvent.pointerLeave(link, { pointerType: 'mouse' })
         expect(screen.queryByRole('dialog')).toBeNull()
       }
     }
@@ -362,14 +376,14 @@ it.each(['Escape', 'pointer exit after releasing', 'Shift+Tab after releasing'])
         await userEvent.tab({ shift: true })
         expect(search).toHaveFocus()
         vi.useFakeTimers()
-      } else fireEvent.pointerLeave(first, { pointerType: 'mouse' })
+      } else fireEvent.pointerLeave(choiceName(first), { pointerType: 'mouse' })
     }
     expect(screen.queryByRole('dialog')).toBeNull()
     for (const y of [1, 2]) {
-      moveTo(first.firstElementChild!, y)
+      moveTo(choiceName(first), y)
       await afterCardDelay()
       expect(screen.getByRole('dialog')).toHaveTextContent(choices[0].augment.name)
-      fireEvent.pointerLeave(first, { pointerType: 'mouse' })
+      fireEvent.pointerLeave(choiceName(first), { pointerType: 'mouse' })
       expect(screen.queryByRole('dialog')).toBeNull()
     }
   },
@@ -379,7 +393,7 @@ it.each(['return', 'leave', 'search', 'remove choice'])(
   'clears the previous card when crossing a note quickly to %s',
   async (action) => {
     const { first, last, props, choices, refresh, search } = augmentPicker()
-    const line = first.querySelector('.resources-effect-line')!
+    const line = first.querySelector('.resources-effect-line .resources-hover-anchor')!
     const mark = line.querySelector('.resources-note-marker')!
     moveTo(line, 1)
     await afterCardDelay()
@@ -387,7 +401,7 @@ it.each(['return', 'leave', 'search', 'remove choice'])(
     fireEvent.mouseOver(mark, { relatedTarget: line })
     moveTo(mark, 2)
     fireEvent.mouseOut(mark, { relatedTarget: action === 'return' ? line : search })
-    if (action === 'leave') fireEvent.pointerLeave(first, { pointerType: 'mouse' })
+    if (action === 'leave') fireEvent.pointerLeave(line, { pointerType: 'mouse' })
     if (action === 'search') fireEvent.change(search, { target: { value: 'Blue' } })
     if (action === 'remove choice') {
       props.state = { kind: 'ready', choices: [choices[1]], total: 1 }
@@ -397,7 +411,7 @@ it.each(['return', 'leave', 'search', 'remove choice'])(
     await afterCardDelay()
     expect(screen.queryByRole('tooltip')).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
-    moveTo(action === 'return' ? line : last.firstElementChild!, 3)
+    moveTo(action === 'return' ? line : choiceName(last), 3)
     await afterCardDelay()
     expect(screen.getByRole('dialog')).toHaveTextContent(
       action === 'return' ? title : choices[1].augment.name,
@@ -469,7 +483,7 @@ it('clears the card on picking and accepts a mouse move on reopening the picked 
   expect(screen.getByRole('dialog')).toHaveTextContent(GALLERY_AUGMENTS[0].name)
   fireEvent.keyDown(first, { key: 'Escape' })
   expect(screen.queryByRole('dialog')).toBeNull()
-  moveTo(first.firstElementChild!, 1)
+  moveTo(choiceName(first), 1)
   await afterCardDelay()
   expect(screen.getByRole('dialog')).toHaveTextContent(GALLERY_AUGMENTS[0].name)
   fireEvent.click(first)
@@ -479,14 +493,14 @@ it('clears the card on picking and accepts a mouse move on reopening the picked 
   expect(screen.queryByRole('dialog')).toBeNull()
   fireEvent.click(row)
   const picked = container.querySelector('.resources-socket-choice[aria-pressed=true]')!
-  moveTo(picked.firstElementChild!, 2)
+  moveTo(choiceName(picked), 2)
   await afterCardDelay()
   expect(screen.getByRole('dialog')).toHaveTextContent(GALLERY_AUGMENTS[0].name)
 })
 
 it('cancels a pending choice card when Escape closes the list from the search field', async () => {
   const { first, search, row } = openFilledSocket()
-  moveTo(first.firstElementChild!, 1)
+  moveTo(choiceName(first), 1)
   expect(search).toHaveFocus()
   expect(screen.queryByRole('dialog')).toBeNull()
   fireEvent.keyDown(search, { key: 'Escape' })
@@ -494,6 +508,22 @@ it('cancels a pending choice card when Escape closes the list from the search fi
   expect(row).toHaveFocus()
   await afterCardDelay()
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('keeps the keyboard card when the resting mouse leaves another name', async () => {
+  const { first, last, search, choices } = augmentPicker()
+  moveTo(choiceName(first), 1)
+  await afterCardDelay()
+  expect(screen.getByRole('dialog')).toHaveTextContent(choices[0].augment.name)
+  fireEvent.keyDown(search, { key: 'ArrowUp' })
+  await afterCardDelay()
+  expect(last).toHaveFocus()
+  const card = screen.getByRole('dialog')
+  expect(card).toHaveTextContent(choices[1].augment.name)
+  fireEvent.pointerLeave(choiceName(first), { pointerType: 'mouse' })
+  moveTo(choiceName(last), 2)
+  await afterCardDelay()
+  expect(screen.getByRole('dialog')).toBe(card)
 })
 
 it('moves the open card to the next choice on Tab', async () => {
@@ -534,7 +564,7 @@ it.each(['search', 'choice'])(
   'dismisses the card before closing the list from the %s',
   async (from) => {
     const { first, props, search } = augmentPicker()
-    if (from === 'search') moveTo(first.firstElementChild!, 1)
+    if (from === 'search') moveTo(choiceName(first), 1)
     else fireEvent.keyDown(search, { key: 'ArrowDown' })
     await afterCardDelay()
     expect(screen.getByRole('dialog')).toBeVisible()
@@ -551,18 +581,18 @@ it.each(['search', 'choice'])(
 it('ignores touch, programmatic focus and stationary pointers, and still picks on click', async () => {
   const { first, last, props, choices } = augmentPicker()
   act(() => first.focus())
-  moveTo(first.firstElementChild!, 1, 'touch')
+  moveTo(choiceName(first), 1, 'touch')
   fireEvent.mouseOver(first)
   await afterCardDelay()
   expect(screen.queryByRole('dialog')).toBeNull()
-  moveTo(first.firstElementChild!, 2)
+  moveTo(choiceName(first), 2)
   await afterCardDelay()
   expect(screen.getByRole('dialog')).toHaveTextContent(choices[0].augment.name)
-  fireEvent.pointerLeave(first, { pointerType: 'mouse' })
-  moveTo(last.firstElementChild!, 2)
+  fireEvent.pointerLeave(choiceName(first), { pointerType: 'mouse' })
+  moveTo(choiceName(last), 2)
   await afterCardDelay()
   expect(screen.queryByRole('dialog')).toBeNull()
-  moveTo(last.firstElementChild!, 3)
+  moveTo(choiceName(last), 3)
   await afterCardDelay()
   expect(screen.getByRole('dialog')).toHaveTextContent(choices[1].augment.name)
   fireEvent.click(last)
@@ -575,12 +605,12 @@ it('ignores touch, programmatic focus and stationary pointers, and still picks o
 
 it('closes the choice card on search and when its result disappears', async () => {
   const { first, search, props, refresh } = augmentPicker()
-  moveTo(first.firstElementChild!, 1)
+  moveTo(choiceName(first), 1)
   await afterCardDelay()
   expect(screen.getByRole('dialog')).toBeVisible()
   fireEvent.change(search, { target: { value: 'skill' } })
   expect(screen.queryByRole('dialog')).toBeNull()
-  moveTo(first.firstElementChild!, 2)
+  moveTo(choiceName(first), 2)
   await afterCardDelay()
   expect(screen.getByRole('dialog')).toBeVisible()
   props.state = { kind: 'ready', choices: [], total: 0 }
@@ -590,7 +620,7 @@ it('closes the choice card on search and when its result disappears', async () =
 
 it('returns to a choice line after its note hint', async () => {
   const { first } = augmentPicker()
-  const line = first.querySelector('.resources-effect-line')!
+  const line = first.querySelector('.resources-effect-line .resources-hover-anchor')!
   const mark = line.querySelector('.resources-note-marker')!
   moveTo(line, 1)
   await afterCardDelay()
