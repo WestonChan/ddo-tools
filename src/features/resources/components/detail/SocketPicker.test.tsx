@@ -588,6 +588,60 @@ it.each(['t', 'Dead', 'Control'])('keeps Alt with %s from pinning while typing',
   expect(screen.getByRole('dialog')).not.toHaveClass('hover-card--pinned')
 })
 
+it.each(['ArrowDown', 'ArrowUp'])(
+  'walks every choice and stops at the edge with %s',
+  async (key) => {
+    const { search } = openFilledSocket()
+    const choices = [...document.querySelectorAll<HTMLButtonElement>('.resources-socket-choice')]
+    expect(choices.length).toBeGreaterThan(2)
+    if (key === 'ArrowUp') choices.reverse()
+    let current: HTMLElement = search
+    for (const choice of [...choices, choices.at(-1)!]) {
+      fireEvent.keyDown(current, { key })
+      expect(choice).toHaveFocus()
+      await afterCardDelay()
+      expect(screen.getByRole('dialog').querySelector('.detail-card__name')!.textContent).toBe(
+        choiceName(choice).textContent,
+      )
+      current = choice
+    }
+  },
+)
+
+it('walks fixed choices without opening a card for their names', async () => {
+  vi.useFakeTimers()
+  const { container } = render(
+    <HoverCardProvider>
+      <Picker {...pickerProps()} />
+    </HoverCardProvider>,
+  )
+  const choices = container.querySelectorAll('.resources-socket-choice')
+  expect(choices.length).toBeGreaterThan(1)
+  for (const choice of choices) {
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowDown' })
+    expect(choice).toHaveFocus()
+    await afterCardDelay()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  }
+})
+
+it('jumps to the first and last choice with Home and End and leaves editing keys to search', async () => {
+  const { first, last, search } = augmentPicker()
+  for (const key of ['Home', 'End', 't']) expect(fireEvent.keyDown(search, { key })).toBe(true)
+  expect(search).toHaveFocus()
+  fireEvent.keyDown(search, { key: 'ArrowDown' })
+  expect(first).toHaveFocus()
+  fireEvent.keyDown(first, { key: 'End' })
+  expect(last).toHaveFocus()
+  fireEvent.keyDown(last, { key: 'Home' })
+  expect(first).toHaveFocus()
+  expect(fireEvent.keyDown(first, { key: 'b' })).toBe(true)
+  expect(first).toHaveFocus()
+  vi.useRealTimers()
+  await userEvent.tab({ shift: true })
+  expect(search).toHaveFocus()
+})
+
 it('moves the open card to the next choice on Tab', async () => {
   const { first, last, search, choices } = augmentPicker()
   fireEvent.keyDown(search, { key: 'ArrowDown' })
