@@ -45,6 +45,16 @@ function lifeRowButton(lifeNumber: number): HTMLElement {
   return screen.getByRole('button', { name: new RegExp(`^Life ${lifeNumber}(?!\\d)`) })
 }
 
+function expectPastLifeTotals(
+  characterRow: HTMLElement,
+  currentCount: number,
+  viewedCount = currentCount,
+): void {
+  const label = currentCount === 1 ? 'past life' : 'past lives'
+  expect(within(characterRow).getByText(label).textContent).toBe(`${currentCount} ${label}`)
+  expect(screen.getByText('Total past lives:').textContent).toBe(`Total past lives: ${viewedCount}`)
+}
+
 describe('CharacterView character rows', () => {
   it('marks the character owning the viewed build active and moves the mark to the character picked', async () => {
     renderCharacterView()
@@ -223,7 +233,41 @@ describe('CharacterView planned lives', () => {
 })
 
 describe('CharacterView reincarnation history', () => {
-  it('views a life picked from the reincarnation history and marks it current', async () => {
+  it('counts history and tapped lives together on the current life', async () => {
+    renderCharacterView()
+    expectPastLifeTotals(await rowIn('Characters', /^Thordak/), 13)
+  })
+
+  it('moves both totals when a stack is added or removed', async () => {
+    renderCharacterView()
+    const aelindra = await rowIn('Characters', /^Aelindra/)
+    await userEvent.click(aelindra)
+    expectPastLifeTotals(aelindra, 0)
+
+    const wizard = screen.getByText('Wizard')
+    await userEvent.click(wizard)
+    expectPastLifeTotals(aelindra, 1)
+
+    await userEvent.pointer({ target: wizard, keys: '[MouseRight]' })
+    expectPastLifeTotals(aelindra, 0)
+  })
+
+  it('counts a fourth Fighter life in both totals while the stack stays capped at three', async () => {
+    renderCharacterView()
+    const thordak = await rowIn('Characters', /^Thordak/)
+    await userEvent.click(lifeRowButton(10))
+    const fighter = screen.getByText('Fighter')
+    expect(fighter.closest('.stack-row')).toHaveTextContent('2/3')
+    await userEvent.click(fighter)
+    expect(fighter.closest('.stack-row')).toHaveTextContent('3/3')
+
+    await userEvent.click(thordak)
+    expect(lifeRowButton(15)).toHaveAttribute('aria-current', 'true')
+    expect(fighter.closest('.stack-row')).toHaveTextContent('3/3')
+    expectPastLifeTotals(thordak, 14)
+  })
+
+  it('marks the picked life and limits only the card total to earlier history plus tapped lives', async () => {
     renderCharacterView()
     expect(await screen.findByRole('button', { name: /^Life 14(?!\d)/ })).toHaveAttribute(
       'aria-current',
@@ -234,5 +278,10 @@ describe('CharacterView reincarnation history', () => {
 
     expect(lifeRowButton(13)).toHaveAttribute('aria-current', 'true')
     expect(lifeRowButton(14)).not.toHaveAttribute('aria-current')
+    const thordak = await rowIn('Characters', /^Thordak/)
+    expectPastLifeTotals(thordak, 13, 12)
+
+    await userEvent.click(lifeRowButton(8))
+    expectPastLifeTotals(thordak, 13, 7)
   })
 })
