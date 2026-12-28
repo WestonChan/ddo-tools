@@ -1,3 +1,4 @@
+import type { CardKind } from '../components/detail/cardReferences'
 import type {
   MatchableItemFilterParameter,
   SingleValueItemFilterParameter,
@@ -179,12 +180,13 @@ type MultiValueItemFilterKey = {
   [Key in keyof ItemListFilters]: ItemListFilters[Key] extends string[] ? Key : never
 }[keyof ItemListFilters]
 
+export type ItemFilterCardKind = Extract<CardKind, 'quest' | 'socket' | 'enchantment'>
 type ItemFilterChip = Omit<
-  Extract<DeclaredFilter<ItemListFilters>, { kind: 'multi' }>,
+  Extract<DeclaredFilter<ItemListFilters, ItemFilterCardKind>, { kind: 'multi' }>,
   'key' | 'kind' | 'matchKey' | 'parameter'
 >
 type ItemMatchKey = NonNullable<
-  Extract<DeclaredFilter<ItemListFilters>, { kind: 'multi' }>['matchKey']
+  Extract<DeclaredFilter<ItemListFilters, ItemFilterCardKind>, { kind: 'multi' }>['matchKey']
 >
 type ItemFilterDeclaration = ItemFilterChip & { isWeaponOnly: boolean } & (
     | { parameter: MatchableItemFilterParameter; matchKey: ItemMatchKey }
@@ -247,7 +249,7 @@ export const ITEM_LIST_FILTERS = {
     label: 'Bonuses',
     group: 'item',
     searchPlaceholder: 'Stat, group or enchantment…',
-    hoverKind: 'bonus',
+    hoverKind: 'enchantment',
     shouldPreserveOptionOrder: true,
     optionSource: filterOptionSource<
       ItemListFilters,
@@ -324,7 +326,7 @@ export const ITEM_LIST_FILTERS = {
     group: 'item',
     searchPlaceholder: 'Find attack ability…',
     isWeaponOnly: true,
-    hoverKind: 'bonus',
+    hoverKind: 'enchantment',
     shouldPreserveOptionOrder: true,
     optionSource: filterOptionSource<ItemListFilters, ApiWeaponAbility[]>({
       request: WEAPON_ABILITY_VOCABULARY_REQUEST,
@@ -348,7 +350,7 @@ export const ITEM_LIST_FILTERS = {
     group: 'item',
     searchPlaceholder: 'Find damage ability…',
     isWeaponOnly: true,
-    hoverKind: 'bonus',
+    hoverKind: 'enchantment',
     shouldPreserveOptionOrder: true,
     optionSource: filterOptionSource<ItemListFilters, ApiWeaponAbility[]>({
       request: WEAPON_ABILITY_VOCABULARY_REQUEST,
@@ -471,7 +473,9 @@ export const ITEM_LIST_FILTERS = {
   }),
 } satisfies Record<MultiValueItemFilterKey, ItemFilterDeclaration>
 
-export function declaredItemFilters(scope: ItemListScope): DeclaredFilter<ItemListFilters>[] {
+export function declaredItemFilters(
+  scope: ItemListScope,
+): DeclaredFilter<ItemListFilters, ItemFilterCardKind>[] {
   return [
     {
       key: 'ml',
@@ -491,7 +495,7 @@ export function declaredItemFilters(scope: ItemListScope): DeclaredFilter<ItemLi
       },
     },
     ...Object.entries(ITEM_LIST_FILTERS).flatMap(
-      ([key, entry]): DeclaredFilter<ItemListFilters>[] => {
+      ([key, entry]): DeclaredFilter<ItemListFilters, ItemFilterCardKind>[] => {
         if (entry.isWeaponOnly && !scope.canListWeapons) return []
         return [
           {
