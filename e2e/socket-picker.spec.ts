@@ -62,6 +62,23 @@ test('Alt from search pins a choice link until Escape returns to the list', asyn
   await expect(row).toBeFocused()
 })
 
+test('Down keeps the whole choice ring in a short list at 375px', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 })
+  const { picker } = await openBlueChoices(page)
+  const choices = picker.locator('.resources-socket-choice')
+  const options = picker.locator('.resources-socket-options')
+  await page.evaluate(() => document.fonts.ready)
+  await options.evaluate((scroller) => {
+    scroller.style.maxHeight = '110px'
+  })
+  for (const choice of await choices.all()) {
+    await page.keyboard.press('ArrowDown')
+    await expect(choice).toBeFocused()
+    await expectWholeRowRing(choice, '.resources-socket-options')
+  }
+  expect(await options.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+})
+
 test('a choice name matches the picked link, leaves the row untinted and picks on click', async ({
   page,
 }) => {
