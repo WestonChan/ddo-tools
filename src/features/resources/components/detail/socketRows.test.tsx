@@ -640,7 +640,7 @@ it('accounts for each gallery row with a reference, a cardless reason or a headi
     const card = effectRowCard(row)
     if (row.headingKind === 'tier' || row.headingKind === 'sockets')
       expect(card, row.key).toBeNull()
-    else if (row.socket && !row.socket.augmentSlug) {
+    else if (row.socket && 'cardless' in row.socket.card) {
       expect(card, row.key).toEqual({ cardless: row.socket.isEmpty ? 'emptySlot' : 'fixedOption' })
       if (card && 'cardless' in card) reasons.add(card.cardless)
     } else expect(card, row.key).toHaveProperty('kind')
