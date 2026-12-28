@@ -2209,6 +2209,12 @@ it('opens a pinned card from a focused anchor on Alt', () => {
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
+function stubFixedBox(bounds: DOMRect): void {
+  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue(
+    Object.assign([bounds], { item: (index: number) => (index === 0 ? bounds : null) }),
+  )
+}
+
 function fixedRect(rect: DOMRectInit): FixedRect {
   return new FixedBox(null).rect(DOMRect.fromRect(rect))
 }
@@ -2240,9 +2246,7 @@ it.each([
     vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(402)
     vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(714)
     const bounds = new DOMRect(x, y, 402, 714)
-    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue(
-      Object.assign([bounds], { item: (index: number) => (index === 0 ? bounds : null) }),
-    )
+    stubFixedBox(bounds)
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
@@ -2269,9 +2273,7 @@ it.each([
 it('pins a delayed card using the fixed origin at the time of the request', () => {
   vi.useFakeTimers()
   const bounds = new DOMRect(-83, -161, 402, 714)
-  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue(
-    Object.assign([bounds], { item: (index: number) => (index === 0 ? bounds : null) }),
-  )
+  stubFixedBox(bounds)
   vi.stubGlobal('innerWidth', 402)
   vi.stubGlobal('innerHeight', 714)
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
@@ -2519,6 +2521,48 @@ it('follows a pointer row after content shifts it and freezes after pinning', as
   expect(card).not.toHaveClass('hover-card--pinned')
   expect(card.style.left).toBe('509px')
   expect(card.style.top).toBe('278px')
+})
+
+it('restores the anchor gap after visual viewport resize and scroll until pinned', () => {
+  vi.useFakeTimers()
+  const frames = stubAnimationFrames()
+  const viewport = new EventTarget()
+  vi.stubGlobal('visualViewport', viewport)
+  const bounds = new DOMRect(0, 0, 1024, 768)
+  stubFixedBox(bounds)
+  render(
+    <HoverCardProvider>
+      <CardHarness />
+    </HoverCardProvider>,
+  )
+  const anchor = screen.getByRole('button', { name: 'Item anchor' })
+  const rect = new DOMRect(100, 200, 160, 32)
+  vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(rect)
+  fireEvent.mouseEnter(anchor)
+  act(() => vi.advanceTimersByTime(260))
+  const card = screen.getByRole('dialog')
+  function moveOrigin(event: 'resize' | 'scroll', x: number, y: number): void {
+    bounds.x = x
+    bounds.y = y
+    viewport.dispatchEvent(new Event(event))
+    act(() => frames.splice(0).forEach((frame) => frame(0)))
+  }
+  function expectAttached(): void {
+    expect(bounds.top + parseFloat(card.style.top) - rect.bottom).toBe(6)
+    expect(bounds.left + parseFloat(card.style.left)).toBe(rect.left)
+  }
+  expectAttached()
+  moveOrigin('resize', -15, -24)
+  expectAttached()
+  moveOrigin('scroll', -60, -103)
+  expectAttached()
+  tapPinKey(document)
+  expect(card).toHaveClass('hover-card--pinned')
+  const pinned = { left: card.style.left, top: card.style.top }
+  moveOrigin('resize', -20, -40)
+  expect(card).toHaveStyle(pinned)
+  moveOrigin('scroll', 0, 0)
+  expect(card).toHaveStyle(pinned)
 })
 
 it('does not keep measuring an idle unpinned card', () => {
