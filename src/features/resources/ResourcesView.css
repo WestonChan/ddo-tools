@@ -1146,6 +1146,10 @@ button.resources-hover-anchor {
   padding-left: calc(var(--detail-name-start) - var(--space-px));
   padding-right: calc(var(--detail-end-gutter) + var(--space-1) - var(--space-px));
   overflow-wrap: anywhere;
+
+  &:not(:has(.resources-effect-line)) {
+    --focus-ring-proxy-top: calc(-1 * var(--space-0-5));
+  }
 }
 
 .resources-effect-ledger:has([data-column-layout]:not([data-column-layout='stacked']))

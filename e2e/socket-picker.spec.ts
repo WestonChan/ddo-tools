@@ -260,6 +260,69 @@ for (const width of [1440, 375]) {
   }
 }
 
+for (const [width, layout] of [
+  [1440, 'full'],
+  [510, 'compact'],
+  [375, 'stacked'],
+] as const) {
+  for (const title of ['Every choice shape', 'Filled socket choices']) {
+    test(`keyboard focus rings stay clear in ${title} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/dev/components')
+      const pane = page.locator(
+        `.component-gallery__specimen:has(h3:text-is("${title}")) .detail-card--pane`,
+      )
+      const slot = pane.locator('[data-row-key="socket-0"]')
+      await slot.evaluate((row) => row.scrollIntoView({ block: 'center' }))
+      await page.evaluate(() => document.fonts.ready)
+      await expect(pane.locator('.resources-effect-ledger [data-column-layout]')).toHaveAttribute(
+        'data-column-layout',
+        layout,
+      )
+      await slot.press('Enter')
+      const picker = page.locator('.resources-socket-picker')
+      const choices = picker.locator('.resources-socket-choice')
+      await expect(picker.getByRole('searchbox')).toBeFocused()
+      await expect(picker.locator('[aria-pressed=true]')).toHaveCount(1)
+      await expect(choices.locator('.resources-effect-line').first()).toBeVisible()
+      const withoutLines = picker.locator(
+        '.resources-socket-choice:not(:has(.resources-effect-line))',
+      )
+      await expect(withoutLines.first()).toBeVisible()
+      await picker.evaluate((menu) => {
+        for (let branch: Element = menu; branch.parentElement; branch = branch.parentElement) {
+          for (const sibling of branch.parentElement.children)
+            if (sibling !== branch && sibling instanceof HTMLElement)
+              sibling.style.visibility = 'hidden'
+        }
+      })
+      const options = picker.locator('.resources-socket-options')
+      await options.evaluate((scroller) => {
+        const heights = Array.from(
+          scroller.children,
+          (choice) => choice.getBoundingClientRect().height,
+        )
+        scroller.style.maxHeight = `${Math.ceil(Math.max(...heights)) + 16}px`
+        scroller.style.scrollbarGutter = 'stable'
+      })
+      await page.evaluate(captureRestGeometry)
+      for (const choice of await choices.all()) {
+        await page.keyboard.press('Tab')
+        await expect(choice).toBeFocused()
+        const ring = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
+        expect.soft(ring.issues, ring.stop).toEqual([])
+        if (await choice.and(withoutLines).count()) {
+          expect(ring.focusedBandGaps, ring.stop).not.toBeNull()
+          const { top, bottom } = ring.focusedBandGaps!
+          expect(Math.abs(top - bottom), ring.stop).toBeLessThanOrEqual(1)
+        }
+        await expectWholeRowRing(choice, '.resources-socket-options')
+      }
+      expect(await options.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+    })
+  }
+}
+
 function choiceLayoutIssues(choices: Element[]): string[] {
   const issues: string[] = []
   if (!choices.length) return ['no choices to measure']
