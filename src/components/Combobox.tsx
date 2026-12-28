@@ -94,7 +94,7 @@ export function Combobox(props: ComboboxProps): JSX.Element {
   const cardOptionIndex = useRef<number | null>(null)
   const isKeyboardHighlight = useRef(false)
   const pointerPosition = useRef<{ x: number; y: number } | null>(null)
-  const hover = useHoverCardControl({ placement: 'beside' })
+  const hover = useHoverCardControl()
   const keyboardCardAnchor = useRef<HTMLElement | null>(null)
   const captionHint = useHoverCardControl()
   const isMultiple = props.values !== undefined
@@ -215,7 +215,7 @@ export function Combobox(props: ComboboxProps): JSX.Element {
     cardOption.current = option
     cardOptionIndex.current = index
     if (openedBy === 'focus') keyboardCardAnchor.current = anchor
-    hover.show(anchor, card, { placementAnchor: menu, openedBy })
+    hover.show(anchor, card, { placement: 'beside', placementAnchor: menu, openedBy })
     return true
   }
 
