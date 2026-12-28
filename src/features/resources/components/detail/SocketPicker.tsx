@@ -4,6 +4,7 @@ import {
   useLayoutEffect,
   createRef,
   type FocusEvent,
+  type KeyboardEvent,
   useId,
   useRef,
   type JSX,
@@ -139,6 +140,24 @@ export function SocketPicker({
       },
     }
   }
+  function navigateChoices(event: KeyboardEvent<HTMLElement>): void {
+    if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
+    const isSearch = event.target === searchRef.current
+    const { key } = event
+    if (key !== 'ArrowDown' && key !== 'ArrowUp' && (isSearch || (key !== 'Home' && key !== 'End')))
+      return
+    const buttons = optionsRef.current?.querySelectorAll('button')
+    if (!buttons?.length) return
+    const index = Array.from(buttons).findIndex((button) => button === event.target)
+    if (!isSearch && (state.kind !== 'ready' || index < 0)) return
+    event.preventDefault()
+    event.stopPropagation()
+    const last = buttons.length - 1
+    if (key === 'Home') buttons[0].focus()
+    else if (key === 'End') buttons[last].focus()
+    else if (key === 'ArrowUp') buttons[isSearch ? last : Math.max(0, index - 1)].focus()
+    else buttons[Math.min(index + 1, last)].focus()
+  }
   function closeAndFocusSocket(): void {
     onClose()
     anchorRef.current?.focus()
@@ -167,16 +186,7 @@ export function SocketPicker({
               if (selectOnOpen.current) event.currentTarget.select()
               selectOnOpen.current = false
             }}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey)
-                return
-              if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-              const buttons = optionsRef.current?.querySelectorAll('button')
-              if (!buttons?.length) return
-              event.preventDefault()
-              event.stopPropagation()
-              buttons[event.key === 'ArrowDown' ? 0 : buttons.length - 1].focus()
-            }}
+            onKeyDown={navigateChoices}
             value={searchQuery}
             onChange={(event) => {
               hideCard()
@@ -187,6 +197,7 @@ export function SocketPicker({
       </div>
       <div
         ref={optionsRef}
+        onKeyDown={navigateChoices}
         onMouseOver={(event) => {
           if (event.target instanceof Element && event.target.closest('[data-tip]')) hideCard()
         }}
