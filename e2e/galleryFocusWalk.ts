@@ -116,9 +116,9 @@ export function shareGalleryWalkPage(
     await page.evaluate(() => document.fonts.ready)
     resetPage = await galleryWalkReset(page)
   })
+  test.afterEach(() => resetPage())
   test.afterAll(async () => page.close())
   return async (scope: GalleryFocusScope) => {
-    await resetPage()
     expect(await startGalleryFocusWalk(page, scope)).toBe(true)
     return page
   }
