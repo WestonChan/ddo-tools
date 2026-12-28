@@ -336,7 +336,7 @@ function LinkedAugmentsView({
   )
 }
 
-function LinkedPieceRow({
+export function LinkedPieceRow({
   children,
   slot,
   minimumLevel,
