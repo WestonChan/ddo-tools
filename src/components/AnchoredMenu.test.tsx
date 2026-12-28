@@ -222,8 +222,6 @@ describe('AnchoredMenu placement', () => {
   function setViewport(widthPx: number, heightPx: number): void {
     vi.stubGlobal('innerWidth', widthPx)
     vi.stubGlobal('innerHeight', heightPx)
-    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(widthPx)
-    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(heightPx)
   }
 
   function stubFixedOrigin(left: number, top: number): void {
@@ -281,9 +279,9 @@ describe('AnchoredMenu placement', () => {
       expectedLeft,
       maxHeight,
     ) => {
-      setViewport(402, 714)
-      vi.stubGlobal('innerWidth', width)
-      vi.stubGlobal('innerHeight', height)
+      setViewport(width, height)
+      vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(402)
+      vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(714)
       vi.stubGlobal(
         'visualViewport',
         Object.assign(new EventTarget(), { offsetTop, offsetLeft: -originLeft }),

@@ -1,3 +1,4 @@
+import { FixedBox, type FixedRect } from '../fixedBox'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import {
@@ -988,6 +989,40 @@ it('reopens a dismissed focus card on first mouse entry or returning focus', () 
   act(() => vi.advanceTimersByTime(260))
   expect(screen.getByRole('dialog')).toBeInTheDocument()
 })
+
+it.each(['pinned', 'disconnected'])(
+  'keeps a pointer-opened control card at the row’s left edge when %s before placement',
+  (state) => {
+    vi.useFakeTimers()
+    const { result: control } = renderHook(
+      () =>
+        useHoverCardControl({
+          kind: 'option',
+          isRow: true,
+          delayMs: 120,
+          render: () => 'Row details',
+        }),
+      { wrapper: HoverCardProvider },
+    )
+    const row = render(
+      <div role="option" aria-selected="false">
+        Strength
+      </div>,
+    )
+    const anchor = screen.getByRole('option')
+    vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 200, 240, 30))
+    act(() => control.current.show(anchor, { openedBy: 'pointer' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    if (state === 'pinned') tapPinKey(document)
+    else {
+      row.unmount()
+      act(() => vi.advanceTimersByTime(120))
+    }
+    const card = screen.getByRole('dialog')
+    if (state === 'pinned') expect(card).toHaveClass('hover-card--pinned')
+    expect(card).toHaveStyle({ left: '100px', top: '236px' })
+  },
+)
 
 it('keeps a dismissed focus card closed when the control shows the same anchor again', () => {
   vi.useFakeTimers()
@@ -2174,8 +2209,12 @@ it('opens a pinned card from a focused anchor on Alt', () => {
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
+function fixedRect(rect: DOMRectInit): FixedRect {
+  return new FixedBox(null).rect(DOMRect.fromRect(rect))
+}
+
 it('places pointer rows beside the pointer and inline anchors at their left edge', () => {
-  const anchorRect = DOMRect.fromRect({ x: 120, y: 100, width: 200, height: 24 })
+  const anchorRect = fixedRect({ x: 120, y: 100, width: 200, height: 24 })
   const measurements = {
     anchorRect,
     cardWidth: 300,
@@ -2187,6 +2226,73 @@ it('places pointer rows beside the pointer and inline anchors at their left edge
   expect(positionedCard({ ...measurements, pointerX: 240, isRow: false }).left).toBe(120)
   expect(positionedCard({ ...measurements, pointerX: 310, isRow: false }).left).toBe(120)
   expect(positionedCard({ ...measurements, pointerX: null }).top).toBe(anchorRect.bottom + 6)
+})
+
+it.each([
+  ['B', 402, 714, 0, -24, 240.9, 139, 171, 8],
+  ['F', 241, 428, -83, -161, 157.9, -38, -6, -75],
+] as const)(
+  'opens a full-width card beside the anchor in Safari state %s',
+  (_, width, height, x, y, left, top, expectedTop, expectedLeft) => {
+    vi.useFakeTimers()
+    vi.stubGlobal('innerWidth', width)
+    vi.stubGlobal('innerHeight', height)
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(402)
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(714)
+    const bounds = new DOMRect(x, y, 402, 714)
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue(
+      Object.assign([bounds], { item: (index: number) => (index === 0 ? bounds : null) }),
+    )
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.matches('.hover-card, .hover-card__content')
+        ? new DOMRect(0, 0, 386, 150)
+        : new DOMRect(left, top, 114.1, 26)
+    })
+    render(
+      <HoverCardProvider>
+        <CardHarness />
+      </HoverCardProvider>,
+    )
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Item anchor' }))
+    act(() => vi.advanceTimersByTime(260))
+    const { style } = screen.getByRole('dialog')
+    expect({
+      top: y + parseFloat(style.top),
+      left: x + parseFloat(style.left),
+      width: style.width,
+    }).toEqual({ top: expectedTop, left: expectedLeft, width: '386px' })
+  },
+)
+
+it('pins a delayed card using the fixed origin at the time of the request', () => {
+  vi.useFakeTimers()
+  const bounds = new DOMRect(-83, -161, 402, 714)
+  vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue(
+    Object.assign([bounds], { item: (index: number) => (index === 0 ? bounds : null) }),
+  )
+  vi.stubGlobal('innerWidth', 402)
+  vi.stubGlobal('innerHeight', 714)
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    return this.matches('.hover-card, .hover-card__content')
+      ? new DOMRect(0, 0, 386, 50)
+      : new DOMRect(157.9, -38, 114.1, 26)
+  })
+  render(
+    <HoverCardProvider>
+      <PrefetchAnchor name="Slow" prefetch={() => new Promise(() => {})} />
+    </HoverCardProvider>,
+  )
+  fireEvent.mouseEnter(screen.getByRole('button'))
+  tapPinKey(document)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  bounds.x = 0
+  bounds.y = 0
+  act(() => vi.advanceTimersByTime(600))
+  expect(screen.getByRole('dialog')).toHaveStyle({ top: '155px', left: '8px', maxHeight: '551px' })
 })
 
 it('defaults pointer-opened cards and hints to the anchor edge', () => {
@@ -2216,7 +2322,7 @@ it('defaults pointer-opened cards and hints to the anchor edge', () => {
 })
 
 it('places cards above crowded anchors and caps a too-tall card without covering its anchor', () => {
-  const bottomAnchor = DOMRect.fromRect({ x: 355, y: 280, width: 20, height: 24 })
+  const bottomAnchor = fixedRect({ x: 355, y: 280, width: 20, height: 24 })
   const bottomMeasurements = {
     anchorRect: bottomAnchor,
     cardWidth: 300,
@@ -2242,7 +2348,7 @@ it('places cards above crowded anchors and caps a too-tall card without covering
   expect(tallCard).toMatchObject({ left: 67, top: 50, maxHeight: 224 })
   expect(tallCard.top + (tallCard.maxHeight ?? 0)).toBeLessThanOrEqual(bottomAnchor.top - 6)
 
-  const middleAnchor = DOMRect.fromRect({ x: 100, y: 323, width: 200, height: 32 })
+  const middleAnchor = fixedRect({ x: 100, y: 323, width: 200, height: 32 })
   const middleCard = positionedCard({
     anchorRect: middleAnchor,
     pointerX: null,
@@ -2256,7 +2362,7 @@ it('places cards above crowded anchors and caps a too-tall card without covering
 })
 
 it.each([150, 400])('keeps a capped card clear of the anchor ring at y=%i', (y) => {
-  const anchorRect = DOMRect.fromRect({ x: 100, y, width: 100, height: 24 })
+  const anchorRect = fixedRect({ x: 100, y, width: 100, height: 24 })
   const measurements = {
     anchorRect,
     pointerX: null,
@@ -2285,7 +2391,7 @@ it.each([150, 400])('keeps a capped card clear of the anchor ring at y=%i', (y) 
 })
 
 it('places a short loading card on the side with more room', () => {
-  const rowRect = DOMRect.fromRect({ x: 400, y: 650, width: 280, height: 32 })
+  const rowRect = fixedRect({ x: 400, y: 650, width: 280, height: 32 })
   const position = positionedCard({
     anchorRect: rowRect,
     pointerX: 440,
@@ -2301,8 +2407,6 @@ it('places a short loading card on the side with more room', () => {
 })
 
 it('keeps a pointer row card in place when clicking focuses its row', () => {
-  vi.stubGlobal('innerWidth', 1024)
-  vi.stubGlobal('innerHeight', 768)
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
   ) {
@@ -2358,8 +2462,6 @@ it('keeps a pointer row card in place when clicking focuses its row', () => {
 
 it('follows a pointer row after content shifts it and freezes after pinning', async () => {
   vi.useFakeTimers()
-  vi.stubGlobal('innerWidth', 1024)
-  vi.stubGlobal('innerHeight', 768)
   const frames = stubAnimationFrames()
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
@@ -2540,8 +2642,6 @@ it('keeps a directly pinned loading card inside the viewport as its content grow
 
 it('re-reads the name cell when a keyboard row moves', async () => {
   vi.useFakeTimers()
-  vi.stubGlobal('innerWidth', 1024)
-  vi.stubGlobal('innerHeight', 768)
   const frames = stubAnimationFrames()
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
     this: HTMLElement,
@@ -2784,9 +2884,9 @@ it('keeps floating and preview card widths equal across viewport changes', async
 })
 
 it('places a menu card beside its edge, flips left, and omits it when neither side fits', () => {
-  const rightMenu = DOMRect.fromRect({ x: 400, y: 32, width: 268, height: 320 })
-  const leftMenu = DOMRect.fromRect({ x: 650, y: 32, width: 268, height: 320 })
-  const narrowMenu = DOMRect.fromRect({ x: 4, y: 32, width: 268, height: 320 })
+  const rightMenu = fixedRect({ x: 400, y: 32, width: 268, height: 320 })
+  const leftMenu = fixedRect({ x: 650, y: 32, width: 268, height: 320 })
+  const narrowMenu = fixedRect({ x: 4, y: 32, width: 268, height: 320 })
   expect(positionedCardBeside(rightMenu, 180, 1440, 768)).toEqual({
     left: 676,
     top: 32,
@@ -2797,12 +2897,7 @@ it('places a menu card beside its edge, flips left, and omits it when neither si
   })
   expect(positionedCardBeside(narrowMenu, 180, 375, 768)).toBeNull()
   expect(
-    positionedCardBeside(
-      DOMRect.fromRect({ x: 400, y: 200, width: 268, height: 32 }),
-      800,
-      1440,
-      900,
-    ),
+    positionedCardBeside(fixedRect({ x: 400, y: 200, width: 268, height: 32 }), 800, 1440, 900),
   ).toEqual({
     left: 676,
     top: 200,
@@ -2810,7 +2905,7 @@ it('places a menu card beside its edge, flips left, and omits it when neither si
 })
 
 it('places keyboard row cards beside the name cell and falls back below narrow rows', () => {
-  const rowRect = DOMRect.fromRect({ x: 400, y: 200, width: 500, height: 32 })
+  const rowRect = fixedRect({ x: 400, y: 200, width: 500, height: 32 })
   const measurements = {
     anchorRect: rowRect,
     pointerX: null,
@@ -2823,27 +2918,27 @@ it('places keyboard row cards beside the name cell and falls back below narrow r
   expect(
     positionedCard({
       ...measurements,
-      besideRect: DOMRect.fromRect({ x: 400, y: 205.75, width: 220, height: 20 }),
+      besideRect: fixedRect({ x: 400, y: 205.75, width: 220, height: 20 }),
     }),
   ).toMatchObject({ left: 628, top: 238 })
   expect(
     positionedCard({
       ...measurements,
-      besideRect: DOMRect.fromRect({ x: 650, y: 205.75, width: 220, height: 20 }),
+      besideRect: fixedRect({ x: 650, y: 205.75, width: 220, height: 20 }),
     }),
   ).toMatchObject({ left: 342, top: 238 })
   expect(
     positionedCard({
       ...measurements,
-      anchorRect: DOMRect.fromRect({ x: 400, y: 700, width: 500, height: 32 }),
-      besideRect: DOMRect.fromRect({ x: 400, y: 705.75, width: 220, height: 20 }),
+      anchorRect: fixedRect({ x: 400, y: 700, width: 500, height: 32 }),
+      besideRect: fixedRect({ x: 400, y: 705.75, width: 220, height: 20 }),
     }),
   ).toMatchObject({ left: 628, top: 514 })
   expect(
     positionedCard({
       ...measurements,
-      anchorRect: DOMRect.fromRect({ x: 8, y: 200, width: 359, height: 32 }),
-      besideRect: DOMRect.fromRect({ x: 8, y: 200, width: 359, height: 32 }),
+      anchorRect: fixedRect({ x: 8, y: 200, width: 359, height: 32 }),
+      besideRect: fixedRect({ x: 8, y: 200, width: 359, height: 32 }),
       viewportWidth: 375,
     }),
   ).toMatchObject({ left: 8, top: 238 })
@@ -2859,7 +2954,6 @@ it.each([
   'places a $openBy row card beside its name cell or falls back at $viewportWidth px from $rowLeft',
   ({ viewportWidth, rowLeft, expectedLeft, expectedTop, openBy }) => {
     vi.stubGlobal('innerWidth', viewportWidth)
-    vi.stubGlobal('innerHeight', 768)
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {

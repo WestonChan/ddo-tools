@@ -5,12 +5,7 @@ import { setCutTextHint } from '../lib/cutTextHint'
 import { hoverPrefetchNeighbours } from '../lib/hoverPrefetchNeighbours'
 import { AnchoredMenu } from './AnchoredMenu'
 import { factsAsPlainText } from './factsAsPlainText'
-import {
-  HINT_OPEN_DELAY_MS,
-  NESTED_CARD_OPEN_DELAY_MS,
-  positionedCardBeside,
-  useHoverCardControl,
-} from './HoverCard'
+import { HINT_OPEN_DELAY_MS, NESTED_CARD_OPEN_DELAY_MS, useHoverCardControl } from './HoverCard'
 import { searchText } from '../lib/searchWords'
 import { SearchText } from './SearchText'
 import { SeparatedFacts } from './SeparatedFacts'
@@ -216,13 +211,7 @@ export function Combobox(props: ComboboxProps): JSX.Element {
   ): boolean {
     const option = availableOptions[index]
     const menu = anchor.closest<HTMLElement>('.combobox-menu')
-    if (
-      !renderHoverCard ||
-      !option?.detailSlug ||
-      !menu ||
-      !positionedCardBeside(menu.getBoundingClientRect(), 0, window.innerWidth, window.innerHeight)
-    )
-      return false
+    if (!renderHoverCard || !option?.detailSlug || !menu || !hover.canFitBeside(menu)) return false
     cardOption.current = option
     cardOptionIndex.current = index
     if (openedBy === 'focus') keyboardCardAnchor.current = anchor

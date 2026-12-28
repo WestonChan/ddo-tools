@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import raids from '../src/features/resources/queries/fixtures/quests-page-raid-and-quest.json' with { type: 'json' }
 import bracers from '../src/features/resources/queries/fixtures/item-legendary-green-steel-bracers.json' with { type: 'json' }
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
@@ -113,3 +114,38 @@ for (const side of ['below', 'above']) {
     }).toEqual({ left: button.x, gap: 4 })
   })
 }
+
+test('a translated body models Safari’s shifted fixed box for a hover card beside a menu', async ({
+  page,
+}) => {
+  const raid = raids.quests.find((quest) => quest.is_raid)!
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.route('**/v1/**', (route) =>
+    route.fulfill({ json: { items: [], total: 0, limit: 200, offset: 0 } }),
+  )
+  await page.route(
+    (url) => url.pathname === '/v1/quests',
+    (route) => route.fulfill({ json: raids }),
+  )
+  await page.route(
+    (url) => url.pathname === `/v1/quests/${raid.slug}`,
+    (route) => route.fulfill({ json: { ...raid, items: [] } }),
+  )
+  await page.goto('/resources/items')
+  const button = page.getByRole('button', { name: 'Raid', exact: true })
+  await button.evaluate((element) => {
+    document.body.style.transform = 'translate(25px, 32px)'
+    Object.assign(element.style, { position: 'fixed', left: '400px', top: '140px', zIndex: '10' })
+  })
+  await button.click()
+  await page.getByRole('option', { name: raid.name, exact: true }).hover()
+  const card = page.getByRole('dialog')
+  await expect(card.getByRole('heading', { name: raid.name, exact: true })).toBeVisible()
+  const menu = (await page.locator('.combobox-menu').boundingBox())!
+  const box = (await card.boundingBox())!
+  expect({ gap: box.x - menu.x - menu.width, top: box.y, width: box.width }).toEqual({
+    gap: 8,
+    top: menu.y,
+    width: 420,
+  })
+})

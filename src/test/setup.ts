@@ -49,6 +49,13 @@ if (typeof globalThis.ResizeObserver === 'undefined') {
   }
 }
 
+if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+  Object.defineProperties(document.documentElement, {
+    clientWidth: { configurable: true, get: () => window.innerWidth },
+    clientHeight: { configurable: true, get: () => window.innerHeight },
+  })
+}
+
 if (typeof window !== 'undefined') {
   window.scrollTo = vi.fn()
 }

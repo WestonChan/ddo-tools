@@ -449,6 +449,23 @@ describe('Combobox', () => {
     },
   )
 
+  it('fits the option card beside the menu in the fixed box while zoomed', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(375)
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1024)
+    const bounds = new DOMRect(-300, -100, 1024, 768)
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue(
+      Object.assign([bounds], { item: (index: number) => (index === 0 ? bounds : null) }),
+    )
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(350, 32, 268, 320),
+    )
+    render(<HoverPicker />)
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
+    await act(() => vi.runAllTimersAsync())
+    expect(screen.getByRole('dialog')).toHaveStyle({ left: '222px', top: '132px', width: '420px' })
+  })
+
   it.each(['pointer', 'keyboard'])(
     'places the %s card beside the menu without intersecting the listbox',
     async (interaction) => {
