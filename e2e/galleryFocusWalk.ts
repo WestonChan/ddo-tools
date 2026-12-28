@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import {
   COMPONENT_GALLERY_SECTIONS,
   type ComponentGallerySectionId,
@@ -30,6 +30,99 @@ export const GALLERY_FOCUS_SCOPES: readonly GalleryFocusScope[] = [
     }))
   }),
 ]
+
+const GALLERY_WALKS_PER_PAGE = 8
+
+export async function clearGalleryFocusMarks(page: Page): Promise<void> {
+  await page.locator('[data-gallery-focus-walk]').evaluateAll((elements) => {
+    for (const element of elements) element.removeAttribute('data-gallery-focus-walk')
+  })
+}
+
+async function galleryWalkReset(page: Page) {
+  const initialScroll = await page.evaluateHandle(() =>
+    [...document.querySelectorAll('*')]
+      .filter(
+        (element) =>
+          element.scrollWidth > element.clientWidth || element.scrollHeight > element.clientHeight,
+      )
+      .map((element) => ({ element, left: element.scrollLeft, top: element.scrollTop })),
+  )
+  return async () => {
+    await page.mouse.move(-1, -1)
+    await page.keyboard.press('Escape')
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      document.getSelection()?.removeAllRanges()
+    })
+    await clearGalleryFocusMarks(page)
+    await expect
+      .poll(() =>
+        initialScroll.evaluate((positions) => {
+          const shifted = positions.filter(
+            ({ element, left, top }) => element.scrollLeft !== left || element.scrollTop !== top,
+          )
+          const stateBeforeRestore = {
+            hash: location.hash,
+            scrollTop: document.querySelector('.app-content')?.scrollTop,
+            selection: document.getSelection()?.rangeCount,
+            bodyFocused: document.activeElement === document.body,
+            hovered: document.querySelector(':hover')?.tagName,
+            shifted: shifted.map(({ element }) => element.className),
+            openCards: document.querySelectorAll('.hover-card:not(.hover-card--preview)').length,
+            pinnedAnchors: document.querySelectorAll('[data-hover-card-pinned]').length,
+            walkMarks: document.querySelectorAll('[data-gallery-focus-walk]').length,
+          }
+          for (const { element, left, top } of shifted)
+            element.scrollTo({ left, top, behavior: 'instant' })
+          if (stateBeforeRestore.hash) history.replaceState(history.state, '', location.pathname)
+          return stateBeforeRestore
+        }),
+      )
+      .toEqual({
+        hash: '',
+        scrollTop: 0,
+        selection: 0,
+        bodyFocused: true,
+        hovered: undefined,
+        shifted: [],
+        openCards: 0,
+        pinnedAnchors: 0,
+        walkMarks: 0,
+      })
+  }
+}
+
+export function galleryFocusGroups(): GalleryFocusScope[][] {
+  const [shell, ...sections] = GALLERY_FOCUS_SCOPES
+  const groups = [[shell]]
+  while (sections.length) groups.push(sections.splice(0, GALLERY_WALKS_PER_PAGE))
+  return groups
+}
+
+export function shareGalleryWalkPage(
+  viewport: { width: number; height: number },
+  preparePage?: (page: Page) => Promise<void>,
+) {
+  test.describe.configure({ mode: 'default' })
+  let page: Page
+  let resetPage: () => Promise<void>
+  test.beforeAll(async ({ browser }) => {
+    page = await browser.newPage({ viewport })
+    await preparePage?.(page)
+    await page.goto('/dev/components')
+    await expect(page.locator('.app-nav-bar')).toBeVisible()
+    await expect(page.locator('.component-gallery__specimen').last()).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    resetPage = await galleryWalkReset(page)
+  })
+  test.afterEach(() => resetPage())
+  test.afterAll(async () => page.close())
+  return async (scope: GalleryFocusScope) => {
+    expect(await startGalleryFocusWalk(page, scope)).toBe(true)
+    return page
+  }
+}
 
 export async function startGalleryFocusWalk(
   page: Page,
