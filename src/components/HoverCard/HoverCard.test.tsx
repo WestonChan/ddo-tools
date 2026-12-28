@@ -2104,6 +2104,32 @@ it('clears a hint anchored inside a pinned card on parent and outside mousedown'
   expect(screen.queryByRole('tooltip')).toBeNull()
 })
 
+it.each(['pending', 'shown'])('drops a %s hint when its anchor leaves the page', async (state) => {
+  vi.useFakeTimers()
+  const { rerender } = render(
+    <HoverCardProvider>
+      <span data-tip="Helpful text">Help</span>
+    </HoverCardProvider>,
+  )
+  fireEvent.mouseOver(screen.getByText('Help'))
+  if (state === 'shown') {
+    act(() => vi.advanceTimersByTime(260))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Helpful text')
+  }
+  rerender(<HoverCardProvider>{null}</HoverCardProvider>)
+  const opened: Element[] = []
+  const observer = new MutationObserver((changes) => {
+    for (const change of changes)
+      for (const node of change.addedNodes)
+        if (node instanceof Element && node.matches('[role="tooltip"]')) opened.push(node)
+  })
+  observer.observe(document.body, { childList: true })
+  await act(() => vi.advanceTimersByTimeAsync(260))
+  observer.disconnect()
+  expect(opened).toHaveLength(0)
+  expect(screen.queryByRole('tooltip')).toBeNull()
+})
+
 it('keeps a data-tip hint through mousedown until mouseout', () => {
   vi.useFakeTimers()
   render(

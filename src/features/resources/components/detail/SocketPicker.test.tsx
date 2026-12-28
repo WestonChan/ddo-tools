@@ -433,6 +433,34 @@ function openFilledSocket(): {
   return { container, row, search, first }
 }
 
+it.each(['filtering', 'Escape', 'picking during the delay'])(
+  'removes the note without mouseout on %s',
+  async (action) => {
+    const { row, search, first } = openFilledSocket()
+    const mark = first.querySelector('.resources-effect-line .resources-note-marker')!
+    fireEvent.mouseOver(mark)
+    if (action === 'picking during the delay') {
+      fireEvent.click(mark)
+      expect(row).toHaveTextContent(GALLERY_AUGMENTS[0].name)
+    } else {
+      await afterCardDelay()
+      expect(screen.getByRole('tooltip')).toHaveTextContent('observed skill bonus')
+      if (action === 'Escape') fireEvent.keyDown(search, { key: 'Escape' })
+      else {
+        vi.useRealTimers()
+        fireEvent.change(search, { target: { value: 'Warding' } })
+        await waitFor(() => expect(mark).not.toBeInTheDocument())
+        vi.useFakeTimers()
+      }
+    }
+    expect(mark).not.toBeInTheDocument()
+    if (action === 'filtering') expect(search).toHaveFocus()
+    else expect(search).not.toBeInTheDocument()
+    await afterCardDelay()
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  },
+)
+
 it('clears the card on picking and accepts a mouse move on reopening the picked slot', async () => {
   const { container, row, search, first } = openFilledSocket()
   fireEvent.keyDown(search, { key: 'ArrowDown' })
