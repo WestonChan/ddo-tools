@@ -583,6 +583,39 @@ for (const width of [1440, 1024, 768, 375]) {
   })
 }
 
+for (const interaction of ['pointer', 'ArrowDown']) {
+  test(`Alt pins a Socket filter card opened by ${interaction} and returns to search`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/dev/components')
+    const specimen = page
+      .locator('article')
+      .filter({ has: page.getByRole('heading', { name: 'Every chip', exact: true }) })
+    await specimen.getByRole('button', { name: 'Socket', exact: true }).click()
+    const search = page.getByRole('combobox', { name: 'Socket', exact: true })
+    await expect(search).toBeFocused()
+    await search.fill('fang')
+    const option = page.getByRole('option')
+    await expect(option).toHaveCount(1)
+    if (interaction === 'pointer') await option.hover()
+    else await search.press('ArrowDown')
+    const card = page.locator('.hover-card[data-kind="socket"]')
+    await expect(card).toBeVisible()
+    await search.press('Alt')
+    await expect(card).toBeFocused()
+    await page.keyboard.press('Tab')
+    const system = card.getByRole('button', { name: 'Dinosaur Bone', exact: true })
+    await expect(system).toBeFocused()
+    await expect(search).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(card).toHaveCount(0)
+    await expect(search).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(search).toHaveCount(0)
+  })
+}
+
 for (const picker of ['Socket', 'Bonuses']) {
   for (const pointerAction of ['move', 'click']) {
     test(`${picker} keyboard cards survive a stationary pointer and yield to ${pointerAction}`, async ({
