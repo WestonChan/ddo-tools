@@ -180,7 +180,10 @@ type MultiValueItemFilterKey = {
   [Key in keyof ItemListFilters]: ItemListFilters[Key] extends string[] ? Key : never
 }[keyof ItemListFilters]
 
-export type ItemFilterCardKind = Extract<CardKind, 'quest' | 'socket' | 'enchantment'>
+export type ItemFilterCardKind = Extract<
+  CardKind,
+  'quest' | 'socket' | 'enchantment' | 'craftingSystem'
+>
 type ItemFilterChip = Omit<
   Extract<DeclaredFilter<ItemListFilters, ItemFilterCardKind>, { kind: 'multi' }>,
   'key' | 'kind' | 'matchKey' | 'parameter'
@@ -452,6 +455,7 @@ export const ITEM_LIST_FILTERS = {
   }),
   craftingSystem: createMatchableItemFilterDeclaration('crafting_system', 'craftingSystemMatch', {
     label: 'Crafting system',
+    hoverKind: 'craftingSystem',
     group: 'source',
     searchPlaceholder: 'Find crafting system…',
     shouldPreserveOptionOrder: true,
@@ -464,6 +468,7 @@ export const ITEM_LIST_FILTERS = {
         return {
           options: (shown ?? []).map((row) => ({
             value: row.slug,
+            detailSlug: row.slug,
             label: row.name,
             itemCount: row.item_count,
           })),
