@@ -278,6 +278,53 @@ describe('LedgerTable', () => {
     expect(container.querySelector('[data-hover-card-kind]')).toBeNull()
   })
 
+  it.each([
+    { columnOrder: ['name', 'type', 'value'] },
+    { columnOrder: ['name', 'value', 'type'] },
+    { columnOrder: ['type', 'name', 'value'] },
+    { columnOrder: ['type', 'value', 'name'] },
+    { columnOrder: ['value', 'name', 'type'] },
+    { columnOrder: ['value', 'type', 'name'] },
+  ])('renders headings with the primary column in order $columnOrder', async ({ columnOrder }) => {
+    const headings = [
+      { kind: 'heading', name: 'Augment sockets' },
+      { kind: 'collapsibleHeading', name: 'First set' },
+      { kind: 'subheading', name: 'Two pieces' },
+    ] as const
+    const headingColumns: LedgerColumn<(typeof headings)[number]>[] = [
+      { key: 'type', label: 'Type', minWidth: 80, sortValue: () => null, render: () => null },
+      {
+        key: 'name',
+        label: 'Name',
+        isPrimary: true,
+        minWidth: 120,
+        sortValue: (row) => row.name,
+        render: (row, cell) =>
+          row.kind === 'collapsibleHeading' ? `${row.name} expanded ${cell?.isExpanded}` : row.name,
+      },
+      { key: 'value', label: 'Value', minWidth: 80, sortValue: () => null, render: () => null },
+    ]
+    render(
+      <LedgerTable
+        columns={headingColumns}
+        columnOrder={columnOrder}
+        rowCount={headings.length}
+        rowAt={(index) => headings[index]}
+        rowKey={(row) => row.kind}
+        rowKind={(row) => row.kind}
+        rowDisclosure={() => null}
+        isVirtualized={false}
+      />,
+    )
+    expect(screen.getAllByRole('columnheader').map((header) => header.dataset.columnKey)).toEqual(
+      columnOrder,
+    )
+    expect(screen.getByRole('cell', { name: 'Augment sockets' })).toBeVisible()
+    await userEvent.click(screen.getByRole('cell', { name: 'First set expanded false' }))
+    expect(screen.getByRole('cell', { name: 'First set expanded true' })).toBeVisible()
+    expect(screen.getByRole('cell', { name: 'Two pieces' })).toBeVisible()
+  })
+
   it('collapses each heading independently and navigates through visible rows', async () => {
     const groupedRows = [
       { id: 1, name: 'First set', ml: 0 },
