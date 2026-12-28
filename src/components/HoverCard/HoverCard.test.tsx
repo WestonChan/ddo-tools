@@ -14,6 +14,7 @@ import {
 import userEvent from '@testing-library/user-event'
 import { StrictMode, useEffect, useState, type ReactNode } from 'react'
 import {
+  createHoverCard,
   HintAnchor,
   HoverCardProvider,
   HoverCardPreview,
@@ -21,7 +22,7 @@ import {
   positionedCardBeside,
   useHoverCard,
   useHoverCardControl,
-  type HoverCardOptions,
+  type HoverCard,
 } from './HoverCard'
 import { LedgerTable } from '../LedgerTable'
 import { StructuredDetailCard, detailCardSection } from '../DetailCard'
@@ -37,16 +38,18 @@ afterEach(() => {
 
 function NestedAnchor(): React.JSX.Element {
   const [isSelected, setIsSelected] = useState(false)
-  const anchor = useHoverCard({
-    kind: 'nested',
-    delayMs: 120,
-    render: () => (
-      <>
-        <span>Nested facts</span>
-        <DeepAnchor />
-      </>
-    ),
-  })
+  const anchor = useHoverCard(
+    createHoverCard({
+      kind: 'nested',
+      delayMs: 120,
+      render: () => (
+        <>
+          <span>Nested facts</span>
+          <DeepAnchor />
+        </>
+      ),
+    }),
+  )
   return (
     <button {...anchor.actingProps} aria-pressed={isSelected} onClick={() => setIsSelected(true)}>
       Nested anchor
@@ -55,27 +58,31 @@ function NestedAnchor(): React.JSX.Element {
 }
 
 function DeepAnchor(): React.JSX.Element {
-  const anchor = useHoverCard({
-    kind: 'enchantment',
-    delayMs: 120,
-    render: () => <span>Enchantment facts</span>,
-  })
+  const anchor = useHoverCard(
+    createHoverCard({
+      kind: 'enchantment',
+      delayMs: 120,
+      render: () => <span>Enchantment facts</span>,
+    }),
+  )
   return <button {...anchor.actingProps}>Enchantment anchor</button>
 }
 
 function CardHarness(): React.JSX.Element {
   const [isSelected, setIsSelected] = useState(false)
-  const anchor = useHoverCard({
-    kind: 'item',
-    delayMs: 260,
-    render: () => (
-      <>
-        <NestedAnchor />
-        <button data-tip="Nested hint">Hint anchor</button>
-        <button>Card action</button>
-      </>
-    ),
-  })
+  const anchor = useHoverCard(
+    createHoverCard({
+      kind: 'item',
+      delayMs: 260,
+      render: () => (
+        <>
+          <NestedAnchor />
+          <button data-tip="Nested hint">Hint anchor</button>
+          <button>Card action</button>
+        </>
+      ),
+    }),
+  )
   return (
     <button {...anchor.actingProps} aria-pressed={isSelected} onClick={() => setIsSelected(true)}>
       Item anchor
@@ -105,20 +112,22 @@ function DetailKindHarness({
   kind: string
   children?: ReactNode
 }): React.JSX.Element {
-  const anchor = useHoverCard({
-    kind,
-    delayMs: 0,
-    render: () =>
-      children ?? (
-        <StructuredDetailCard
-          variant="hover"
-          kicker="Detail kind"
-          name="A detail card"
-          facts={[]}
-          sections={[]}
-        />
-      ),
-  })
+  const anchor = useHoverCard(
+    createHoverCard({
+      kind,
+      delayMs: 0,
+      render: () =>
+        children ?? (
+          <StructuredDetailCard
+            variant="hover"
+            kicker="Detail kind"
+            name="A detail card"
+            facts={[]}
+            sections={[]}
+          />
+        ),
+    }),
+  )
   return <button {...anchor.actingProps}>Open {kind}</button>
 }
 
@@ -480,13 +489,15 @@ function PrefetchAnchor({
   prefetch: () => Promise<unknown>
   isReady?: () => boolean
 }): React.JSX.Element {
-  const anchor = useHoverCard({
-    kind: 'item',
-    delayMs: 260,
-    prefetch,
-    isReady,
-    render: () => `${name} details`,
-  })
+  const anchor = useHoverCard(
+    createHoverCard({
+      kind: 'item',
+      delayMs: 260,
+      prefetch,
+      isReady,
+      render: () => `${name} details`,
+    }),
+  )
   return <button {...anchor.actingProps}>{name}</button>
 }
 
@@ -843,11 +854,9 @@ it('opens on focus caused by Shift+Tab', () => {
 it('keeps native navigation focus eligible until React handles it after a microtask', async () => {
   vi.useFakeTimers()
   function DeferredFocusAnchor(): React.JSX.Element {
-    const { actingProps: hover } = useHoverCard({
-      kind: 'item',
-      delayMs: 0,
-      render: () => 'Card details',
-    })
+    const { actingProps: hover } = useHoverCard(
+      createHoverCard({ kind: 'item', delayMs: 0, render: () => 'Card details' }),
+    )
     return (
       <button
         onFocus={(event) => {
@@ -1072,7 +1081,7 @@ function renderLedgerCard(anchor: 'row' | 'name'): HTMLElement {
         rowAt={(index) => rows[index]}
         rowKey={(row) => row.id}
         {...(anchor === 'row' ? { onRowActivate: vi.fn() } : { rowDisclosure: () => null })}
-        hoverCard={(row) => ({ kind: 'item', delayMs: 260, render: () => row.name })}
+        hoverCard={(row) => createHoverCard({ kind: 'item', delayMs: 260, render: () => row.name })}
         isVirtualized={false}
       />
     </HoverCardProvider>,
@@ -1377,16 +1386,18 @@ it('moves focus from an unrelated link into a pinned card and back to its anchor
 
 it('keeps Tab and Shift+Tab inside a pinned card with two controls', async () => {
   function TwoControlCard(): React.JSX.Element {
-    const anchor = useHoverCard({
-      kind: 'item',
-      delayMs: 0,
-      render: () => (
-        <>
-          <a href="/first">First link</a>
-          <button>Last action</button>
-        </>
-      ),
-    })
+    const anchor = useHoverCard(
+      createHoverCard({
+        kind: 'item',
+        delayMs: 0,
+        render: () => (
+          <>
+            <a href="/first">First link</a>
+            <button>Last action</button>
+          </>
+        ),
+      }),
+    )
     return <button {...anchor.actingProps}>Card anchor</button>
   }
 
@@ -1420,7 +1431,9 @@ it('keeps Tab and Shift+Tab inside a pinned card with two controls', async () =>
 
 it('keeps focus on a pinned card root when it has no focusable controls', async () => {
   function EmptyCard(): React.JSX.Element {
-    const anchor = useHoverCard({ kind: 'item', delayMs: 0, render: () => <p>No actions</p> })
+    const anchor = useHoverCard(
+      createHoverCard({ kind: 'item', delayMs: 0, render: () => <p>No actions</p> }),
+    )
     return <button {...anchor.actingProps}>Empty card anchor</button>
   }
 
@@ -1444,33 +1457,35 @@ it('keeps focus on a pinned card root when it has no focusable controls', async 
 
 it('tabs to show-more inside a pinned card and toggles every entry', async () => {
   function ExpandableCard(): React.JSX.Element {
-    const anchor = useHoverCard({
-      kind: 'item',
-      delayMs: 0,
-      render: () => (
-        <StructuredDetailCard
-          variant="hover"
-          kicker="Item"
-          name="Item"
-          facts={[]}
-          sections={[
-            detailCardSection({
-              key: 'description',
-              heading: 'Enchantments',
-              entries: ['First', 'Second', 'Third'],
-              FullView: ({ entries }) => (
-                <>
-                  {entries.map((entry) => (
-                    <div key={entry}>{entry}</div>
-                  ))}
-                </>
-              ),
-              briefEntryLimit: 1,
-            }),
-          ]}
-        />
-      ),
-    })
+    const anchor = useHoverCard(
+      createHoverCard({
+        kind: 'item',
+        delayMs: 0,
+        render: () => (
+          <StructuredDetailCard
+            variant="hover"
+            kicker="Item"
+            name="Item"
+            facts={[]}
+            sections={[
+              detailCardSection({
+                key: 'description',
+                heading: 'Enchantments',
+                entries: ['First', 'Second', 'Third'],
+                FullView: ({ entries }) => (
+                  <>
+                    {entries.map((entry) => (
+                      <div key={entry}>{entry}</div>
+                    ))}
+                  </>
+                ),
+                briefEntryLimit: 1,
+              }),
+            ]}
+          />
+        ),
+      }),
+    )
     return <button {...anchor.actingProps}>Item anchor</button>
   }
   render(
@@ -1785,7 +1800,9 @@ it.each(['focus', 'pointer'] as const)(
           rowAt={() => ({ id: 1, name: 'Belt' })}
           rowKey={(row) => row.id}
           onRowActivate={vi.fn()}
-          hoverCard={(row) => ({ kind: 'item', delayMs: 260, render: () => row.name })}
+          hoverCard={(row) =>
+            createHoverCard({ kind: 'item', delayMs: 260, render: () => row.name })
+          }
           isVirtualized={false}
         />
       </HoverCardProvider>,
@@ -2434,7 +2451,7 @@ it('keeps a pointer row card in place when clicking focuses its row', () => {
         rowAt={() => ({ id: 1, name: 'Belt' })}
         rowKey={(row) => row.id}
         onRowActivate={onRowActivate}
-        hoverCard={(row) => ({ kind: 'item', delayMs: 0, render: () => row.name })}
+        hoverCard={(row) => createHoverCard({ kind: 'item', delayMs: 0, render: () => row.name })}
         isVirtualized={false}
       />
     </HoverCardProvider>,
@@ -2477,7 +2494,10 @@ it('follows a pointer row after content shifts it and freezes after pinning', as
   })
   function MovingRow(): React.JSX.Element {
     const [isShifted, setIsShifted] = useState(false)
-    const hover = useHoverCard({ kind: 'item', delayMs: 0, isRow: true, render: () => 'Row card' })
+    const hover = useHoverCard(
+      createHoverCard({ kind: 'item', delayMs: 0, render: () => 'Row card' }),
+      { isRow: true },
+    )
     return (
       <>
         <button onClick={() => setIsShifted((isCurrentShifted) => !isCurrentShifted)}>
@@ -2663,7 +2683,9 @@ it('keeps a directly pinned loading card inside the viewport as its content grow
     return <span>{isLoaded ? 'Loaded quest details' : 'Loading quest'}</span>
   }
   function QuestAnchor(): React.JSX.Element {
-    const hover = useHoverCard({ kind: 'quest', delayMs: 0, render: () => <LoadingCard /> })
+    const hover = useHoverCard(
+      createHoverCard({ kind: 'quest', delayMs: 0, render: () => <LoadingCard /> }),
+    )
     return <button {...hover.actingProps}>Quest link</button>
   }
   render(
@@ -2706,13 +2728,13 @@ it('re-reads the name cell when a keyboard row moves', async () => {
   function MovingRow(): React.JSX.Element {
     const [isShifted, setIsShifted] = useState(false)
     const [isWider, setIsWider] = useState(false)
-    const hover = useHoverCard({
-      kind: 'item',
-      delayMs: 0,
-      isRow: true,
-      getBesideElement: (anchor) => anchor.querySelector<HTMLElement>('.ledger-cell--primary'),
-      render: () => 'Row card',
-    })
+    const hover = useHoverCard(
+      createHoverCard({ kind: 'item', delayMs: 0, render: () => 'Row card' }),
+      {
+        isRow: true,
+        getBesideElement: (anchor) => anchor.querySelector<HTMLElement>('.ledger-cell--primary'),
+      },
+    )
     return (
       <>
         <button onClick={() => setIsShifted(true)}>Insert content above</button>
@@ -2764,7 +2786,9 @@ it('moves an initially short card above when its loaded content no longer fits b
     return <span>{isLoaded ? 'Loaded details' : 'Loading details'}</span>
   }
   function AsyncCardAnchor(): React.JSX.Element {
-    const anchor = useHoverCard({ kind: 'item', delayMs: 0, render: () => <AsyncCardContent /> })
+    const anchor = useHoverCard(
+      createHoverCard({ kind: 'item', delayMs: 0, render: () => <AsyncCardContent /> }),
+    )
     return <button {...anchor.actingProps}>Async anchor</button>
   }
   vi.stubGlobal('innerWidth', 1440)
@@ -2849,7 +2873,9 @@ it('keeps a too-tall card capped after measuring its displayed box again', () =>
   })
   function TallCardAnchor(): React.JSX.Element {
     const [isShifted, setIsShifted] = useState(false)
-    const hover = useHoverCard({ kind: 'item', delayMs: 0, render: () => 'Tall card' })
+    const hover = useHoverCard(
+      createHoverCard({ kind: 'item', delayMs: 0, render: () => 'Tall card' }),
+    )
     return (
       <>
         <button onClick={() => setIsShifted((isCurrentShifted) => !isCurrentShifted)}>
@@ -3026,7 +3052,7 @@ it.each([
           rowAt={() => ({ id: 1, name: 'Belt' })}
           rowKey={(row) => row.id}
           onRowActivate={vi.fn()}
-          hoverCard={(row) => ({ kind: 'item', delayMs: 0, render: () => row.name })}
+          hoverCard={(row) => createHoverCard({ kind: 'item', delayMs: 0, render: () => row.name })}
           isVirtualized={false}
         />
       </HoverCardProvider>,
@@ -3109,13 +3135,10 @@ function NameAnchor({
   name = 'Quest name',
   children,
   ...options
-}: Partial<HoverCardOptions> & { name?: string; children?: ReactNode }): React.JSX.Element {
-  const { nameProps, keyboardProps } = useHoverCard({
-    kind: 'quest',
-    delayMs: 120,
-    render: () => `${name} details`,
-    ...options,
-  })
+}: Partial<HoverCard> & { name?: string; children?: ReactNode }): React.JSX.Element {
+  const { nameProps, keyboardProps } = useHoverCard(
+    createHoverCard({ kind: 'quest', delayMs: 120, render: () => `${name} details`, ...options }),
+  )
   return (
     <span tabIndex={0} {...keyboardProps} {...nameProps}>
       {name}
@@ -3361,7 +3384,9 @@ it.each(['actingProps', 'keyboardProps'] as const)(
   (rowProps) => {
     vi.useFakeTimers()
     function Row(): React.JSX.Element {
-      const anchor = useHoverCard({ kind: 'item', delayMs: 0, render: () => 'Row details' })
+      const anchor = useHoverCard(
+        createHoverCard({ kind: 'item', delayMs: 0, render: () => 'Row details' }),
+      )
       return (
         <div role="row" tabIndex={0} {...anchor[rowProps]}>
           <NameAnchor name="Badge" kind="hint" />
@@ -3438,7 +3463,9 @@ it.each([
   vi.useFakeTimers()
   const openPicker = vi.fn()
   function ActingRow(): React.JSX.Element {
-    const { actingProps } = useHoverCard({ kind: 'augment', delayMs: 0, render: () => 'Row card' })
+    const { actingProps } = useHoverCard(
+      createHoverCard({ kind: 'augment', delayMs: 0, render: () => 'Row card' }),
+    )
     return (
       <div {...actingProps} onClick={openPicker}>
         Slot <NameAnchor name="Badge" delayMs={0} />
@@ -3491,11 +3518,13 @@ function moveMouse(from: Element, to: Element): void {
 }
 
 function ActingRow({ children }: { children?: ReactNode }): React.JSX.Element {
-  const { actingProps } = useHoverCard({ kind: 'item', delayMs: 260, render: () => 'Row card' })
+  const { actingProps } = useHoverCard(
+    createHoverCard({ kind: 'item', delayMs: 260, render: () => 'Row card' }),
+  )
   return <div {...actingProps}>Row {children}</div>
 }
 
-function renderNamesInRow(options: Partial<HoverCardOptions> = {}): Record<string, HTMLElement> {
+function renderNamesInRow(options: Partial<HoverCard> = {}): Record<string, HTMLElement> {
   vi.useFakeTimers()
   render(
     <HoverCardProvider>
@@ -3603,11 +3632,9 @@ it('points with the hand exactly where a click opens and closes a card', () => {
   const hoverCss = readFileSync('src/components/HoverCard/HoverCard.css', 'utf8')
   expect(hoverCss).toMatch(/\[data-toggles-card\]\s*\{\s*cursor: pointer;\s*\}/)
   function Sets(): React.JSX.Element {
-    const { actingProps, nameProps, keyboardProps } = useHoverCard({
-      kind: 'item',
-      delayMs: 0,
-      render: () => 'Card',
-    })
+    const { actingProps, nameProps, keyboardProps } = useHoverCard(
+      createHoverCard({ kind: 'item', delayMs: 0, render: () => 'Card' }),
+    )
     expect('onClick' in nameProps).toBe('data-toggles-card' in nameProps)
     for (const props of [actingProps, keyboardProps]) {
       expect(props).not.toHaveProperty('onClick')

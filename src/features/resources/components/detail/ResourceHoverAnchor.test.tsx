@@ -1,12 +1,12 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { HoverCardProvider } from '../../../../components'
+import { createHoverCard, HoverCardProvider } from '../../../../components'
 import { ResourceHoverAnchor } from './ResourceHoverAnchor'
 
 afterEach(cleanup)
 
-const card = { kind: 'item', delayMs: 100_000, render: () => 'Details' }
+const card = createHoverCard({ kind: 'item', delayMs: 100_000, render: () => 'Details' })
 
 it.each([true, false])(
   'looks the same whatever its click does, with inline text: %s',

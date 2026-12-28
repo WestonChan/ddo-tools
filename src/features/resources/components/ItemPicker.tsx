@@ -17,6 +17,7 @@ import { resourcePath } from '../../../lib/resourcePaths'
 import { hoverPrefetchNeighbours } from '../../../lib/hoverPrefetchNeighbours'
 import { type Slug } from '../../../lib/api'
 import {
+  createHoverCard,
   ApiErrorNotice,
   ApiGate,
   LedgerTable,
@@ -481,27 +482,29 @@ export function ItemPicker({
         rowKey={rowKey}
         onRowActivate={openItemDetail}
         navigationInputRef={effectiveSearchInputRef}
-        hoverCard={(item) => ({
-          kind: 'item',
-          delayMs: ROW_CARD_OPEN_DELAY_MS,
-          prefetch: () => {
-            const index = itemIndexBySlug.get(item.slug)
-            return prefetchItemCard(
-              queryClient,
-              item.slug,
-              hoverPrefetchNeighbours(itemsToShow, index).map((nearbyItem) => nearbyItem.slug),
-            )
-          },
-          isReady: () => isItemCardReady(queryClient, item.slug),
-          render: () => (
-            <ItemHoverContent
-              itemSlug={item.slug}
-              itemMatch={item.matched}
-              matchParameters={itemMatchParameters(filters, matchSources)}
-              onOpenItem={onOpenItemFromHover}
-            />
-          ),
-        })}
+        hoverCard={(item) =>
+          createHoverCard({
+            kind: 'item',
+            delayMs: ROW_CARD_OPEN_DELAY_MS,
+            prefetch: () => {
+              const index = itemIndexBySlug.get(item.slug)
+              return prefetchItemCard(
+                queryClient,
+                item.slug,
+                hoverPrefetchNeighbours(itemsToShow, index).map((nearbyItem) => nearbyItem.slug),
+              )
+            },
+            isReady: () => isItemCardReady(queryClient, item.slug),
+            render: () => (
+              <ItemHoverContent
+                itemSlug={item.slug}
+                itemMatch={item.matched}
+                matchParameters={itemMatchParameters(filters, matchSources)}
+                onOpenItem={onOpenItemFromHover}
+              />
+            ),
+          })
+        }
         selectedRowKey={selectedItemSlug}
         isSortedExternally
         onNearEnd={fetchNextPageNearEnd}
