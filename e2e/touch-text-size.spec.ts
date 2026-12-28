@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
+const touchPhone = { hasTouch: true, viewport: { width: 390, height: 844 } }
+
 async function expectTouchTextSize(control: Locator): Promise<void> {
   await expect(control).toBeVisible()
   const undersized = await control
@@ -42,7 +44,7 @@ test.describe('touch text entry in the gallery', () => {
   let page: Page
   let filters: Locator
   test.beforeAll(async ({ browser }) => {
-    page = await browser.newPage({ hasTouch: true, viewport: { width: 390, height: 844 } })
+    page = await browser.newPage(touchPhone)
     await expectCoarsePointer(page)
     await page.goto('/dev/components')
     filters = page.locator('article:has(h3:text-is("Every chip"))')
@@ -100,7 +102,7 @@ test.describe('touch text entry in the gallery', () => {
 })
 
 test.describe('touch text entry', () => {
-  test.use({ hasTouch: true })
+  test.use(touchPhone)
   test.beforeEach(async ({ page }) => expectCoarsePointer(page))
 
   test('resource search and both range bounds', async ({ page }) => {
@@ -128,10 +130,15 @@ test.describe('touch text entry', () => {
     await expectTouchTextSize(page.getByPlaceholder('Apply'))
   })
 
-  test('hotbars, stat groups and the item clicky picker', async ({ page }) => {
+  test('stat group names on a wide touch screen', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/overview')
-    await page.getByLabel('Group name').first().waitFor()
-    await expect(page.getByLabel('Bar name').first()).toBeVisible()
+    await expectTouchTextSize(page.getByLabel('Group name').first())
+  })
+
+  test('hotbars and the item clicky picker', async ({ page }) => {
+    await page.goto('/overview')
+    await expectTouchTextSize(page.getByLabel('Bar name').first())
     await page.getByRole('button', { name: 'Add item…', exact: true }).click()
     await expectTouchTextSize(page.getByRole('searchbox'))
   })

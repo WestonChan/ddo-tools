@@ -268,6 +268,7 @@ export default {
       { message: disallowedOffScaleValueMessage },
     ],
     'declaration-no-important': true,
+    'selector-max-id': 0,
   },
   overrides: [
     {

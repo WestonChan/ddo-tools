@@ -308,6 +308,7 @@
   box-sizing: border-box;
 }
 
+/* stylelint-disable-next-line selector-max-id */
 #root {
   min-height: 100vh;
 }
@@ -337,6 +338,7 @@ textarea {
 }
 
 @media (pointer: coarse) {
+  /* stylelint-disable-next-line selector-max-id */
   :is(body, #root)
     :is(
       input:not(
