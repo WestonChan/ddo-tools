@@ -1,3 +1,4 @@
+import { ReferenceName } from './ReferenceName'
 import type { JSX } from 'react'
 import { apiDetailPath, type Slug } from '../../../../lib/api'
 import {
@@ -64,38 +65,43 @@ function EffectBonusRows({
   const ungroupedBonuses = bonuses.filter((bonus) => !bonus.group)
   return (
     <>
-      {[...groupedBonuses].map(([key, members]) => (
-        <div key={key} className="resources-effect-bonus-group">
-          {numberWithPlusSign(members[0].value) === effectValue(effect) &&
-          members[0].bonusType === effect.bonusType ? (
-            <div className="resources-hover-row hover-card-row">
-              <SearchText text={members[0].group!.name} />
-            </div>
-          ) : (
-            <DetailValueRow
-              label=<SearchText text={members[0].group!.name} />
-              value={numberWithPlusSign(members[0].value)}
-              type={members[0].bonusType}
-              className="hover-card-row"
-            />
-          )}
-          {members.map((bonus, index) => {
-            const calculation = effectBonusCalculation(effect, bonus, detail)
-            return (
-              <div key={`${bonus.statName}-${index}`} className="resources-effect-group-member">
-                <span>
-                  <SearchText text={bonus.statName} />
-                </span>
-                {calculation && (
-                  <span className="resources-effect-calculation">
-                    <SeparatedFacts facts={['Calculated', calculation]} />
+      {[...groupedBonuses].map(([key, members]) => {
+        const groupName = (
+          <ReferenceName card={{ cardless: 'membersListedHere' }} hasInlineText>
+            {members[0].group!.name}
+          </ReferenceName>
+        )
+        return (
+          <div key={key} className="resources-effect-bonus-group">
+            {numberWithPlusSign(members[0].value) === effectValue(effect) &&
+            members[0].bonusType === effect.bonusType ? (
+              <div className="resources-hover-row hover-card-row">{groupName}</div>
+            ) : (
+              <DetailValueRow
+                label={groupName}
+                value={numberWithPlusSign(members[0].value)}
+                type={members[0].bonusType}
+                className="hover-card-row"
+              />
+            )}
+            {members.map((bonus, index) => {
+              const calculation = effectBonusCalculation(effect, bonus, detail)
+              return (
+                <div key={`${bonus.statName}-${index}`} className="resources-effect-group-member">
+                  <span>
+                    <SearchText text={bonus.statName} />
                   </span>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      ))}
+                  {calculation && (
+                    <span className="resources-effect-calculation">
+                      <SeparatedFacts facts={['Calculated', calculation]} />
+                    </span>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )
+      })}
       {ungroupedBonuses.map((bonus, index) => {
         const calculation = effectBonusCalculation(effect, bonus, detail)
         const isHeaderValue =
@@ -301,7 +307,10 @@ function OriginView({ entries }: { entries: readonly string[] }): JSX.Element {
     <>
       {entries.map((name, index) => (
         <p key={index} className="resources-hover-origin">
-          <SearchText text={`From ${name}`} />
+          <ReferenceName
+            card={{ cardless: 'openedFrom' }}
+            hasInlineText
+          >{`From ${name}`}</ReferenceName>
         </p>
       ))}
     </>

@@ -1,3 +1,5 @@
+import { sourceNameCard } from './referenceCards'
+import { ReferenceName } from './ReferenceName'
 import type { ApiCraftingSystemDetail, ApiVendorDetail } from '../../../../lib/api'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
@@ -20,8 +22,6 @@ import capturedNullIconSetResponse from '../../queries/fixtures/set-conduit-of-t
 import { render } from '../../../../test/renderWithQueryClient'
 import { HoverCardProvider } from '../../../../components'
 import {
-  QuestHoverAnchor,
-  SourceHoverAnchor,
   AugmentDetailCard,
   AugmentHoverCard,
   ItemHoverContent,
@@ -475,13 +475,12 @@ it.each([
   vi.useFakeTimers()
   render(
     <HoverCardProvider>
-      <SourceHoverAnchor
-        kind={kind}
-        slug={slug === null ? null : slugFromPathSegment(`test-${slug}`)!}
-        name={name}
+      <ReferenceName
+        card={{ kind, slug: slugFromPathSegment(`test-${slug}`)!, name }}
+        hasInlineText={false}
       >
         {name}
-      </SourceHoverAnchor>
+      </ReferenceName>
     </HoverCardProvider>,
   )
   fireEvent.mouseEnter(screen.getByText(name))
@@ -499,14 +498,17 @@ it('opens an item yielded by a pack', () => {
   const openItem = vi.fn()
   render(
     <HoverCardProvider>
-      <SourceHoverAnchor
-        kind="adventurePack"
-        slug={slugFromPathSegment('test-3')!}
-        name="Magic of Myth Drannor"
-        onOpenItem={openItem}
+      <ReferenceName
+        card={{
+          kind: 'adventurePack',
+          slug: slugFromPathSegment('test-3')!,
+          name: 'Magic of Myth Drannor',
+          onOpenItem: openItem,
+        }}
+        hasInlineText={false}
       >
         Pack
-      </SourceHoverAnchor>
+      </ReferenceName>
     </HoverCardProvider>,
   )
   fireEvent.mouseEnter(screen.getByText('Pack'))
@@ -522,17 +524,22 @@ it('opens an item yielded by a pack', () => {
 it.each([
   ['challengePack', 5, 'Vaults of the Artificers'],
   ['starter', null, 'Starter gear at level 15'],
+  ['vendor', null, 'Unknown vendor'],
 ] as const)('shows a hint card for %s without requesting source detail', (kind, slug, name) => {
   vi.useFakeTimers()
   render(
     <HoverCardProvider>
-      <SourceHoverAnchor
-        kind={kind}
-        slug={slug === null ? null : slugFromPathSegment(`test-${slug}`)!}
-        name={name}
+      <ReferenceName
+        card={sourceNameCard({
+          kind,
+          slug: slug === null ? null : slugFromPathSegment(`test-${slug}`)!,
+          name,
+          wikiUrl: null,
+        })}
+        hasInlineText={false}
       >
         Source
-      </SourceHoverAnchor>
+      </ReferenceName>
     </HoverCardProvider>,
   )
   fireEvent.mouseEnter(screen.getByText('Source'))
@@ -653,9 +660,12 @@ it.each([
   pendingHoverKind = 'source'
   render(
     <HoverCardProvider>
-      <SourceHoverAnchor kind={kind} slug={slugFromPathSegment('test-2')!} name={name}>
+      <ReferenceName
+        card={{ kind, slug: slugFromPathSegment('test-2')!, name }}
+        hasInlineText={false}
+      >
         {name}
-      </SourceHoverAnchor>
+      </ReferenceName>
     </HoverCardProvider>,
   )
   fireEvent.mouseEnter(screen.getByText(name))
@@ -675,9 +685,12 @@ it('shows a quest’s pack, raid flag, and unique loot item, then opens that ite
   const openItem = vi.fn()
   render(
     <HoverCardProvider>
-      <QuestHoverAnchor questSlug={slugFromPathSegment('test-7')!} onOpenItem={openItem}>
+      <ReferenceName
+        card={{ kind: 'quest', slug: slugFromPathSegment('test-7')!, onOpenItem: openItem }}
+        hasInlineText={false}
+      >
         Quest
-      </QuestHoverAnchor>
+      </ReferenceName>
     </HoverCardProvider>,
   )
   fireEvent.mouseEnter(screen.getByText('Quest'))
@@ -838,15 +851,23 @@ it.each(['set', 'quest', 'source'] as const)(
         {kind === 'set' ? (
           <EffectListFullView entries={setEffectRows(toSetDetail(capturedSet as ApiSetDetail))} />
         ) : kind === 'quest' ? (
-          <QuestHoverAnchor questSlug={slugFromPathSegment('test-7')!}>Quest</QuestHoverAnchor>
+          <ReferenceName
+            card={{ kind: 'quest', slug: slugFromPathSegment('test-7')! }}
+            hasInlineText={false}
+          >
+            Quest
+          </ReferenceName>
         ) : (
-          <SourceHoverAnchor
-            kind="adventurePack"
-            slug={slugFromPathSegment('test-3')!}
-            name="Magic of Myth Drannor"
+          <ReferenceName
+            card={{
+              kind: 'adventurePack',
+              slug: slugFromPathSegment('test-3')!,
+              name: 'Magic of Myth Drannor',
+            }}
+            hasInlineText={false}
           >
             Source
-          </SourceHoverAnchor>
+          </ReferenceName>
         )}
       </HoverCardProvider>,
     )
