@@ -496,7 +496,7 @@ export function SourceHoverAnchor({
   )
 }
 
-function SourceHoverContent({
+export function SourceHoverContent({
   kind,
   slug,
   name,

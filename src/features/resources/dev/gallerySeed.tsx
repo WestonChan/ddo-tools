@@ -1,3 +1,4 @@
+import type { CardKind } from '../components/detail/cardReferences'
 import type { ReactNode } from 'react'
 import { ItemDetailCard, ItemHoverCard } from '../components/detail/ItemDetailCard'
 import { BonusDetailCard, BonusHoverCard } from '../components/detail/BonusDetailCard'
@@ -158,7 +159,7 @@ function sourceReferences(item: Item): Array<{
   ]
 }
 interface GalleryCardEntry extends GalleryQueryEntry {
-  kind: string
+  kind: CardKind
   renderPair: () => ReactNode
 }
 
@@ -169,7 +170,7 @@ export function galleryCardEntries(): GalleryCardEntry[] {
       effectCarrierCounts.set(effect.slug, (effectCarrierCounts.get(effect.slug) ?? 0) + 1)
   return [
     ...GALLERY_ITEMS.map((item) => ({
-      kind: 'item',
+      kind: 'item' as const,
       renderPair: () => (
         <>
           <ItemDetailCard item={item} />
@@ -180,7 +181,7 @@ export function galleryCardEntries(): GalleryCardEntry[] {
       data: item,
     })),
     ...GALLERY_SETS.map((set) => ({
-      kind: 'set',
+      kind: 'set' as const,
       renderPair: () => (
         <>
           <SetDetailCard setSlug={set.slug} />
@@ -191,7 +192,7 @@ export function galleryCardEntries(): GalleryCardEntry[] {
       data: set,
     })),
     ...allGalleryEffects().map((effect) => ({
-      kind: 'enchantment',
+      kind: 'enchantment' as const,
       renderPair: () => (
         <>
           <BonusDetailCard detailSlug={effect.slug} />
@@ -203,7 +204,7 @@ export function galleryCardEntries(): GalleryCardEntry[] {
     })),
     ...GALLERY_ITEMS.flatMap((item) =>
       item.quests.map((quest) => ({
-        kind: 'quest',
+        kind: 'quest' as const,
         renderPair: () => (
           <>
             <QuestDetailCard questSlug={quest.slug} />
@@ -234,7 +235,7 @@ export function galleryCardEntries(): GalleryCardEntry[] {
       }
     }),
     ...GALLERY_AUGMENT_DETAILS.map((augment) => ({
-      kind: 'augment',
+      kind: 'augment' as const,
       renderPair: () => (
         <>
           <AugmentDetailCard augmentSlug={augment.slug} />
@@ -262,7 +263,7 @@ function galleryQueryEntries(): GalleryQueryEntry[] {
         const choices: SocketChoice[] =
           address.kind === 'augment'
             ? GALLERY_AUGMENTS.filter((augment) => augment.slots.includes(address.slotLabel)).map(
-                (augment) => ({ kind: 'augment', augment }),
+                (augment) => ({ kind: 'augment' as const, augment }),
               )
             : (
                 itemSlots(item).find((slot) => slot.optionSetSlug === address.optionSetSlug)
