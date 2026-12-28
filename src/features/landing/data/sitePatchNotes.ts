@@ -7,6 +7,7 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
     date: '2026-12-28',
     changes: [
+      'Count every past life in the total under the past life stacks, including the ones you tapped in',
       'Fit more choices in the list under an augment or crafting slot, with each minimum level beside its name',
       'Fix a click or tap on a list row doing nothing when the open item was scrolled out of view',
       'Show a mistyped address under a build page as a plain not-found page, without stats',
