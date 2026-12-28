@@ -1,6 +1,7 @@
 import { useCallback, useState, type JSX } from 'react'
 import type { Character, Life, PastLifeCounts } from '../types'
 import { PAST_LIFE_DEFINITIONS, type PastLifeDefinition } from '../data/pastLifeDefinitions'
+import { pastLifeTotalsOf } from '../pastLifeTotals'
 import { stackCountsEarnedBy, EPIC_SPHERES, plannedBuildLabelOf, summedBonusText } from '../utils'
 import { HintAnchor, SeparatedFacts } from '../../../components'
 import { ChevronDown, ChevronRight } from 'lucide-react'
@@ -333,10 +334,12 @@ export function PastLifeStacks({
   const livesBeforeCurrentLife = character.lives.slice(0, character.currentLifeIndex)
   const historyStackCountsAtCurrentLife = stackCountsEarnedBy(livesBeforeCurrentLife)
   const untrackedLives = character.untrackedLives
+  const pastLifeTotalCount = pastLifeTotalsOf({
+    lives: livesBeforeViewedLife,
+    untrackedLives,
+  }).totalCount
 
   const desiredPastLives: PastLifeCounts | undefined = viewedPlannedBuild?.desiredPastLives
-
-  const completedLifeCount = livesBeforeViewedLife.filter((l) => l.status === 'completed').length
 
   const setStackCount =
     isViewingPlannedBuild && onSetDesiredStackCount
@@ -408,7 +411,7 @@ export function PastLifeStacks({
         </div>
         {!isViewingPlannedBuild && (
           <div className="total-past-lives">
-            Total past lives: <span className="num">{completedLifeCount}</span>
+            Total past lives: <span className="num">{pastLifeTotalCount}</span>
           </div>
         )}
         {activeBonuses.length > 0 && <ActiveBonusSummary bonuses={activeBonuses} />}
