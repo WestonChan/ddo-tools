@@ -102,6 +102,12 @@ const componentGalleryRoute = createRoute({
   component: ComponentGalleryView,
 })
 
+const notFoundRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '$',
+  component: NotFoundView,
+})
+
 const routeTree = rootRoute.addChildren([
   landingRoute,
   buildPlanRoute,
@@ -115,6 +121,7 @@ const routeTree = rootRoute.addChildren([
   resourceCategoryRoute,
   resourceDetailRoute,
   componentGalleryRoute,
+  notFoundRoute,
 ])
 
 const basepath = import.meta.env.BASE_URL.replace(/\/$/, '') || '/'
