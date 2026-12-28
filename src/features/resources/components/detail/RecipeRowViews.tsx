@@ -1,7 +1,7 @@
 import { ReferenceName } from './ReferenceName'
 import type { JSX, ReactNode } from 'react'
 import type { Recipe, RecipeOutput } from '../../queries/recipes'
-import type { ItemDefinitionOwner } from './cardReferences'
+import type { ItemDefinitionOwner, NameCard } from './cardReferences'
 import type { OpenItem } from './useOpenItemFromCard'
 import {
   SearchText,
@@ -47,29 +47,42 @@ export function RecipeSystem({ recipe }: RecipeRowProps): JSX.Element | null {
 const VISIBLE_OUTPUT_COUNT = 3
 
 interface RecipeOutputGroup {
-  heading: string | null
+  heading: ReactNode
   names: readonly ReactNode[]
 }
 
-function recipeOutputGroups(outputs: readonly RecipeOutput[]): RecipeOutputGroup[] {
-  const names = outputs.flatMap((output) =>
-    output.kind === 'setOption' || output.kind === 'socket'
-      ? []
-      : [
-          output.kind === 'ingredient' ? (
-            <ReferenceName card={{ cardless: 'noServedDetail' }} hasInlineText>
-              {output.name}
-            </ReferenceName>
-          ) : (
-            <SearchText text={output.name} />
-          ),
-        ],
-  )
+function recipeOutputGroups(
+  outputs: readonly RecipeOutput[],
+  onOpenItem?: OpenItem,
+): RecipeOutputGroup[] {
+  const names = outputs.flatMap((output) => {
+    if (output.kind === 'setOption' || output.kind === 'socket') return []
+    const card: NameCard =
+      output.kind === 'ingredient'
+        ? { cardless: 'noServedDetail' }
+        : output.kind === 'item'
+          ? { kind: output.kind, slug: output.slug, onOpenItem }
+          : { kind: output.kind, slug: output.slug }
+    return [
+      <ReferenceName card={card} hasInlineText>
+        {output.name}
+      </ReferenceName>,
+    ]
+  })
   const choices = outputs.flatMap((output): RecipeOutputGroup[] =>
     output.kind === 'setOption'
       ? [
           {
-            heading: output.itemName ?? (output.doesVaryByItem ? '(varies by item)' : null),
+            heading: output.item ? (
+              <ReferenceName
+                card={{ kind: 'item', slug: output.item.slug, onOpenItem }}
+                hasInlineText
+              >
+                {output.item.name}
+              </ReferenceName>
+            ) : output.doesVaryByItem ? (
+              <SearchText text="(varies by item)" />
+            ) : null,
             names: output.choiceNames.map((name) => (
               <ReferenceName card={{ cardless: 'fixedOption' }} hasInlineText>
                 {name}
@@ -92,8 +105,8 @@ function RecipeOutputNames({ names }: { names: readonly ReactNode[] }): JSX.Elem
   )
 }
 
-export function RecipeMakes({ recipe }: RecipeRowProps): JSX.Element | null {
-  const groups = recipeOutputGroups(recipe.outputs)
+export function RecipeMakes({ recipe, onOpenItem }: RecipeRowProps): JSX.Element | null {
+  const groups = recipeOutputGroups(recipe.outputs, onOpenItem)
   return groups.length === 0 ? null : (
     <div className="resources-recipe-row__makes">
       <span>
@@ -107,9 +120,7 @@ export function RecipeMakes({ recipe }: RecipeRowProps): JSX.Element | null {
             first={
               <>
                 {heading !== null && (
-                  <div className="resources-recipe-row__choices-heading">
-                    <SearchText text={heading} />
-                  </div>
+                  <div className="resources-recipe-row__choices-heading">{heading}</div>
                 )}
                 <RecipeOutputNames names={names.slice(0, VISIBLE_OUTPUT_COUNT)} />
               </>

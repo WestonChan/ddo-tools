@@ -248,7 +248,7 @@ for (const [variant, Card] of [
                 : null,
         )
         expect(shownOutputs()).toEqual(outputs.slice(0, 3))
-        const moreOutputs = within(makes).queryByRole('button')
+        const moreOutputs = within(makes).queryByRole('button', { name: /^\+\d+ more$/ })
         if (outputs.length <= 3) expect(moreOutputs).toBeNull()
         else {
           expect(moreOutputs).toHaveTextContent(`+${outputs.length - 3} more`)
@@ -267,10 +267,17 @@ for (const [variant, Card] of [
       if (makes && adds)
         expect(makes.compareDocumentPosition(adds) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(
-        row.querySelector(
-          '.resources-recipe-row__makes .resources-hover-anchor, .resources-recipe-row__adds .resources-hover-anchor',
+        [...row.querySelectorAll('.resources-recipe-row__makes .resources-hover-anchor')].map(
+          (link) => link.textContent,
         ),
-      ).toBeNull()
+      ).toEqual([
+        ...recipe.items.map((item) => item.name),
+        ...recipe.augments.map((augment) => augment.name),
+        ...(choices.length && recipe.upgrades_items.length === 1
+          ? [recipe.upgrades_items[0].name]
+          : []),
+      ])
+      expect(adds?.querySelector('.resources-hover-anchor') ?? null).toBeNull()
       expect([...row.querySelectorAll('.cost-line')].map((line) => line.textContent)).toEqual([
         ...recipe.cost.map((line) => `${line.quantity} × ${line.name}`),
         ...(recipe.consumed_outputs

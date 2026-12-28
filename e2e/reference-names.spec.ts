@@ -1,0 +1,43 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+function specimen(page: Page, title: string): Locator {
+  return page
+    .locator('.component-gallery__specimen')
+    .filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+    .locator('.detail-card--pane')
+}
+
+async function checkCard(page: Page, link: Locator, kind: string): Promise<void> {
+  const name = await link.innerText()
+  const card = page.locator('.hover-card[data-kind="' + kind + '"]')
+  await link.hover()
+  await expect(card.locator('.detail-card__name')).toHaveText(name)
+  await link.click()
+  await expect(card).toHaveCount(0)
+  await link.click()
+  await expect(card.locator('.detail-card__name')).toHaveText(name)
+  await link.click()
+  await expect(card).toHaveCount(0)
+}
+
+test('Makes links open item, augment and upgraded item cards without fetching', async ({
+  page,
+}) => {
+  const requests: string[] = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/v1/')) requests.push(request.url())
+  })
+  await page.goto('/dev/components')
+  const recipes = specimen(page, 'Recipe outputs and costs')
+  for (const [title, kind] of [
+    ['Gallery Mixed Costs Recipe', 'item'],
+    ['Gallery Augment Recipe', 'augment'],
+    ['Gallery Item Upgrade Recipe', 'item'],
+  ]) {
+    const row = recipes.locator('.resources-recipe-row').filter({ hasText: title })
+    const link = row.locator('.resources-recipe-row__makes .resources-hover-anchor')
+    await expect(link).toHaveCount(1)
+    await checkCard(page, link, kind)
+  }
+  expect(requests).toEqual([])
+})

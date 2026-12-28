@@ -903,6 +903,11 @@ button.resources-hover-anchor {
 .resources-recipe-row__makes {
   display: flex;
   gap: var(--space-1);
+
+  &:has(.resources-hover-anchor) {
+    gap: var(--space-2-5);
+    margin-block: var(--linked-name-row-gap);
+  }
 }
 
 .resources-recipe-row__outputs {
@@ -915,6 +920,13 @@ button.resources-hover-anchor {
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+
+  & .fold + .fold:has(.resources-hover-anchor),
+  & .resources-recipe-row__choices-heading:has(.resources-hover-anchor) + ul,
+  & li:has(.resources-hover-anchor) + li,
+  & li + li:has(.resources-hover-anchor) {
+    margin-top: var(--linked-name-row-gap);
   }
 
   & .fold__control {
