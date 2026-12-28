@@ -1,6 +1,7 @@
-import type { JSX } from 'react'
+import { ReferenceName } from './ReferenceName'
+import type { JSX, ReactNode } from 'react'
 import type { Recipe, RecipeOutput } from '../../queries/recipes'
-import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
+import type { ItemDefinitionOwner } from './cardReferences'
 import type { OpenItem } from './useOpenItemFromCard'
 import {
   SearchText,
@@ -47,19 +48,33 @@ const VISIBLE_OUTPUT_COUNT = 3
 
 interface RecipeOutputGroup {
   heading: string | null
-  names: readonly string[]
+  names: readonly ReactNode[]
 }
 
 function recipeOutputGroups(outputs: readonly RecipeOutput[]): RecipeOutputGroup[] {
   const names = outputs.flatMap((output) =>
-    output.kind === 'setOption' || output.kind === 'socket' ? [] : [output.name],
+    output.kind === 'setOption' || output.kind === 'socket'
+      ? []
+      : [
+          output.kind === 'ingredient' ? (
+            <ReferenceName card={{ cardless: 'noServedDetail' }} hasInlineText>
+              {output.name}
+            </ReferenceName>
+          ) : (
+            <SearchText text={output.name} />
+          ),
+        ],
   )
   const choices = outputs.flatMap((output): RecipeOutputGroup[] =>
     output.kind === 'setOption'
       ? [
           {
             heading: output.itemName ?? (output.doesVaryByItem ? '(varies by item)' : null),
-            names: output.choiceNames,
+            names: output.choiceNames.map((name) => (
+              <ReferenceName card={{ cardless: 'fixedOption' }} hasInlineText>
+                {name}
+              </ReferenceName>
+            )),
           },
         ]
       : [],
@@ -67,13 +82,11 @@ function recipeOutputGroups(outputs: readonly RecipeOutput[]): RecipeOutputGroup
   return [...(names.length > 0 ? [{ heading: null, names }] : []), ...choices]
 }
 
-function RecipeOutputNames({ names }: { names: readonly string[] }): JSX.Element {
+function RecipeOutputNames({ names }: { names: readonly ReactNode[] }): JSX.Element {
   return (
     <ul>
       {names.map((name, index) => (
-        <li key={index}>
-          <SearchText text={name} />
-        </li>
+        <li key={index}>{name}</li>
       ))}
     </ul>
   )

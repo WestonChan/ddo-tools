@@ -29,7 +29,8 @@ import { useSets } from '../../queries/useItems'
 import { mergedMatchEvidence } from '../../queries/matchEvidence'
 import { sentenceCased } from './sentenceCased'
 import { SourceRow } from './SourceRow'
-import { QuestHoverAnchor, SourceHoverAnchor, type SourceHoverKind } from './ResourceHoverCards'
+import { sourceNameCard } from './referenceCards'
+import { ReferenceName } from './ReferenceName'
 import type {
   Item,
   ItemMatch,
@@ -44,7 +45,8 @@ import { DetailHintMark } from './DetailHintMark'
 import { CostToCraft } from './CostToCraft'
 import { craftingPickCosts, craftingCostTotals } from './craftingPickCosts'
 import { recipeAlternatives } from './recipeAlternatives'
-import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
+import type { CardReference, ItemDefinitionOwner } from './cardReferences'
+import type { SourceDetailKind } from '../../queries/sources'
 import { SocketPicksContext } from '../../contexts/SocketPicksContext'
 
 import {
@@ -279,11 +281,8 @@ interface ItemSourceEntry {
   epicLevel: number | null
   pack: string | null
   patron: string | null
-  questSlug: Slug | null
-  sourceKind: SourceHoverKind | null
-  sourceSlug: Slug | null
+  card: CardReference<SourceDetailKind | 'quest' | 'hint'>
   wikiUrl: string | null
-  onOpenItem?: (slug: Slug, name: string) => void
 }
 
 function itemSourceEntries(
@@ -316,11 +315,8 @@ function itemSourceEntries(
       epicLevel: null,
       pack: null,
       patron: null,
-      questSlug: null,
-      sourceKind: source.kind,
-      sourceSlug: source.slug,
+      card: sourceNameCard(source, onOpenItem),
       wikiUrl: source.wikiUrl,
-      onOpenItem,
     }
     return costAlternatives.length > 0
       ? costAlternatives.map((lines, index) => ({
@@ -351,11 +347,8 @@ function itemSourceEntries(
       epicLevel: quest.epicLevel,
       pack: quest.pack,
       patron: quest.patron,
-      questSlug: quest.slug,
-      sourceKind: null,
-      sourceSlug: null,
+      card: { kind: 'quest' as const, slug: quest.slug, onOpenItem },
       wikiUrl: null,
-      onOpenItem,
     })),
     ...item.adventurePackDrops.flatMap(sourceEntries),
     ...item.questChains.map((chain) => ({
@@ -371,11 +364,8 @@ function itemSourceEntries(
       epicLevel: null,
       pack: null,
       patron: null,
-      questSlug: null,
-      sourceKind: 'questChain' as const,
-      sourceSlug: chain.slug,
+      card: { kind: 'questChain' as const, slug: chain.slug, name: chain.name, onOpenItem },
       wikiUrl: chain.wikiUrl,
-      onOpenItem,
     })),
     ...item.sagas.map((saga) => ({
       key: `saga-${saga.slug}-${saga.tier}`,
@@ -393,37 +383,11 @@ function itemSourceEntries(
       epicLevel: null,
       pack: null,
       patron: null,
-      questSlug: null,
-      sourceKind: 'saga' as const,
-      sourceSlug: saga.slug,
+      card: { kind: 'saga' as const, slug: saga.slug, name: saga.name, onOpenItem },
       wikiUrl: saga.wikiUrl,
-      onOpenItem,
     })),
     ...item.sourcesBeyondQuests.flatMap(sourceEntries),
   ]
-}
-
-function ItemSourceName({ entry }: { entry: ItemSourceEntry }): JSX.Element {
-  const name = <SearchText text={entry.name} />
-  if (entry.questSlug !== null)
-    return (
-      <QuestHoverAnchor questSlug={entry.questSlug} onOpenItem={entry.onOpenItem}>
-        {name}
-      </QuestHoverAnchor>
-    )
-  if (entry.sourceKind)
-    return (
-      <SourceHoverAnchor
-        kind={entry.sourceKind}
-        slug={entry.sourceSlug}
-        name={entry.name}
-        wikiUrl={entry.wikiUrl}
-        onOpenItem={entry.onOpenItem}
-      >
-        {name}
-      </SourceHoverAnchor>
-    )
-  return name
 }
 
 function SourceLevel({
@@ -476,7 +440,11 @@ function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): 
           <SourceRow
             key={entry.key}
             sourceKey={entry.key}
-            title={<ItemSourceName entry={entry} />}
+            title={
+              <ReferenceName card={entry.card} hasInlineText={false}>
+                {entry.name}
+              </ReferenceName>
+            }
             wikiPageName={entry.hasWikiPage ? entry.name : undefined}
             wikiUrl={entry.wikiUrl}
             fact={hasLevel ? <SourceLevel level={entry.level} epicLevel={entry.epicLevel} /> : null}

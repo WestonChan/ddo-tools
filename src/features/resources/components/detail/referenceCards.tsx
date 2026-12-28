@@ -7,6 +7,8 @@ import {
   type HoverCard,
 } from '../../../../components'
 import type { Slug } from '../../../../lib/api'
+import type { ItemSource } from '../../queries/items'
+import type { OpenItem } from './useOpenItemFromCard'
 import type { SourceDetailKind } from '../../queries/sources'
 import {
   augmentDetailQueryOptions,
@@ -21,7 +23,7 @@ import {
 } from '../../queries/useItems'
 import { socketTypesQueryOptions } from '../../queries/itemFilterVocabularies'
 import type { CardReference, CardKind, CardIdentity, NameCard } from './cardReferences'
-import { OwnedItemDefinitionCard } from './ItemDefinitionHoverAnchor'
+import { OwnedItemDefinitionCard } from './ItemAcceptanceCards'
 import {
   ItemHoverContent,
   QuestHoverCard,
@@ -55,7 +57,7 @@ const sourceCard: ReferenceCard<SourceDetailKind> = {
 }
 const definitionCard: ReferenceCard<'itemList' | 'itemRule'> = {
   request: ({ owner }) => detailRequest(sourceDetailQueryOptions(owner.kind, owner.slug)),
-  render: ({ kind, ...definition }) => <OwnedItemDefinitionCard target={kind} {...definition} />,
+  render: (reference) => <OwnedItemDefinitionCard {...reference} />,
 }
 
 export const REFERENCE_CARDS: { [Kind in CardKind]: ReferenceCard<Kind> } = {
@@ -154,6 +156,15 @@ export function referenceHoverCard<Kind extends CardKind>(
     prefetch: request ? () => request.prefetch(client, nearbySlugs) : undefined,
     isReady: request ? () => request.isReady(client) : undefined,
   })
+}
+
+export function sourceNameCard(
+  { kind, slug, name, wikiUrl }: Pick<ItemSource, 'kind' | 'slug' | 'name' | 'wikiUrl'>,
+  onOpenItem?: OpenItem,
+): CardReference<SourceDetailKind | 'hint'> {
+  return kind === 'challengePack' || kind === 'starter' || slug === null
+    ? { kind: 'hint', name, wikiUrl }
+    : { kind, slug, name, onOpenItem }
 }
 
 export function nameHoverCard(client: QueryClient, card: NameCard): HoverCard | null {

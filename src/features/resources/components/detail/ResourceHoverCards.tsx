@@ -2,9 +2,9 @@ import { RecipeRow } from './RecipeRow'
 import type { RecipeRowProps } from './RecipeRowViews'
 import { useOpenItemFromCard, type OpenItem } from './useOpenItemFromCard'
 import { itemCountLabel } from './itemCountLabel'
-import { ResourceHoverAnchor } from './ResourceHoverAnchor'
-import { ItemDefinitionHoverAnchor } from './ItemDefinitionHoverAnchor'
-import type { ComponentProps, JSX, ReactNode } from 'react'
+import { ReferenceName } from './ReferenceName'
+import type { CardReference } from './cardReferences'
+import type { JSX, ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { apiDetailPath, type Slug, type ApiQueryParameters } from '../../../../lib/api'
 import {
@@ -19,7 +19,6 @@ import {
   type DetailCardFact,
   DetailValueRow,
   SeparatedFacts,
-  WikiLinkIcon,
   useHoverCard,
   NESTED_CARD_OPEN_DELAY_MS,
 } from '../../../../components'
@@ -33,18 +32,11 @@ import {
   useCraftingSystem,
   useVendor,
   useEvent,
-  prefetchItemCard,
-  isItemCardReady,
   prefetchEffect,
   isEffectReady,
-  isDetailQueryReady,
-  questDetailQueryOptions,
-  sourceDetailQueryOptions,
 } from '../../queries/useItems'
 import type { SourceDetail, SourceDetailKind, SourceQuest } from '../../queries/sources'
 import type { Effect, ItemMatch } from '../../queries/items'
-import { augmentHoverCardOptions } from './augmentHoverCardOptions'
-import type { EntityReference } from '../../queries/entityReferences'
 import type { SetDetail, SetTier } from '../../queries/sets'
 import { effectDamageText, effectValue, damageExpression } from './structuredRows'
 import { ItemHoverCard } from './ItemDetailCard'
@@ -243,30 +235,6 @@ function EffectCardRow({
   )
 }
 
-export function QuestHoverAnchor({
-  questSlug,
-  onOpenItem,
-  children,
-}: {
-  questSlug: Slug
-  onOpenItem?: OpenItem
-  children: ReactNode
-}): JSX.Element {
-  const queryClient = useQueryClient()
-  const card = createHoverCard({
-    kind: 'quest',
-    delayMs: NESTED_CARD_OPEN_DELAY_MS,
-    prefetch: () => queryClient.ensureQueryData(questDetailQueryOptions(questSlug)),
-    isReady: () => isDetailQueryReady(queryClient, questDetailQueryOptions(questSlug)),
-    render: () => <QuestHoverCard questSlug={questSlug} onOpenItem={onOpenItem} />,
-  })
-  return (
-    <ResourceHoverAnchor card={card} hasInlineText={false}>
-      {children}
-    </ResourceHoverAnchor>
-  )
-}
-
 function useQuestDetailDefinition({
   questSlug,
   onOpenItem,
@@ -347,7 +315,13 @@ export function LinkedItemsView({ entries }: { entries: readonly LinkedItem[] })
     <div className="resources-hover-rows resources-linked-items">
       {entries.map(({ slug, name, onOpenItem, ...facts }) => (
         <LinkedPieceRow key={slug} {...facts}>
-          <LinkedItemName slug={slug} name={name} onOpenItem={onOpenItem} />
+          <ReferenceName
+            card={{ kind: 'item', slug, onOpenItem }}
+            hasInlineText
+            onOpen={() => onOpenItem(slug, name)}
+          >
+            {name}
+          </ReferenceName>
         </LinkedPieceRow>
       ))}
     </div>
@@ -363,39 +337,12 @@ function LinkedAugmentsView({
     <div className="resources-hover-rows resources-linked-items">
       {entries.map(({ slug, name, minimumLevel }) => (
         <LinkedPieceRow key={slug} minimumLevel={minimumLevel}>
-          <LinkedAugmentName slug={slug} name={name} />
+          <ReferenceName card={{ kind: 'augment', slug }} hasInlineText>
+            {name}
+          </ReferenceName>
         </LinkedPieceRow>
       ))}
     </div>
-  )
-}
-
-function LinkedItemName({
-  slug,
-  name,
-  onOpenItem,
-}: Pick<LinkedItem, 'slug' | 'name' | 'onOpenItem'>): JSX.Element {
-  const queryClient = useQueryClient()
-  const card = createHoverCard({
-    kind: 'item',
-    delayMs: NESTED_CARD_OPEN_DELAY_MS,
-    prefetch: () => prefetchItemCard(queryClient, slug),
-    isReady: () => isItemCardReady(queryClient, slug),
-    render: () => <ItemHoverContent itemSlug={slug} onOpenItem={onOpenItem} />,
-  })
-  return (
-    <ResourceHoverAnchor card={card} hasInlineText onOpen={() => onOpenItem(slug, name)}>
-      {name}
-    </ResourceHoverAnchor>
-  )
-}
-
-function LinkedAugmentName({ slug, name }: EntityReference): JSX.Element {
-  const queryClient = useQueryClient()
-  return (
-    <ResourceHoverAnchor card={augmentHoverCardOptions(queryClient, slug)} hasInlineText>
-      {name}
-    </ResourceHoverAnchor>
   )
 }
 
@@ -440,8 +387,6 @@ function LinkedPieceRow({
   )
 }
 
-export type SourceHoverKind = SourceDetailKind | 'challengePack' | 'starter'
-
 const SOURCE_CARD_LABELS: Record<SourceDetailKind, string> = {
   adventurePack: 'Adventure pack',
   questChain: 'Quest chain',
@@ -449,51 +394,6 @@ const SOURCE_CARD_LABELS: Record<SourceDetailKind, string> = {
   craftingSystem: 'Crafting system',
   vendor: 'Vendor',
   event: 'Event',
-}
-
-export function SourceHoverAnchor({
-  kind,
-  slug,
-  name,
-  wikiUrl,
-  onOpenItem,
-  children,
-}: {
-  kind: SourceHoverKind
-  slug: Slug | null
-  name: string
-  wikiUrl?: string | null
-  onOpenItem?: OpenItem
-  children: ReactNode
-}): JSX.Element {
-  const queryClient = useQueryClient()
-  const isHint = kind === 'challengePack' || kind === 'starter' || slug === null
-  const card = createHoverCard({
-    kind: isHint ? 'hint' : kind,
-    delayMs: NESTED_CARD_OPEN_DELAY_MS,
-    prefetch:
-      kind === 'challengePack' || kind === 'starter' || slug === null
-        ? undefined
-        : () => queryClient.ensureQueryData(sourceDetailQueryOptions(kind, slug)),
-    isReady:
-      kind === 'challengePack' || kind === 'starter' || slug === null
-        ? undefined
-        : () => isDetailQueryReady(queryClient, sourceDetailQueryOptions(kind, slug)),
-    render: () =>
-      isHint ? (
-        <span className="resources-source-hint">
-          <strong>{name}</strong>
-          <WikiLinkIcon href={wikiUrl ?? undefined} pageName={name} />
-        </span>
-      ) : (
-        <SourceHoverContent kind={kind} slug={slug} name={name} onOpenItem={onOpenItem} />
-      ),
-  })
-  return (
-    <ResourceHoverAnchor card={card} hasInlineText={false}>
-      {children}
-    </ResourceHoverAnchor>
-  )
 }
 
 export function SourceHoverContent({
@@ -602,13 +502,13 @@ function useSourceDetailDefinition(props: SourceDetailCardProps): DetailCardDefi
         source.kind === 'vendor'
           ? [
               ...source.itemLists.map((list) => ({
-                target: 'itemList' as const,
+                kind: 'itemList' as const,
                 slug: list.slug,
                 name: list.name,
                 count: itemCountLabel(list.items.length),
               })),
               ...source.itemRules.map((rule) => ({
-                target: 'itemRule' as const,
+                kind: 'itemRule' as const,
                 slug: rule.slug,
                 name: rule.name,
                 count: `matches ${itemCountLabel(rule.itemCount)}`,
@@ -617,7 +517,6 @@ function useSourceDetailDefinition(props: SourceDetailCardProps): DetailCardDefi
               ...definition,
               owner: { kind: 'vendor' as const, slug: source.slug },
               onOpenItem: openItem,
-              hasInlineText: false,
             }))
           : [],
       FullView: AcceptedItemsView,
@@ -696,9 +595,12 @@ function SourceQuestsView({
     <div className="resources-hover-rows">
       {entries.map((quest) => (
         <div key={quest.slug} className="resources-hover-row hover-card-row">
-          <QuestHoverAnchor questSlug={quest.slug} onOpenItem={quest.onOpenItem}>
+          <ReferenceName
+            card={{ kind: 'quest', slug: quest.slug, onOpenItem: quest.onOpenItem }}
+            hasInlineText={false}
+          >
             {quest.name}
-          </QuestHoverAnchor>
+          </ReferenceName>
           <span>
             <SearchText text={quest.level === null ? '' : `Level ${quest.level}`} />
           </span>
@@ -711,16 +613,18 @@ function SourceQuestsView({
 function AcceptedItemsView({
   entries,
 }: {
-  entries: readonly (ComponentProps<typeof ItemDefinitionHoverAnchor> & { count: string })[]
+  entries: readonly (CardReference<'itemList' | 'itemRule'> & { count: string })[]
 }): JSX.Element {
   return (
     <div className="resources-hover-rows resources-accepted-items">
       {entries.map(({ count, ...definition }) => (
         <div
-          key={`${definition.target}-${definition.slug}`}
+          key={`${definition.kind}-${definition.slug}`}
           className="resources-hover-row hover-card-row"
         >
-          <ItemDefinitionHoverAnchor {...definition} hasInlineText />
+          <ReferenceName card={definition} hasInlineText>
+            {definition.name}
+          </ReferenceName>
           <span>
             <SearchText text={count} />
           </span>
