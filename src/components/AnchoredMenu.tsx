@@ -212,7 +212,6 @@ export function AnchoredMenu({
 
   return (
     <>
-      {probe}
       <div
         ref={menuRef}
         id={id}
@@ -223,6 +222,7 @@ export function AnchoredMenu({
       >
         <SearchWords value={[]}>{children}</SearchWords>
       </div>
+      {probe}
     </>
   )
 }
