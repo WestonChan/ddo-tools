@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { router } from './router'
 
-const EAGER_ROUTE_IDS = ['__root__', '/', '/damage-calc', '/farm-checklist']
+const EAGER_ROUTE_IDS = ['__root__', '/', '/damage-calc', '/farm-checklist', '/$']
 
 const routes = Object.values(router.routesById)
 const lazyRoutes = routes.filter((route) => !EAGER_ROUTE_IDS.includes(route.id))
