@@ -76,7 +76,6 @@ interface LedgerTableProps<Row> extends Partial<LedgerColumnLayout> {
   isDense?: boolean
   hasColumnHeaders?: boolean
   viewportWidth?: number
-  rowKind?: (row: Row) => LedgerRowKind
   emptyState?: ReactNode
   label?: string
   hoverCard?: (row: Row) => HoverCardOptions | null
@@ -105,6 +104,13 @@ type LedgerRowInteraction<Row> =
     }
   | { onRowActivate?: never; rowDisclosure: (row: Row) => LedgerRowDisclosure | null }
 
+type LedgerHeadings<Row> =
+  | {
+      rowKind: (row: Row) => LedgerRowKind
+      renderHeading: (row: Row, isExpanded?: boolean) => ReactNode
+    }
+  | { rowKind?: never; renderHeading?: never }
+
 type LedgerBody =
   | {
       isVirtualized: false
@@ -127,7 +133,8 @@ interface LedgerRowProps<Row> {
   onTabStopFocus: (index: number) => boolean
   bodyId: string
   selectedRowKey: string | number | null
-  rowKind?: (row: Row) => LedgerRowKind
+  rowKind: LedgerHeadings<Row>['rowKind']
+  renderHeading: LedgerHeadings<Row>['renderHeading']
   expandedHeadingKeys: ReadonlySet<string | number>
   onToggleHeading: (key: string | number) => void
   hoverCard?: (row: Row) => HoverCardOptions | null
@@ -217,6 +224,7 @@ function LedgerRow<Row>({
   bodyId,
   selectedRowKey,
   rowKind,
+  renderHeading,
   expandedHeadingKeys,
   onToggleHeading,
   hoverCard,
@@ -309,9 +317,7 @@ function LedgerRow<Row>({
     >
       {isHeading ? (
         <div role="cell" className="ledger-heading-cell">
-          {(
-            fittedColumns.columns.find((column) => column.isPrimary) ?? fittedColumns.columns[0]
-          )?.render(row, isCollapsibleHeading ? { isExpanded } : undefined)}
+          {renderHeading?.(row, isCollapsibleHeading ? isExpanded : undefined)}
         </div>
       ) : (
         <>
@@ -561,13 +567,17 @@ export function LedgerTable<Row>({
   hasColumnHeaders = true,
   viewportWidth,
   rowKind,
+  renderHeading,
   emptyState,
   label = 'Ledger table',
   hoverCard,
   isNestedRow,
   isSortedExternally = false,
   onNearEnd,
-}: LedgerTableProps<Row> & LedgerRowInteraction<Row> & LedgerBody): JSX.Element {
+}: LedgerTableProps<Row> &
+  LedgerRowInteraction<Row> &
+  LedgerHeadings<Row> &
+  LedgerBody): JSX.Element {
   const [uncontrolledSort, setUncontrolledSort] = useState<LedgerSort | null>(initialSort)
   const [uncontrolledOrder, setUncontrolledOrder] = useState(() =>
     columns.map((column) => column.key),
@@ -971,6 +981,7 @@ export function LedgerTable<Row>({
     bodyId,
     selectedRowKey,
     rowKind,
+    renderHeading,
     expandedHeadingKeys,
     onToggleHeading: toggleHeading,
     hoverCard,

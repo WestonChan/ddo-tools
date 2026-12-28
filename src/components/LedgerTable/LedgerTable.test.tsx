@@ -84,6 +84,24 @@ describe('LedgerTable', () => {
     expect(invalidProps).toBe(conflictingProps)
   })
 
+  it('requires rowKind and renderHeading together', () => {
+    const props = {
+      columns: [],
+      rowCount: 0,
+      rowAt: () => null,
+      rowKey: () => '',
+      rowDisclosure: () => null,
+    }
+    const withoutRenderer = { ...props, rowKind: () => 'heading' as const }
+    const withoutKind = { ...props, renderHeading: () => 'Heading' }
+    // @ts-expect-error A row kind requires a heading renderer.
+    const missingRenderer: ComponentProps<typeof LedgerTable> = withoutRenderer
+    // @ts-expect-error A heading renderer requires a row kind.
+    const missingKind: ComponentProps<typeof LedgerTable> = withoutKind
+    expect(missingRenderer).toBe(withoutRenderer)
+    expect(missingKind).toBe(withoutKind)
+  })
+
   it('marks only the rows the caller nests', () => {
     const { container } = render(
       <LedgerTable
@@ -285,24 +303,24 @@ describe('LedgerTable', () => {
     { columnOrder: ['type', 'value', 'name'] },
     { columnOrder: ['value', 'name', 'type'] },
     { columnOrder: ['value', 'type', 'name'] },
-  ])('renders headings with the primary column in order $columnOrder', async ({ columnOrder }) => {
+  ])('renders headings independently of columns in order $columnOrder', async ({ columnOrder }) => {
     const headings = [
       { kind: 'heading', name: 'Augment sockets' },
       { kind: 'collapsibleHeading', name: 'First set' },
       { kind: 'subheading', name: 'Two pieces' },
     ] as const
+    const renderCell = vi.fn(() => null)
     const headingColumns: LedgerColumn<(typeof headings)[number]>[] = [
-      { key: 'type', label: 'Type', minWidth: 80, sortValue: () => null, render: () => null },
+      { key: 'type', label: 'Type', minWidth: 80, sortValue: () => null, render: renderCell },
       {
         key: 'name',
         label: 'Name',
         isPrimary: true,
         minWidth: 120,
         sortValue: (row) => row.name,
-        render: (row, cell) =>
-          row.kind === 'collapsibleHeading' ? `${row.name} expanded ${cell?.isExpanded}` : row.name,
+        render: renderCell,
       },
-      { key: 'value', label: 'Value', minWidth: 80, sortValue: () => null, render: () => null },
+      { key: 'value', label: 'Value', minWidth: 80, sortValue: () => null, render: renderCell },
     ]
     render(
       <LedgerTable
@@ -312,6 +330,9 @@ describe('LedgerTable', () => {
         rowAt={(index) => headings[index]}
         rowKey={(row) => row.kind}
         rowKind={(row) => row.kind}
+        renderHeading={(row, isExpanded) =>
+          isExpanded === undefined ? row.name : `${row.name} expanded ${isExpanded}`
+        }
         rowDisclosure={() => null}
         isVirtualized={false}
       />,
@@ -323,6 +344,7 @@ describe('LedgerTable', () => {
     await userEvent.click(screen.getByRole('cell', { name: 'First set expanded false' }))
     expect(screen.getByRole('cell', { name: 'First set expanded true' })).toBeVisible()
     expect(screen.getByRole('cell', { name: 'Two pieces' })).toBeVisible()
+    expect(renderCell).not.toHaveBeenCalled()
   })
 
   it('collapses each heading independently and navigates through visible rows', async () => {
@@ -347,6 +369,7 @@ describe('LedgerTable', () => {
               ? 'subheading'
               : 'row'
         }
+        renderHeading={(row) => row.name}
         onRowActivate={vi.fn()}
         isVirtualized={false}
       />,
@@ -459,6 +482,7 @@ describe('LedgerTable', () => {
             rowAt={(index) => groupedRows[index]}
             rowKey={(row) => row.id}
             rowKind={(row) => (row.id === 0 ? 'heading' : 'row')}
+            renderHeading={(row) => row.name}
             onRowActivate={onRowActivate}
             navigationInputRef={navigationInputRef}
             isVirtualized={false}
@@ -550,6 +574,7 @@ describe('LedgerTable', () => {
           rowAt={(index) => names[index]}
           rowKey={(name) => name}
           rowKind={(name) => (name === 'Folds a set' ? 'collapsibleHeading' : 'row')}
+          renderHeading={(name) => <span data-testid="name">{name}</span>}
           rowDisclosure={(name) =>
             name === 'Opens a picker'
               ? { isExpanded: false, description: 'Opens choices', onToggle: () => {} }
@@ -1054,7 +1079,7 @@ describe('LedgerTable', () => {
       rowAt: (index: number) => rows[index],
       rowKey: (row: (typeof rows)[number]) => row.id,
       onRowActivate: vi.fn(),
-      isVirtualized: false,
+      isVirtualized: false as const,
       viewportWidth: 375,
     }
     render(<LedgerTable {...props} shouldFitColumns />)
@@ -1362,7 +1387,7 @@ describe('LedgerTable', () => {
       onNearEnd,
       isSortedExternally: true,
       sort: { key: 'ml', direction: 'desc' as const },
-      isVirtualized: false,
+      isVirtualized: false as const,
     }
     const view = render(
       <LedgerTable {...props} rowCount={firstRows.length} rowAt={(index) => firstRows[index]} />,
@@ -1681,7 +1706,7 @@ describe('LedgerTable', () => {
       rowAt,
       rowKey: (row: (typeof rows)[number]) => row.id,
       onRowActivate,
-      isVirtualized: false,
+      isVirtualized: false as const,
       initialSort: { key: 'ml', direction: 'desc' as const },
     }
     const { rerender } = render(<LedgerTable {...props} label="Before" />)
