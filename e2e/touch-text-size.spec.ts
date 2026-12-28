@@ -1,40 +1,27 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-async function expectTouchTextSize(page: Page, control: Locator, chips?: Locator): Promise<void> {
+async function expectTouchTextSize(control: Locator): Promise<void> {
   await expect(control).toBeVisible()
-  const undersized = await page.evaluate(
-    async (buttons) => {
-      function smallFields(): { field: string; size: string }[] {
-        return Array.from(
-          document.querySelectorAll<HTMLElement>('input, textarea, select, [contenteditable]'),
-        ).flatMap((field) => {
-          if (
-            field instanceof HTMLInputElement &&
-            /^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/.test(field.type)
-          )
-            return []
-          if (field.hasAttribute('contenteditable') && !field.isContentEditable) return []
-          const size = getComputedStyle(field).fontSize
-          return parseFloat(size) >= 16 ? [] : [{ field: field.outerHTML, size }]
-        })
-      }
-      const failures = smallFields()
-      for (const chip of buttons as HTMLButtonElement[]) {
-        chip.click()
-        while (
-          chip.getAttribute('aria-expanded') !== 'true' ||
-          !document.querySelector('.anchored-menu input')
+  const undersized = await control
+    .page()
+    .locator('input, textarea, select, [contenteditable]')
+    .evaluateAll((fields) =>
+      fields.flatMap((field) => {
+        if (
+          field instanceof HTMLInputElement &&
+          /^(button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/.test(field.type)
         )
-          await new Promise(requestAnimationFrame)
-        failures.push(...smallFields())
-        chip.click()
-        while (chip.getAttribute('aria-expanded') !== 'false')
-          await new Promise(requestAnimationFrame)
-      }
-      return failures
-    },
-    (await chips?.elementHandles()) ?? [],
-  )
+          return []
+        if (
+          field instanceof HTMLElement &&
+          field.hasAttribute('contenteditable') &&
+          !field.isContentEditable
+        )
+          return []
+        const size = getComputedStyle(field).fontSize
+        return parseFloat(size) >= 16 ? [] : [{ field: field.outerHTML, size }]
+      }),
+    )
   expect(undersized).toEqual([])
 }
 
@@ -46,31 +33,52 @@ async function openResourceSearch(page: Page): Promise<void> {
   await page.getByRole('searchbox').waitFor()
 }
 
-test.describe('touch text entry', () => {
-  test.use({ hasTouch: true })
+async function expectCoarsePointer(page: Page): Promise<void> {
+  expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true)
+}
 
-  test.beforeEach(async ({ page }) => {
-    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true)
+test.describe('touch text entry in the gallery', () => {
+  test.describe.configure({ mode: 'default' })
+  let page: Page
+  let filters: Locator
+  test.beforeAll(async ({ browser }) => {
+    page = await browser.newPage({ hasTouch: true, viewport: { width: 390, height: 844 } })
+    await expectCoarsePointer(page)
+    await page.goto('/dev/components')
+    filters = page.locator('article:has(h3:text-is("Every chip"))')
+    await filters.waitFor()
+  })
+  test.afterAll(async () => page.close())
+  test.afterEach(async () => {
+    const menu = page.locator('.anchored-menu')
+    if (await menu.count()) await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
   })
 
-  test('all filter fields and a socket search in the component gallery', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/dev/components')
-    const filters = page.locator('article:has(h3:text-is("Every chip"))')
-    const chips = filters.locator('button[aria-haspopup="listbox"]')
-    await chips.first().waitFor()
-    await expectTouchTextSize(page, chips.first(), chips)
+  const partitionCount = 6
+  for (let partition = 0; partition < partitionCount; partition++) {
+    test(`filter fields, part ${partition + 1}`, async () => {
+      const chips = await filters.locator('button[aria-haspopup="listbox"]').all()
+      expect(chips.length).toBeGreaterThan(0)
+      for (let index = partition; index < chips.length; index += partitionCount) {
+        const chip = chips[index]
+        await chip.press('Enter')
+        await expectTouchTextSize(page.locator('.anchored-menu input').first())
+        await page.keyboard.press('Escape')
+        await expect(chip).toHaveAttribute('aria-expanded', 'false')
+      }
+    })
+  }
+
+  test('socket search', async () => {
     const specimen = page
       .locator('article')
       .filter({ has: page.getByRole('heading', { name: 'Filled socket choices', exact: true }) })
     await specimen.locator('.detail-card--pane [data-row-key="socket-0"]').click()
-    await expectTouchTextSize(page, page.getByRole('searchbox'))
+    await expectTouchTextSize(page.getByRole('searchbox'))
   })
 
-  test('the narrow filter keeps its whole placeholder at the original size', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto('/dev/components')
-    const filters = page.locator('article:has(h3:text-is("Every chip"))')
+  test('the narrow filter keeps its whole placeholder at the original size', async () => {
     await filters.getByRole('button', { name: 'Damage ability', exact: true }).click()
     const search = page.getByPlaceholder('Find damage ability…')
     await expect(search).toBeFocused()
@@ -89,30 +97,35 @@ test.describe('touch text entry', () => {
     expect(placeholder.size).toBe('13px')
     expect(placeholder.width).toBeLessThanOrEqual(placeholder.available)
   })
+})
+
+test.describe('touch text entry', () => {
+  test.use({ hasTouch: true })
+  test.beforeEach(async ({ page }) => expectCoarsePointer(page))
 
   test('resource search and both range bounds', async ({ page }) => {
     await openResourceSearch(page)
     await page.getByRole('button', { name: 'Minimum level', exact: true }).click()
     await expect(page.getByRole('spinbutton')).toHaveCount(2)
-    await expectTouchTextSize(page, page.getByRole('searchbox'))
+    await expectTouchTextSize(page.getByRole('searchbox'))
   })
 
   test('life names, roster names and confirmation', async ({ page }) => {
     await page.goto('/characters')
     await page.locator('.life-entry.selected .life-name').click()
-    await expectTouchTextSize(page, page.locator('.editable-text-input'))
+    await expectTouchTextSize(page.locator('.editable-text-input'))
     await page.keyboard.press('Escape')
     await page
       .getByRole('button', { name: /^Rename / })
       .first()
       .click()
-    await expectTouchTextSize(page, page.locator('.roster-row-name-input'))
+    await expectTouchTextSize(page.locator('.roster-row-name-input'))
     await page.keyboard.press('Escape')
     await page
       .getByRole('button', { name: /^Apply / })
       .first()
       .click()
-    await expectTouchTextSize(page, page.getByPlaceholder('Apply'))
+    await expectTouchTextSize(page.getByPlaceholder('Apply'))
   })
 
   test('hotbars, stat groups and the item clicky picker', async ({ page }) => {
@@ -120,7 +133,7 @@ test.describe('touch text entry', () => {
     await page.getByLabel('Group name').first().waitFor()
     await expect(page.getByLabel('Bar name').first()).toBeVisible()
     await page.getByRole('button', { name: 'Add item…', exact: true }).click()
-    await expectTouchTextSize(page, page.getByRole('searchbox'))
+    await expectTouchTextSize(page.getByRole('searchbox'))
   })
 
   test('class and nested rules cannot shrink text entry or reduce larger inherited type', async ({
@@ -168,7 +181,7 @@ test.describe('touch text entry', () => {
       for (const field of row.children) field.className = 'small nested'
       document.body.append(panel)
     })
-    await expectTouchTextSize(page, page.locator('.panel textarea'))
+    await expectTouchTextSize(page.locator('.panel textarea'))
     await expect(page.locator('.large [contenteditable]')).toHaveCSS('font-size', '20px')
   })
 })
