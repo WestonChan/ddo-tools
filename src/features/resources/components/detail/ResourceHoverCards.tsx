@@ -44,7 +44,7 @@ import { NoteBadges } from './NoteMarker'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
 import { DamageView, DescriptionView } from './ResourceCardViews'
 import { augmentSlotSymbol } from '../../../../lib/augmentSlotSymbol'
-import type { CostLine } from '../../../../lib/costLine'
+import { resourceCostLines, type ResourceCostLine } from './resourceCostLines'
 
 export function ItemHoverContent({
   itemSlug,
@@ -294,7 +294,7 @@ type LinkedItem = {
   minimumLevel?: number | null
   isRareLoot?: boolean
   chest?: string | null
-  price?: CostLine[]
+  price?: ResourceCostLine[]
   tier?: string | null
   pack?: string | null
   onOpenItem: OpenItem
@@ -366,13 +366,7 @@ export function LinkedPieceRow({
           <SeparatedFacts facts={facts} />
         </span>
       )}
-      <CostLineList
-        lines={price.map((line, index) => ({
-          key: index,
-          quantity: line.quantity,
-          name: line.name,
-        }))}
-      />
+      <CostLineList lines={price} />
     </div>
   )
 }
@@ -477,6 +471,10 @@ function useSourceDetailDefinition(props: SourceDetailCardProps): DetailCardDefi
       status: props.status,
     })
   const source = props.source
+  const owner =
+    source.kind === 'vendor' || source.kind === 'craftingSystem'
+      ? { kind: source.kind, slug: source.slug }
+      : null
   const sections = [
     detailCardSection({
       key: 'quests',
@@ -489,7 +487,7 @@ function useSourceDetailDefinition(props: SourceDetailCardProps): DetailCardDefi
       key: 'accepted-items',
       heading: 'Accepted items',
       entries:
-        source.kind === 'vendor'
+        owner?.kind === 'vendor'
           ? [
               ...source.itemLists.map((list) => ({
                 kind: 'itemList' as const,
@@ -505,7 +503,7 @@ function useSourceDetailDefinition(props: SourceDetailCardProps): DetailCardDefi
               })),
             ].map((definition) => ({
               ...definition,
-              owner: { kind: 'vendor' as const, slug: source.slug },
+              owner,
               onOpenItem: openItem,
             }))
           : [],
@@ -514,7 +512,11 @@ function useSourceDetailDefinition(props: SourceDetailCardProps): DetailCardDefi
     detailCardSection({
       key: 'items',
       heading: source.kind === 'questChain' || source.kind === 'saga' ? 'Rewards' : 'Items',
-      entries: source.items.map((item) => ({ ...item, onOpenItem: openItem })),
+      entries: source.items.map((item) => ({
+        ...item,
+        price: resourceCostLines(item.price, owner, openItem),
+        onOpenItem: openItem,
+      })),
       FullView: LinkedItemsView,
       briefEntryLimit: 5,
     }),
@@ -523,7 +525,7 @@ function useSourceDetailDefinition(props: SourceDetailCardProps): DetailCardDefi
       heading: 'Recipes',
       entries: source.recipes.map((recipe) => ({
         recipe,
-        owner: source.kind === 'craftingSystem' ? { kind: source.kind, slug: source.slug } : null,
+        owner,
         onOpenItem: openItem,
       })),
       FullView: SourceRecipesView,
