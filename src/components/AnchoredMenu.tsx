@@ -151,9 +151,12 @@ export function AnchoredMenu({
     function isInsideMenuOrAnchor(node: Node): boolean {
       return !!menu?.contains(node) || !!anchor?.contains(node)
     }
+    function closeFromOutside(): void {
+      wasClosedFromOutsideRef.current = true
+      onClose('outside')
+    }
     function closeOnOutsideMousedown(e: MouseEvent): void {
-      wasClosedFromOutsideRef.current = e.target instanceof Node && !isInsideMenuOrAnchor(e.target)
-      if (wasClosedFromOutsideRef.current) onClose('outside')
+      if (e.target instanceof Node && !isInsideMenuOrAnchor(e.target)) closeFromOutside()
     }
     function closeOnEscape(e: KeyboardEvent): void {
       if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return
@@ -169,11 +172,19 @@ export function AnchoredMenu({
       if (e.relatedTarget instanceof Node && !isInsideMenuOrAnchor(e.relatedTarget))
         onClose('focus-leaving')
     }
+    const anchorVisibility = new IntersectionObserver(
+      (entries) => {
+        if (entries.at(-1)?.intersectionRatio === 0) closeFromOutside()
+      },
+      { threshold: Number.EPSILON },
+    )
+    if (anchor) anchorVisibility.observe(anchor)
     document.addEventListener('mousedown', closeOnOutsideMousedown)
     document.addEventListener('keydown', closeOnEscape, true)
     menu?.addEventListener('focusout', closeOnFocusLeaving)
     anchor?.addEventListener('focusout', closeOnFocusLeaving)
     return () => {
+      anchorVisibility.disconnect()
       document.removeEventListener('mousedown', closeOnOutsideMousedown)
       document.removeEventListener('keydown', closeOnEscape, true)
       menu?.removeEventListener('focusout', closeOnFocusLeaving)
