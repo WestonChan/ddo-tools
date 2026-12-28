@@ -224,11 +224,16 @@ const exactRoleNameRestriction = {
   },
 }
 
-const popupRoleClaimRestriction = {
+const jsxAttributeRestrictions = {
   files: ['src/**/*.tsx'],
   rules: {
     'no-restricted-syntax': [
       'error',
+      {
+        selector:
+          "JSXAttribute[name.name='style'] Property:matches([key.name='fontSize'], [key.value='fontSize'])",
+        message: 'Move inline fontSize to a stylesheet so the shared touch text size can apply.',
+      },
       {
         selector: "JSXAttribute[name.name='aria-haspopup'][value.value=/^(true|menu)$/]",
         message:
@@ -246,7 +251,7 @@ const detailVariantComparisonRestriction = {
   ignores: ['**/*.test.{ts,tsx}', 'src/components/DetailCard/DetailCard.tsx'],
   rules: {
     'no-restricted-syntax': [
-      'error',
+      ...jsxAttributeRestrictions.rules['no-restricted-syntax'],
       {
         selector:
           "BinaryExpression[left.name='variant'], BinaryExpression[right.name='variant'], BinaryExpression[left.property.name='variant'], BinaryExpression[right.property.name='variant']",
@@ -270,7 +275,7 @@ const apiListResponseRestriction = {
   ignores: ['**/index.ts'],
   rules: {
     'no-restricted-syntax': [
-      ...popupRoleClaimRestriction.rules['no-restricted-syntax'],
+      ...jsxAttributeRestrictions.rules['no-restricted-syntax'],
       {
         selector:
           "CallExpression[callee.name='fetchApiJson'] > TSTypeParameterInstantiation > TSArrayType, CallExpression[callee.name='fetchApiJson'] > TSTypeParameterInstantiation > TSTypeOperator > TSArrayType, CallExpression[callee.name='fetchApiJson'] > TSTypeParameterInstantiation > TSTypeReference[typeName.name=/^(Array|ReadonlyArray)$/]",
@@ -281,7 +286,7 @@ const apiListResponseRestriction = {
 }
 
 const apiPathRestrictions = [
-  { ...popupRoleClaimRestriction, files: ['src/**/*.{ts,tsx}'] },
+  { ...jsxAttributeRestrictions, files: ['src/**/*.{ts,tsx}'] },
   barrelReExportRestriction,
   detailVariantComparisonRestriction,
   apiListResponseRestriction,
@@ -430,7 +435,7 @@ export default defineConfig([
   capturedRejectionRestriction,
   barrelReExportRestriction,
   exactRoleNameRestriction,
-  popupRoleClaimRestriction,
+  jsxAttributeRestrictions,
   detailVariantComparisonRestriction,
   apiListResponseRestriction,
   {
