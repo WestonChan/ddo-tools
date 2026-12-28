@@ -14,6 +14,7 @@ import {
 } from '../components/detail/ResourceHoverCards'
 import { itemSlots, type Effect, type Item, type ItemSource } from '../queries/items'
 import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query'
+import { GALLERY_SOCKET_TYPES } from './galleryFilters'
 import { GALLERY_SPECIMENS } from './gallerySpecimens'
 import { itemSlotRows, SLOT_ROW_DECLARATIONS } from '../components/detail/effectRows'
 import { socketChoiceKey, type SocketChoice } from '../queries/socketChoices'
@@ -155,6 +156,9 @@ function sourceReferences(item: Item): Array<{
       const kind = SOURCE_DETAIL_KIND_BY_ITEM_SOURCE_KIND[source.kind]
       return kind && source.slug ? [{ kind, slug: source.slug, name: source.name }] : []
     }),
+    ...item.craftingSlots.flatMap((slot) =>
+      slot.craftingSystem ? [{ kind: 'craftingSystem' as const, ...slot.craftingSystem }] : [],
+    ),
     ...item.questChains.map(({ slug, name }) => ({ kind: 'questChain' as const, slug, name })),
     ...item.sagas.map(({ slug, name }) => ({ kind: 'saga' as const, slug, name })),
   ]
@@ -218,6 +222,11 @@ export function galleryCardEntries(): GalleryCardEntry[] {
     ),
     ...[
       ...GALLERY_ITEMS.flatMap(sourceReferences),
+      ...GALLERY_SOCKET_TYPES.flatMap((socket) =>
+        socket.crafting_system
+          ? [{ kind: 'craftingSystem' as const, ...socket.crafting_system }]
+          : [],
+      ),
       ...GALLERY_SPECIMENS.flatMap((specimen) =>
         specimen.section === 'source-cards' ? [specimen.source] : [],
       ),
