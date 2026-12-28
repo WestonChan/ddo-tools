@@ -139,6 +139,11 @@ const REQUEST_RESTRICTIONS = restrictionsOf(
   'Ask for game data with fetchApiJson or fetchApiPage from src/lib/api; src/lib/api/answerSource.ts alone decides who answers, and src/lib/browserCopy/publishedPair.ts alone downloads the copy.',
 )
 
+const FIXED_BOX_RESTRICTIONS = restrictionsOf(
+  ['innerWidth', 'innerHeight', 'clientWidth', 'clientHeight'],
+  'Measure placement and available space together through src/components/fixedBox.tsx.',
+)
+
 const SOURCE_FILES = ['src/**/*.{ts,tsx}']
 const TEST_FILES = ['**/*.test.{ts,tsx}']
 const REQUESTING_FILES = ['src/lib/api/answerSource.ts', 'src/lib/browserCopy/publishedPair.ts']
@@ -163,6 +168,15 @@ const browserAccessRestrictions = [
   browserAccessRestriction(
     SOURCE_FILES,
     [STORAGE_RESTRICTIONS, REQUEST_RESTRICTIONS],
+    SENTRY_REPLAY_RESTRICTED_PROPERTIES,
+  ),
+  browserAccessRestriction(
+    [
+      'src/components/AnchoredMenu.tsx',
+      'src/components/Combobox.tsx',
+      'src/components/HoverCard/HoverCard.tsx',
+    ],
+    [STORAGE_RESTRICTIONS, REQUEST_RESTRICTIONS, FIXED_BOX_RESTRICTIONS],
     SENTRY_REPLAY_RESTRICTED_PROPERTIES,
   ),
   browserAccessRestriction(
