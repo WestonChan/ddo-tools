@@ -176,6 +176,7 @@ function LedgerRow<Row>({
   index: number
   style?: CSSProperties
 }): JSX.Element | null {
+  const pendingMouseFocus = useRef(false)
   const row = rows[index]
   const hoverOptions = row ? hoverCard?.(row) : null
   const { actingProps, nameProps, keyboardProps } = useHoverCard({
@@ -222,9 +223,23 @@ function LedgerRow<Row>({
       aria-description={disclosure?.description}
       aria-current={isSelected || undefined}
       data-hover-card-pinned={cardFocus?.['data-hover-card-pinned']}
+      onMouseDown={(event) => {
+        if (
+          index !== tabStopIndex ||
+          event.button !== 0 ||
+          event.defaultPrevented ||
+          event.currentTarget === document.activeElement
+        )
+          return
+        pendingMouseFocus.current = true
+        window.setTimeout(() => {
+          pendingMouseFocus.current = false
+        }, 0)
+      }}
       onFocus={(event) => {
         if (event.target !== event.currentTarget || !isNavigable) return
-        if (onTabStopFocus(index)) return
+        if (pendingMouseFocus.current) pendingMouseFocus.current = false
+        else if (onTabStopFocus(index)) return
         onFocusedIndexChange(index)
         cardFocus?.onFocus(event)
       }}
@@ -705,6 +720,7 @@ export function LedgerTable<Row>({
             index <= visibleRowRange.stop,
         )
   const tabStopIndex = renderedActiveRowIndex ?? null
+  const standInIndex = activeRowIndex === tabStopIndex ? null : tabStopIndex
 
   useEffect(() => {
     const input = navigationInputRef?.current
@@ -918,9 +934,12 @@ export function LedgerTable<Row>({
     },
     tabStopIndex,
     onTabStopFocus: (index) => {
-      if (index !== tabStopIndex || activeRowIndex === undefined || index === activeRowIndex)
+      if (
+        index !== standInIndex ||
+        activeRowIndex === undefined ||
+        pendingFocusIndex.current === index
+      )
         return false
-      if (pendingFocusIndex.current === index) return false
       rowGroup.focusKey(rowKey(sortedRows[activeRowIndex]))
       return true
     },
