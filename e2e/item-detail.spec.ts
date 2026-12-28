@@ -942,10 +942,10 @@ test('a cached neighboring row card appears within 100 ms of pointer entry', asy
   await expect(card.locator('.detail-card__name')).toHaveText('Focus Armor 1')
   const secondRowBounds = await secondRow.boundingBox()
   if (!secondRowBounds) throw new Error('Second row has no bounds')
-  const swapDuration = page.evaluate(() => {
+  const swap = await page.evaluateHandle(() => {
     const row = document.querySelector<HTMLElement>('[data-row-key="test-11001"]')
     if (!row) throw new Error('Second row is missing')
-    return new Promise<number>((resolve) => {
+    const duration = new Promise<number>((resolve) => {
       row.addEventListener(
         'mouseenter',
         () => {
@@ -963,9 +963,11 @@ test('a cached neighboring row card appears within 100 ms of pointer entry', asy
         { once: true },
       )
     })
+    return { duration }
   })
   await page.mouse.move(secondRowBounds.x + 40, secondRowBounds.y + secondRowBounds.height / 2)
-  expect(await swapDuration).toBeLessThan(100)
+  expect(await swap.evaluate(({ duration }) => duration)).toBeLessThan(100)
+  await swap.dispose()
   await expect(card.locator('.detail-card__name')).toHaveText('Focus Armor 2')
 })
 
