@@ -15,7 +15,8 @@ interface Preferences {
 const PREFERENCES_KEY = 'test:preferences:items'
 const TAB_STATE_KEY = 'test:tab-state:items'
 
-const preferencesFamily = createPersistedRecordFamily<'items' | 'feats', Preferences>({
+const createPreferencesFamily = createPersistedRecordFamily<'items' | 'feats', Preferences>
+const preferencesOptions: Parameters<typeof createPreferencesFamily>[0] = {
   storageKeyFor: (category, storageArea) =>
     `test:${storageArea === 'localStorage' ? 'preferences' : 'tab-state'}:${category}`,
   fields: {
@@ -40,7 +41,10 @@ const preferencesFamily = createPersistedRecordFamily<'items' | 'feats', Prefere
       validatedValue: (candidate) => (typeof candidate === 'string' ? candidate : undefined),
     },
   },
-})
+}
+
+const preferencesFamily = createPreferencesFamily(preferencesOptions)
+const otherTabPreferencesFamily = createPreferencesFamily(preferencesOptions)
 
 const flagValue = createPersistedValue<boolean>({
   storageArea: 'localStorage',
@@ -222,6 +226,38 @@ describe('save', () => {
     }
   })
 
+  it('keeps changes from both tabs in storage and in the saving tab’s snapshot', () => {
+    const firstTab = preferencesFamily('items')
+    const secondTab = otherTabPreferencesFamily('items')
+    const before = secondTab.snapshot()
+    expect(firstTab.save({ filters: ['rare'] })).toBe(true)
+    expect(secondTab.snapshot()).toBe(before)
+    expect(secondTab.save({ minimumLevel: 12 })).toBe(true)
+
+    const after = secondTab.snapshot()
+    reload()
+    expect(secondTab.snapshot()).toEqual({ filters: ['rare'], minimumLevel: 12, searchQuery: '' })
+    expect(after).toEqual(secondTab.snapshot())
+  })
+
+  it('uses defaults for missing fields on a fresh read instead of restoring cached values', () => {
+    const items = preferencesFamily('items')
+    expect(items.save({ filters: ['rare'] })).toBe(true)
+    localStorage.removeItem(PREFERENCES_KEY)
+    expect(items.save({ minimumLevel: 12 })).toBe(true)
+    expect(items.snapshot().filters).toEqual([])
+    reload()
+    expect(items.snapshot().filters).toEqual([])
+  })
+
+  it('leaves an unread cache untouched when a change to another area is invalid', () => {
+    const items = preferencesFamily('items')
+    expect(items.save({ minimumLevel: 12, searchQuery: 7 as unknown as string })).toBe(false)
+    expect(localStorage.getItem(PREFERENCES_KEY)).toBeNull()
+    expect(otherTabPreferencesFamily('items').save({ filters: ['rare'] })).toBe(true)
+    expect(items.snapshot().filters).toEqual(['rare'])
+  })
+
   it.each([
     ['a NaN', { minimumLevel: Number.NaN }],
     ['an infinity', { minimumLevel: Number.POSITIVE_INFINITY }],
@@ -290,13 +326,20 @@ describe('save', () => {
     expect(preferencesFamily('items').save({ filters: ['rare'], searchQuery: 'ring' })).toBe(true)
   })
 
-  it('writes only the areas that hold a changed field', () => {
-    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+  it('reads and writes only the changed areas even before the first snapshot', () => {
     const items = preferencesFamily('items')
+    otherTabPreferencesFamily('items').save({ filters: ['rare'] })
+    const getItem = vi.spyOn(Storage.prototype, 'getItem')
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
     items.save({ searchQuery: 'ring' })
+    expect(getItem).not.toHaveBeenCalledWith(PREFERENCES_KEY)
     expect(setItem.mock.calls.map(([key]) => key)).toEqual([TAB_STATE_KEY])
+    expect(items.snapshot()).toEqual({ filters: ['rare'], minimumLevel: 1, searchQuery: 'ring' })
+
+    getItem.mockClear()
     setItem.mockClear()
-    items.save({ filters: ['rare'] })
+    items.save({ minimumLevel: 12 })
+    expect(getItem.mock.calls.map(([key]) => key)).toEqual([PREFERENCES_KEY])
     expect(setItem.mock.calls.map(([key]) => key)).toEqual([PREFERENCES_KEY])
   })
 
@@ -437,6 +480,21 @@ describe('storage that refuses access', () => {
     },
   )
 
+  it('keeps cached fields and defers a partial write when only the read is blocked', () => {
+    const items = preferencesFamily('items')
+    items.save({ filters: ['epic'] })
+    otherTabPreferencesFamily('items').save({ filters: ['rare'] })
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementationOnce(() => {
+      throw new DOMException('blocked', 'SecurityError')
+    })
+
+    expect(items.save({ minimumLevel: 12 })).toBe(false)
+    expect(items.snapshot()).toMatchObject({ filters: ['epic'], minimumLevel: 12 })
+    expect(storedPreferencesJson()).toMatchObject({ filters: { value: ['rare'] } })
+    expect(items.save({ minimumLevel: 20 })).toBe(true)
+    expect(items.snapshot()).toMatchObject({ filters: ['rare'], minimumLevel: 20 })
+  })
+
   it('keeps failed changes over older readable values until the area can be written', () => {
     const items = preferencesFamily('items')
     expect(items.save({ filters: ['epic'], minimumLevel: 3 })).toBe(true)
@@ -454,8 +512,11 @@ describe('storage that refuses access', () => {
 
     setItem.mockRestore()
     expect(items.save({ minimumLevel: 20 })).toBe(true)
-    reload()
-    expect(items.snapshot()).toMatchObject({ filters: ['rare'], minimumLevel: 20 })
+    const otherTab = otherTabPreferencesFamily('items')
+    expect(otherTab.snapshot()).toMatchObject({ filters: ['rare'], minimumLevel: 20 })
+    expect(otherTab.save({ filters: ['raid'] })).toBe(true)
+    expect(items.save({ minimumLevel: 30 })).toBe(true)
+    expect(items.snapshot()).toMatchObject({ filters: ['raid'], minimumLevel: 30 })
   })
 
   it('returns false when only one of two areas refuses the write', () => {

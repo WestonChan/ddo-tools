@@ -1,3 +1,4 @@
+import { replaceEqualDeep } from '@tanstack/react-query'
 import { isRecord } from './isRecord'
 
 export type StorageAreaName = 'localStorage' | 'sessionStorage'
@@ -53,27 +54,19 @@ const DEFAULT_FIELD_VERSION = 1
 
 const registeredStates = new Set<RegisteredState>()
 
-function reachableStorage(storageArea: StorageAreaName): Storage | null {
+function storedFields(area: StoredArea): FieldValues | undefined {
+  let text: string | null
   try {
-    return window[storageArea]
+    text = window[area.storageArea].getItem(area.storageKey)
   } catch {
-    return null
+    return undefined
   }
+  return area.decodedFields(text)
 }
 
-function storedText(storageArea: StorageAreaName, storageKey: string): string | null {
+function writeFields(area: StoredArea, fields: FieldValues): boolean {
   try {
-    return reachableStorage(storageArea)?.getItem(storageKey) ?? null
-  } catch {
-    return null
-  }
-}
-
-function writeStoredText(storageArea: StorageAreaName, storageKey: string, text: string): boolean {
-  try {
-    const storage = reachableStorage(storageArea)
-    if (!storage) return false
-    storage.setItem(storageKey, text)
+    window[area.storageArea].setItem(area.storageKey, area.encodedText(fields))
     return true
   } catch {
     return false
@@ -188,14 +181,9 @@ function createStateFamily<FamilyKey extends string, Fields extends object>(
   function createState(familyKey: FamilyKey): PersistedState<Fields, Partial<Fields>> {
     const areas = areasFor(familyKey)
     const listeners = new Set<() => void>()
-    let cachedSnapshot: FieldValues | null = null
-
-    function readSnapshot(): FieldValues {
-      return Object.assign(
-        {},
-        ...areas.map((area) => area.decodedFields(storedText(area.storageArea, area.storageKey))),
-      )
-    }
+    const pendingChangesByArea = new Map<StoredArea, FieldValues>()
+    let unreadAreas = new Set(areas)
+    let cachedSnapshot: FieldValues = {}
 
     function notifyListeners(): void {
       listeners.forEach((listener) => listener())
@@ -203,13 +191,18 @@ function createStateFamily<FamilyKey extends string, Fields extends object>(
 
     registeredStates.add({
       forgetSnapshot: () => {
-        cachedSnapshot = null
+        pendingChangesByArea.clear()
+        unreadAreas = new Set(areas)
+        cachedSnapshot = {}
       },
       notifyListeners,
     })
 
     function snapshot(): Fields {
-      cachedSnapshot ??= readSnapshot()
+      for (const area of unreadAreas) {
+        Object.assign(cachedSnapshot, storedFields(area) ?? area.decodedFields(null))
+      }
+      unreadAreas.clear()
       return cachedSnapshot as Fields
     }
 
@@ -221,37 +214,38 @@ function createStateFamily<FamilyKey extends string, Fields extends object>(
     }
 
     function save(change: Partial<Fields>): boolean {
-      const nextSnapshot: FieldValues = { ...(snapshot() as FieldValues) }
-      const changedAreas: StoredArea[] = []
-      let isRejected = false
+      const changesByArea = new Map<StoredArea, FieldValues>()
       for (const area of areas) {
-        const changedFieldNames = area.fieldNames.filter(
-          (fieldName) =>
-            Object.hasOwn(change, fieldName) && (change as FieldValues)[fieldName] !== undefined,
-        )
-        if (changedFieldNames.length === 0) continue
-        for (const fieldName of changedFieldNames) {
-          const roundTripped = area.roundTrippedField(fieldName, (change as FieldValues)[fieldName])
-          if (roundTripped === REJECTED_FIELD) isRejected = true
-          nextSnapshot[fieldName] = roundTripped
+        const changes: FieldValues = {}
+        for (const fieldName of area.fieldNames) {
+          if (!Object.hasOwn(change, fieldName)) continue
+          const candidate = (change as FieldValues)[fieldName]
+          if (candidate === undefined) continue
+          const roundTripped = area.roundTrippedField(fieldName, candidate)
+          if (roundTripped === REJECTED_FIELD) return false
+          changes[fieldName] = roundTripped
         }
-        changedAreas.push(area)
+        if (Object.keys(changes).length > 0) changesByArea.set(area, changes)
       }
-      if (isRejected) return false
-      if (changedAreas.length === 0) return true
-      cachedSnapshot = nextSnapshot
+      if (changesByArea.size === 0) return true
+
+      const nextSnapshot = { ...cachedSnapshot }
       let areAllWritesSuccessful = true
-      for (const area of changedAreas) {
-        let wasWritten = false
-        try {
-          wasWritten = writeStoredText(
-            area.storageArea,
-            area.storageKey,
-            area.encodedText(nextSnapshot),
-          )
-        } catch {}
-        areAllWritesSuccessful = wasWritten && areAllWritesSuccessful
+      for (const [area, changes] of changesByArea) {
+        const pending = { ...pendingChangesByArea.get(area), ...changes }
+        const isComplete = area.fieldNames.every((name) => Object.hasOwn(pending, name))
+        const stored = isComplete ? {} : storedFields(area)
+        const base = stored ?? (unreadAreas.has(area) ? area.decodedFields(null) : {})
+        Object.assign(nextSnapshot, base, pending)
+        unreadAreas.delete(area)
+        if (stored && writeFields(area, nextSnapshot)) {
+          pendingChangesByArea.delete(area)
+        } else {
+          pendingChangesByArea.set(area, pending)
+          areAllWritesSuccessful = false
+        }
       }
+      cachedSnapshot = replaceEqualDeep(cachedSnapshot, nextSnapshot)
       notifyListeners()
       return areAllWritesSuccessful
     }
