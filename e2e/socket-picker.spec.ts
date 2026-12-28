@@ -328,16 +328,17 @@ function choiceLayoutIssues(choices: Element[]): string[] {
       const style = getComputedStyle(line)
       const lineHeight =
         parseFloat(style.fontSize) * parseFloat(style.getPropertyValue('--lh-dense'))
-      const textRows = new Set<number>()
+      const textCenters: number[] = []
       const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
       const range = document.createRange()
       const box = line.getBoundingClientRect()
       while (walker.nextNode()) {
         range.selectNodeContents(walker.currentNode)
         for (const rect of range.getClientRects())
-          if (rect.width && rect.height) textRows.add(Math.round((rect.top - box.top) / lineHeight))
+          if (rect.width && rect.height) textCenters.push((rect.top + rect.bottom) / 2)
       }
-      check(box.height <= textRows.size * lineHeight + 1, `extra height on ${line.textContent}`)
+      const textHeight = Math.max(...textCenters) - Math.min(...textCenters) + lineHeight
+      check(box.height <= textHeight + 1, `extra height on ${line.textContent}`)
     }
     if (previousBottom !== undefined)
       narrowestChoiceGap = Math.min(narrowestChoiceGap, bounds.top - previousBottom)
