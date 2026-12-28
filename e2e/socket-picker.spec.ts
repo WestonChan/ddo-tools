@@ -326,6 +326,9 @@ function choiceLayoutIssues(choices: Element[]): string[] {
   const issues: string[] = []
   if (!choices.length) return ['no choices to measure']
   const pane = choices[0].closest('.detail-card--pane')!
+  const list = choices[0].closest('.resources-socket-options')!
+  const listStart = list.getBoundingClientRect().left + list.clientLeft
+  const listEnd = listStart + list.clientWidth
   const ledger = pane.querySelector('.resources-effect-ledger [data-column-layout]')!
   const isStacked = ledger.getAttribute('data-column-layout') === 'stacked'
   const cardGaps = new Set<number>()
@@ -422,6 +425,13 @@ function choiceLayoutIssues(choices: Element[]): string[] {
         )
       widestLineGap = Math.max(widestLineGap, lineGap)
       lineBottom = box.bottom
+      for (const cell of line.children) {
+        const { left, right } = cell.getBoundingClientRect()
+        check(
+          left >= listStart - tolerance && right <= listEnd + tolerance,
+          `${cell.textContent} spans ${left}–${right} outside the list at ${listStart}–${listEnd}`,
+        )
+      }
       const effectName = line.querySelector('.resources-effect-name')!
       check(
         Math.abs(effectName.getBoundingClientRect().left - nameStart) <= tolerance,
@@ -450,40 +460,80 @@ function choiceLayoutIssues(choices: Element[]): string[] {
   return issues
 }
 
-test('choice lines follow resized and moved columns in the card body', async ({ page }) => {
+async function resizeChoiceColumn(
+  page: Page,
+  column: 'Type' | 'Value',
+): Promise<{
+  table: Locator
+  cell: Locator
+  resizedWidth: number
+}> {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/dev/components')
   const pane = page.locator(
     '.component-gallery__specimen:has(h3:text-is("Filled socket choices")) .detail-card--pane',
   )
   const table = pane.getByRole('table', { name: 'Enchantments', exact: true })
-  const grip = table.getByRole('separator', { name: 'Resize Type', exact: true })
+  const value = table.getByRole('columnheader', { name: 'Value', exact: true })
+  const grip = table.getByRole('separator', { name: `Resize ${column}`, exact: true })
   await grip.scrollIntoViewIfNeeded()
   await page.evaluate(() => document.fonts.ready)
-  const type = table.locator('.ledger-row--nested .resources-effect-type').first()
-  const originalStart = (await type.boundingBox())!.x
+  if (column === 'Value') await value.press('Shift+ArrowLeft')
+  await expect(table.getByRole('columnheader').nth(1)).toHaveAccessibleName(column)
+  const cell = table.locator('.ledger-row--nested').first().getByRole('cell').nth(1)
+  const originalWidth = (await cell.boundingBox())!.width
   const box = (await grip.boundingBox())!
   const x = box.x + box.width / 2
   const y = box.y + box.height / 2
   await page.mouse.move(x, y)
   await page.mouse.down()
-  await page.mouse.move(x - 40, y, { steps: 4 })
+  await page.mouse.move(x - 100, y, { steps: 4 })
   await page.mouse.up()
-  await expect.poll(async () => (await type.boundingBox())!.x).toBeLessThan(originalStart)
+  await expect.poll(async () => (await cell.boundingBox())!.width).toBeGreaterThan(originalWidth)
+  const resizedWidth = (await cell.boundingBox())!.width
 
-  const slot = table.locator('[data-row-key="socket-0"]')
+  return { table, cell, resizedWidth }
+}
+
+async function checkResizedChoices(page: Page, table: Locator): Promise<void> {
+  await table.locator('[data-row-key="socket-0"]').press('Enter')
   const choices = page.locator('.resources-socket-choice')
+  await expect(choices.locator('.resources-effect-value').first()).toBeVisible()
+  expect(await choices.evaluateAll(choiceLayoutIssues)).toEqual([])
+}
+
+test('choice lines follow resized and moved columns in the card body', async ({ page }) => {
+  const { table } = await resizeChoiceColumn(page, 'Type')
   const value = table.getByRole('columnheader', { name: 'Value', exact: true })
   for (const position of [3, 2, 1]) {
     if (position !== 3) await value.press('Shift+ArrowLeft')
     await expect(table.getByRole('columnheader').nth(position - 1)).toHaveAccessibleName('Value')
-    await slot.press('Enter')
-    await expect(choices.locator('.resources-effect-value').first()).toBeVisible()
-    expect.soft(await choices.evaluateAll(choiceLayoutIssues)).toEqual([])
+    await checkResizedChoices(page, table)
     await page.keyboard.press('Escape')
-    await expect(choices).toHaveCount(0)
+    await expect(page.locator('.resources-socket-picker')).toHaveCount(0)
   }
 })
+
+for (const { column, width, layout } of [
+  { column: 'Type', width: 510, layout: 'compact' },
+  { column: 'Value', width: 375, layout: 'stacked' },
+] as const) {
+  test(`resized ${column} keeps choice lines inside the ${layout} list and returns to its width`, async ({
+    page,
+  }) => {
+    const { table, cell, resizedWidth } = await resizeChoiceColumn(page, column)
+    const wide = page.viewportSize()!
+    await page.setViewportSize({ ...wide, width })
+    await expect(table).toHaveAttribute('data-column-layout', layout)
+    await checkResizedChoices(page, table)
+    await page.setViewportSize(wide)
+    await expect(table).toHaveAttribute('data-column-layout', 'full')
+    await expect.poll(async () => (await cell.boundingBox())!.width).toBe(resizedWidth)
+    expect(await page.locator('.resources-socket-choice').evaluateAll(choiceLayoutIssues)).toEqual(
+      [],
+    )
+  })
+}
 
 interface ChoiceAppearance {
   faint: string

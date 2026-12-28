@@ -161,26 +161,32 @@ export function fittedLedgerColumns<Row>(
               : column.compact
         return size ? { ...column, minWidth: size.minWidth, width: size.width } : column
       })
-    const minimumWidth = visibleColumns.reduce(
+    const layoutWidth = visibleColumns.reduce(
       (sum, column) =>
         sum + (column.isFlexible ? column.minWidth : Math.max(column.minWidth, column.width ?? 0)),
       0,
     )
-    if (minimumWidth > availableWidth && layout !== 'stacked') continue
-    const fittedWidths = Object.fromEntries(
-      visibleColumns.map((column) => [
-        column.key,
-        Math.max(
-          column.minWidth,
-          Math.round(widths[column.key] ?? column.width ?? column.minWidth),
-        ),
-      ]),
+    if (layoutWidth > availableWidth && layout !== 'stacked') continue
+
+    const minimumWidth = visibleColumns.reduce((sum, column) => sum + column.minWidth, 0)
+    let remainingWidth = Math.max(0, availableWidth - minimumWidth)
+    const requestedExtras = visibleColumns.map(({ key, width, minWidth }) =>
+      Math.max(0, Math.round(widths[key] ?? width ?? minWidth) - minWidth),
     )
+    let remainingRequest = requestedExtras.reduce((sum, extra) => sum + extra, 0)
+    const fittedWidths: Record<string, number> = {}
+    visibleColumns.forEach(({ key, minWidth }, index) => {
+      const extra = requestedExtras[index]
+      const share =
+        remainingRequest > remainingWidth
+          ? Math.round((extra * remainingWidth) / remainingRequest)
+          : extra
+      fittedWidths[key] = minWidth + share
+      remainingWidth -= share
+      remainingRequest -= extra
+    })
+
     const flexibleColumns = visibleColumns.filter((column) => column.isFlexible)
-    let remainingWidth = Math.max(
-      0,
-      availableWidth - Object.values(fittedWidths).reduce((sum, width) => sum + width, 0),
-    )
     flexibleColumns.forEach((column, index) => {
       const share = Math.floor(remainingWidth / (flexibleColumns.length - index))
       fittedWidths[column.key] += share

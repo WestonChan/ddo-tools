@@ -166,15 +166,25 @@ describe('columns fitted to their table', () => {
   })
 
   it('keeps every fitted width whole without overflowing any supported table width', () => {
-    for (let width = 234; width <= 700; width += 0.5) {
-      const fitted = fittedLedgerColumns(fittingColumns, width, 80)
-      const columnWidths = fitted.columns.map((column) => fitted.widths[column.key])
-      expect(columnWidths.every(Number.isInteger), String(width)).toBe(true)
-      expect(columnWidths.reduce((sum, value) => sum + value, 80)).toBeLessThanOrEqual(width)
-      expect(columnWidths.reduce((sum, value) => sum + value, 80)).toBeGreaterThan(width - 1)
-      for (const column of fitted.columns)
-        expect(fitted.widths[column.key]).toBeGreaterThanOrEqual(column.minWidth)
+    const wide = fittedLedgerColumns(fittingColumns, 700, 80)
+    const type = resizedDividerWidths(wide.widths.name, wide.widths.type, 120, 120, -180)
+    const value = resizedDividerWidths(type.left, wide.widths.value, 120, 96, -100)
+    const requestedWidths = { type: type.right, value: value.right }
+    for (const widths of [{}, requestedWidths]) {
+      for (let width = 234; width <= 700; width += 0.5) {
+        const fitted = fittedLedgerColumns(fittingColumns, width, 80, widths)
+        const columnWidths = fitted.columns.map((column) => fitted.widths[column.key])
+        expect(columnWidths.every(Number.isInteger), String(width)).toBe(true)
+        expect(columnWidths.reduce((sum, value) => sum + value, 80)).toBe(Math.floor(width))
+        for (const column of fitted.columns)
+          expect(fitted.widths[column.key]).toBeGreaterThanOrEqual(column.minWidth)
+      }
     }
+    expect(fittedLedgerColumns(fittingColumns, 700, 80, requestedWidths).widths).toEqual({
+      name: value.left,
+      type: type.right,
+      value: value.right,
+    })
   })
 
   it('uses the full layout before measurement and retains dragged widths', () => {
