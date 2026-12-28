@@ -17,7 +17,6 @@ import { resourcePath } from '../../../lib/resourcePaths'
 import { hoverPrefetchNeighbours } from '../../../lib/hoverPrefetchNeighbours'
 import { type Slug } from '../../../lib/api'
 import {
-  createHoverCard,
   ApiErrorNotice,
   ApiGate,
   LedgerTable,
@@ -52,14 +51,9 @@ import {
   type ItemMatchSource,
   type ItemMatchSources,
 } from '../queries/itemList'
-import {
-  useItemPage,
-  itemPageQueryKey,
-  prefetchItemCard,
-  isItemCardReady,
-} from '../queries/useItems'
+import { useItemPage, itemPageQueryKey } from '../queries/useItems'
 import { StatusPlaceholder } from './StatusPlaceholder'
-import { ItemHoverContent } from './detail/ResourceHoverCards'
+import { referenceHoverCard } from './detail/referenceCards'
 import { useFilterOptionCards } from './filterOptionCards'
 
 interface ItemPickerProps {
@@ -240,6 +234,7 @@ export function ItemPicker({
   const state = useResourceListState(category)
   const { filters, searchQuery, selectedSort, scrollTop } = state
   const matchSources = useItemMatchSources(state)
+  const matchParameters = itemMatchParameters(filters, matchSources)
   const columnLayout = useResourceListColumnLayout(category)
   const setFilters = (filters: ItemListFilters): void => {
     setResourceListState(category, { filters })
@@ -483,27 +478,23 @@ export function ItemPicker({
         onRowActivate={openItemDetail}
         navigationInputRef={effectiveSearchInputRef}
         hoverCard={(item) =>
-          createHoverCard({
-            kind: 'item',
-            delayMs: ROW_CARD_OPEN_DELAY_MS,
-            prefetch: () => {
-              const index = itemIndexBySlug.get(item.slug)
-              return prefetchItemCard(
-                queryClient,
-                item.slug,
-                hoverPrefetchNeighbours(itemsToShow, index).map((nearbyItem) => nearbyItem.slug),
-              )
+          referenceHoverCard(
+            queryClient,
+            {
+              kind: 'item',
+              slug: item.slug,
+              itemMatch: item.matched,
+              matchParameters,
+              onOpenItem: onOpenItemFromHover,
             },
-            isReady: () => isItemCardReady(queryClient, item.slug),
-            render: () => (
-              <ItemHoverContent
-                itemSlug={item.slug}
-                itemMatch={item.matched}
-                matchParameters={itemMatchParameters(filters, matchSources)}
-                onOpenItem={onOpenItemFromHover}
-              />
-            ),
-          })
+            {
+              delayMs: ROW_CARD_OPEN_DELAY_MS,
+              nearbySlugs: () =>
+                hoverPrefetchNeighbours(itemsToShow, itemIndexBySlug.get(item.slug)).map(
+                  (nearby) => nearby.slug,
+                ),
+            },
+          )
         }
         selectedRowKey={selectedItemSlug}
         isSortedExternally
