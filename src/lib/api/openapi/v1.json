@@ -4481,6 +4481,16 @@
         ],
         "type": "object"
       },
+      "FirstFilterValue": {
+        "description": "Use `value` (sometimes a slug) as the filter parameter and `name` as the label. The names or lines in `matching_names` explain words absent from that label.",
+        "properties": {
+          "matching_names": { "items": { "type": "string" }, "type": "array" },
+          "name": { "type": "string" },
+          "value": { "type": "string" }
+        },
+        "required": ["value", "name", "matching_names"],
+        "type": "object"
+      },
       "FirstSearchChoice": {
         "allOf": [
           { "$ref": "#/components/schemas/SearchChoice" },
@@ -5771,6 +5781,30 @@
             "type": "object"
           }
         ]
+      },
+      "MatchingFilter": {
+        "description": "A list path and filter parameter whose menu matches. Words follow SearchSlot’s group rule. Count and first are the menu’s answer for these words as q, in its usual search order.",
+        "properties": {
+          "count": { "minimum": 0, "type": "integer" },
+          "first": { "$ref": "#/components/schemas/FirstFilterValue" },
+          "list": { "type": "string" },
+          "parameter": { "type": "string" },
+          "words": { "items": { "type": "string" }, "minItems": 1, "type": "array" }
+        },
+        "required": ["list", "parameter", "words", "count", "first"],
+        "type": "object"
+      },
+      "MatchingFiltersResponse": {
+        "description": "Distinct search words in typed order and the filters with matching values.",
+        "properties": {
+          "matching_filters": {
+            "items": { "$ref": "#/components/schemas/MatchingFilter" },
+            "type": "array"
+          },
+          "words": { "items": { "type": "string" }, "type": "array" }
+        },
+        "required": ["words", "matching_filters"],
+        "type": "object"
       },
       "Note": {
         "properties": {
@@ -7476,7 +7510,7 @@
     }
   },
   "info": {
-    "description": "Dungeons & Dragons Online game data, parsed from Maetrim's DDOBuilderV2 data files and served read-only. Items, augments, set bonuses, filigrees, sentient gems, feats, stances, guild and optional buffs, races, classes, enhancement trees, spells and clickies, plus the reference vocabularies they share, and the quest facts, quest chains, sagas, vendors, events and crafting recipes read from ddowiki.\n\n**Caching.** The dataset is rebuilt only when DDOBuilderV2 changes, so a response changes only with a new deployment. Each successful response carries a strong `ETag`, an `X-Dataset-Version` header naming the DDOBuilderV2 commit and `Cache-Control: public, max-age=0, must-revalidate`: revalidated on every use with `If-None-Match`, which answers 304 unless the dataset or the API build changed (the `ETag` hashes both). `Vercel-CDN-Cache-Control` and `Vercel-Cache-Tag` let Vercel's shared cache keep it for a day, then show it for up to seven more while it refreshes; every deploy clears that cache. `/v1/dump.sqlite` and the icons follow the same policy. Redirects carry the data cache policy and no `ETag`. `/v1/version` reports the current commit and carries `Cache-Control: no-cache`, so every use revalidates it. Error responses (every 4xx and 5xx, 429 included) carry `Cache-Control: no-store` and no `ETag`.\n\n**Shapes.** Entities are addressed by slugs unique within their kind. Effects, groups and stats share one slug space. Numeric ids remain accepted. Renamed slugs redirect with 308 for one year. Every list returns `{ total, limit, offset, <name>: [...] }`, and detail routes return an entity with its related collections. Booleans are JSON booleans, absent values are `null`, and unknown slugs or ids return 404.\n\n**Query parameters.** Different filters are AND-ed. On `/v1/items`, repeat `slot`, `category`, `pack`, `set`, `quest`, `quest_chain`, `saga`, `bonus`, `attack_ability`, `damage_ability`, `material`, `socket` or `crafting_system` for any matching value; comma-separated lists are never used. `pack_match`, `set_match`, `quest_match`, `quest_chain_match`, `saga_match`, `bonus_match`, `attack_ability_match`, `damage_ability_match`, `socket_match` and `crafting_system_match` accept `any` (default) or `all`; `slot_match`, `category_match` and `material_match` return 400 because an item has one slot, category and material. Filter vocabulary counts exclude legacy items and are independent of active item filters. `q` searches card text and directly related names. Lists of equipment slots, weapon types, weapon abilities, item materials, damage types, augment slot types, bonus types and patrons search only names or labels. Every typed word must match, in any order, even within a longer word. Search ignores case and punctuation. Figures contribute their values alone. Text without letters or digits applies no search. `q` takes at most 20 different words. More return 400. Without `sort`, the strongest matches come first. Exact names lead, followed by names starting with the text and other names containing every word. For other matches, the weakest word decides the rank. A word start in an enchantment, source or type ranks above a word start in other details, then figures, then member names. Matches only inside words come next. At equal strength, matches on one line come first, followed by the usual list order. On augment and option lists, including random effects, filtering to one `slot` or `option_set` puts choices matching every word in their name or what they give first. Both groups keep relevance order. Items matching their own card come before items that need a related bonus or name. All missing words must come from one set, one crafting or random choice, or one compatible augment, in that order. Choosing `sort` replaces relevance. `limit` defaults to 100 and clamps to 1–10000, or 50 for full item, effect and set views; `offset` defaults to zero and clamps to nonnegative values; `total` counts before paging. Repeat `sort` keys in priority order and prefix `-` for descending; nulls sort last in either direction. Each route lists its sort fields, and invalid or unknown query keys return 400 naming the bad key and accepted keys. A repeatable key takes at most 100 values, blank and repeated ones included; more return 400 naming the key and the count. Unknown vocabulary filter values return 400 listing every accepted value; `bonus` and `item` errors name the rejected value without that list. On `/v1/items`, `/v1/effects` and `/v1/sets`, repeat `slug` to match any current or redirected slug or numeric id; unknown slugs contribute no row, blank values apply no filter, and results follow list sort order. These lists accept `view=full` for detail records; `summary` is the default. Effect full rows accept the same carrier limits, offsets and `include_legacy` as effect detail, applied to every row; summary rows ignore them. Carrier limits default to 100 and clamp to 0–10000; zero keeps totals and returns no carrier rows.\n\n**Effects and bonuses.** An effect is one line of equipment text; its owner link carries values and sometimes a bonus type, while its bonus rows derive zero or more typed bonuses from those amounts. Stats are effects identified by `is_stat`; direct stat links carry a value and type. Groups expand one level into member stats, with the group named on each derived bonus. Item, augment and set details render effect templates in owner order. Each line has a concise `name`, a displayed `verbose_name`, and a separate prose `description`; effect detail carriers include the same line under `line`. `/v1/effects` lists effects, groups and stats in one id space; each row's `kind` and `detail_path` identify the detail route. Its `q` also finds effects through aliases and granted stat names, never stats through effect names, and returns each effect once. Item `bonus` filters accept an effect, group, tier group or stat name, or an alias name or slug, and `stat:bonus type` narrows a stat to that type. Family and stat detail page items, augments and set tiers independently with their own limit and offset parameters; each owner is one row holding every one of its lines, so a `total` matches the vocabulary row's count. Effect lists and details include `aliases`. A line may choose alias wording while keeping its canonical effect slug and description. Alias slugs redirect to the canonical effect; member-stat aliases only change display wording. Effect lines and item, augment, set, feat and effect details add `notes` for game bugs and open verification questions. Notes appear on every affected line, or at the top level when no line is affected; game-bug notes come first.\n\n**Match evidence.** Item rows, choice rows and first filter choices share filter evidence. `effects` lists positions of own effects matching `bonus`. `sets` lists granted or member sets named by `set`, as id, slug and name references. With `include_set_bonuses=true`, `set_tiers` lists sets whose tier effects match `bonus`, with each set slug, tier and effect positions. Sets and set tiers are ordered by set name, then slug and tier; each set and each set-tier pair appears once, and a set can answer both filters. Item rows also carry their three slot collections.\n\n**Item evidence.** Item list rows carry `matched` with own effect positions, member sets, matching set tiers and socket choice counts and first choices when `bonus` or `set` is present. An effective `q` adds `search` with all matching fields, effects, sets, tiers and compatible slots. Without either, `matched` is null. Otherwise `reasons` uses the fewest sources that preserve every word’s strongest match, then adds each matched filter value, grouping repeats. Each reason includes `matching_names` for words or filter names absent from its `text`. One set or choice supplies all words missing from the item. Search ignores filter inclusion switches. Join a search slot’s `words` with spaces for the picker’s `q`. Repeat `slug` on `/v1/items` to retrieve the same evidence independently of other filters or paging. `/v1/augments` lists fitting augment socket choices; `/v1/crafting-systems/{slug}/augments` and `/v1/crafting-systems/{slug}/options` list a system's crafting slot choices; `/v1/random-effects` lists rolled options. Use `slot` and, for options, `option_set` to address a slot. On choice routes without `bonus` or `set`, row evidence is null; with them each route returns only matching choices and their match evidence. Item evidence unions the contributors to each selected bonus and set; choice routes apply the request's match modes and require both filter groups. Query each selected bonus or set separately and union choice identities to reproduce an item's count and first choice. Use `sort=min_level` then `sort=name` for picker order, with nulls last and identity ties. Granted slots are not traversed for filter evidence.\n\n**Bulk.** Download `/v1/dump.sqlite` once instead of paging. Icons are at `/icons/{kind}/{icon}.png`, where `kind` is `items`, `augments`, `feats`, `enhancements`, `spells`, `classes`, `filigrees`, `sets`, `sentient-gems` or `ui` and `icon` is the row's `icon` field.\n\nRequests are rate limited per IP (5 per second, bursts of 100); a limited request gets 429 with `Retry-After` in seconds. A 503 with `Retry-After` means the API is busy: send the request again after that many seconds. A 503 whose `error` says the query was stopped carries no `Retry-After`: ask for less in one request. CORS allows any origin for GET, on error responses too, and exposes `Retry-After`.",
+    "description": "Dungeons & Dragons Online game data, parsed from Maetrim's DDOBuilderV2 data files and served read-only. Items, augments, set bonuses, filigrees, sentient gems, feats, stances, guild and optional buffs, races, classes, enhancement trees, spells and clickies, plus the reference vocabularies they share, and the quest facts, quest chains, sagas, vendors, events and crafting recipes read from ddowiki.\n\n**Caching.** The dataset is rebuilt only when DDOBuilderV2 changes, so a response changes only with a new deployment. Each successful response carries a strong `ETag`, an `X-Dataset-Version` header naming the DDOBuilderV2 commit and `Cache-Control: public, max-age=0, must-revalidate`: revalidated on every use with `If-None-Match`, which answers 304 unless the dataset or the API build changed (the `ETag` hashes both). `Vercel-CDN-Cache-Control` and `Vercel-Cache-Tag` let Vercel's shared cache keep it for a day, then show it for up to seven more while it refreshes; every deploy clears that cache. `/v1/dump.sqlite` and the icons follow the same policy. Redirects carry the data cache policy and no `ETag`. `/v1/version` reports the current commit and carries `Cache-Control: no-cache`, so every use revalidates it. Error responses (every 4xx and 5xx, 429 included) carry `Cache-Control: no-store` and no `ETag`.\n\n**Shapes.** Entities are addressed by slugs unique within their kind. Effects, groups and stats share one slug space. Numeric ids remain accepted. Renamed slugs redirect with 308 for one year. Every list returns `{ total, limit, offset, <name>: [...] }`, and detail routes return an entity with its related collections. Booleans are JSON booleans, absent values are `null`, and unknown slugs or ids return 404.\n\n**Query parameters.** Different filters are AND-ed. On `/v1/items`, repeat `slot`, `category`, `pack`, `set`, `quest`, `quest_chain`, `saga`, `bonus`, `attack_ability`, `damage_ability`, `material`, `socket` or `crafting_system` for any matching value; comma-separated lists are never used. `pack_match`, `set_match`, `quest_match`, `quest_chain_match`, `saga_match`, `bonus_match`, `attack_ability_match`, `damage_ability_match`, `socket_match` and `crafting_system_match` accept `any` (default) or `all`; `slot_match`, `category_match` and `material_match` return 400 because an item has one slot, category and material. Filter vocabulary counts exclude legacy items and are independent of active item filters. Ask `/v1/matching-filters` with `q` and an optional `list` path to find matching filter values. `q` searches card text and directly related names. Lists of equipment slots, weapon types, weapon abilities, item materials, damage types, augment slot types, bonus types and patrons search only names or labels. Every typed word must match, in any order, even within a longer word. Search ignores case and punctuation. Figures contribute their values alone. Text without letters or digits applies no search. `q` takes at most 20 different words. More return 400. Without `sort`, the strongest matches come first. Exact names lead, followed by names starting with the text and other names containing every word. For other matches, the weakest word decides the rank. A word start in an enchantment, source or type ranks above a word start in other details, then figures, then member names. Matches only inside words come next. At equal strength, matches on one line come first, followed by the usual list order. On augment and option lists, including random effects, filtering to one `slot` or `option_set` puts choices matching every word in their name or what they give first. Both groups keep relevance order. Items matching their own card come before items that need a related bonus or name. All missing words must come from one set, one crafting or random choice, or one compatible augment, in that order. Choosing `sort` replaces relevance. `limit` defaults to 100 and clamps to 1–10000, or 50 for full item, effect and set views; `offset` defaults to zero and clamps to nonnegative values; `total` counts before paging. Repeat `sort` keys in priority order and prefix `-` for descending; nulls sort last in either direction. Each route lists its sort fields, and invalid or unknown query keys return 400 naming the bad key and accepted keys. A repeatable key takes at most 100 values, blank and repeated ones included; more return 400 naming the key and the count. Unknown vocabulary filter values return 400 listing every accepted value; `bonus` and `item` errors name the rejected value without that list. On `/v1/items`, `/v1/effects` and `/v1/sets`, repeat `slug` to match any current or redirected slug or numeric id; unknown slugs contribute no row, blank values apply no filter, and results follow list sort order. These lists accept `view=full` for detail records; `summary` is the default. Effect full rows accept the same carrier limits, offsets and `include_legacy` as effect detail, applied to every row; summary rows ignore them. Carrier limits default to 100 and clamp to 0–10000; zero keeps totals and returns no carrier rows.\n\n**Effects and bonuses.** An effect is one line of equipment text; its owner link carries values and sometimes a bonus type, while its bonus rows derive zero or more typed bonuses from those amounts. Stats are effects identified by `is_stat`; direct stat links carry a value and type. Groups expand one level into member stats, with the group named on each derived bonus. Item, augment and set details render effect templates in owner order. Each line has a concise `name`, a displayed `verbose_name`, and a separate prose `description`; effect detail carriers include the same line under `line`. `/v1/effects` lists effects, groups and stats in one id space; each row's `kind` and `detail_path` identify the detail route. Its `q` also finds effects through aliases and granted stat names, never stats through effect names, and returns each effect once. Item `bonus` filters accept an effect, group, tier group or stat name, or an alias name or slug, and `stat:bonus type` narrows a stat to that type. Family and stat detail page items, augments and set tiers independently with their own limit and offset parameters; each owner is one row holding every one of its lines, so a `total` matches the vocabulary row's count. Effect lists and details include `aliases`. A line may choose alias wording while keeping its canonical effect slug and description. Alias slugs redirect to the canonical effect; member-stat aliases only change display wording. Effect lines and item, augment, set, feat and effect details add `notes` for game bugs and open verification questions. Notes appear on every affected line, or at the top level when no line is affected; game-bug notes come first.\n\n**Match evidence.** Item rows, choice rows and first filter choices share filter evidence. `effects` lists positions of own effects matching `bonus`. `sets` lists granted or member sets named by `set`, as id, slug and name references. With `include_set_bonuses=true`, `set_tiers` lists sets whose tier effects match `bonus`, with each set slug, tier and effect positions. Sets and set tiers are ordered by set name, then slug and tier; each set and each set-tier pair appears once, and a set can answer both filters. Item rows also carry their three slot collections.\n\n**Item evidence.** Item list rows carry `matched` with own effect positions, member sets, matching set tiers and socket choice counts and first choices when `bonus` or `set` is present. An effective `q` adds `search` with all matching fields, effects, sets, tiers and compatible slots. Without either, `matched` is null. Otherwise `reasons` uses the fewest sources that preserve every word’s strongest match, then adds each matched filter value, grouping repeats. Each reason includes `matching_names` for words or filter names absent from its `text`. One set or choice supplies all words missing from the item. Search ignores filter inclusion switches. Join a search slot’s `words` with spaces for the picker’s `q`. Repeat `slug` on `/v1/items` to retrieve the same evidence independently of other filters or paging. `/v1/augments` lists fitting augment socket choices; `/v1/crafting-systems/{slug}/augments` and `/v1/crafting-systems/{slug}/options` list a system's crafting slot choices; `/v1/random-effects` lists rolled options. Use `slot` and, for options, `option_set` to address a slot. On choice routes without `bonus` or `set`, row evidence is null; with them each route returns only matching choices and their match evidence. Item evidence unions the contributors to each selected bonus and set; choice routes apply the request's match modes and require both filter groups. Query each selected bonus or set separately and union choice identities to reproduce an item's count and first choice. Use `sort=min_level` then `sort=name` for picker order, with nulls last and identity ties. Granted slots are not traversed for filter evidence.\n\n**Bulk.** Download `/v1/dump.sqlite` once instead of paging. Icons are at `/icons/{kind}/{icon}.png`, where `kind` is `items`, `augments`, `feats`, `enhancements`, `spells`, `classes`, `filigrees`, `sets`, `sentient-gems` or `ui` and `icon` is the row's `icon` field.\n\nRequests are rate limited per IP (5 per second, bursts of 100); a limited request gets 429 with `Retry-After` in seconds. A 503 with `Retry-After` means the API is busy: send the request again after that many seconds. A 503 whose `error` says the query was stopped carries no `Retry-After`: ask for less in one request. CORS allows any origin for GET, on error responses too, and exposes `Retry-After`.",
     "license": { "name": "MIT" },
     "title": "DDO Tools data API",
     "version": "v1 · dataset 61ae590068a4df2a311235ca1ec811751f99b3e6"
@@ -7657,6 +7691,7 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": { "rows": {}, "vocabulary": "AugmentSlotFamilies" },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "AugmentSlotFamilies",
@@ -8014,7 +8049,15 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
-            "x-effect-name": true
+            "x-effect-name": true,
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/effects",
+              "rows": {},
+              "rows_key": "effects",
+              "value_key": "name",
+              "vocabulary": "EffectNames"
+            }
           },
           {
             "description": "Use `all` to require every bonus, or `any` by default.",
@@ -8040,6 +8083,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/sets",
+              "rows": {},
+              "rows_key": "sets",
+              "value_key": "name",
+              "vocabulary": "Sets"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "Sets",
@@ -8056,6 +8107,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/crafting-systems",
+              "rows": {},
+              "rows_key": "crafting_systems",
+              "value_key": "slug",
+              "vocabulary": "CraftingSystems"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "CraftingSystems",
@@ -8072,6 +8131,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "label",
+              "route": "/v1/augment-slot-types",
+              "rows": {},
+              "rows_key": "augment_slot_types",
+              "value_key": "label",
+              "vocabulary": "AugmentSlotTypes"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "AugmentSlotTypes",
@@ -8086,6 +8153,7 @@
             "name": "family",
             "required": false,
             "schema": { "type": "string" },
+            "x-filter-menu": { "rows": {}, "vocabulary": "AugmentFamilies" },
             "x-vocabulary": { "lists_accepted_values": true, "name": "AugmentFamilies" }
           },
           {
@@ -9359,7 +9427,15 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
-            "x-effect-name": true
+            "x-effect-name": true,
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/effects",
+              "rows": {},
+              "rows_key": "effects",
+              "value_key": "name",
+              "vocabulary": "EffectNames"
+            }
           },
           {
             "description": "Use `all` to require every bonus, or `any` by default.",
@@ -9385,6 +9461,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/sets",
+              "rows": {},
+              "rows_key": "sets",
+              "value_key": "name",
+              "vocabulary": "Sets"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "Sets",
@@ -9401,6 +9485,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "label",
+              "route": "/v1/augment-slot-types",
+              "rows": {},
+              "rows_key": "augment_slot_types",
+              "value_key": "label",
+              "vocabulary": "AugmentSlotTypes"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "AugmentSlotTypes",
@@ -9671,7 +9763,15 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
-            "x-effect-name": true
+            "x-effect-name": true,
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/effects",
+              "rows": {},
+              "rows_key": "effects",
+              "value_key": "name",
+              "vocabulary": "EffectNames"
+            }
           },
           {
             "description": "Use `all` to require every bonus, or `any` by default.",
@@ -9697,6 +9797,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/sets",
+              "rows": {},
+              "rows_key": "sets",
+              "value_key": "name",
+              "vocabulary": "Sets"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "Sets",
@@ -9713,6 +9821,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "label",
+              "route": "/v1/augment-slot-types",
+              "rows": {},
+              "rows_key": "augment_slot_types",
+              "value_key": "label",
+              "vocabulary": "AugmentSlotTypes"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "AugmentSlotTypes",
@@ -9739,6 +9855,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/socket-option-sets",
+              "rows": {},
+              "rows_key": "socket_option_sets",
+              "value_key": "slug",
+              "vocabulary": "SocketOptionSets"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "SocketOptionSets",
@@ -10063,6 +10187,7 @@
             "name": "kind",
             "required": false,
             "schema": { "type": "string" },
+            "x-filter-menu": { "rows": {}, "vocabulary": "EffectKinds" },
             "x-vocabulary": { "lists_accepted_values": true, "name": "EffectKinds" }
           },
           {
@@ -11914,6 +12039,7 @@
             "name": "source",
             "required": false,
             "schema": { "type": "string" },
+            "x-filter-menu": { "rows": {}, "vocabulary": "FeatSources" },
             "x-vocabulary": { "lists_accepted_values": true, "name": "FeatSources" }
           },
           {
@@ -11922,6 +12048,7 @@
             "name": "group",
             "required": false,
             "schema": { "type": "string" },
+            "x-filter-menu": { "rows": {}, "vocabulary": "FeatGroups" },
             "x-vocabulary": { "lists_accepted_values": true, "name": "FeatGroups" }
           },
           {
@@ -11930,6 +12057,7 @@
             "name": "acquire",
             "required": false,
             "schema": { "type": "string" },
+            "x-filter-menu": { "rows": {}, "vocabulary": "FeatAcquisitions" },
             "x-vocabulary": { "lists_accepted_values": true, "name": "FeatAcquisitions" }
           }
         ],
@@ -12746,7 +12874,15 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
-            "x-effect-name": true
+            "x-effect-name": true,
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/effects",
+              "rows": {},
+              "rows_key": "effects",
+              "value_key": "name",
+              "vocabulary": "EffectNames"
+            }
           },
           {
             "description": "Use `all` to require every bonus, or `any` by default.",
@@ -12863,6 +12999,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/sets",
+              "rows": {},
+              "rows_key": "sets",
+              "value_key": "name",
+              "vocabulary": "Sets"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "Sets",
@@ -12890,6 +13034,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/equipment-slots",
+              "rows": {},
+              "rows_key": "equipment_slots",
+              "value_key": "name",
+              "vocabulary": "EquipmentSlots"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "EquipmentSlots",
@@ -12906,6 +13058,7 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": { "rows": {}, "vocabulary": "ItemCategories" },
             "x-vocabulary": { "lists_accepted_values": true, "name": "ItemCategories" }
           },
           {
@@ -12916,6 +13069,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/weapon-abilities",
+              "rows": {},
+              "rows_key": "weapon_abilities",
+              "value_key": "name",
+              "vocabulary": "WeaponAbilities"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "WeaponAbilities",
@@ -12932,6 +13093,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/weapon-abilities",
+              "rows": {},
+              "rows_key": "weapon_abilities",
+              "value_key": "name",
+              "vocabulary": "WeaponAbilities"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "WeaponAbilities",
@@ -12948,6 +13117,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/item-materials",
+              "rows": {},
+              "rows_key": "item_materials",
+              "value_key": "name",
+              "vocabulary": "ItemMaterials"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "ItemMaterials",
@@ -12964,6 +13141,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "label",
+              "route": "/v1/augment-slot-types",
+              "rows": { "family": ["dino", "lamordia", "standard", "upgrade"] },
+              "rows_key": "augment_slot_types",
+              "value_key": "label",
+              "vocabulary": "ItemSocketMenu"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "AugmentSlotTypes",
@@ -12980,6 +13165,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/crafting-systems",
+              "rows": { "has_items": [true] },
+              "rows_key": "crafting_systems",
+              "value_key": "slug",
+              "vocabulary": "ItemCraftingSystems"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "ItemCraftingSystems",
@@ -12997,6 +13190,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/adventure-packs",
+              "rows": {},
+              "rows_key": "adventure_packs",
+              "value_key": "name",
+              "vocabulary": "AdventurePacks"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "AdventurePacks",
@@ -13013,6 +13214,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/quests",
+              "rows": { "is_raid": [true] },
+              "rows_key": "quests",
+              "value_key": "slug",
+              "vocabulary": "RaidQuests"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "Quests",
@@ -13029,6 +13238,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/quest-chains",
+              "rows": {},
+              "rows_key": "quest_chains",
+              "value_key": "slug",
+              "vocabulary": "QuestChains"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "QuestChains",
@@ -13045,6 +13262,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/sagas",
+              "rows": {},
+              "rows_key": "sagas",
+              "value_key": "slug",
+              "vocabulary": "Sagas"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "Sagas",
@@ -14400,6 +14625,80 @@
         "tags": ["items"]
       }
     },
+    "/v1/matching-filters": {
+      "get": {
+        "description": "Finds filter menus that answer the typed words and returns each menu’s words, count and first matching value. Active filters do not affect the answer.",
+        "operationId": "matching_filters",
+        "parameters": [
+          {
+            "description": "Documented list path with filter menus, such as /v1/items, or omit for every list.",
+            "in": "query",
+            "name": "list",
+            "required": false,
+            "schema": { "type": "string" },
+            "x-vocabulary": { "lists_accepted_values": true, "name": "FilteredLists" }
+          },
+          {
+            "description": "Text to match against filter values, up to 20 distinct words, where empty text matches no filters.",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "matching_filters": [
+                    {
+                      "count": 11,
+                      "first": { "matching_names": [], "name": "Wisdom", "value": "Wisdom" },
+                      "list": "/v1/items",
+                      "parameter": "bonus",
+                      "words": ["wisdom"]
+                    },
+                    {
+                      "count": 11,
+                      "first": {
+                        "matching_names": [
+                          "Legendary Deadringers",
+                          "+3 Artifact Bonus to Intelligence, Wisdom and Charisma"
+                        ],
+                        "name": "Eminence of Autumn",
+                        "value": "Eminence of Autumn"
+                      },
+                      "list": "/v1/items",
+                      "parameter": "set",
+                      "words": ["ring", "wisdom"]
+                    },
+                    {
+                      "count": 1,
+                      "first": { "matching_names": [], "name": "Ring", "value": "Ring" },
+                      "list": "/v1/items",
+                      "parameter": "slot",
+                      "words": ["ring"]
+                    }
+                  ],
+                  "words": ["ring", "wisdom"]
+                },
+                "schema": { "$ref": "#/components/schemas/MatchingFiltersResponse" }
+              }
+            },
+            "description": "Distinct words and matching filters in list and parameter order"
+          },
+          "400": {
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorBody" } }
+            },
+            "description": "Unknown list or parameter, or too many words"
+          }
+        },
+        "summary": "List matching filters",
+        "tags": ["search"]
+      }
+    },
     "/v1/optional-buffs": {
       "get": {
         "description": "Lists optional planner buffs with their modifiers.",
@@ -15335,7 +15634,15 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
-            "x-effect-name": true
+            "x-effect-name": true,
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/effects",
+              "rows": {},
+              "rows_key": "effects",
+              "value_key": "name",
+              "vocabulary": "EffectNames"
+            }
           },
           {
             "description": "Use `all` to require every bonus, or `any` by default.",
@@ -15361,6 +15668,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/sets",
+              "rows": {},
+              "rows_key": "sets",
+              "value_key": "name",
+              "vocabulary": "Sets"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "Sets",
@@ -15377,6 +15692,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "label",
+              "route": "/v1/augment-slot-types",
+              "rows": {},
+              "rows_key": "augment_slot_types",
+              "value_key": "label",
+              "vocabulary": "AugmentSlotTypes"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "AugmentSlotTypes",
@@ -15403,6 +15726,14 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form",
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/socket-option-sets",
+              "rows": {},
+              "rows_key": "socket_option_sets",
+              "value_key": "slug",
+              "vocabulary": "SocketOptionSets"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "SocketOptionSets",
@@ -16635,6 +16966,14 @@
             "name": "slot",
             "required": false,
             "schema": { "type": "string" },
+            "x-filter-menu": {
+              "name_key": "label",
+              "route": "/v1/augment-slot-types",
+              "rows": {},
+              "rows_key": "augment_slot_types",
+              "value_key": "label",
+              "vocabulary": "AugmentSlotTypes"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "AugmentSlotTypes",
@@ -16881,6 +17220,7 @@
             "name": "school",
             "required": false,
             "schema": { "type": "string" },
+            "x-filter-menu": { "rows": {}, "vocabulary": "SpellSchools" },
             "x-vocabulary": { "lists_accepted_values": true, "name": "SpellSchools" }
           },
           {
@@ -16889,6 +17229,14 @@
             "name": "class",
             "required": false,
             "schema": { "type": "string" },
+            "x-filter-menu": {
+              "name_key": "name",
+              "route": "/v1/classes",
+              "rows": {},
+              "rows_key": "classes",
+              "value_key": "name",
+              "vocabulary": "Classes"
+            },
             "x-vocabulary": {
               "lists_accepted_values": true,
               "name": "Classes",
@@ -17620,6 +17968,7 @@
   },
   "tags": [
     { "description": "Dataset version, schema version and row counts", "name": "meta" },
+    { "description": "Filter menus matching typed words", "name": "search" },
     { "description": "Equipment, its effects, sockets, vocabularies and sources", "name": "items" },
     {
       "description": "Augments, compatible sockets, effects and crafting recipes",
