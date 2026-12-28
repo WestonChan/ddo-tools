@@ -83,3 +83,33 @@ for (const scroller of ['outer container', 'page']) {
     await expect(anchor).not.toBeInViewport()
   })
 }
+
+for (const side of ['below', 'above']) {
+  test(`a translated body models Safari’s shifted fixed box for a menu ${side} its button`, async ({
+    page,
+  }) => {
+    await page.route('**/v1/**', (route) =>
+      route.fulfill({ json: { items: [], total: 0, limit: 200, offset: 0 } }),
+    )
+    await page.goto('/resources/items')
+    const anchor = page.getByRole('button', { name: /^Minimum level/ })
+    await anchor.evaluate((button, side) => {
+      document.body.style.transform = 'translate(25px, 32px)'
+      Object.assign(button.style, {
+        position: 'fixed',
+        left: '50px',
+        top: side === 'below' ? '200px' : '700px',
+        zIndex: '10',
+      })
+    }, side)
+    await anchor.click()
+    const menu = page.locator('.filter-range-menu')
+    await expect(menu).toBeVisible()
+    const button = (await anchor.boundingBox())!
+    const box = (await menu.boundingBox())!
+    expect({
+      left: box.x,
+      gap: side === 'below' ? box.y - button.y - button.height : button.y - box.y - box.height,
+    }).toEqual({ left: button.x, gap: 4 })
+  })
+}

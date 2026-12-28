@@ -219,12 +219,19 @@ describe('AnchoredMenu focus', () => {
 })
 
 describe('AnchoredMenu placement', () => {
-  const originalInnerHeight = window.innerHeight
-  const originalInnerWidth = window.innerWidth
-
   function setViewport(widthPx: number, heightPx: number): void {
-    Object.defineProperty(window, 'innerWidth', { value: widthPx, configurable: true })
-    Object.defineProperty(window, 'innerHeight', { value: heightPx, configurable: true })
+    vi.stubGlobal('innerWidth', widthPx)
+    vi.stubGlobal('innerHeight', heightPx)
+    vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(widthPx)
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(heightPx)
+  }
+
+  function stubFixedOrigin(left: number, top: number): void {
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue(
+      Object.assign([new DOMRect(left, top, 402, 714)], {
+        item: (index: number) => (index === 0 ? new DOMRect(left, top, 402, 714) : null),
+      }),
+    )
   }
 
   function stubAnchorRect(rect: {
@@ -246,8 +253,60 @@ describe('AnchoredMenu placement', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
-    setViewport(originalInnerWidth, originalInnerHeight)
+    vi.unstubAllGlobals()
   })
+
+  it.each([
+    ['A', 402, 714, 0, 0, 0, 163, 240.9, 193, 130, 517],
+    ['B', 402, 714, 24, 0, -24, 139, 240.9, 169, 130, 517],
+    ['C', 402, 651, 103, 0, -103, 60, 240.9, 90, 130, 517],
+    ['D', 402, 714, 63, 0, 0, 123, 240.9, 153, 130, 557],
+    ['E', 402, 714, 0, 0, 0, 123, 240.9, 153, 130, 557],
+    ['F', 241, 428, 161, -83, -161, -38, 157.9, -8, 47, 557],
+    ['G', 142, 251, 260, -134, -260, -137, 106.9, -107, -4, 557],
+    ['H', 402, 714, 0, 0, 0, 587, 72, 266.5, 72, 579],
+    ['I', 402, 463, 291, 0, -291, 296, 72, -24.5, 72, 579],
+  ] as const)(
+    'keeps the client gap and dimensions in Safari state %s',
+    (
+      state,
+      width,
+      height,
+      offsetTop,
+      originLeft,
+      originTop,
+      top,
+      left,
+      expectedTop,
+      expectedLeft,
+      maxHeight,
+    ) => {
+      setViewport(402, 714)
+      vi.stubGlobal('innerWidth', width)
+      vi.stubGlobal('innerHeight', height)
+      vi.stubGlobal(
+        'visualViewport',
+        Object.assign(new EventTarget(), { offsetTop, offsetLeft: -originLeft }),
+      )
+      stubFixedOrigin(originLeft, originTop)
+      const isAbove = state === 'H' || state === 'I'
+      stubAnchorRect({ top, bottom: top + 26, left, width: isAbove ? 60.7 : 114.1 })
+      render(<MenuWithToggle widthPx={268} />)
+      const menu = exampleMenu()!
+      const heightLimit = parseFloat(menu.style.maxHeight)
+      const clientTop =
+        originTop +
+        (menu.style.top
+          ? parseFloat(menu.style.top)
+          : 714 - parseFloat(menu.style.bottom) - Math.min(316.5, heightLimit))
+      expect({
+        top: clientTop,
+        left: originLeft + parseFloat(menu.style.left),
+        maxHeight: heightLimit,
+      }).toEqual({ top: expectedTop, left: expectedLeft, maxHeight })
+      expect(menu).toHaveStyle({ width: '268px' })
+    },
+  )
 
   it.each([100, 700])(
     'copies the anchor width and position at top %s and follows resizing',
@@ -259,7 +318,6 @@ describe('AnchoredMenu placement', () => {
       expect(menu).toHaveStyle({ width: '360px' })
       expect(menu.style.left).toBe('50px')
       expect(top === 100 ? menu.style.top : menu.style.bottom).toBe(top === 100 ? '134px' : '104px')
-      vi.restoreAllMocks()
       stubAnchorRect({ top, bottom: top + 30, left: 75, width: 280 })
       act(() => window.dispatchEvent(new Event('resize')))
       expect(menu).toHaveStyle({ width: '280px' })
@@ -393,7 +451,6 @@ describe('AnchoredMenu placement', () => {
       expect(menu.style.left).toBe('340px')
       expect(top === 100 ? menu.style.top : menu.style.bottom).toBe(top === 100 ? '134px' : '104px')
 
-      vi.restoreAllMocks()
       stubLineAndAnchorRects({ left: 80, width: 250 }, { top, right: 330 })
       act(() => window.dispatchEvent(new Event('resize')))
       expect(menu).toHaveStyle({ width: '250px' })
@@ -416,6 +473,28 @@ describe('AnchoredMenu placement', () => {
     },
   )
 
+  it('follows visual viewport movement of the whole end-aligned line until unmount', () => {
+    setViewport(402, 714)
+    const viewport = new EventTarget()
+    vi.stubGlobal('visualViewport', viewport)
+    const remove = vi.spyOn(viewport, 'removeEventListener')
+    stubFixedOrigin(-20, -30)
+    stubLineAndAnchorRects({ left: 0, width: 300, top: 100, height: 50 }, { top: 110, right: 300 })
+    const { unmount } = render(<MenuEndingAtAnchor />)
+    act(() => screen.getByRole('button').click())
+    const menu = screen.getByRole('group', { name: 'Recipes' })
+    expect(menu).toHaveStyle({ top: '184px', left: '20px', width: '300px' })
+    stubFixedOrigin(-40, -50)
+    viewport.dispatchEvent(new Event('scroll'))
+    expect(menu).toHaveStyle({ top: '204px', left: '40px' })
+    stubFixedOrigin(0, 0)
+    viewport.dispatchEvent(new Event('resize'))
+    expect(menu).toHaveStyle({ top: '154px', left: '4px' })
+    unmount()
+    expect(remove).toHaveBeenCalledWith('scroll', expect.any(Function))
+    expect(remove).toHaveBeenCalledWith('resize', expect.any(Function))
+  })
+
   it('keeps an end-aligned menu inside both sides of the viewport', () => {
     setViewport(300, 800)
     stubLineAndAnchorRects({ left: -60, width: 400 }, { top: 100, right: 340 })
@@ -424,7 +503,6 @@ describe('AnchoredMenu placement', () => {
     const menu = screen.getByRole('group', { name: 'Recipes' })
     expect(menu.style.left).toBe('4px')
 
-    vi.restoreAllMocks()
     stubLineAndAnchorRects({ left: -200, width: 280 }, { top: 100, right: 80 })
     act(() => window.dispatchEvent(new Event('resize')))
     expect(menu.style.left).toBe('4px')
