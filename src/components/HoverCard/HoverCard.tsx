@@ -137,6 +137,10 @@ function anchorIdsOf(cards: readonly CardEntry[]): ReadonlySet<string> {
   return new Set(cards.flatMap((card) => (card.anchorId ? [card.anchorId] : [])))
 }
 
+function isDetachedHint(card: RequestedCard): boolean {
+  return card.kind === 'hint' && !card.anchorElement?.isConnected
+}
+
 function isHeldByTap(card: CardEntry): boolean {
   return Boolean(card.isTappedOpen) && !card.isPinned
 }
@@ -711,6 +715,7 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
   const showPendingCard = useCallback(
     (pending: PendingCard) => {
       if (pendingCard.current !== pending) return
+      if (isDetachedHint(pending.entry)) return cancelPending()
       if (
         !pending.isDelayElapsed ||
         (!pending.isPrefetchSettled && !pending.hasLoadingGraceElapsed)
@@ -1242,6 +1247,18 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
     document.addEventListener('focusout', onFocusOut)
     return () => document.removeEventListener('focusout', onFocusOut)
   }, [closeReleasedCardIfOutside])
+
+  useLayoutEffect(() => {
+    if (!cards.some((card) => card.kind === 'hint')) return
+    function removeDetachedHints(): void {
+      if (cards.some(isDetachedHint))
+        setCards((current) => current.filter((card) => !isDetachedHint(card)))
+    }
+    removeDetachedHints()
+    const observer = new MutationObserver(removeDetachedHints)
+    observer.observe(document, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [cards])
 
   useEffect(() => {
     if (hasParentProvider) return

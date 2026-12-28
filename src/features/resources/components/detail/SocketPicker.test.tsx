@@ -405,7 +405,12 @@ it.each(['return', 'leave', 'search', 'remove choice'])(
   },
 )
 
-it('clears the card on picking and accepts a mouse move on reopening the picked slot', async () => {
+function openFilledSocket(): {
+  container: HTMLElement
+  row: Element
+  search: HTMLElement
+  first: HTMLButtonElement
+} {
   vi.useFakeTimers()
   function Preview(): JSX.Element {
     const input = useSocketPreview(GALLERY_FILLED_SOCKET_PICKS)
@@ -423,9 +428,44 @@ it('clears the card on picking and accepts a mouse move on reopening the picked 
   const row = container.querySelector('[data-row-key="socket-0"]')!
   fireEvent.click(row)
   const search = screen.getByRole('searchbox')
+  const first = container.querySelector<HTMLButtonElement>('.resources-socket-choice')!
+  expect(search).toHaveFocus()
+  return { container, row, search, first }
+}
+
+it.each(['filtering', 'Escape', 'picking during the delay'])(
+  'removes the note without mouseout on %s',
+  async (action) => {
+    const { row, search, first } = openFilledSocket()
+    const mark = first.querySelector('.resources-effect-line .resources-note-marker')!
+    fireEvent.mouseOver(mark)
+    if (action === 'picking during the delay') {
+      fireEvent.click(mark)
+      expect(row).toHaveTextContent(GALLERY_AUGMENTS[0].name)
+    } else {
+      await afterCardDelay()
+      expect(screen.getByRole('tooltip')).toHaveTextContent('observed skill bonus')
+      if (action === 'Escape') fireEvent.keyDown(search, { key: 'Escape' })
+      else {
+        vi.useRealTimers()
+        fireEvent.change(search, { target: { value: 'Warding' } })
+        await waitFor(() => expect(mark).not.toBeInTheDocument())
+        vi.useFakeTimers()
+      }
+    }
+    expect(mark).not.toBeInTheDocument()
+    if (action === 'filtering') expect(search).toHaveFocus()
+    else expect(search).not.toBeInTheDocument()
+    await afterCardDelay()
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  },
+)
+
+it('clears the card on picking and accepts a mouse move on reopening the picked slot', async () => {
+  const { container, row, search, first } = openFilledSocket()
   fireEvent.keyDown(search, { key: 'ArrowDown' })
   await afterCardDelay()
-  const first = document.activeElement!
+  expect(first).toHaveFocus()
   expect(screen.getByRole('dialog')).toHaveTextContent(GALLERY_AUGMENTS[0].name)
   fireEvent.keyDown(first, { key: 'Escape' })
   expect(screen.queryByRole('dialog')).toBeNull()
