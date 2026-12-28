@@ -31,7 +31,10 @@ test('the site lists, searches and opens items from the published copy', async (
   })
   await page.getByRole('searchbox', { name: 'Search items', exact: true }).fill(capturedArmor.name)
   await itemRows.filter({ hasText: capturedArmor.name }).first().click()
-  await expect(page.getByRole('heading', { name: capturedArmor.name, exact: true })).toBeVisible()
+  const details = page.getByRole('region', { name: 'Item details', exact: true })
+  await expect(
+    details.getByRole('heading', { name: capturedArmor.name, exact: true }),
+  ).toBeVisible()
   await expect(page).toHaveURL(new RegExp(`/resources/items/${capturedArmor.slug}$`))
   expect(serverRequests).toEqual([])
 })

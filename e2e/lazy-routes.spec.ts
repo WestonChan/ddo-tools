@@ -97,7 +97,10 @@ test('a resource category loads on direct navigation', async ({ page }) => {
 
 test('a resource detail loads on direct navigation', async ({ page }) => {
   await page.goto(itemDetailPath)
-  await expect(page.getByRole('heading', { name: capturedArmor.name, exact: true })).toBeVisible()
+  const details = page.getByRole('region', { name: 'Item details', exact: true })
+  await expect(
+    details.getByRole('heading', { name: capturedArmor.name, exact: true }),
+  ).toBeVisible()
   await expectNoViewCrash(page)
 })
 
@@ -106,6 +109,9 @@ test('a resource detail loads from its list row after arriving by link', async (
   await page.locator('.app-nav-bar').getByRole('link', { name: 'Resources', exact: true }).click()
   await page.getByRole('row', { name: new RegExp(capturedArmor.name) }).click()
   await expect(page).toHaveURL(itemDetailPath)
-  await expect(page.getByRole('heading', { name: capturedArmor.name, exact: true })).toBeVisible()
+  const details = page.getByRole('region', { name: 'Item details', exact: true })
+  await expect(
+    details.getByRole('heading', { name: capturedArmor.name, exact: true }),
+  ).toBeVisible()
   await expectNoViewCrash(page)
 })
