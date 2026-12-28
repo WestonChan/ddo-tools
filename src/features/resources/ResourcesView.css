@@ -1136,12 +1136,6 @@ button.resources-hover-anchor {
   text-align: left;
 }
 
-.resources-socket-choice__name {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
 .resources-socket-choice {
   --focus-ring-proxy-right: var(--space-6);
 
@@ -1152,6 +1146,21 @@ button.resources-hover-anchor {
   padding-left: calc(var(--detail-name-start) - var(--space-px));
   padding-right: calc(var(--detail-end-gutter) + var(--space-1) - var(--space-px));
   overflow-wrap: anywhere;
+
+  &:not(:has(.resources-effect-line)) {
+    --focus-ring-proxy-top: calc(-1 * var(--space-0-5));
+  }
+}
+
+.resources-effect-ledger:has([data-column-layout]:not([data-column-layout='stacked']))
+  + .resources-socket-picker
+  .resources-socket-choice {
+  gap: var(--space-px);
+  padding-block: var(--space-1);
+}
+
+.resources-socket-choice__name > .hidden-comma {
+  word-spacing: var(--space-2);
 }
 
 .resources-effect-ledger .ledger-row--nested .ledger-cell--primary,
@@ -1221,7 +1230,8 @@ button.resources-hover-anchor {
 }
 
 .resources-socket-choice__details {
-  color: var(--text-muted);
+  white-space: nowrap;
+  color: var(--text-faint);
   font-size: var(--fs-label);
 }
 

@@ -163,6 +163,13 @@ for (const width of [1440, 375]) {
     await expect(choice).toBeFocused()
     await expectWholeRowRing(choice, '.resources-socket-options')
   })
+}
+
+for (const [width, layout] of [
+  [1440, 'full'],
+  [510, 'compact'],
+  [375, 'stacked'],
+] as const) {
   for (const placement of ['below', 'above']) {
     test(`choice lists follow the row and shared text lines ${placement} at ${width}px`, async ({
       page,
@@ -220,22 +227,24 @@ for (const width of [1440, 375]) {
       expect(await valueAppearance(picker.locator('.resources-effect-value').first())).toEqual(
         await valueAppearance(pickedValue),
       )
-      for (const shouldForceScrollbar of [false, true]) {
-        if (shouldForceScrollbar)
-          await picker.locator('.resources-socket-options').evaluate((element) => {
+      const choices = picker.locator('.resources-socket-choice')
+      for (const headingWidth of [undefined, 60, 52]) {
+        if (headingWidth)
+          await picker.locator('.resources-socket-options').evaluate((element, width) => {
             const options = element as HTMLElement
             options.style.overflowY = 'scroll'
             options.style.scrollbarGutter = 'stable'
             options.style.maxHeight = '40px'
             for (const name of options.querySelectorAll<HTMLElement>(
-              '.resources-socket-choice__name > span:first-child',
+              '.resources-socket-choice__name',
             ))
-              name.style.width = '60px'
-          })
-        for (const choice of await picker.locator('.resources-socket-choice').all()) {
-          const name = choice.locator('.resources-socket-choice__name > span').first()
+              name.style.width = `${width}px`
+          }, headingWidth)
+        expect(await choices.evaluateAll(choiceLayoutIssues)).toEqual([])
+        for (const choice of await choices.all()) {
+          const name = choice.locator('.resources-choice-heading')
           expect((await name.boundingBox())!.x - bounds.x).toBeCloseTo(48, 1)
-          if (shouldForceScrollbar)
+          if (headingWidth)
             expect(
               await name.evaluate((element) => {
                 const range = document.createRange()
@@ -255,9 +264,186 @@ for (const width of [1440, 375]) {
       }
     })
   }
+  for (const title of ['Every choice shape', 'Filled socket choices']) {
+    test(`keyboard focus rings stay clear in ${title} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.goto('/dev/components')
+      const pane = page.locator(
+        `.component-gallery__specimen:has(h3:text-is("${title}")) .detail-card--pane`,
+      )
+      const slot = pane.locator('[data-row-key="socket-0"]')
+      await slot.evaluate((row) => row.scrollIntoView({ block: 'center' }))
+      await page.evaluate(() => document.fonts.ready)
+      await expect(pane.locator('.resources-effect-ledger [data-column-layout]')).toHaveAttribute(
+        'data-column-layout',
+        layout,
+      )
+      await slot.press('Enter')
+      const picker = page.locator('.resources-socket-picker')
+      const choices = picker.locator('.resources-socket-choice')
+      await expect(picker.getByRole('searchbox')).toBeFocused()
+      await expect(picker.locator('[aria-pressed=true]')).toHaveCount(1)
+      await expect(choices.locator('.resources-effect-line').first()).toBeVisible()
+      const withoutLines = picker.locator(
+        '.resources-socket-choice:not(:has(.resources-effect-line))',
+      )
+      await expect(withoutLines.first()).toBeVisible()
+      await picker.evaluate((menu) => {
+        for (let branch: Element = menu; branch.parentElement; branch = branch.parentElement) {
+          for (const sibling of branch.parentElement.children)
+            if (sibling !== branch && sibling instanceof HTMLElement)
+              sibling.style.visibility = 'hidden'
+        }
+      })
+      const options = picker.locator('.resources-socket-options')
+      await options.evaluate((scroller) => {
+        const heights = Array.from(
+          scroller.children,
+          (choice) => choice.getBoundingClientRect().height,
+        )
+        scroller.style.maxHeight = `${Math.ceil(Math.max(...heights)) + 16}px`
+        scroller.style.scrollbarGutter = 'stable'
+      })
+      await page.evaluate(captureRestGeometry)
+      for (const choice of await choices.all()) {
+        await page.keyboard.press('Tab')
+        await expect(choice).toBeFocused()
+        const ring = await page.evaluate(auditFocusedRing, platformTextLayoutClearanceTolerance)
+        expect.soft(ring.issues, ring.stop).toEqual([])
+        if (await choice.and(withoutLines).count()) {
+          expect(ring.focusedBandGaps, ring.stop).not.toBeNull()
+          const { top, bottom } = ring.focusedBandGaps!
+          expect(Math.abs(top - bottom), ring.stop).toBeLessThanOrEqual(1)
+        }
+        await expectWholeRowRing(choice, '.resources-socket-options')
+      }
+      expect(await options.evaluate((element) => element.scrollTop)).toBeGreaterThan(0)
+    })
+  }
+}
+
+function choiceLayoutIssues(choices: Element[]): string[] {
+  const issues: string[] = []
+  if (!choices.length) return ['no choices to measure']
+  const pane = choices[0].closest('.detail-card--pane')!
+  const ledger = pane.querySelector('.resources-effect-ledger [data-column-layout]')!
+  const isStacked = ledger.getAttribute('data-column-layout') === 'stacked'
+  const cardGaps = new Set<number>()
+  if (isStacked) {
+    for (const row of ledger.querySelectorAll('.ledger-row--nested')) {
+      const above = row.previousElementSibling!.querySelector('.ledger-cell--primary')!
+      const below = row.querySelector('.ledger-cell--primary')!
+      cardGaps.add(
+        parseFloat(getComputedStyle(above).paddingBottom) +
+          parseFloat(getComputedStyle(below).paddingTop),
+      )
+    }
+  }
+  const typeStart = ledger
+    .querySelector('.ledger-row--nested .resources-effect-type')!
+    .getBoundingClientRect().left
+  const valueEnd = ledger
+    .querySelector('.ledger-row--nested .resources-effect-value')!
+    .getBoundingClientRect().right
+  const tolerance = 0.5
+  const maxPadding = isStacked ? 6 : 4
+  let widestLineGap = 0
+  let narrowestChoiceGap = Infinity
+  let previousBottom: number | undefined
+  function lastBaseline(element: Element): number {
+    const probe = document.createElement('span')
+    probe.style.display = 'inline-block'
+    element.append(probe)
+    const baseline = probe.getBoundingClientRect().bottom
+    probe.remove()
+    return baseline
+  }
+
+  for (const choice of choices) {
+    const heading = choice.querySelector('.resources-socket-choice__name')!
+    const name = heading.querySelector('.resources-choice-heading')!
+    const level = heading.querySelector('.resources-socket-choice__details')
+    function check(isValid: boolean, problem: string): void {
+      if (!isValid) issues.push(`${name.textContent}: ${problem}`)
+    }
+    const bounds = heading.getBoundingClientRect()
+    if (level) {
+      const range = document.createRange()
+      range.selectNodeContents(name)
+      const end = [...range.getClientRects()].at(-1)!
+      range.selectNodeContents(level)
+      const start = range.getBoundingClientRect()
+      const gap = 8
+      const hasRoom = end.right + gap + start.width <= bounds.right
+      const expectedLeft = hasRoom ? end.right + gap : bounds.left
+      const lineHeight = parseFloat(getComputedStyle(heading).lineHeight)
+      const expectedBaseline = lastBaseline(hasRoom ? name : heading)
+      check(start.top > end.top + lineHeight / 2 === !hasRoom, 'level on the wrong line')
+      check(
+        Math.abs(start.left - expectedLeft) <= tolerance,
+        `level starts at ${start.left} instead of ${expectedLeft}`,
+      )
+      check(Math.abs(lastBaseline(level) - expectedBaseline) <= tolerance, 'level off its baseline')
+      check(start.height <= lineHeight + 1, 'split level')
+      check(!heading.querySelector('.separated-facts__separator'), 'line before the level')
+    }
+    for (const line of choice.children) {
+      const style = getComputedStyle(line)
+      const lineHeight =
+        parseFloat(style.fontSize) * parseFloat(style.getPropertyValue('--lh-dense'))
+      const textCenters: number[] = []
+      const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT)
+      const range = document.createRange()
+      const box = line.getBoundingClientRect()
+      while (walker.nextNode()) {
+        range.selectNodeContents(walker.currentNode)
+        for (const rect of range.getClientRects())
+          if (rect.width && rect.height) textCenters.push((rect.top + rect.bottom) / 2)
+      }
+      const textHeight = Math.max(...textCenters) - Math.min(...textCenters) + lineHeight
+      check(box.height <= textHeight + 1, `extra height on ${line.textContent}`)
+    }
+    if (previousBottom !== undefined) {
+      const gap = bounds.top - previousBottom
+      check(gap <= 2 * maxPadding + tolerance, `${gap}px between choices`)
+      narrowestChoiceGap = Math.min(narrowestChoiceGap, gap)
+    }
+    let lineBottom = bounds.bottom
+    for (const line of choice.querySelectorAll('.resources-effect-line')) {
+      const box = line.getBoundingClientRect()
+      const lineGap = box.top - lineBottom
+      if (isStacked)
+        check(
+          cardGaps.size === 1 && cardGaps.has(lineGap),
+          `line gap ${lineGap}px differs from card gap ${[...cardGaps]}px`,
+        )
+      widestLineGap = Math.max(widestLineGap, lineGap)
+      lineBottom = box.bottom
+      const type = line.querySelector('[data-effect-line-part="type"] > *')
+      const value = line.querySelector('[data-effect-line-part="value"] > *')
+      if (type && !(isStacked && type.matches('.resources-bonus-empty')))
+        check(
+          Math.abs(type.getBoundingClientRect().left - typeStart) <= tolerance,
+          'type off the card column',
+        )
+      if (value)
+        check(
+          Math.abs(value.getBoundingClientRect().right - valueEnd) <= tolerance,
+          'value off the card column',
+        )
+    }
+    const row = choice.getBoundingClientRect()
+    check(bounds.top - row.top <= maxPadding + tolerance, 'extra padding above choice')
+    check(row.bottom - lineBottom <= maxPadding + tolerance, 'extra padding below choice')
+    previousBottom = lineBottom
+  }
+  if ((!isStacked && widestLineGap > 2) || widestLineGap >= narrowestChoiceGap)
+    issues.push(`${widestLineGap}px between lines, ${narrowestChoiceGap}px between choices`)
+  return issues
 }
 
 interface ChoiceAppearance {
+  faint: string
   muted: string
   link: string
   numeric: string
@@ -268,7 +454,7 @@ interface ChoiceAppearance {
 
 function choiceGroupIssues(
   groups: Element[],
-  { muted, link, numeric, accent, selected, isStacked }: ChoiceAppearance,
+  { faint, muted, link, numeric, accent, selected, isStacked }: ChoiceAppearance,
 ): string[] {
   const issues: string[] = []
   const sample = document.createElement('span')
@@ -280,7 +466,7 @@ function choiceGroupIssues(
   for (const group of groups) {
     const isList = group.matches('.resources-socket-choice')
     const name = group.querySelector(
-      isList ? '.resources-socket-choice__name > span:first-child' : '.resources-effect-name__text',
+      isList ? '.resources-choice-heading' : '.resources-effect-name__text',
     )!
     const nameStyle = getComputedStyle(name)
     const left = name.getBoundingClientRect().left
@@ -297,9 +483,17 @@ function choiceGroupIssues(
     }
     const description = group.querySelector(
       '.resources-socket-description, .resources-socket-choice__details',
-    )!
-    const detail = getComputedStyle(description)
-    check(detail.fontWeight === '400' && detail.color === muted, 'needs regular muted details')
+    )
+    if (!isList) check(!!description, 'missing slot name')
+    if (description) {
+      const detail = getComputedStyle(description)
+      check(
+        detail.fontWeight === '400' &&
+          detail.fontSize === label &&
+          detail.color === (isList ? faint : muted),
+        isList ? 'needs a regular faint level' : 'needs a regular muted slot name',
+      )
+    }
     const lines = isList
       ? [...group.querySelectorAll('.resources-effect-line')]
       : [
@@ -370,6 +564,7 @@ for (const width of [1440, 375]) {
       await page.evaluate(() => document.fonts.ready)
       await page.evaluate(captureRestGeometry)
       appearance = {
+        faint: await tokenColor(page, '--text-faint'),
         muted: await tokenColor(page, '--text-muted'),
         link: await tokenColor(page, '--text-link'),
         numeric: await tokenColor(page, '--text-numeric'),
@@ -414,6 +609,7 @@ for (const width of [1440, 375]) {
         await expect(choices).toHaveCount(await group.count())
         await expect(picker.locator('[aria-pressed="true"]')).toHaveCount(1)
         expect(await picker.evaluate(auditDetailOverflow)).toEqual([])
+        expect(await choices.evaluateAll(choiceLayoutIssues)).toEqual([])
         expect(await choices.evaluateAll(choiceGroupIssues, appearance)).toEqual([])
         await page.keyboard.press('Escape')
         await expect(picker).toHaveCount(0)

@@ -1,6 +1,7 @@
 import { memo, useId, useRef, type JSX, type RefObject } from 'react'
 import { Search } from 'lucide-react'
 import {
+  HiddenComma,
   SearchText,
   SearchFilters,
   SearchWords,
@@ -162,9 +163,14 @@ const SocketChoiceContents = memo(function SocketChoiceContents({
             <SearchText text={nameRow.name} />
           </SearchFilters>
         </span>
-        <span className="resources-socket-choice__details">
-          {level && <SearchText text={level} />}
-        </span>
+        {level && (
+          <>
+            <HiddenComma />
+            <span className="resources-socket-choice__details">
+              <SearchText text={level} />
+            </span>
+          </>
+        )}
       </span>
       <HintMarkContext value="insideButton">
         {lineRows.map((lineRow) => (
