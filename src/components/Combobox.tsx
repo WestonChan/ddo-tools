@@ -372,7 +372,7 @@ export function Combobox(props: ComboboxProps): JSX.Element {
             }}
             onBlur={hideOptionCards}
             onKeyDown={(event) => {
-              if (event.key !== 'Escape') hideOptionCards()
+              if (event.key !== 'Escape' && event.key !== 'Alt') hideOptionCards()
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault()
                 moveHighlight(event.key === 'ArrowDown' ? 1 : -1)

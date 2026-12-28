@@ -10,6 +10,7 @@ import {
   NESTED_CARD_OPEN_DELAY_MS,
   HoverCardProvider,
 } from './HoverCard'
+import { tapPinKey } from '../test/tapPinKey'
 import { matchingFacts } from '../test/matchingFacts'
 
 const options = [
@@ -188,7 +189,7 @@ function HoverPicker({
               ? createHoverCard({
                   kind: 'stat',
                   delayMs: NESTED_CARD_OPEN_DELAY_MS,
-                  render: () => <span>{option.label} detail</span>,
+                  render: () => <a href="#details">{option.label} detail</a>,
                   prefetch,
                 })
               : null
@@ -570,6 +571,40 @@ describe('Combobox', () => {
       }
     },
   )
+
+  it.each(['pointer', 'ArrowDown'])(
+    'pins the option opened by %s and restores the search on Escape',
+    async (interaction) => {
+      const user = userEvent.setup()
+      render(<HoverPicker />)
+      const search = screen.getByRole('combobox')
+      if (interaction === 'pointer')
+        await user.hover(screen.getByRole('option', { name: 'Strength' }))
+      else await user.keyboard('{ArrowDown}')
+      const card = await screen.findByRole('dialog')
+      expect(search).toHaveFocus()
+      tapPinKey(search)
+      expect(card).toHaveFocus()
+      await user.tab()
+      expect(within(card).getByRole('link')).toHaveFocus()
+      expect(search).toBeInTheDocument()
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(search).toHaveFocus()
+      await user.keyboard('{Escape}')
+      expect(screen.queryByRole('combobox')).toBeNull()
+    },
+  )
+
+  it('closes the option card on Alt with a letter without pinning', async () => {
+    const user = userEvent.setup()
+    render(<HoverPicker />)
+    await user.keyboard('{ArrowDown}')
+    expect(await screen.findByRole('dialog')).toBeVisible()
+    await user.keyboard('{Alt>}t{/Alt}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('combobox')).toHaveFocus()
+  })
 
   it('opens the same keyboard row again after Escape without moving DOM focus', async () => {
     const user = userEvent.setup()
