@@ -1,6 +1,6 @@
 import { useResourceListState } from '../resourceListState'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -14,8 +14,7 @@ import { ItemPicker } from './ItemPicker'
 import { HoverCardProvider } from '../../../components'
 import effectPageResponse from '../queries/fixtures/effects-page.json'
 import capturedSetPageResponse from '../queries/fixtures/sets-page.json'
-import type { ApiEffectVocabularyRow } from '../../../lib/api'
-import { ITEM_LIST_FILTERS, declaredItemFilters } from '../queries/itemList'
+import type { ApiEffectVocabularyRow, ApiItemRow } from '../../../lib/api'
 import slotsResponse from '../queries/fixtures/equipment-slots.json'
 import abilitiesResponse from '../queries/fixtures/weapon-abilities.json'
 import materialsResponse from '../queries/fixtures/item-materials.json'
@@ -24,6 +23,20 @@ import craftingResponse from '../queries/fixtures/crafting-systems.json'
 import packsResponse from '../../../lib/api/fixtures/adventure-packs.json'
 import raidsResponse from '../queries/fixtures/quests-page-raids.json'
 import { matchingFacts, namedByFacts } from '../../../test/matchingFacts'
+
+import * as cards from './detail/ResourceHoverCards'
+import page from '../queries/fixtures/data-build-search-ring.json'
+import rings from '../queries/fixtures/data-build-search-ring-full.json'
+import spellsight from '../queries/fixtures/effects-page-spellsight.json'
+import strength from '../queries/fixtures/effect-strength.json'
+import { toItemSummary } from '../queries/items'
+import {
+  itemMatchParameters,
+  ITEM_LIST_FILTERS,
+  declaredItemFilters,
+  DEFAULT_ITEM_MATCH_SOURCES,
+  EMPTY_ITEM_FILTERS,
+} from '../queries/itemList'
 
 const capturedNullIconSetPage = apiFixture(capturedNullIconSetPageResponse)
 const effectPage = apiFixture(effectPageResponse)
@@ -73,6 +86,119 @@ afterEach(() => {
 function resourceResultCount(): HTMLElement {
   return document.querySelector<HTMLElement>('.resources-result-count')!
 }
+
+describe('ItemPicker name cards', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    resetPersistedStateForTests()
+  })
+
+  function picker(): { open: ReturnType<typeof vi.fn>; requests: string[] } {
+    resetPersistedStateForTests()
+    const open = vi.fn()
+    const requests: string[] = []
+    const alias = spellsight.effects[2]
+    const vocabulary = spellsight.effects
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = new URL(String(input))
+      if (url.searchParams.get('view') === 'full') {
+        requests.push(url.pathname + url.search)
+        return Response.json({
+          total: url.pathname === '/v1/items' ? rings.items.length : 1,
+          limit: 50,
+          offset: 0,
+          ...(url.pathname === '/v1/items'
+            ? { items: rings.items }
+            : {
+                effects: [
+                  {
+                    ...strength,
+                    name: alias.name,
+                    slug: alias.slug,
+                    id: alias.id,
+                    aliases: alias.aliases,
+                  },
+                ],
+              }),
+        })
+      }
+      return Response.json(
+        url.pathname === '/v1/items'
+          ? { ...page, total: page.items.length }
+          : { effects: vocabulary, total: vocabulary.length, limit: 200, offset: 0 },
+      )
+    })
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <HoverCardProvider>
+          <ItemPicker
+            category="items"
+            activeSearchQuery="ring"
+            selectedItemSlug={null}
+            onOpenItem={open}
+          />
+        </HoverCardProvider>
+      </QueryClientProvider>,
+    )
+    return { open, requests }
+  }
+
+  async function hover(anchor: HTMLElement, delayMs: number): Promise<HTMLElement> {
+    vi.useFakeTimers()
+    fireEvent.mouseOver(anchor)
+    await act(() => vi.advanceTimersByTimeAsync(delayMs - 1))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await act(() => vi.advanceTimersByTimeAsync(1))
+    return screen.getByRole('dialog')
+  }
+
+  it('prefetches adjacent items and passes the list match through to the row card', async () => {
+    const content = vi.spyOn(cards, 'ItemHoverContent')
+    const { requests, open } = picker()
+    const row = (await screen.findByText(page.items[0].name)).closest<HTMLElement>('.ledger-row')!
+    expect(row).toHaveAttribute('data-hover-card-kind', 'item')
+    expect(row.querySelector('.ledger-cell--primary')).toHaveTextContent(page.items[0].name)
+    const card = await hover(row, 260)
+    expect(card).toHaveTextContent(page.items[0].name)
+    expect(requests).toEqual([
+      '/v1/items?' +
+        page.items.map((item) => 'slug=' + item.slug).join('&') +
+        '&view=full&limit=50',
+    ])
+    expect(content.mock.lastCall?.[0]).toMatchObject({
+      itemMatch: toItemSummary(apiFixture(page.items[0]) as ApiItemRow).matched,
+      matchParameters: itemMatchParameters(EMPTY_ITEM_FILTERS, DEFAULT_ITEM_MATCH_SOURCES),
+    })
+    fireEvent.click(row)
+    expect(open).toHaveBeenCalledWith(page.items[0].slug, 'ring')
+  })
+
+  it('prefetches neighbouring bonuses and keeps the matched alias and type count on a selectable option', async () => {
+    const { requests } = picker()
+    fireEvent.click(await screen.findByRole('button', { name: 'Bonuses' }))
+    const alias = spellsight.effects[2]
+    const parent = await screen.findByRole('option', {
+      name: (name) => name.startsWith(alias.name),
+    })
+    fireEvent.click(parent.querySelector('.combobox-option-caption')!)
+    const option = screen.getByRole('option', { name: /Spellcraft .*Exceptional/ })
+    expect(option).toHaveClass('combobox-option--nested')
+    const card = await hover(option, 120)
+    expect(requests).toEqual([
+      '/v1/effects?items_limit=0&augments_limit=0&set_tiers_limit=0&slug=' +
+        alias.slug +
+        '&slug=' +
+        spellsight.effects[0].slug +
+        '&slug=' +
+        spellsight.effects[1].slug +
+        '&view=full&limit=50',
+    ])
+    expect(card).toHaveTextContent(alias.matched_alias!)
+    expect(card).toHaveTextContent(/Items with Exceptional\s*12/)
+    fireEvent.click(option)
+    expect(option).toHaveAttribute('aria-selected', 'true')
+  })
+})
 
 describe('ItemPicker Raid hover cards', () => {
   const capturedRaid = apiFixture(raidsResponse).quests.find((quest) => quest.is_raid)!
