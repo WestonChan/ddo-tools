@@ -1,0 +1,103 @@
+import type { CardKind, CardReference } from '../components/detail/cardReferences'
+import {
+  GALLERY_ITEMS,
+  GALLERY_SETS,
+  GALLERY_AUGMENT_DETAILS,
+  gallerySourceDetail,
+  gallerySlug,
+} from './galleryItems'
+
+const item = GALLERY_ITEMS.find((item) => item.effects.length)!
+const effect = item.effects[0]
+const [quest] = GALLERY_ITEMS.flatMap((item) => item.quests)
+const [chain] = GALLERY_ITEMS.flatMap((item) => item.questChains)
+const [saga] = GALLERY_ITEMS.flatMap((item) => item.sagas)
+const sources = GALLERY_ITEMS.flatMap((item) => [
+  ...item.adventurePackDrops,
+  ...item.sourcesBeyondQuests,
+])
+const pack = sources.find((source) => source.kind === 'adventurePack' && source.slug)!
+const event = sources.find((source) => source.kind === 'event')!
+const merchant = sources.find(
+  (source) => source.kind === 'vendor' && source.slug === gallerySlug('gallery-merchant'),
+)!
+const forge = sources.find(
+  (source) => source.kind === 'craftingSystem' && source.slug === gallerySlug('gallery-forge'),
+)!
+const vendor = gallerySourceDetail('vendor', merchant.slug!, merchant.name)
+const owner = { kind: 'vendor' as const, slug: vendor.slug }
+const [list] = vendor.itemLists
+const [rule] = vendor.itemRules
+const [augment] = GALLERY_AUGMENT_DETAILS
+const [set] = GALLERY_SETS
+const hint = sources.find((source) => source.kind === 'starter')!
+
+const references = {
+  item: { title: 'Item', name: item.name, card: { kind: 'item', slug: item.slug } },
+  itemList: {
+    title: 'Item list',
+    name: list.name,
+    card: { kind: 'itemList', slug: list.slug, name: list.name, owner },
+  },
+  itemRule: {
+    title: 'Item rule',
+    name: rule.name,
+    card: { kind: 'itemRule', slug: rule.slug, name: rule.name, owner },
+  },
+  augment: { title: 'Augment', name: augment.name, card: { kind: 'augment', slug: augment.slug } },
+  enchantment: {
+    title: 'Enchantment',
+    name: effect.name,
+    card: { kind: 'enchantment', effect, originName: item.name },
+  },
+  set: { title: 'Set', name: set.name, card: { kind: 'set', slug: set.slug } },
+  quest: { title: 'Quest', name: quest.name, card: { kind: 'quest', slug: quest.slug } },
+  adventurePack: {
+    title: 'Adventure pack',
+    name: pack.name,
+    card: { kind: 'adventurePack', slug: pack.slug!, name: pack.name },
+  },
+  questChain: {
+    title: 'Quest chain',
+    name: chain.name,
+    card: { kind: 'questChain', slug: chain.slug, name: chain.name },
+  },
+  saga: {
+    title: 'Saga',
+    name: saga.name,
+    card: { kind: 'saga', slug: saga.slug, name: saga.name },
+  },
+  craftingSystem: {
+    title: 'Crafting system',
+    name: forge.name,
+    card: { kind: 'craftingSystem', slug: forge.slug!, name: forge.name },
+  },
+  vendor: {
+    title: 'Vendor',
+    name: vendor.name,
+    card: { kind: 'vendor', slug: vendor.slug, name: vendor.name },
+  },
+  event: {
+    title: 'Event',
+    name: event.name,
+    card: { kind: 'event', slug: event.slug!, name: event.name },
+  },
+  socket: {
+    title: 'Socket',
+    name: 'Blue Augment Slot',
+    card: { kind: 'socket', slug: gallerySlug('blue') },
+  },
+  hint: { title: 'Source hint', name: hint.name, card: { kind: 'hint', name: hint.name } },
+} satisfies { [Kind in CardKind]: { title: string; name: string; card: CardReference<Kind> } }
+
+export interface GalleryReference {
+  section: 'references'
+  title: string
+  branch: string
+  name: string
+  card: CardReference
+}
+
+export const GALLERY_REFERENCES: GalleryReference[] = Object.values(references).map(
+  (reference) => ({ ...reference, section: 'references', branch: 'Opens the card for this name.' }),
+)

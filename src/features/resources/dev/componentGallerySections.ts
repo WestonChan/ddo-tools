@@ -3,6 +3,7 @@ import {
   Columns2,
   Gem,
   Hammer,
+  Link,
   ListFilter,
   Layers,
   MapPin,
@@ -29,6 +30,7 @@ export type ComponentGallerySectionId =
   | 'source-cards'
   | 'clickies'
   | 'status'
+  | 'references'
 
 export interface ComponentGallerySection {
   id: ComponentGallerySectionId
@@ -50,4 +52,5 @@ export const COMPONENT_GALLERY_SECTIONS: readonly ComponentGallerySection[] = [
   { id: 'source-cards', label: 'Source cards', Icon: Hammer },
   { id: 'clickies', label: 'Clickies', Icon: MousePointerClick },
   { id: 'status', label: 'Loading and errors', Icon: TriangleAlert },
+  { id: 'references', label: 'Name cards', Icon: Link },
 ]

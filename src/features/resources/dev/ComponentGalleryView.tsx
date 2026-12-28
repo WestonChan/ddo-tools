@@ -1,3 +1,4 @@
+import { GalleryReferenceSpecimen } from './GalleryReferenceSpecimen'
 import { useRef, useState, type JSX, type ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import {
@@ -202,6 +203,8 @@ export function GallerySections({
                           </GalleryScrolledCard>
                         </figure>
                       </div>
+                    ) : specimen.section === 'references' ? (
+                      <GalleryReferenceSpecimen specimen={specimen} />
                     ) : specimen.section === 'source-cards' ? (
                       <SourceSpecimen specimen={specimen} />
                     ) : 'kind' in specimen ? (
