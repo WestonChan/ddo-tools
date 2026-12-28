@@ -34,27 +34,22 @@ const FOCUSABLE_ROW_SELECTOR =
 
 function openingPlacement(
   requestedPlacement: AnchoredMenuPlacement,
-  box: FixedBox,
-  uncoveredRect: FixedRect,
+  room: Record<AnchoredMenuPlacement, number>,
 ): AnchoredMenuPlacement {
-  const roomBelowPx = box.height - uncoveredRect.bottom - ANCHOR_GAP_PX
-  const roomAbovePx = uncoveredRect.top - ANCHOR_GAP_PX
-  const [requestedRoomPx, otherRoomPx] =
-    requestedPlacement === 'below' ? [roomBelowPx, roomAbovePx] : [roomAbovePx, roomBelowPx]
-  if (requestedRoomPx >= MINIMUM_MENU_HEIGHT_PX || requestedRoomPx >= otherRoomPx)
+  const requestedRoomPx = room[requestedPlacement]
+  const otherSide = requestedPlacement === 'below' ? 'above' : 'below'
+  if (requestedRoomPx >= MINIMUM_MENU_HEIGHT_PX || requestedRoomPx >= room[otherSide])
     return requestedPlacement
-  return requestedPlacement === 'below' ? 'above' : 'below'
+  return otherSide
 }
 
-function placeMenuAgainstAnchor(
+function alignMenuHorizontally(
   menu: HTMLElement,
   box: FixedBox,
   anchorRect: FixedRect,
-  placement: AnchoredMenuPlacement,
   widthPx: number | 'anchor',
   endAlignedWithin: FixedRect | undefined,
 ): void {
-  const uncoveredRect = endAlignedWithin ?? anchorRect
   const requestedWidth = widthPx === 'anchor' ? anchorRect.width : widthPx
   const menuWidth = Math.max(
     0,
@@ -68,12 +63,6 @@ function placeMenuAgainstAnchor(
   const rightmostLeftPx = box.width - menuWidth - ANCHOR_GAP_PX
   const alignedLeftPx = endAlignedWithin ? anchorRect.right - menuWidth : anchorRect.left
   menu.style.left = `${Math.max(ANCHOR_GAP_PX, Math.min(alignedLeftPx, rightmostLeftPx))}px`
-  const isBelow = placement === 'below'
-  const insetPx = (isBelow ? uncoveredRect.bottom : box.height - uncoveredRect.top) + ANCHOR_GAP_PX
-  const availableHeightPx = box.height - insetPx - ANCHOR_GAP_PX
-  menu.style.maxHeight = `${Math.max(MINIMUM_MENU_HEIGHT_PX, availableHeightPx)}px`
-  menu.style.top = isBelow ? `${insetPx}px` : ''
-  menu.style.bottom = isBelow ? '' : `${insetPx}px`
 }
 
 const MOUSE_FOCUSABLE_SELECTOR =
@@ -107,6 +96,7 @@ export function AnchoredMenu({
   const { probe, measure } = useFixedBox()
   const menuRef = useRef<HTMLDivElement | null>(null)
   const chosenPlacement = useRef<AnchoredMenuPlacement | null>(null)
+  const heightFloorPx = useRef<number | null>(null)
   const hadNothingToFocusRef = useRef(false)
   const wasClosedFromOutsideRef = useRef(false)
 
@@ -119,23 +109,32 @@ export function AnchoredMenu({
       const anchorRect = box.rect(anchor.getBoundingClientRect())
       const line = endAlignedWithinRef?.current
       const endAlignedWithin = line ? box.rect(line.getBoundingClientRect()) : undefined
-      chosenPlacement.current ??= openingPlacement(placement, box, endAlignedWithin ?? anchorRect)
-      placeMenuAgainstAnchor(
-        menu,
-        box,
-        anchorRect,
-        chosenPlacement.current,
-        widthPx,
-        endAlignedWithin,
-      )
+      const uncoveredRect = endAlignedWithin ?? anchorRect
+      const room = {
+        above: uncoveredRect.top - ANCHOR_GAP_PX,
+        below: box.height - uncoveredRect.bottom - ANCHOR_GAP_PX,
+      }
+      chosenPlacement.current ??= openingPlacement(placement, room)
+      const side = chosenPlacement.current
+      const availableHeightPx = Math.max(0, room[side] - ANCHOR_GAP_PX)
+      heightFloorPx.current ??= Math.min(MINIMUM_MENU_HEIGHT_PX, availableHeightPx)
+      const insetPx = box.height - room[side]
+      menu.style.maxHeight = `${Math.max(heightFloorPx.current, availableHeightPx)}px`
+      menu.style.top = side === 'below' ? `${insetPx}px` : ''
+      menu.style.bottom = side === 'above' ? `${insetPx}px` : ''
+      alignMenuHorizontally(menu, box, anchorRect, widthPx, endAlignedWithin)
+    }
+    function resizeMenu(): void {
+      heightFloorPx.current = null
+      followAnchor()
     }
     followAnchor()
     const unsubscribe = subscribeToVisualViewport(followAnchor)
-    window.addEventListener('resize', followAnchor)
+    window.addEventListener('resize', resizeMenu)
     window.addEventListener('scroll', followAnchor, true)
     return () => {
       unsubscribe()
-      window.removeEventListener('resize', followAnchor)
+      window.removeEventListener('resize', resizeMenu)
       window.removeEventListener('scroll', followAnchor, true)
     }
   }, [anchorRef, endAlignedWithinRef, measure, placement, widthPx])
