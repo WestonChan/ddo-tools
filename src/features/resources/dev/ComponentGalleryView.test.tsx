@@ -47,7 +47,7 @@ import { GALLERY_FOLD_SPECIMENS } from './galleryFolds'
 import { GalleryQueryClient } from './GalleryQueryClient'
 import { GALLERY_SPECIMENS, type GalleryItemSpecimen } from './gallerySpecimens'
 import { StrictMode } from 'react'
-import { FILTER_OPTION_CARDS } from '../components/filterOptionCards'
+import { filterOptionCard } from '../components/filterOptionCards'
 import { ITEM_LIST_FILTERS, EMPTY_ITEM_FILTERS, declaredItemFilters } from '../queries/itemList'
 import { EMPTY_SOCKET_PICKS } from '../components/detail/socketPicks'
 import { seedGalleryFilterVocabularies } from './galleryFilters'
@@ -1247,12 +1247,25 @@ describe('gallery folds', () => {
   })
 })
 describe('gallery filters', () => {
+  it('rejects an unknown hover kind on an item filter', () => {
+    const declaration: typeof ITEM_LIST_FILTERS.bonuses = {
+      ...ITEM_LIST_FILTERS.bonuses,
+      // @ts-expect-error only registered filter cards can be declared
+      hoverKind: 'unknown',
+    }
+    expect(declaration.hoverKind).toBe('unknown')
+  })
+  it('leaves an option without a detail slug cardless', () => {
+    const client = new GalleryQueryClient()
+    expect(
+      filterOptionCard(client, 'enchantment', { label: 'Strength', value: 'Strength' }, []),
+    ).toBeNull()
+    client.clear()
+  })
   it('seeds ready details for every declared filter hover option', () => {
     const client = new GalleryQueryClient()
     for (const declaration of declaredItemFilters({ canListWeapons: true })) {
       if (declaration.kind !== 'multi' || !declaration.hoverKind) continue
-      const card = FILTER_OPTION_CARDS[declaration.hoverKind]
-      expect(card, declaration.hoverKind).toBeDefined()
       const vocabulary = client.getQueryData(declaration.optionSource.queryOptions('').queryKey)
       const { options } = declaration.optionSource.toOptionSet({
         shown: vocabulary,
@@ -1262,7 +1275,10 @@ describe('gallery filters', () => {
       expect(options.length, declaration.label).toBeGreaterThan(0)
       for (const option of options.flatMap((option) => [option, ...(option.children ?? [])])) {
         if (option.detailSlug)
-          expect(card.isReady(client, option), `${declaration.label}: ${option.label}`).toBe(true)
+          expect(
+            filterOptionCard(client, declaration.hoverKind, option, options)?.isReady?.(),
+            `${declaration.label}: ${option.label}`,
+          ).toBe(true)
       }
     }
     client.clear()
