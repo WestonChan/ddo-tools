@@ -433,7 +433,7 @@ it.each([
   expect(screen.getByRole('dialog')).toHaveClass('hover-card--pinned')
 })
 
-it('does not pin or unpin when Alt is tapped in a field', () => {
+it('pins and unpins when Alt is tapped in a field', () => {
   vi.useFakeTimers()
   render(
     <HoverCardProvider>
@@ -443,11 +443,15 @@ it('does not pin or unpin when Alt is tapped in a field', () => {
   )
   fireEvent.mouseEnter(screen.getByRole('button', { name: 'Item anchor' }))
   act(() => vi.advanceTimersByTime(260))
-  tapPinKey(screen.getByRole('textbox', { name: 'Search' }))
-  expect(screen.getByRole('dialog')).not.toHaveClass('hover-card--pinned')
-  tapPinKey(document)
-  tapPinKey(screen.getByRole('textbox'))
-  expect(screen.getByRole('dialog')).toHaveClass('hover-card--pinned')
+  const search = screen.getByRole('textbox', { name: 'Search' })
+  act(() => search.focus())
+  tapPinKey(search)
+  const card = screen.getByRole('dialog')
+  expect(card).toHaveClass('hover-card--pinned')
+  act(() => search.focus())
+  tapPinKey(search)
+  expect(card).toHaveClass('hover-card--released')
+  expect(screen.getByRole('button', { name: 'Item anchor' })).toHaveFocus()
 })
 
 it.each([

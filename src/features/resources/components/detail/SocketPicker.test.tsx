@@ -526,6 +526,68 @@ it('keeps the keyboard card when the resting mouse leaves another name', async (
   expect(screen.getByRole('dialog')).toBe(card)
 })
 
+it.each(['pending', 'open'])(
+  'pins the %s card from search and returns there after reading a link',
+  async (state) => {
+    const { first, search, row } = openFilledSocket()
+    const name = choiceName(first)
+    moveTo(name, 1)
+    if (state === 'open') {
+      await afterCardDelay()
+      expect(screen.getByRole('dialog')).toBeVisible()
+    } else expect(screen.queryByRole('dialog')).toBeNull()
+    tapPinKey(search)
+    const card = screen.getByRole('dialog')
+    expect(card).toHaveFocus()
+    fireEvent.pointerLeave(name, { pointerType: 'mouse' })
+    const link = card.querySelector<HTMLElement>(
+      '.resources-hover-effect-row .resources-hover-anchor',
+    )!
+    fireEvent.click(link)
+    await afterCardDelay()
+    expect(screen.getAllByRole('dialog')).toHaveLength(2)
+    expect(search).toBeInTheDocument()
+    fireEvent.keyDown(card, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(search).toHaveFocus()
+    fireEvent.keyDown(search, { key: 'Escape' })
+    expect(search).not.toBeInTheDocument()
+    expect(row).toHaveFocus()
+  },
+)
+
+it.each(['Alt', 'press on list'])('returns to search on %s from a mouse pin', async (action) => {
+  const { first, search } = openFilledSocket()
+  moveTo(choiceName(first), 1)
+  await afterCardDelay()
+  tapPinKey(search)
+  const card = screen.getByRole('dialog')
+  expect(card).toHaveFocus()
+  if (action === 'Alt') {
+    tapPinKey(card)
+    expect(card).toHaveClass('hover-card--released')
+  } else {
+    fireEvent.mouseDown(first)
+    expect(card).not.toBeInTheDocument()
+  }
+  expect(search).toHaveFocus()
+})
+
+it.each(['t', 'Dead', 'Control'])('keeps Alt with %s from pinning while typing', async (key) => {
+  const { first, search } = openFilledSocket()
+  moveTo(choiceName(first), 1)
+  await afterCardDelay()
+  const isControlHeld = key === 'Control'
+  fireEvent.keyDown(search, { key: 'Alt', altKey: true, ctrlKey: isControlHeld })
+  if (!isControlHeld) {
+    fireEvent.keyDown(search, { key, altKey: true })
+    fireEvent.keyUp(search, { key, altKey: true })
+  }
+  fireEvent.keyUp(search, { key: 'Alt', ctrlKey: isControlHeld })
+  expect(search).toHaveFocus()
+  expect(screen.getByRole('dialog')).not.toHaveClass('hover-card--pinned')
+})
+
 it('moves the open card to the next choice on Tab', async () => {
   const { first, last, search, choices } = augmentPicker()
   fireEvent.keyDown(search, { key: 'ArrowDown' })
