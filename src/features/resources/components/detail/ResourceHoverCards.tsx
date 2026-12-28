@@ -399,7 +399,7 @@ function LinkedAugmentName({ slug, name }: EntityReference): JSX.Element {
   )
 }
 
-function LinkedPieceRow({
+export function LinkedPieceRow({
   children,
   slot,
   minimumLevel,
@@ -496,7 +496,7 @@ export function SourceHoverAnchor({
   )
 }
 
-function SourceHoverContent({
+export function SourceHoverContent({
   kind,
   slug,
   name,

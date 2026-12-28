@@ -40,7 +40,7 @@ export function ItemDefinitionHoverAnchor({
   )
 }
 
-function OwnedItemDefinitionCard({
+export function OwnedItemDefinitionCard({
   target,
   name,
   slug,

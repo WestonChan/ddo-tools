@@ -934,6 +934,7 @@ describe('gallery specimens', () => {
     for (const specimen of GALLERY_SPECIMENS) {
       if (specimen.section === 'filters') expect(specimen.kind).toBe('item-filters')
       else if (specimen.section === 'facts') expect(specimen.kind).toBe('separated-facts')
+      else if (specimen.section === 'references') expect(specimen.card.kind).toBeTruthy()
       else if (specimen.section === 'source-cards') expect(specimen.kind).toBe('source-card')
       else if (specimen.section === 'header' && 'kind' in specimen)
         expect(specimen.kind).toBe('card-keys')
