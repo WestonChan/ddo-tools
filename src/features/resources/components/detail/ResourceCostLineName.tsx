@@ -1,56 +1,28 @@
 import type { JSX } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { createHoverCard, SearchText, NESTED_CARD_OPEN_DELAY_MS } from '../../../../components'
 import type { CostLine } from '../../../../lib/costLine'
-import { prefetchItemCard, isItemCardReady } from '../../queries/useItems'
 import type { OpenItem } from './useOpenItemFromCard'
-import { COST_LINE_TARGETS, type CostLineTarget } from './costLineTargets'
-import { ResourceHoverAnchor } from './ResourceHoverAnchor'
-import { ItemHoverContent } from './ResourceHoverCards'
-import { ItemDefinitionHoverAnchor, type ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
+import type { ItemDefinitionOwner, NameCard } from './cardReferences'
+import { COST_LINE_TARGETS } from './costLineTargets'
+import { ReferenceName } from './ReferenceName'
 
-type CostLineNameProps = {
+interface CostLineNameProps {
   line: CostLine
   owner: ItemDefinitionOwner | null
   onOpenItem?: OpenItem
 }
 
-function costLineTarget(line: CostLine, owner: ItemDefinitionOwner | null): CostLineTarget | null {
-  const target = Object.hasOwn(COST_LINE_TARGETS, line.kind) ? COST_LINE_TARGETS[line.kind] : null
-  return target === 'item' || owner !== null ? target : null
+function costLineCard({ line, owner, onOpenItem }: CostLineNameProps): NameCard {
+  const kind = Object.hasOwn(COST_LINE_TARGETS, line.kind) ? COST_LINE_TARGETS[line.kind] : null
+  if (!kind) return { cardless: 'noServedDetail' }
+  if (kind === 'item') return { kind, slug: line.slug, onOpenItem }
+  if (!owner) return { cardless: 'noServedOwner' }
+  return { kind, name: line.name, slug: line.slug, owner, onOpenItem }
 }
 
-export function ResourceCostLineName({ line, owner, onOpenItem }: CostLineNameProps): JSX.Element {
-  const target = costLineTarget(line, owner)
-  if (target === 'item') return <ItemCostLineHoverAnchor line={line} onOpenItem={onOpenItem} />
-  if (!target || owner === null) return <SearchText text={line.name} />
+export function ResourceCostLineName(props: CostLineNameProps): JSX.Element {
   return (
-    <ItemDefinitionHoverAnchor
-      target={target}
-      name={line.name}
-      slug={line.slug}
-      owner={owner}
-      onOpenItem={onOpenItem}
-      hasInlineText
-    />
-  )
-}
-
-function ItemCostLineHoverAnchor({
-  line,
-  onOpenItem,
-}: Pick<CostLineNameProps, 'line' | 'onOpenItem'>): JSX.Element {
-  const queryClient = useQueryClient()
-  const card = createHoverCard({
-    kind: 'item',
-    delayMs: NESTED_CARD_OPEN_DELAY_MS,
-    prefetch: () => prefetchItemCard(queryClient, line.slug),
-    isReady: () => isItemCardReady(queryClient, line.slug),
-    render: () => <ItemHoverContent itemSlug={line.slug} onOpenItem={onOpenItem} />,
-  })
-  return (
-    <ResourceHoverAnchor card={card} hasInlineText>
-      {line.name}
-    </ResourceHoverAnchor>
+    <ReferenceName card={costLineCard(props)} hasInlineText>
+      {props.line.name}
+    </ReferenceName>
   )
 }

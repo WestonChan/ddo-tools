@@ -2,7 +2,7 @@ import { searchRanges } from '../../../../lib/searchWords'
 import { createElement } from 'react'
 import type { CostLineListEntry } from '../../../../components'
 import type { CostLine } from '../../../../lib/costLine'
-import type { ItemDefinitionOwner } from './ItemDefinitionHoverAnchor'
+import type { ItemDefinitionOwner } from './cardReferences'
 import { ResourceCostLineName } from './ResourceCostLineName'
 import type { OpenItem } from './useOpenItemFromCard'
 
