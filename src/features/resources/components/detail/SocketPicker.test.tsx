@@ -5,8 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { render } from '../../../../test/renderWithQueryClient'
-import { DETAIL_LINES, factsAsPlainText } from '../../../../components'
-import { fittedLedgerColumns } from '../../../../components/LedgerTable/ledgerModel'
+import { factsAsPlainText } from '../../../../components'
 import { apiFixture } from '../../../../test/apiFixture'
 import {
   API_NETWORK_ERROR,
@@ -61,11 +60,7 @@ function Picker(props: Omit<SocketPickerProps, 'anchorRef'>): JSX.Element {
 }
 function pickerProps(): Omit<SocketPickerProps, 'anchorRef'> {
   return {
-    fittedColumns: fittedLedgerColumns(
-      EFFECT_LINE_COLUMNS,
-      480,
-      DETAIL_LINES.nameStartPx + DETAIL_LINES.endGutterPx,
-    ),
+    fittedColumns: { layout: 'full', columns: EFFECT_LINE_COLUMNS, stackedColumns: [], widths: {} },
     slotName: slotName(fixedSocket),
     socketKey: `socket-${fixedSocket.sortOrder}`,
     choiceKind: 'option',
