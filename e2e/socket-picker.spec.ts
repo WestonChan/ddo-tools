@@ -227,12 +227,10 @@ for (const [width, layout] of [
       expect(await valueAppearance(picker.locator('.resources-effect-value').first())).toEqual(
         await valueAppearance(pickedValue),
       )
-      expect(
-        await picker.locator('.resources-socket-choice').evaluateAll(choiceLayoutIssues),
-      ).toEqual([])
-      for (const shouldForceScrollbar of [false, true]) {
-        if (shouldForceScrollbar)
-          await picker.locator('.resources-socket-options').evaluate((element) => {
+      const choices = picker.locator('.resources-socket-choice')
+      for (const headingWidth of [undefined, 60, 52]) {
+        if (headingWidth)
+          await picker.locator('.resources-socket-options').evaluate((element, width) => {
             const options = element as HTMLElement
             options.style.overflowY = 'scroll'
             options.style.scrollbarGutter = 'stable'
@@ -240,12 +238,13 @@ for (const [width, layout] of [
             for (const name of options.querySelectorAll<HTMLElement>(
               '.resources-socket-choice__name',
             ))
-              name.style.width = '60px'
-          })
-        for (const choice of await picker.locator('.resources-socket-choice').all()) {
+              name.style.width = `${width}px`
+          }, headingWidth)
+        expect(await choices.evaluateAll(choiceLayoutIssues)).toEqual([])
+        for (const choice of await choices.all()) {
           const name = choice.locator('.resources-choice-heading')
           expect((await name.boundingBox())!.x - bounds.x).toBeCloseTo(48, 1)
-          if (shouldForceScrollbar)
+          if (headingWidth)
             expect(
               await name.evaluate((element) => {
                 const range = document.createRange()
