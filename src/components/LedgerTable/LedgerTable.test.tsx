@@ -832,6 +832,22 @@ describe('LedgerTable', () => {
       },
     )
 
+    it('redirects focus after a mousedown whose default focus was cancelled', () => {
+      vi.useFakeTimers()
+      try {
+        const { standIn, selected, header } = renderLedger()
+        act(() => header.focus())
+        window.addEventListener('mousedown', (event) => event.preventDefault(), { once: true })
+        expect(fireEvent.mouseDown(standIn, { buttons: 1 })).toBe(false)
+        expect(header).toHaveFocus()
+        act(() => vi.advanceTimersByTime(0))
+        act(() => standIn.focus())
+        expect(selected).toHaveFocus()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
     it('redirects a later programmatic focus even while the mouse button is held', async () => {
       const { user, standIn, selected, header } = renderLedger()
       await user.pointer({ target: standIn, keys: '[MouseLeft>]' })
@@ -841,12 +857,14 @@ describe('LedgerTable', () => {
       expect(selected).toHaveFocus()
     })
 
-    it('focuses the stand-in on compatibility mousedown after a touch release', () => {
+    it('leaves focus to the browser on compatibility mousedown after a touch release', () => {
       const { standIn } = renderLedger()
       const cell = within(standIn).getByText('Belt')
       fireEvent.pointerDown(cell, { pointerType: 'touch' })
       fireEvent.pointerUp(cell, { pointerType: 'touch' })
-      fireEvent.mouseDown(cell, { buttons: 1 })
+      expect(fireEvent.mouseDown(cell, { buttons: 1 })).toBe(true)
+      expect(standIn).not.toHaveFocus()
+      act(() => standIn.focus())
       expect(standIn).toHaveFocus()
     })
   })

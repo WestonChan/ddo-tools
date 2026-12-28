@@ -11,7 +11,6 @@ import {
   type FocusEvent,
   type JSX,
   type KeyboardEvent,
-  type MouseEvent,
   type PointerEvent,
   type ReactNode,
   type RefObject,
@@ -124,7 +123,6 @@ interface LedgerRowProps<Row> {
   onRowKeyDown: (event: KeyboardEvent<HTMLDivElement>, index: number) => void
   onFocusedIndexChange: (index: number) => void
   tabStopIndex: number | null
-  onRowMouseDown: (event: MouseEvent<HTMLDivElement>, index: number) => void
   onTabStopFocus: (index: number) => boolean
   bodyId: string
   selectedRowKey: string | number | null
@@ -166,7 +164,6 @@ function LedgerRow<Row>({
   onRowKeyDown,
   onFocusedIndexChange,
   tabStopIndex,
-  onRowMouseDown,
   onTabStopFocus,
   bodyId,
   selectedRowKey,
@@ -179,6 +176,7 @@ function LedgerRow<Row>({
   index: number
   style?: CSSProperties
 }): JSX.Element | null {
+  const pendingMouseFocus = useRef(false)
   const row = rows[index]
   const hoverOptions = row ? hoverCard?.(row) : null
   const { actingProps, nameProps, keyboardProps } = useHoverCard({
@@ -225,10 +223,23 @@ function LedgerRow<Row>({
       aria-description={disclosure?.description}
       aria-current={isSelected || undefined}
       data-hover-card-pinned={cardFocus?.['data-hover-card-pinned']}
-      onMouseDown={(event) => onRowMouseDown(event, index)}
+      onMouseDown={(event) => {
+        if (
+          index !== tabStopIndex ||
+          event.button !== 0 ||
+          event.defaultPrevented ||
+          event.currentTarget === document.activeElement
+        )
+          return
+        pendingMouseFocus.current = true
+        window.setTimeout(() => {
+          pendingMouseFocus.current = false
+        }, 0)
+      }}
       onFocus={(event) => {
         if (event.target !== event.currentTarget || !isNavigable) return
-        if (onTabStopFocus(index)) return
+        if (pendingMouseFocus.current) pendingMouseFocus.current = false
+        else if (onTabStopFocus(index)) return
         onFocusedIndexChange(index)
         cardFocus?.onFocus(event)
       }}
@@ -922,15 +933,6 @@ export function LedgerTable<Row>({
       setFocusedIndex(index)
     },
     tabStopIndex,
-    onRowMouseDown: (event, index) => {
-      if (index !== standInIndex || event.button !== 0 || event.defaultPrevented) return
-      pendingFocusIndex.current = index
-      try {
-        event.currentTarget.focus({ preventScroll: true })
-      } finally {
-        pendingFocusIndex.current = null
-      }
-    },
     onTabStopFocus: (index) => {
       if (
         index !== standInIndex ||
