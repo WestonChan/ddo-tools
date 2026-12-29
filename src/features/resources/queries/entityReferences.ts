@@ -1,4 +1,4 @@
-import { assertApiResponseFields, type ApiEntityReference, type Slug } from '../../../lib/api'
+import { apiReference, type ApiEntityReference, type Slug } from '../../../lib/api'
 
 export interface EntityReference {
   slug: Slug
@@ -10,6 +10,5 @@ export function toEntityReference(
   path: string,
   prefix: string,
 ): EntityReference {
-  assertApiResponseFields(response, path, { slug: 'string', name: 'string' }, prefix)
-  return { slug: response.slug, name: response.name }
+  return apiReference(response, path, prefix)
 }
