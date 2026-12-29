@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 import devServerConfiguration, { offlineChromium } from './playwright.config'
 
 const port = Number(process.env.DDO_E2E_PORT ?? 5182)
-const PUBLISHED_COPY_SPEC = '**/published.spec.ts'
+const PUBLISHED_COPY_SPEC = '**/e2e/browser-copy/published.spec.ts'
 const origin = `http://127.0.0.1:${port}`
 
 export default defineConfig({
