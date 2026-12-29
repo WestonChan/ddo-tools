@@ -9,7 +9,10 @@ import {
   fetchEffectDetail,
   fetchItem,
   fetchItemBatch,
+  fetchSocketTypes,
 } from './items'
+import chime from './fixtures/item-epic-blasting-chime.json'
+import { fetchCraftingSystem } from './sources'
 import { fetchSet, fetchSetBatch } from './sets'
 import { fetchSocketChoices } from './socketChoices'
 import item from './fixtures/item-adversion.json'
@@ -20,6 +23,14 @@ type Rewrite = (row: Row, collection: string) => boolean
 
 function reference(name: unknown, slug: unknown = 'test-reference', id: unknown = 1): Row | null {
   return name === null ? null : { name, slug, id }
+}
+
+function namedField(field: string): (row: Row) => boolean {
+  return (row) => {
+    if (typeof row[field] !== 'string') return false
+    row[field] = reference(row[field])
+    return true
+  }
 }
 
 const rewrites: Record<string, Rewrite> = {
@@ -43,6 +54,64 @@ const rewrites: Record<string, Rewrite> = {
     delete row.set_name
     delete row.set_slug
     delete row.set_id
+    return true
+  },
+  itemSlot(row) {
+    if (!('slot_type_slug' in row && 'sort_order' in row)) return false
+    row.slot_type = reference(row.label, row.slot_type_slug)
+    delete row.label
+    delete row.slot_type_slug
+    return true
+  },
+  slotOptions(row) {
+    if (!('options' in row && 'option_set_slug' in row)) return false
+    row.option_set = row.option_set_slug === null ? null : reference('Options', row.option_set_slug)
+    delete row.option_set_slug
+    return row.option_set !== null
+  },
+  socket(row) {
+    if (!('slot_type_id' in row)) return false
+    row.id = row.slot_type_id
+    row.name = row.label
+    row.slug = row.slot_type_slug
+    delete row.slot_type_id
+    delete row.slot_type_slug
+    delete row.label
+    return true
+  },
+  socketType(row, collection) {
+    if (collection !== 'augment_slot_types') return false
+    row.name = row.label
+    delete row.label
+    return true
+  },
+  augmentSlots(row) {
+    if (!Array.isArray(row.slots)) return false
+    const slots = row.slots.map((label) => reference(label))
+    row.slots = slots
+    return slots.length > 0
+  },
+  optionSet(row) {
+    if (!('position' in row && isRecord(row.option_set))) return false
+    row.option_set.id = 1
+    return true
+  },
+  optionSlot(row) {
+    return 'position' in row && namedField('slot')(row)
+  },
+  recipeSlot(row) {
+    return 'grants_slot' in row && namedField('slot')(row)
+  },
+  grantsSlot: namedField('grants_slot'),
+  clickie(row, collection) {
+    if (collection !== 'clickies') return false
+    row.kind = row.clickie_slug ? 'clickie' : 'spell'
+    row.slug = row.clickie_slug ?? row.spell_slug
+    row.id = row.clickie_id ?? row.spell_id
+    delete row.clickie_slug
+    delete row.clickie_id
+    delete row.spell_slug
+    delete row.spell_id
     return true
   },
   stat(row, collection) {
@@ -90,6 +159,7 @@ function parity(title: string, answer: unknown, fetchAnswer: () => Promise<unkno
 }
 
 const details: Record<string, (slug: Slug) => Promise<unknown>> = {
+  'crafting-systems': fetchCraftingSystem,
   items: fetchItem,
   effects: fetchEffectDetail,
   sets: fetchSet,
@@ -115,6 +185,8 @@ for (const file of readdirSync(directory)) {
       parity('batch ' + file, { [resource]: [answer], total: 1, offset: 0, limit: 50 }, () =>
         batch([key]),
       )
+  } else if (resource === 'augment-slot-types') {
+    parity(file, answer, fetchSocketTypes)
   } else if (resource === 'items' && searchParams.get('view') === 'full') {
     parity(file, answer, () =>
       fetchItemBatch(searchParams.getAll('slug').map((value) => slugFromPathSegment(value)!)),
@@ -173,5 +245,18 @@ it('names the invalid stat in a batch', async () => {
   serve({ items: [answer], total: 1, limit: 50, offset: 0 })
   await expect(fetchItemBatch([slugFromPathSegment(item.slug)!])).rejects.toThrow(
     '/v1/items: items[0].effects[0].bonuses[0].stat.name',
+  )
+})
+
+it.each([
+  [{ slot_type: { slug: 'test' } }, 'slot_type.name'],
+  [{ option_set: { name: 'test', slug: 'bad/slug' } }, 'option_set.slug'],
+  [{ option_set: 42 }, 'option_set'],
+] as const)('rejects a malformed slot reference %j', async (fields, field) => {
+  const answer = structuredClone(chime)
+  Object.assign(answer.crafting_slots[0], fields)
+  serve(answer)
+  await expect(fetchItem(slugFromPathSegment(chime.slug)!)).rejects.toThrow(
+    `/v1/items/${chime.slug}: crafting_slots[0].${field}`,
   )
 })

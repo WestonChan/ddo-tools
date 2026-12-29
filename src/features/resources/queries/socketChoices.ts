@@ -1,5 +1,6 @@
 import {
   apiDetailPath,
+  apiName,
   assertApiResponseFields,
   ApiError,
   API_RESPONSE_ERROR,
@@ -107,32 +108,37 @@ async function fetchSocketChoicePage(
   parameters: ApiQueryParameters = {},
 ): Promise<SocketChoice[]> {
   const request = socketChoiceRequest(address, searchQuery, parameters)
-  const collection =
-    address.kind === 'augment' ? 'augments' : address.systemSlug ? 'options' : 'random_effects'
-  const page = await fetchApiPage<ApiAugment | ApiOptionRow, typeof collection>(
-    request.path,
-    collection,
-    request.parameters,
-  )
-  if (page.total !== page.rows.length) {
-    const error = new ApiError(
-      API_RESPONSE_ERROR,
-      0,
-      `Incomplete socket choices from ${request.path}: received ${page.rows.length} of ${page.total}`,
-    )
-    console.error(error)
-    throw error
+  async function choiceRows<Row>(collection: string): Promise<Row[]> {
+    const page = await fetchApiPage<Row, string>(request.path, collection, request.parameters)
+    if (page.total !== page.rows.length) {
+      const error = new ApiError(
+        API_RESPONSE_ERROR,
+        0,
+        `Incomplete socket choices from ${request.path}: received ${page.rows.length} of ${page.total}`,
+      )
+      console.error(error)
+      throw error
+    }
+    return page.rows
   }
-  return page.rows.map((row, index) => {
-    if (address.kind === 'augment')
-      return { kind: 'augment', augment: toAugmentSummary(row as ApiAugment) }
-    const option = row as ApiOptionRow
-    assertApiResponseFields(option, request.path, { position: 'number' }, `options[${index}].`)
-    toEntityReference(option.option_set, request.path, `options[${index}].option_set.`)
+  if (address.kind === 'augment') {
+    const augments = await choiceRows<ApiAugment>('augments')
+    return augments.map((row, index) => ({
+      kind: 'augment',
+      augment: toAugmentSummary(row, request.path, `augments[${index}].`),
+    }))
+  }
+  const collection = address.systemSlug ? 'options' : 'random_effects'
+  const options = await choiceRows<ApiOptionRow>(collection)
+  return options.map((row, index) => {
+    const prefix = `${collection}[${index}].`
+    assertApiResponseFields(row, request.path, { position: 'number' }, prefix)
+    apiName(row.slot, request.path, prefix + 'slot')
+    toEntityReference(row.option_set, request.path, prefix + 'option_set.')
     return {
       kind: 'option',
-      position: option.position,
-      option: toSlotOption(option, request.path, `options[${index}].`),
+      position: row.position,
+      option: toSlotOption(row, request.path, prefix),
     }
   })
 }

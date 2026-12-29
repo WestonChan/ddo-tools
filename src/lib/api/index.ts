@@ -23,7 +23,7 @@ export { shouldRetryQuery } from './retry'
 export { rejectedFilterValue } from './rejectedFilterValue'
 export { responseErrorMessage } from './responseErrorMessage'
 export { invalidApiNoteField } from './notes'
-export { apiReference } from './names'
+export { apiName, apiReference, apiSlug } from './names'
 export {
   API_DETAIL_KINDS,
   apiDetailPath,
