@@ -7,7 +7,7 @@ import effectPage from '../src/features/resources/queries/fixtures/effects-page.
 import spellsightResponse from '../src/features/resources/queries/fixtures/effects-page-spellsight.json' with { type: 'json' }
 import mightyResponse from '../src/features/resources/queries/fixtures/effects-page-mighty.json' with { type: 'json' }
 import capturedGroupDetail from '../src/features/resources/queries/fixtures/effect-charisma-skills.json' with { type: 'json' }
-import capturedRaidPage from '../src/features/resources/queries/fixtures/quests-page-raid-and-quest.json' with { type: 'json' }
+import capturedRaidPage from '../src/features/resources/queries/fixtures/quests-page-raids.json' with { type: 'json' }
 import capturedSetPage from '../src/features/resources/queries/fixtures/sets-page.json' with { type: 'json' }
 import { capturedAnswer } from '../src/test/capturedAnswer'
 

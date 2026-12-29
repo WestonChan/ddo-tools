@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import slots from '../src/features/resources/queries/fixtures/equipment-slots.json' with { type: 'json' }
 import materials from '../src/features/resources/queries/fixtures/item-materials.json' with { type: 'json' }
-import raids from '../src/features/resources/queries/fixtures/quests-page-raid-and-quest.json' with { type: 'json' }
+import raids from '../src/features/resources/queries/fixtures/quests-page-raids.json' with { type: 'json' }
 import bracers from '../src/features/resources/queries/fixtures/item-legendary-green-steel-bracers.json' with { type: 'json' }
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
@@ -160,7 +160,7 @@ for (const side of ['below', 'above']) {
 test('a translated body models Safari’s shifted fixed box for a hover card beside a menu', async ({
   page,
 }) => {
-  const raid = raids.quests.find((quest) => quest.is_raid)!
+  const raid = raids.quests[0]
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.route('**/v1/**', (route) =>
     route.fulfill({ json: { items: [], total: 0, limit: 200, offset: 0 } }),

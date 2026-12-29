@@ -51,7 +51,7 @@ import greensteelAugmentsResponse from './fixtures/augments-page-greensteel-char
 import blueChoices from './fixtures/augments-picker-blue.json'
 import blueAugmentsResponse from './fixtures/augments-page-blue-defense.json'
 import purpleAugmentsResponse from './fixtures/augments-page-purple-socket.json'
-import raidsResponse from './fixtures/quests-page-raid-and-quest.json'
+import raidsResponse from './fixtures/quests-page-raids.json'
 
 const twoSetItem = apiFixture(twoSetItemResponse)
 const pricedItem = apiFixture(pricedItemResponse)
@@ -928,17 +928,14 @@ describe('fetchers', () => {
     expect(url.pathname).toBe('/v1/crafting-systems')
     expect(url.searchParams.get('has_items')).toBe('true')
   })
-  it('requests only raids and maps them in served order', async () => {
-    const quests = raidsResponse.quests.filter((quest) => quest.is_raid)
-    mockFetchResponse({ ...raidsResponse, quests })
+  it('requests only raids and maps the captured quest vocabulary', async () => {
+    mockFetchResponse(raidsResponse)
     await expect(fetchRaidQuests()).resolves.toEqual(
-      quests.map(({ slug, name }) => ({ slug, name })),
+      raidsResponse.quests.map(({ slug, name }) => ({ slug, name })),
     )
     const url = new URL(String(vi.mocked(fetch).mock.calls[0][0]))
     expect(url.pathname).toBe('/v1/quests')
     expect(url.searchParams.getAll('is_raid')).toEqual(['true'])
-    expect(url.searchParams.get('limit')).toBe('10000')
-    expect(vi.mocked(fetch)).toHaveBeenCalledOnce()
   })
   it('keeps effect and stat vocabulary rows in API order and sends the search query', async () => {
     mockFetchResponse(effectPage)
@@ -985,6 +982,19 @@ describe('fetchers', () => {
       ],
       expected: ['Main Hand', 'Trinket'],
     },
+    {
+      path: '/v1/quests',
+      rowsKey: 'quests',
+      fetchVocabulary: fetchRaidQuests,
+      rows: [
+        { slug: slugFromPathSegment('test-2')!, name: 'Unpacked raid', pack: null, is_raid: true },
+        { slug: slugFromPathSegment('test-1')!, name: 'Raid', is_raid: true },
+      ],
+      expected: [
+        { slug: slugFromPathSegment('test-2')!, name: 'Unpacked raid' },
+        { slug: slugFromPathSegment('test-1')!, name: 'Raid' },
+      ],
+    },
   ])(
     'maps the $path envelope and requests the whole vocabulary',
     async ({ path, rowsKey, fetchVocabulary, rows, expected }) => {
@@ -996,22 +1006,6 @@ describe('fetchers', () => {
       expect(vi.mocked(fetch)).toHaveBeenCalledOnce()
     },
   )
-  it('does not require pack in the raid vocabulary response', async () => {
-    mockFetchResponse({
-      ...raidsResponse,
-      quests: raidsResponse.quests.map(({ slug, name, is_raid: isRaid }) => ({
-        slug,
-        name,
-        is_raid: isRaid,
-      })),
-    })
-    await expect(fetchRaidQuests()).resolves.toEqual(
-      raidsResponse.quests
-        .filter((quest) => quest.is_raid)
-        .map(({ slug, name }) => ({ slug, name })),
-    )
-  })
-
   it.each([
     { rowsKey: 'adventure_packs', fetchVocabulary: fetchAdventurePackNames },
     { rowsKey: 'equipment_slots', fetchVocabulary: fetchEquipmentSlotNames },

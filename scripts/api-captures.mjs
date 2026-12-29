@@ -337,8 +337,8 @@ export const manifest = {
   'src/features/resources/queries/fixtures/set-the-legendary-deserts-starless-nights.json':
     '/v1/sets/the-legendary-deserts-starless-nights',
   'src/features/resources/queries/fixtures/quest-death-house.json': '/v1/quests/death-house',
-  'src/features/resources/queries/fixtures/quests-page-raid-and-quest.json':
-    '/v1/quests?limit=2&offset=61',
+  'src/features/resources/queries/fixtures/quests-page-raids.json':
+    '/v1/quests?is_raid=true&q=Caught%20in%20the%20Web&limit=2',
   'src/features/resources/queries/fixtures/sets-null-icon-page.json':
     '/v1/sets?q=Conduit%20of%20the%20Titans&limit=1',
   'src/features/resources/queries/fixtures/adventure-pack-magic-of-myth-drannor.json':

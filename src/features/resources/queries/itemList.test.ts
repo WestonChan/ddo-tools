@@ -18,7 +18,7 @@ import sockets from './fixtures/augment-slot-types-filter-families.json'
 import crafting from './fixtures/crafting-systems.json'
 import slots from './fixtures/equipment-slots.json'
 import packs from '../../../lib/api/fixtures/adventure-packs.json'
-import raids from './fixtures/quests-page-raid-and-quest.json'
+import raids from './fixtures/quests-page-raids.json'
 import sets from './fixtures/sets-null-icon-page.json'
 import effects from './fixtures/effects-page.json'
 import strengthEffects from './fixtures/effects-page-strength.json'
@@ -140,19 +140,13 @@ const vocabularyContractExemptions: Readonly<
     string,
     {
       reason: string
-      valuesWithoutVocabulary?: readonly string[]
-      isOfferedRow?: (row: Record<string, unknown>) => boolean
+      valuesWithoutVocabulary: readonly string[]
     }
   >
 > = {
   bonus: {
     reason: 'The API exempts bonus: it resolves names, aliases and stat:bonus type values.',
     valuesWithoutVocabulary: effects.effects.map((row) => row.name),
-  },
-  quest: {
-    reason:
-      'Raid selects is_raid rows locally until WestonChan/ddo-data#106 adds a raid query parameter and WestonChan/ddo-tools#156 adopts it.',
-    isOfferedRow: (row) => row.is_raid === true,
   },
 }
 
@@ -252,7 +246,7 @@ describe('ITEM_LIST_FILTERS and declaredItemFilters', () => {
       }
       const exemption = vocabularyContractExemptions[entry.parameter]
       const optionValues = optionSet.options.map((option) => option.value)
-      if (exemption?.valuesWithoutVocabulary) {
+      if (exemption) {
         expect(optionValues, exemption.reason).toEqual(exemption.valuesWithoutVocabulary)
       } else {
         const parameter = openapi.paths['/v1/items'].get.parameters.find(
@@ -275,15 +269,7 @@ describe('ITEM_LIST_FILTERS and declaredItemFilters', () => {
         >[]
         expect(Array.isArray(rows)).toBe(true)
         expect(rows.every((row) => typeof row[valueKey] === 'string')).toBe(true)
-        const isOfferedRow = exemption?.isOfferedRow
-        const offeredRows = isOfferedRow ? rows.filter(isOfferedRow) : rows
-        if (isOfferedRow) {
-          expect(offeredRows.length, exemption?.reason).toBeGreaterThan(0)
-          expect(offeredRows.length, exemption?.reason).toBeLessThan(rows.length)
-          for (const row of rows.filter((row) => !isOfferedRow(row)))
-            expect(optionValues, exemption?.reason).not.toContain(row[valueKey])
-        }
-        expect(optionValues, exemption?.reason).toEqual(offeredRows.map((row) => row[valueKey]))
+        expect(optionValues).toEqual(rows.map((row) => row[valueKey]))
       }
       expect(
         entry.optionSource.toOptionSet({
