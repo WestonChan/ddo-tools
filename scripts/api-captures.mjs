@@ -106,6 +106,8 @@ export const manifest = {
     '/v1/items/rune-arm-of-the-great-decay',
   'src/features/resources/queries/fixtures/equipment-slots.json': '/v1/equipment-slots?limit=20',
   'src/lib/api/openapi/v1.json': '/v1/openapi.json',
+  'src/features/resources/queries/fixtures/items-page-default.json':
+    '/v1/items?sort=-minimum_level&sort=name&limit=200&offset=0',
   'src/features/resources/queries/fixtures/item-amaras-band.json': '/v1/items/amaras-band',
   'src/features/resources/queries/fixtures/item-chieftain.json': '/v1/items/chieftain',
   'src/features/resources/queries/fixtures/data-build-search-details.json':
