@@ -16,6 +16,7 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
       'Keep an open menu on one side of its button while you scroll, and close it when the button leaves view',
       'Keep the list under a slot lined up with the card after you drag or move a column',
       'Shrink a column you widened to fit when the card gets narrower, instead of hiding its values',
+      'Keep section and set headings on an item card after you move the Value or Type column first',
     ],
   },
   {
