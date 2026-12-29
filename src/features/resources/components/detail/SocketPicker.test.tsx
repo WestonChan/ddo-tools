@@ -608,6 +608,50 @@ it.each(['ArrowDown', 'ArrowUp'])(
   },
 )
 
+for (const source of ['card', 'hint']) {
+  it.each(['pending', 'visible'])(
+    `clears the %s ${source} on a key move to a fixed choice`,
+    async (state) => {
+      vi.useFakeTimers()
+      const choices = GALLERY_CHOICE_SHAPES.flatMap(({ pick }) =>
+        pick.kind === 'option' ? [pick] : [],
+      )
+      const first = choices[0].option
+      if (source === 'hint')
+        choices[0] = {
+          ...choices[0],
+          option: {
+            ...first,
+            effects: [{ ...first.effects[0], notes: GALLERY_AUGMENTS[0].effects[0].notes }],
+          },
+        }
+      const { container } = render(
+        <QueryClientProvider client={new GalleryQueryClient()}>
+          <HoverCardProvider>
+            <Picker {...pickerProps()} state={{ kind: 'ready', choices, total: choices.length }} />
+          </HoverCardProvider>
+        </QueryClientProvider>,
+      )
+      const buttons = container.querySelectorAll('.resources-socket-choice')
+      const line = buttons[0].querySelector('.resources-effect-line .resources-hover-anchor')!
+      if (source === 'card') moveTo(line, 1)
+      else fireEvent.mouseOver(line.querySelector('.resources-note-marker')!)
+      if (state === 'visible') {
+        await afterCardDelay()
+        expect(screen.getByRole(source === 'card' ? 'dialog' : 'tooltip')).toBeVisible()
+      }
+      fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'ArrowUp' })
+      const last = buttons[buttons.length - 1]
+      expect(last).toHaveFocus()
+      tapPinKey(last)
+      await afterCardDelay()
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.queryByRole('tooltip')).toBeNull()
+      expect(last).toHaveFocus()
+    },
+  )
+}
+
 it('walks fixed choices without opening a card for their names', async () => {
   vi.useFakeTimers()
   const { container } = render(
