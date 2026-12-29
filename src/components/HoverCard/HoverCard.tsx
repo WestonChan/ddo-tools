@@ -147,7 +147,13 @@ function isHeldByTap(card: CardEntry): boolean {
 }
 
 function isPinKeyPressedAlone(event: KeyboardEvent): boolean {
-  return event.key === PIN_KEY && !event.ctrlKey && !event.metaKey && !event.shiftKey
+  return (
+    !event.isComposing &&
+    event.key === PIN_KEY &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.shiftKey
+  )
 }
 
 function controlFocusAtPin(card: RequestedCard): HTMLElement | undefined {
