@@ -3,6 +3,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import { HoverCardProvider } from '../../../components'
+import { cardNameIn } from '../../../test/cardNameIn'
 import { matchingFacts } from '../../../test/matchingFacts'
 import { render as renderWithQueryClient } from '../../../test/renderWithQueryClient'
 import { API_COST_LINE_KINDS, API_NETWORK_ERROR, ApiError, type Slug } from '../../../lib/api'
@@ -1324,7 +1325,7 @@ describe('gallery filters', () => {
       )
       fireEvent.click(specimen.getByRole('button', { name: chipName }))
       const option = await screen.findByRole('option', { name: /Strength/ })
-      fireEvent.mouseEnter(option)
+      fireEvent.pointerMove(cardNameIn(option), { pointerType: 'mouse' })
       const card = await screen.findByRole('dialog')
       expect(within(card).getByText('Strength')).toBeVisible()
       expect(within(card).getByText('Items').closest('.detail-value-row')).toHaveTextContent('12')
@@ -1345,7 +1346,7 @@ describe('gallery filters', () => {
     fireEvent.click(within(parent).getByText(matchingFacts('Stat', 'Any type')))
     const option = screen.getByRole('option', { name: /Strength \(Insightful\)/ })
     const itemCount = option.textContent!.match(/\d+$/)![0]
-    fireEvent.mouseEnter(option)
+    fireEvent.pointerMove(cardNameIn(option), { pointerType: 'mouse' })
     const card = await screen.findByRole('dialog')
     expect(
       within(card).getByText('Items with Insightful').closest('.detail-value-row'),

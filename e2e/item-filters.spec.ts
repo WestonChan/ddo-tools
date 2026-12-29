@@ -273,15 +273,12 @@ for (const width of [1440, 375]) {
           await expect(option).toHaveAttribute('aria-selected', 'true')
           await label.click()
           await expect(option).toHaveAttribute('aria-selected', 'false')
-          if (width === 1440) {
-            await page.mouse.move(0, 0)
-            await expect(hint).toHaveCount(0)
-            await label.hover()
-            await expect(page.getByRole('dialog')).toContainText(bonus.name)
-          }
+          await page.mouse.move(0, 0)
+          await expect(hint).toHaveCount(0)
+          await label.hover()
+          await expect(page.getByRole('dialog')).toContainText(bonus.name)
         } else {
-          const popup = width === 1440 ? page.getByRole('dialog') : hint
-          const popupText = width === 1440 ? bonus.name : captionCase.caption
+          const popup = page.getByRole('dialog')
           await page.mouse.move(0, 0)
           await search.press('ArrowUp')
           await expect(search).toHaveAttribute(
@@ -289,18 +286,18 @@ for (const width of [1440, 375]) {
             await option.evaluate((element) => element.id),
           )
           await expect(search).toBeFocused()
-          await expect(popup).toContainText(popupText)
+          await expect(popup).toContainText(bonus.name)
           await search.press('Escape')
           await expect(popup).toHaveCount(0)
           await expect(search).toBeFocused()
           await search.press('ArrowDown')
-          await expect(popup).toContainText(popupText)
+          await expect(popup).toContainText(bonus.name)
           await search.press('Enter')
           await expect(option).toHaveAttribute('aria-selected', 'true')
           await expect(popup).toHaveCount(0)
           await expect(search).toBeFocused()
           await search.press('ArrowDown')
-          await expect(popup).toContainText(popupText)
+          await expect(popup).toContainText(bonus.name)
           await search.fill('')
           await expect(popup).toHaveCount(0)
         }
@@ -511,7 +508,7 @@ test('Raid rows show only the name and cache the quest card after two hovers at 
   await expect(option.locator('.combobox-option-caption')).toHaveCount(0)
   expect(detailRequests).toEqual([])
   for (let hover = 0; hover < 2; hover++) {
-    await option.hover()
+    await option.locator('.combobox-option-label').hover()
     const card = page.getByRole('dialog')
     await expect(card.getByRole('heading', { name: raid.name, exact: true })).toBeVisible()
     await expect(card.getByText(raid.pack!, { exact: true })).toBeVisible()
@@ -522,7 +519,7 @@ test('Raid rows show only the name and cache the quest card after two hovers at 
 })
 
 for (const width of [1440, 1024, 768, 375]) {
-  test(`pointer and arrow keys open the Raid quest card only with room at ${width}px`, async ({
+  test(`pointer and arrow keys open the Raid quest card clear of the option at ${width}px`, async ({
     page,
   }) => {
     const raid = capturedRaidPage.quests.find((quest) => quest.is_raid)!
@@ -557,7 +554,7 @@ for (const width of [1440, 1024, 768, 375]) {
     await page.clock.runFor(1000)
     expect(detailRequests).toEqual([])
     for (const key of ['pointer', 'ArrowDown', 'ArrowUp']) {
-      if (key === 'pointer') await option.hover()
+      if (key === 'pointer') await option.locator('.combobox-option-label').hover()
       else await search.press(key)
       await expect(search).toHaveAttribute(
         'aria-activedescendant',
@@ -566,22 +563,96 @@ for (const width of [1440, 1024, 768, 375]) {
       await expect(search).toBeFocused()
       await page.clock.runFor(1000)
       const card = page.getByRole('dialog')
-      if (width === 1440) {
-        await expect(card.getByRole('heading', { name: raid.name, exact: true })).toBeVisible()
-        await expect(card.getByText(raid.pack!, { exact: true })).toBeVisible()
-        expect(detailRequests).toEqual([detailPath])
-        await search.press('Escape')
-        await expect(card).toHaveCount(0)
-        await expect(search).toBeVisible()
-      } else {
-        await expect(card).toHaveCount(0)
-        expect(detailRequests).toEqual([])
-      }
+      await expect(card.getByRole('heading', { name: raid.name, exact: true })).toBeVisible()
+      await expect(card.getByText(raid.pack!, { exact: true })).toBeVisible()
+      expect(detailRequests).toEqual([detailPath])
+      const menu = (await page.locator('.combobox-menu').boundingBox())!
+      const row = (await option.boundingBox())!
+      const box = (await card.boundingBox())!
+      if (width === 1440)
+        expect(box.x >= menu.x + menu.width || box.x + box.width <= menu.x).toBe(true)
+      else expect(box.y >= row.y + row.height || box.y + box.height <= row.y).toBe(true)
+      await search.press('Escape')
+      await expect(card).toHaveCount(0)
+      await expect(search).toBeVisible()
     }
     await search.press('Escape')
     await expect(search).toHaveCount(0)
   })
 }
+
+test('only the text of a wrapped Socket name opens its card and clicking it picks', async ({
+  page,
+}) => {
+  await page.goto('/dev/components')
+  const specimen = page
+    .locator('article')
+    .filter({ has: page.getByRole('heading', { name: 'Every chip', exact: true }) })
+  await specimen.getByRole('button', { name: 'Socket', exact: true }).click()
+  const search = page.getByRole('combobox')
+  const row = page.getByRole('option', { name: /upgrade: tier 2 .*vaults/ })
+  const label = row.locator('.combobox-option-label')
+  await search.press('ArrowDown')
+  const card = page.locator('.hover-card[data-kind="socket"]')
+  await expect(card).toBeVisible()
+  await search.press('Escape')
+  await expect(card).toHaveCount(0)
+  const background = await row.evaluate((element) => getComputedStyle(element).backgroundColor)
+  const { text, gap } = await label.evaluate((element) => {
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    const lines = [...range.getClientRects()]
+    const last = lines.at(-1)!
+    const right = element.getBoundingClientRect().right
+    return {
+      text: { x: last.left + 3, y: last.top + last.height / 2 },
+      gap: { x: (last.right + right) / 2, width: right - last.right },
+    }
+  })
+  expect(gap.width).toBeGreaterThan(4)
+  await page.mouse.move(text.x, text.y)
+  await expect(card).toBeVisible()
+  await page.mouse.move(gap.x, text.y)
+  await expect(card).toHaveCount(0)
+  await expect(row).toHaveCSS('background-color', background)
+  const name = row.getByText(/upgrade: tier 2 .*vaults/)
+  const link = page.locator('.resources-effect-name .resources-hover-anchor').first()
+  const style = (element: Element): string[] => {
+    const { color, textDecorationLine, textDecorationColor } = getComputedStyle(element)
+    return [color, textDecorationLine, textDecorationColor]
+  }
+  const normal = await link.evaluate(style)
+  expect(await name.evaluate(style)).toEqual(normal)
+  await page.mouse.move(text.x, text.y)
+  await expect(card).toBeVisible()
+  await expect(name).toHaveCSS('text-decoration-color', normal[0])
+  await expect(row).toHaveCSS('background-color', background)
+  await page.mouse.click(text.x, text.y)
+  await expect(row).toHaveAttribute('aria-selected', 'true')
+  await expect(card).toHaveCount(0)
+})
+
+test.describe('touch filters', () => {
+  test.use({ hasTouch: true })
+  test('tapping a Raid name picks without opening or requesting its card', async ({ page }) => {
+    const details: string[] = []
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname
+      if (path.startsWith('/v1/quests/')) details.push(path)
+    })
+    await page.goto('/resources/items')
+    await page.getByRole('button', { name: 'Raid', exact: true }).tap()
+    const option = page.getByRole('option', { name: 'Another Raid', exact: true })
+    const name = option.getByText('Another Raid')
+    await expect(name).toHaveCSS('text-decoration-line', 'underline')
+    await page.clock.install()
+    await name.tap()
+    await expect(option).toHaveAttribute('aria-selected', 'true')
+    await page.clock.runFor(1000)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    expect(details).toEqual([])
+  })
+})
 
 for (const interaction of ['pointer', 'ArrowDown']) {
   test(`Alt pins a Socket filter card opened by ${interaction} and returns to search`, async ({
@@ -598,7 +669,7 @@ for (const interaction of ['pointer', 'ArrowDown']) {
     await search.fill('fang')
     const option = page.getByRole('option')
     await expect(option).toHaveCount(1)
-    if (interaction === 'pointer') await option.hover()
+    if (interaction === 'pointer') await option.locator('.combobox-option-label').hover()
     else await search.press('ArrowDown')
     const card = page.locator('.hover-card[data-kind="socket"]')
     await expect(card).toBeVisible()
@@ -729,13 +800,14 @@ for (const picker of ['Socket', 'Bonuses']) {
           await expect(page.getByRole('tooltip')).toBeVisible()
         }
       }
-      const firstTarget =
-        picker === 'Bonuses' ? options.first().locator('.combobox-option-caption') : options.first()
+      const firstTarget = options
+        .first()
+        .locator(picker === 'Bonuses' ? '.combobox-option-caption' : '.combobox-option-label')
       await firstTarget.scrollIntoViewIfNeeded()
       const bounds = (await firstTarget.boundingBox())!
       const pointer = {
-        x: bounds.x + (picker === 'Bonuses' ? bounds.width - 2 : bounds.width / 2),
-        y: bounds.y + bounds.height / 2,
+        x: bounds.x + (picker === 'Bonuses' ? bounds.width - 2 : 3),
+        y: bounds.y + (picker === 'Bonuses' ? bounds.height / 2 : 9),
       }
       await page.mouse.move(pointer.x, pointer.y)
       await expect(page.getByRole(picker === 'Bonuses' ? 'tooltip' : 'dialog')).toBeVisible()
@@ -773,7 +845,8 @@ for (const picker of ['Socket', 'Bonuses']) {
         await page.mouse.click(pointer.x, pointer.y)
         await expect(page.getByRole('dialog')).toHaveCount(0)
       } else {
-        await page.mouse.move(pointer.x + 1, pointer.y)
+        if (picker === 'Bonuses') await page.mouse.move(pointer.x + 1, pointer.y)
+        else await pointerRow.locator('[data-card-name]').hover()
         await page.clock.runFor(1000)
         if (picker === 'Bonuses') await expect(page.getByRole('tooltip')).toBeVisible()
         else
@@ -782,7 +855,10 @@ for (const picker of ['Socket', 'Bonuses']) {
             { ignoreCase: true },
           )
       }
-      await expect(search).toHaveAttribute('aria-activedescendant', pointerRowId!)
+      await expect(search).toHaveAttribute(
+        'aria-activedescendant',
+        pointerAction === 'click' ? pointerRowId! : await options.last().evaluate((row) => row.id),
+      )
     })
   }
 }

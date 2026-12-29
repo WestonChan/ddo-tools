@@ -15,11 +15,12 @@ export function ResourceHoverAnchor({
   const { isOpen, actingProps, nameProps, keyboardProps } = useHoverCard(card)
   const className = `resources-hover-anchor${hasInlineText ? ' resources-hover-anchor--inline focus-ring-proxy' : ''}`
   return onOpen ? (
-    <button type="button" className={className} {...actingProps} onClick={onOpen}>
+    <button type="button" data-card-name="" className={className} {...actingProps} onClick={onOpen}>
       <SearchText text={children} />
     </button>
   ) : (
     <span
+      data-card-name=""
       className={className}
       role="button"
       tabIndex={0}

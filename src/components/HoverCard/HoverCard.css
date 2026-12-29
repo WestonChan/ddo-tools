@@ -45,6 +45,18 @@
   --detail-card-pin-reserve: calc(var(--space-8) * 6);
 }
 
+[data-card-name] {
+  --card-name-underline: rgb(from var(--text-link) r g b / 0.35);
+
+  color: var(--text-link);
+  text-decoration: underline solid var(--card-name-underline);
+  text-underline-offset: 0.2em;
+
+  &:is(:hover:not(:has([data-toggles-card]:hover)), [data-hover-card-pinned]) {
+    --card-name-underline: var(--text-link);
+  }
+}
+
 [data-toggles-card] {
   cursor: pointer;
 }

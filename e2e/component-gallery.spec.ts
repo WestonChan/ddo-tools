@@ -92,14 +92,17 @@ for (const width of [1440, 375]) {
           unsearched: vocabulary,
           values: EMPTY_ITEM_FILTERS,
         })
+        const hasCard = (option: { detailSlug?: string }): boolean =>
+          Boolean('hoverKind' in declaration && declaration.hoverKind && option.detailSlug)
         const expandedValue = key === 'bonuses' ? 'Strength' : null
         return {
           name: declaration.label,
           expandedValue,
           options: options.flatMap((option) => [
-            { name: option.label, itemCount: option.itemCount },
+            { name: option.label, itemCount: option.itemCount, hasCard: hasCard(option) },
             ...(option.value === expandedValue ? (option.children ?? []) : []).map((child) => ({
               name: child.nestedLabel ?? child.label,
+              hasCard: hasCard(child),
               itemCount: child.itemCount,
             })),
           ]),
@@ -135,6 +138,8 @@ for (const width of [1440, 375]) {
         (rows, expectedOptions) =>
           rows.map((row, optionIndex) => {
             const label = row.querySelector<HTMLElement>('.combobox-option-label')!
+            const name = label.querySelector('[data-card-name]') ?? label
+            const hasUnderline = getComputedStyle(name).textDecorationLine === 'underline'
             const labelRects: DOMRect[] = []
             const failures: string[] = []
             const rowRect = row.getBoundingClientRect()
@@ -198,13 +203,20 @@ for (const width of [1440, 375]) {
                 }
               }
             }
-            return { name: label.textContent, count, height: rowRect.height, failures }
+            return {
+              name: label.textContent,
+              hasUnderline,
+              count,
+              height: rowRect.height,
+              failures,
+            }
           }),
         picker.options,
       )
       for (const [optionIndex, geometry] of geometries.entries()) {
         const expectedOption = picker.options[optionIndex]
         const context = width + 'px ' + picker.name + ': ' + expectedOption.name
+        expect.soft(geometry.hasUnderline, context).toBe(expectedOption.hasCard)
         expect.soft(geometry.name, context).toBe(expectedOption.name)
         expect.soft(geometry.failures, context).toEqual([])
         if (expectedOption.itemCount !== undefined)

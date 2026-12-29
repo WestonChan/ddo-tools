@@ -151,9 +151,11 @@ function HoverPicker({
     },
   ],
   prefetch,
+  onChange = () => {},
 }: {
   isInitiallyOpen?: boolean
   pickerOptions?: FilterOption[]
+  onChange?: (values: string[]) => void
   prefetch?: () => Promise<unknown>
 }): React.JSX.Element {
   const anchorRef = useRef<HTMLButtonElement>(null)
@@ -169,7 +171,7 @@ function HoverPicker({
           anchorRef={anchorRef}
           options={pickerOptions}
           values={[]}
-          onChange={() => {}}
+          onChange={onChange}
           searchPlaceholder="Stat or enchantment…"
           onRequestClose={() => setIsOpen(false)}
           searchControl={
@@ -358,7 +360,10 @@ it.each(['pointer', 'keyboard'])(
     )
     for (let index = 1; index <= 15; index++) {
       if (interaction === 'pointer')
-        fireEvent.mouseEnter(screen.getByRole('option', { name: `Bonus ${index}` }))
+        fireEvent.pointerMove(screen.getByText(`Bonus ${index}`), {
+          pointerType: 'mouse',
+          clientY: index,
+        })
       else fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
     }
     expect(prefetch).not.toHaveBeenCalled()
@@ -426,8 +431,8 @@ describe('Combobox', () => {
     const chip = screen.getByRole('button', { name: 'Bonuses' })
     fireEvent.mouseOver(chip)
     await user.click(chip)
-    const option = screen.getByRole('option', { name: 'Strength' })
-    fireEvent.mouseEnter(option)
+    const option = screen.getByText('Strength')
+    fireEvent.pointerMove(option, { pointerType: 'mouse' })
     fireEvent.mouseOut(chip, { relatedTarget: option })
     expect(await screen.findByRole('dialog')).toHaveTextContent('Strength detail')
   })
@@ -447,8 +452,7 @@ describe('Combobox', () => {
       expect(listbox.querySelectorAll('[tabindex="0"]')).toHaveLength(0)
       expect(listbox.querySelector('button')).toBeNull()
       expect(screen.queryByRole('dialog')).toBeNull()
-      if (interaction === 'pointer')
-        await user.hover(screen.getByRole('option', { name: 'Strength' }))
+      if (interaction === 'pointer') await user.hover(screen.getByText('Strength'))
       else await user.keyboard(`{${interaction}}`)
       expect(await screen.findByRole('dialog')).toHaveTextContent('Strength detail')
       expect(screen.getByRole('dialog')).toHaveAttribute('data-kind', 'stat')
@@ -508,8 +512,7 @@ describe('Combobox', () => {
       })
       const user = userEvent.setup()
       render(<HoverPicker />)
-      if (interaction === 'pointer')
-        await user.hover(screen.getByRole('option', { name: 'Strength' }))
+      if (interaction === 'pointer') await user.hover(screen.getByText('Strength'))
       else await user.keyboard('{ArrowDown}')
       const card = await screen.findByRole('dialog')
       const listboxRect = screen.getByRole('listbox').getBoundingClientRect()
@@ -578,8 +581,7 @@ describe('Combobox', () => {
       const user = userEvent.setup()
       render(<HoverPicker />)
       const search = screen.getByRole('combobox')
-      if (interaction === 'pointer')
-        await user.hover(screen.getByRole('option', { name: 'Strength' }))
+      if (interaction === 'pointer') await user.hover(screen.getByText('Strength'))
       else await user.keyboard('{ArrowDown}')
       const card = await screen.findByRole('dialog')
       expect(search).toHaveFocus()
@@ -641,13 +643,13 @@ describe('Combobox', () => {
       const caption = second!.querySelector('.combobox-option-caption')!
       setCaptionWidths(within(second!).getByText('A clipped caption'), 200, 20)
       if (hasHint) {
-        fireEvent.mouseEnter(caption, { clientX: 40, clientY: 40 })
+        fireEvent.pointerMove(caption, { pointerType: 'mouse', clientX: 40, clientY: 40 })
         await act(() => vi.runAllTimersAsync())
         expect(screen.getByRole('tooltip')).toHaveTextContent('A clipped caption')
         fireEvent.mouseOut(caption, { relatedTarget: first, clientX: 20, clientY: 20 })
       }
       fireEvent.mouseEnter(first!, { clientX: 20, clientY: 20 })
-      fireEvent.mouseMove(first!, { clientX: 20, clientY: 20 })
+      fireEvent.pointerMove(first!, { pointerType: 'mouse', clientX: 20, clientY: 20 })
       fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowUp' })
       fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
       await act(() => vi.runAllTimersAsync())
@@ -657,11 +659,74 @@ describe('Combobox', () => {
       await act(() => vi.runAllTimersAsync())
       expect(screen.queryByRole('tooltip')).toBeNull()
       expect(screen.getByRole('dialog')).toHaveTextContent('Strength detail')
-      fireEvent.mouseMove(caption, { clientX: 21, clientY: 20 })
+      fireEvent.pointerMove(caption, { pointerType: 'mouse', clientX: 21, clientY: 20 })
       await act(() => vi.runAllTimersAsync())
       expect(screen.getByRole('tooltip')).toHaveTextContent('A clipped caption')
     },
   )
+
+  it('keeps Enter on the highlighted option when the mouse previews another name', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(
+      <HoverPicker
+        onChange={onChange}
+        pickerOptions={[
+          { value: 'strength', label: 'Strength', detailSlug: slugFromPathSegment('strength')! },
+          { value: 'dodge', label: 'Dodge', detailSlug: slugFromPathSegment('dodge')! },
+        ]}
+      />,
+    )
+    const search = screen.getByRole('combobox')
+    const first = screen.getByRole('option', { name: 'Strength' })
+    expect(search).toHaveAttribute('aria-activedescendant', first.id)
+    await user.hover(screen.getByText('Dodge'))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Dodge detail')
+    expect(search).toHaveAttribute('aria-activedescendant', first.id)
+    await user.keyboard('{Enter}')
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(['strength'])
+  })
+
+  it('never prefetches from the check, count, caption, alias or empty row space', async () => {
+    vi.useFakeTimers()
+    const prefetch = vi.fn().mockResolvedValue(undefined)
+    render(
+      <HoverPicker
+        prefetch={prefetch}
+        pickerOptions={[
+          {
+            value: 'strength',
+            label: 'Strength',
+            detailSlug: slugFromPathSegment('strength')!,
+            itemCount: 0,
+          },
+          {
+            value: 'dodge',
+            label: 'Dodge',
+            detailSlug: slugFromPathSegment('dodge')!,
+            caption: ['Stat'],
+            matchedAlias: 'Evasion',
+          },
+        ]}
+      />,
+    )
+    const row = screen.getByRole('option', { name: /Strength/ })
+    const caption = screen.getByText('Stat')
+    setCaptionWidths(caption, 40, 60)
+    for (const target of [
+      row,
+      row.querySelector('.combobox-check')!,
+      screen.getByText('0'),
+      caption,
+      screen.getByText(/Evasion/),
+    ]) {
+      fireEvent.mouseOver(target)
+      fireEvent.pointerMove(target, { pointerType: 'mouse' })
+      await act(() => vi.runAllTimersAsync())
+      expect(prefetch).not.toHaveBeenCalled()
+      expect(screen.queryByRole('dialog')).toBeNull()
+    }
+  })
 
   it('moves the highlight to a clicked row after keyboard navigation', () => {
     render(<MultiPicker />)
@@ -725,7 +790,7 @@ describe('Combobox', () => {
     { interaction: 'pointer', width: 1024, left: 350 },
     { interaction: 'keyboard', width: 1024, left: 350 },
   ])(
-    'does not open or prefetch the $interaction card without room at $width px',
+    'opens the $interaction card after the usual delay without side room at $width px',
     async ({ interaction, width, left }) => {
       vi.useFakeTimers()
       vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(width)
@@ -735,64 +800,61 @@ describe('Combobox', () => {
       const prefetch = vi.fn().mockResolvedValue(undefined)
       render(<HoverPicker prefetch={prefetch} />)
       if (interaction === 'pointer')
-        fireEvent.mouseEnter(screen.getByRole('option', { name: 'Strength' }))
+        fireEvent.pointerMove(screen.getByText('Strength'), { pointerType: 'mouse' })
       else fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
-      await act(() => vi.runAllTimersAsync())
-      expect(screen.queryByRole('dialog')).toBeNull()
       expect(prefetch).not.toHaveBeenCalled()
+      await act(() => vi.advanceTimersByTimeAsync(NESTED_CARD_OPEN_DELAY_MS - 1))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      await act(() => vi.advanceTimersByTimeAsync(1))
+      expect(screen.getByRole('dialog')).toHaveTextContent('Strength detail')
+      expect(prefetch).toHaveBeenCalledOnce()
+      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' })
+      expect(screen.queryByRole('dialog')).toBeNull()
       fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' })
       expect(screen.queryByRole('combobox')).toBeNull()
     },
   )
 
   it.each([
-    { width: 1440, left: 8, hasRoom: true },
-    { width: 375, left: 8, hasRoom: false },
-    { width: 1024, left: 350, hasRoom: false },
-  ])(
-    'uses a keyboard card before a clipped-caption hint when it fits at $width px',
-    async ({ width, left, hasRoom }) => {
-      vi.useFakeTimers()
-      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(width)
-      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
-        new DOMRect(left, 32, 268, 320),
-      )
-      render(
-        <HoverPicker
-          pickerOptions={[
-            {
-              value: 'Strength',
-              label: 'Strength',
-              detailSlug: slugFromPathSegment('strength')!,
-              caption: ['Stat', 'Any type'],
-            },
-          ]}
-        />,
-      )
-      setCaptionWidths(screen.getByText(matchingFacts('Stat', 'Any type')), 180, 50)
-      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-        this: HTMLElement,
-      ) {
-        return this.matches('.combobox-option-caption .separated-facts')
-          ? new DOMRect(0, 0, 50, 12)
-          : new DOMRect(left, 32, 268, 320)
-      })
-      fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
-      await act(() => vi.runAllTimersAsync())
-      if (hasRoom) {
-        expect(screen.getByRole('dialog')).toHaveTextContent('Strength detail')
-        expect(screen.queryByRole('tooltip')).toBeNull()
-      } else {
-        expect(screen.getByRole('tooltip')).toHaveTextContent('Stat, Any type')
-        expect(screen.queryByRole('dialog')).toBeNull()
-      }
-    },
-  )
+    { width: 1440, left: 8 },
+    { width: 375, left: 8 },
+    { width: 1024, left: 350 },
+  ])('uses a keyboard card before a clipped-caption hint at $width px', async ({ width, left }) => {
+    vi.useFakeTimers()
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(width)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(left, 32, 268, 320),
+    )
+    render(
+      <HoverPicker
+        pickerOptions={[
+          {
+            value: 'Strength',
+            label: 'Strength',
+            detailSlug: slugFromPathSegment('strength')!,
+            caption: ['Stat', 'Any type'],
+          },
+        ]}
+      />,
+    )
+    setCaptionWidths(screen.getByText(matchingFacts('Stat', 'Any type')), 180, 50)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.matches('.combobox-option-caption .separated-facts')
+        ? new DOMRect(0, 0, 50, 12)
+        : new DOMRect(left, 32, 268, 320)
+    })
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
+    await act(() => vi.runAllTimersAsync())
+    expect(screen.getByRole('dialog')).toHaveTextContent('Strength detail')
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
 
   it('hides a pointer card when the user switches to keyboard navigation', async () => {
     const user = userEvent.setup()
     render(<HoverPicker />)
-    await user.hover(screen.getByRole('option', { name: 'Strength' }))
+    await user.hover(screen.getByText('Strength'))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     await user.keyboard('{ArrowRight}')
     expect(screen.queryByRole('dialog')).toBeNull()

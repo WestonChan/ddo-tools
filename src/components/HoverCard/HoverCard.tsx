@@ -1588,14 +1588,12 @@ export function useHoverCardControl({
 }: Pick<HoverCardAnchoring, 'isRow' | 'getBesideElement'> = {}): {
   isNavigationFocus: CardController['isNavigationFocus']
   target: () => HTMLElement | null
-  canFitBeside: (menu: HTMLElement) => boolean
   show: (
     anchor: HTMLElement,
     card: HoverCard,
     options: {
-      placement?: HoverCardAnchoring['placement']
       target?: HTMLElement
-      placementAnchor?: HTMLElement
+      besideMenu?: HTMLElement
       openedBy: CardEntry['openedBy']
     },
   ) => void
@@ -1618,23 +1616,20 @@ export function useHoverCardControl({
   return {
     target: () => controlTarget?.(anchorId) ?? null,
     isNavigationFocus: (target) => controller?.isNavigationFocus(target) ?? false,
-    canFitBeside: (menu) => {
-      const box = measureBox()
-      return (
-        positionedCardBeside(box.rect(menu.getBoundingClientRect()), 0, box.width, box.height) !==
-        null
-      )
-    },
     show: (anchor, { kind, delayMs, render, prefetch, isReady }, options) => {
       const box = measureBox()
-      const anchorRect = box.rect((options.placementAnchor ?? anchor).getBoundingClientRect())
+      const menu = options.besideMenu
+      const menuRect = menu && box.rect(menu.getBoundingClientRect())
+      const besideMenu =
+        menuRect && positionedCardBeside(menuRect, 0, box.width, box.height) ? menuRect : undefined
+      const anchorRect = besideMenu ?? box.rect(anchor.getBoundingClientRect())
       controller?.open(
         {
           kind,
           anchorId,
           anchorElement: anchor,
           controlTarget: options.target ?? anchor,
-          placementElement: options.placementAnchor,
+          placementElement: besideMenu ? menu : undefined,
           depth,
           anchorRect,
           besideRect:
@@ -1646,7 +1641,7 @@ export function useHoverCardControl({
           isRow,
           wasOpenedWithKeyboard: options.openedBy === 'focus',
           openedBy: options.openedBy,
-          placement: options.placement,
+          placement: besideMenu ? 'beside' : undefined,
           render,
           prefetch,
           isReady,

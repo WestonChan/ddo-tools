@@ -1,7 +1,16 @@
-import { useEffect, useId, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type JSX,
+  type PointerEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { Check, ChevronDown, Search } from 'lucide-react'
 import type { Slug } from '../lib/api'
-import { setCutTextHint } from '../lib/cutTextHint'
+import { isCutShort } from '../lib/cutTextHint'
 import { hoverPrefetchNeighbours } from '../lib/hoverPrefetchNeighbours'
 import { AnchoredMenu } from './AnchoredMenu'
 import { factsAsPlainText } from './factsAsPlainText'
@@ -12,6 +21,7 @@ import {
   useHoverCardControl,
 } from './HoverCard'
 import { searchText } from '../lib/searchWords'
+import { SearchWords } from './cardSearch'
 import { SearchText } from './SearchText'
 import { SeparatedFacts } from './SeparatedFacts'
 import './Combobox.css'
@@ -90,13 +100,8 @@ export function Combobox(props: ComboboxProps): JSX.Element {
     const focusedElement = document.activeElement
     if (!focusedElement || focusedElement === document.body) searchRef.current?.focus()
   }, [errorContent])
-  const cardOption = useRef<FilterOption | null>(null)
-  const cardOptionIndex = useRef<number | null>(null)
-  const isKeyboardHighlight = useRef(false)
-  const pointerPosition = useRef<{ x: number; y: number } | null>(null)
+  const openedOption = useRef<{ index: number; option: FilterOption } | null>(null)
   const hover = useHoverCardControl()
-  const keyboardCardAnchor = useRef<HTMLElement | null>(null)
-  const captionHint = useHoverCardControl()
   const isMultiple = props.values !== undefined
   const selectedValues: string[] = isMultiple ? props.values : props.value ? [props.value] : []
   const pinnedParentValues = new Set(
@@ -114,10 +119,11 @@ export function Combobox(props: ComboboxProps): JSX.Element {
       Boolean(option.children?.some((child) => selectedValues.includes(child.value)))
     )
   }
+  const isOrderPreserved = shouldPreserveOptionOrder && Boolean(searchQuery)
   const matchingOptions = (() => {
     const normalizedQuery = searchQuery.trim().toLocaleLowerCase()
-    const selectedOptions: FilterOption[] = []
-    const unselectedOptions: FilterOption[] = []
+    const pinnedOptions: FilterOption[] = []
+    const remainingOptions: FilterOption[] = []
     for (const option of options) {
       if (
         shouldFilterLocally &&
@@ -125,16 +131,10 @@ export function Combobox(props: ComboboxProps): JSX.Element {
         !option.children?.some((child) => child.label.toLocaleLowerCase().includes(normalizedQuery))
       )
         continue
-      if (pinnedParentValues.has(option.value)) selectedOptions.push(option)
-      else unselectedOptions.push(option)
+      if (!isOrderPreserved && pinnedParentValues.has(option.value)) pinnedOptions.push(option)
+      else remainingOptions.push(option)
     }
-    const orderedOptions =
-      shouldPreserveOptionOrder && searchQuery
-        ? options.filter(
-            (option) => selectedOptions.includes(option) || unselectedOptions.includes(option),
-          )
-        : [...selectedOptions, ...unselectedOptions]
-    return orderedOptions.flatMap((option) => {
+    return [...pinnedOptions, ...remainingOptions].flatMap((option) => {
       if (!option.children?.length || !isOptionExpanded(option)) return [option]
       const isOptionMatched =
         Boolean(option.matchedAlias) || option.label.toLocaleLowerCase().includes(normalizedQuery)
@@ -151,79 +151,74 @@ export function Combobox(props: ComboboxProps): JSX.Element {
   const activeIndex = Math.min(highlightedIndex, Math.max(0, availableOptions.length - 1))
   const activeOption = availableOptions[activeIndex]
   const shownOptionCount = availableOptions.filter((option) => !option.isNested).length
+  const optionCards =
+    optionCard &&
+    availableOptions.map((option, index) =>
+      optionCard(option, hoverPrefetchNeighbours(availableOptions, index)),
+    )
   useEffect(() => {
-    if (cardOptionIndex.current === null) return
-    const currentOption = availableOptions[cardOptionIndex.current]
-    const openedOption = cardOption.current
+    if (!openedOption.current) return
+    const { index, option } = openedOption.current
+    const current = availableOptions[index]
     if (
-      currentOption &&
-      openedOption &&
-      (currentOption.key ?? currentOption.value) === (openedOption.key ?? openedOption.value) &&
-      currentOption.detailSlug === openedOption.detailSlug &&
-      currentOption.matchedAlias === openedOption.matchedAlias
+      current &&
+      (current.key ?? current.value) === (option.key ?? option.value) &&
+      current.detailSlug === option.detailSlug &&
+      current.matchedAlias === option.matchedAlias
     )
       return
-    cardOptionIndex.current = null
-    keyboardCardAnchor.current = null
-    hover.hide()
+    hideOptionCards()
   })
   const firstUnpinnedIndex = availableOptions.findIndex(
     (option) => !pinnedParentValues.has(option.parentValue ?? option.value),
   )
-  const dividerIndex =
-    shouldPreserveOptionOrder && searchQuery
-      ? -1
-      : firstUnpinnedIndex > 0
-        ? firstUnpinnedIndex - 1
-        : -1
+  const dividerIndex = !isOrderPreserved && firstUnpinnedIndex > 0 ? firstUnpinnedIndex - 1 : -1
 
   const { words } = searchText(searchQuery)
 
-  function setCaptionHint(caption: HTMLElement, option: FilterOption): boolean {
-    const text = caption.querySelector('.combobox-option-caption-text')?.firstElementChild
-    return Boolean(text && setCutTextHint(caption, text, factsAsPlainText(option.caption ?? [])))
+  function hideOptionCards(): void {
+    openedOption.current = null
+    hover.hide()
   }
 
-  function showCaptionHint(anchor: HTMLElement, openedBy: 'focus' | 'pointer'): void {
-    captionHint.show(
-      anchor,
+  function showCaptionHint(
+    caption: HTMLElement,
+    option: FilterOption,
+    openedBy: 'focus' | 'pointer',
+  ): void {
+    const text = caption.querySelector('.combobox-option-caption-text')?.firstElementChild
+    if (!text || !isCutShort(text)) return
+    hover.show(
+      caption,
       createHoverCard({
         kind: 'hint',
         delayMs: HINT_OPEN_DELAY_MS,
-        render: () => anchor.dataset.tip,
+        render: () => factsAsPlainText(option.caption ?? []),
       }),
       { openedBy },
     )
   }
 
-  function hideOptionCards(): void {
-    cardOptionIndex.current = null
-    keyboardCardAnchor.current = null
-    hover.hide()
-  }
-
   function openOptionCard(
     index: number,
-    anchor: HTMLElement,
-    openedBy: 'pointer' | 'focus',
-  ): boolean {
-    const option = availableOptions[index]
-    const menu = anchor.closest<HTMLElement>('.combobox-menu')
-    if (!optionCard || !option || !menu || !hover.canFitBeside(menu)) return false
-    const card = optionCard(option, hoverPrefetchNeighbours(availableOptions, index))
-    if (!card) return false
-    cardOption.current = option
-    cardOptionIndex.current = index
-    if (openedBy === 'focus') keyboardCardAnchor.current = anchor
-    hover.show(anchor, card, { placement: 'beside', placementAnchor: menu, openedBy })
-    return true
+    card: HoverCard,
+    row: HTMLElement,
+    name?: HTMLElement,
+  ): void {
+    openedOption.current = { index, option: availableOptions[index] }
+    hover.show(row, card, {
+      target: name,
+      openedBy: name ? 'pointer' : 'focus',
+      besideMenu: row.closest<HTMLElement>('.anchored-menu')!,
+    })
   }
 
-  function highlightPointerOption(index: number, anchor: HTMLElement): void {
-    isKeyboardHighlight.current = false
-    if (keyboardCardAnchor.current) hideOptionCards()
-    setHighlightedIndex(index)
-    if (!openOptionCard(index, anchor, 'pointer')) hideOptionCards()
+  function isNewMouseTarget(event: PointerEvent<HTMLElement>): boolean {
+    return event.pointerType === 'mouse' && hover.target() !== event.currentTarget
+  }
+
+  function leaveNameOrCaption(event: PointerEvent<HTMLElement>): void {
+    if (hover.target() === event.currentTarget) hideOptionCards()
   }
 
   function chooseOption(option: FilterOption): void {
@@ -247,93 +242,20 @@ export function Combobox(props: ComboboxProps): JSX.Element {
 
   function moveHighlight(delta: number): void {
     if (!availableOptions.length) return
-    isKeyboardHighlight.current = true
     const nextIndex = (activeIndex + delta + availableOptions.length) % availableOptions.length
     setHighlightedIndex(nextIndex)
     const nextOption = optionRefs.current[nextIndex]
-    nextOption?.scrollIntoView?.({ block: 'nearest' })
-    if (nextOption && openOptionCard(nextIndex, nextOption, 'focus')) return
-    const caption = nextOption?.querySelector<HTMLElement>('.combobox-option-caption')
-    if (caption && setCaptionHint(caption, availableOptions[nextIndex])) {
-      keyboardCardAnchor.current = caption
-      showCaptionHint(caption, 'focus')
-    }
+    if (!nextOption) return
+    nextOption.scrollIntoView?.({ block: 'nearest' })
+    const card = optionCards?.[nextIndex]
+    if (card) return openOptionCard(nextIndex, card, nextOption)
+    const caption = nextOption.querySelector<HTMLElement>('.combobox-option-caption')
+    if (caption) showCaptionHint(caption, availableOptions[nextIndex], 'focus')
   }
 
   function setOptionExpanded(option: FilterOption, isExpanded: boolean): void {
     setExpandedOptions((previous) => new Map(previous).set(option.value, isExpanded))
   }
-
-  useEffect(() => {
-    const menu = searchRef.current?.closest<HTMLElement>('.combobox-menu')
-    if (!menu) return
-    function pointerRegion(target: EventTarget | null): HTMLElement | null {
-      return target instanceof Element
-        ? target.closest<HTMLElement>('.combobox-option-caption, [role="option"]')
-        : null
-    }
-    function isStationary(event: MouseEvent): boolean {
-      return (
-        pointerPosition.current?.x === event.clientX && pointerPosition.current.y === event.clientY
-      )
-    }
-    function highlightPointerTarget(target: EventTarget | null): void {
-      const region = pointerRegion(target)
-      const row = region?.closest<HTMLElement>('[role="option"]')
-      const index = optionRefs.current.findIndex((element) => element === row)
-      if (!row || index < 0) return
-      highlightPointerOption(index, row)
-      if (
-        region?.matches('.combobox-option-caption') &&
-        setCaptionHint(region, availableOptions[index])
-      ) {
-        hideOptionCards()
-        showCaptionHint(region, 'pointer')
-      }
-    }
-    function enterPointer(event: MouseEvent): void {
-      if (isKeyboardHighlight.current && isStationary(event)) {
-        event.stopPropagation()
-        return
-      }
-      pointerPosition.current = { x: event.clientX, y: event.clientY }
-      if (pointerRegion(event.target) !== pointerRegion(event.relatedTarget))
-        highlightPointerTarget(event.target)
-      if (pointerRegion(event.target)?.matches('.combobox-option-caption')) event.stopPropagation()
-    }
-    function movePointer(event: MouseEvent): void {
-      if (isStationary(event)) return
-      pointerPosition.current = { x: event.clientX, y: event.clientY }
-      if (isKeyboardHighlight.current) highlightPointerTarget(event.target)
-    }
-    function leavePointer(event: MouseEvent): void {
-      if (isKeyboardHighlight.current && isStationary(event)) {
-        event.stopPropagation()
-        return
-      }
-      if (pointerRegion(event.target) !== pointerRegion(event.relatedTarget)) hideOptionCards()
-      if (!(event.relatedTarget instanceof Node) || !menu?.contains(event.relatedTarget))
-        pointerPosition.current = null
-    }
-    function highlightClickedOption(event: MouseEvent): void {
-      const row = pointerRegion(event.target)?.closest<HTMLElement>('[role="option"]')
-      if (!row) return
-      const index = optionRefs.current.findIndex((element) => element === row)
-      if (index < 0) return
-      isKeyboardHighlight.current = false
-      setHighlightedIndex(index)
-    }
-    menu.addEventListener('mouseover', enterPointer, true)
-    menu.addEventListener('mousemove', movePointer, true)
-    menu.addEventListener('mouseout', leavePointer, true)
-    menu.addEventListener('click', highlightClickedOption, true)
-    return () => {
-      menu.removeEventListener('mouseover', enterPointer, true)
-      menu.removeEventListener('mousemove', movePointer, true)
-      menu.removeEventListener('mouseout', leavePointer, true)
-      menu.removeEventListener('click', highlightClickedOption, true)
-    }
-  })
 
   return (
     <AnchoredMenu
@@ -345,7 +267,7 @@ export function Combobox(props: ComboboxProps): JSX.Element {
       className="combobox-menu"
       onClose={onRequestClose}
       onEscape={() => {
-        if (!keyboardCardAnchor.current) return hover.dismiss()
+        if (!hover.target()) return false
         hideOptionCards()
         return true
       }}
@@ -401,97 +323,123 @@ export function Combobox(props: ComboboxProps): JSX.Element {
           aria-label={label}
           aria-multiselectable={isMultiple || undefined}
         >
-          {availableOptions.length ? (
-            availableOptions.map((option, index) => {
-              const isSelected = selectedValues.includes(option.value)
-              const isAliasShown = Boolean(option.matchedAlias) && !option.isNested
-              return (
-                <div
-                  key={option.key ?? option.value}
-                  className={`combobox-option-wrap${index === dividerIndex ? ' combobox-option-wrap--divider' : ''}`}
-                >
+          <SearchWords value={words}>
+            {availableOptions.length ? (
+              availableOptions.map((option, index) => {
+                const isSelected = selectedValues.includes(option.value)
+                const card = optionCards?.[index]
+                const label = option.nestedLabel ?? option.label
+                const name = renderOption ? (
+                  renderOption(option)
+                ) : words.length ? (
+                  <SearchText text={label} />
+                ) : (
+                  label
+                )
+                const isAliasShown = Boolean(option.matchedAlias) && !option.isNested
+                return (
                   <div
-                    id={`${listId}-${index}`}
-                    ref={(element) => {
-                      optionRefs.current[index] = element
-                    }}
-                    role="option"
-                    aria-selected={isSelected}
-                    aria-label={
-                      option.nestedLabel !== undefined
-                        ? [option.label, option.itemCount]
-                            .filter((part) => part !== undefined)
-                            .join(' ')
-                        : undefined
-                    }
-                    className={`combobox-option${index === activeIndex ? ' combobox-option--active' : ''}${option.isNested ? ' combobox-option--nested' : ''}`}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => chooseOption(option)}
+                    key={option.key ?? option.value}
+                    className={`combobox-option-wrap${index === dividerIndex ? ' combobox-option-wrap--divider' : ''}`}
                   >
-                    <span
-                      className={`combobox-check${isSelected ? ' combobox-check--selected' : ''}`}
+                    <div
+                      id={`${listId}-${index}`}
+                      ref={(element) => {
+                        optionRefs.current[index] = element
+                      }}
+                      role="option"
+                      aria-selected={isSelected}
+                      aria-label={
+                        option.nestedLabel !== undefined
+                          ? [option.label, option.itemCount]
+                              .filter((part) => part !== undefined)
+                              .join(' ')
+                          : undefined
+                      }
+                      className={`combobox-option${index === activeIndex ? ' combobox-option--active' : ''}${option.isNested ? ' combobox-option--nested' : ''}`}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClickCapture={() => setHighlightedIndex(index)}
+                      onClick={() => chooseOption(option)}
                     >
-                      {isSelected && <Check size={11} aria-hidden />}
-                    </span>
-                    <span className="combobox-option-label">
-                      {renderOption ? (
-                        renderOption(option)
-                      ) : (
-                        <SearchText text={option.nestedLabel ?? option.label} words={words} />
-                      )}
-                    </span>
-                    {option.itemCount !== undefined && (
-                      <span className="combobox-option-count">{option.itemCount}</span>
-                    )}
-                    {option.caption && option.caption.length > 0 && (
                       <span
-                        className={`combobox-option-caption${option.children?.length ? ' combobox-option-caption--expandable' : ''}`}
-                        onClick={
-                          option.children?.length
-                            ? (event) => {
-                                event.stopPropagation()
-                                hideOptionCards()
-                                setOptionExpanded(option, !isOptionExpanded(option))
-                              }
-                            : undefined
-                        }
+                        className={`combobox-check${isSelected ? ' combobox-check--selected' : ''}`}
                       >
-                        <span className="combobox-option-caption-text">
-                          <SeparatedFacts
-                            facts={option.caption.map(
-                              (fact) => fact && <SearchText text={fact} words={words} />,
-                            )}
-                            isOneLine
-                            isContinued={isAliasShown}
-                          />
+                        {isSelected && <Check size={11} aria-hidden />}
+                      </span>
+                      <span className="combobox-option-label">
+                        {card ? (
+                          <span
+                            data-card-name=""
+                            onPointerMove={(event) => {
+                              if (!isNewMouseTarget(event)) return
+                              const row = optionRefs.current[index]
+                              if (row) openOptionCard(index, card, row, event.currentTarget)
+                            }}
+                            onPointerLeave={leaveNameOrCaption}
+                          >
+                            {name}
+                          </span>
+                        ) : (
+                          name
+                        )}
+                      </span>
+                      {option.itemCount !== undefined && (
+                        <span className="combobox-option-count">{option.itemCount}</span>
+                      )}
+                      {option.caption && option.caption.length > 0 && (
+                        <span
+                          className={`combobox-option-caption${option.children?.length ? ' combobox-option-caption--expandable' : ''}`}
+                          onPointerMove={(event) => {
+                            if (!isNewMouseTarget(event)) return
+                            if (hover.target()) hideOptionCards()
+                            showCaptionHint(event.currentTarget, option, 'pointer')
+                          }}
+                          onPointerLeave={leaveNameOrCaption}
+                          onClick={
+                            option.children?.length
+                              ? (event) => {
+                                  event.stopPropagation()
+                                  hideOptionCards()
+                                  setOptionExpanded(option, !isOptionExpanded(option))
+                                }
+                              : undefined
+                          }
+                        >
+                          <span className="combobox-option-caption-text">
+                            <SeparatedFacts
+                              facts={option.caption}
+                              isOneLine
+                              isContinued={isAliasShown}
+                            />
+                          </span>
+                          {option.children?.length ? (
+                            <ChevronDown
+                              size={11}
+                              className={
+                                isOptionExpanded(option) ? 'combobox-option-chevron--open' : ''
+                              }
+                              aria-hidden
+                            />
+                          ) : null}
                         </span>
-                        {option.children?.length ? (
-                          <ChevronDown
-                            size={11}
-                            className={
-                              isOptionExpanded(option) ? 'combobox-option-chevron--open' : ''
-                            }
-                            aria-hidden
-                          />
-                        ) : null}
-                      </span>
-                    )}
-                    {isAliasShown && (
-                      <span className="combobox-option-alias">
-                        also: <SearchText text={option.matchedAlias!} words={words} />
-                      </span>
-                    )}
+                      )}
+                      {isAliasShown && (
+                        <span className="combobox-option-alias">
+                          also: <SearchText text={option.matchedAlias!} />
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )
-            })
-          ) : errorContent ? null : isLoading ? (
-            <div className="combobox-empty" role="status">
-              Loading options…
-            </div>
-          ) : (
-            <div className="combobox-empty">No matches.</div>
-          )}
+                )
+              })
+            ) : errorContent ? null : isLoading ? (
+              <div className="combobox-empty" role="status">
+                Loading options…
+              </div>
+            ) : (
+              <div className="combobox-empty">No matches.</div>
+            )}
+          </SearchWords>
         </div>
         {errorContent}
       </div>
