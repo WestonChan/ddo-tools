@@ -11,6 +11,7 @@ export const offlineChromium = {
 
 export default defineConfig({
   testDir: './e2e',
+  globalTeardown: './scripts/check-api-captures.mjs',
   testIgnore: 'browser-copy/**',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,

@@ -4,7 +4,8 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { CAPTURE_REFUSALS_PATH, capturedApi } from './captured-api.mjs'
+import { capturedApi } from './captured-api.mjs'
+import checkApiCaptures from './check-api-captures.mjs'
 import { startDevelopmentServer } from './development-server.mjs'
 
 test('the test server answers captured addresses, and refuses any other by name instead of passing it on', async (context) => {
@@ -40,7 +41,7 @@ test('the test server answers captured addresses, and refuses any other by name 
   context.after(() => server.close())
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`
   const request = (address) => fetch(origin + address)
-  const check = () => request(CAPTURE_REFUSALS_PATH)
+  const check = () => checkApiCaptures({ webServer: { url: origin + '/__development_ready' } })
 
   const packs = await request('/v1/adventure-packs?limit=67')
   assert.equal(packs.status, 200)
@@ -55,7 +56,7 @@ test('the test server answers captured addresses, and refuses any other by name 
     await readFile('src/lib/api/fixtures/rejected-bonus-type.json', 'utf8'),
   )
 
-  assert.equal((await check()).status, 204)
+  await check()
 
   const addresses = ['/v1/items/an-item-nobody-captured', '/v1/adventure-packs?limit=68', '/v1/']
   for (const address of addresses) {
@@ -70,13 +71,11 @@ test('the test server answers captured addresses, and refuses any other by name 
   assert.equal(redirect.status, 501)
   assert.deepEqual(passedOnAddresses, [])
 
-  const report = await check()
-  assert.equal(report.status, 500)
-  assert.equal(
-    await report.text(),
-    [
+  await assert.rejects(check(), {
+    message: [
+      'No capture answered these API requests:',
       ...addresses.map((address) => `${address} from unknown page`),
       `/v1/items/uncaptured-redirect from ${referer}`,
     ].join('\n'),
-  )
+  })
 })
