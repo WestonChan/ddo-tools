@@ -7,6 +7,7 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
     date: '2026-12-29',
     changes: [
+      'Show bonus types as plain text on augment cards, as on enchantment cards',
       'Open a card from more names: the choices in the list under a slot, crafting systems, what a recipe makes, and the prices in a vendor’s list',
       'Open a card in the list under a slot from its gold, underlined name alone, without tinting the row',
       'Move through the choices under a slot with Up, Down, Home and End',
