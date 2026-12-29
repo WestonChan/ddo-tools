@@ -23,6 +23,7 @@ import slaveLords from '../queries/fixtures/crafting-system-slave-lords-crafting
 import craftingResponse from '../queries/fixtures/crafting-systems.json'
 import packsResponse from '../../../lib/api/fixtures/adventure-packs.json'
 import raidsResponse from '../queries/fixtures/quests-page-raids.json'
+import { cardNameIn } from '../../../test/cardNameIn'
 import { matchingFacts, namedByFacts } from '../../../test/matchingFacts'
 
 import * as cards from './detail/ResourceHoverCards'
@@ -146,7 +147,9 @@ describe('ItemPicker name cards', () => {
 
   async function hover(anchor: HTMLElement, delayMs: number): Promise<HTMLElement> {
     vi.useFakeTimers()
-    fireEvent.mouseOver(anchor)
+    if (anchor.matches('[role="option"]'))
+      fireEvent.pointerMove(cardNameIn(anchor), { pointerType: 'mouse' })
+    else fireEvent.mouseOver(anchor)
     await act(() => vi.advanceTimersByTimeAsync(delayMs - 1))
     expect(screen.queryByRole('dialog')).toBeNull()
     await act(() => vi.advanceTimersByTimeAsync(1))
@@ -224,7 +227,7 @@ it('opens the crafting system once and still selects its filter option', async (
   await user.click(await screen.findByRole('button', { name: 'Crafting system' }))
   const option = await screen.findByRole('option', { name: new RegExp(slaveLords.name) })
   expect(details).toEqual([])
-  await user.hover(option)
+  await user.hover(cardNameIn(option))
   const card = await screen.findByRole('dialog')
   expect(card).toHaveAttribute('data-kind', 'craftingSystem')
   expect(within(card).getByRole('heading', { name: slaveLords.name })).toBeVisible()
@@ -279,12 +282,12 @@ describe('ItemPicker Raid hover cards', () => {
       expect(screen.getAllByRole('option')).toHaveLength(2)
       expect(detailRequests).toEqual([])
       for (let hover = 0; hover < 2; hover++) {
-        await user.hover(option)
+        await user.hover(cardNameIn(option))
         const card = await screen.findByRole('dialog')
         expect(within(card).getByRole('heading', { name: raid.name })).toBeVisible()
         if (pack !== null) expect(within(card).getByText(pack, { exact: true })).toBeVisible()
         expect(detailRequests).toEqual([detailPath])
-        await user.unhover(option)
+        await user.unhover(cardNameIn(option))
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
       }
       view.unmount()
@@ -320,7 +323,9 @@ describe('ItemPicker Raid hover cards', () => {
       </QueryClientProvider>,
     )
     await user.click(await screen.findByRole('button', { name: 'Raid' }))
-    await user.hover(await screen.findByRole('option', { name: new RegExp(capturedRaid.name) }))
+    await user.hover(
+      cardNameIn(await screen.findByRole('option', { name: new RegExp(capturedRaid.name) })),
+    )
     const card = await screen.findByRole('dialog')
     expect(within(card).getByRole('button', { name: 'Retry' })).toBeVisible()
     expect(within(card).getByText('The game-data service had a problem.')).toBeVisible()

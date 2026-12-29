@@ -158,7 +158,7 @@ it('opens gallery options with and without a matched alias', () => {
   const cardAliases = options.map((option: FilterOption) => {
     const { container, unmount } = render(
       <QueryClientProvider client={client}>
-        {filterOptionCard(client, 'enchantment', option, options)?.render()}
+        {filterOptionCard(client, 'enchantment', option, () => options)?.render()}
       </QueryClientProvider>,
     )
     const alias =
