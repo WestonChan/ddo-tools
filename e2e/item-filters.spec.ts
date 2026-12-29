@@ -912,7 +912,7 @@ test('selects every captured set and sends repeated names with All mode', async 
   for (const name of setNames) await picker.getByRole('option', { name }).click()
   await picker.getByRole('button', { name: 'All', exact: true }).click()
   await expect.poll(() => itemRequests.at(-1)?.searchParams.getAll('set')).toEqual(setNames)
-  expect(itemRequests.at(-1)?.searchParams.get('set_match')).toBe('all')
+  await expect.poll(() => itemRequests.at(-1)?.searchParams.get('set_match')).toBe('all')
   await setChip.click()
   await expect(setChip.locator('..').locator('.filter-chip-badge')).toHaveText(
     String(setNames.length),
