@@ -180,7 +180,10 @@ test('a translated body models Safari’s shifted fixed box for a hover card bes
     Object.assign(element.style, { position: 'fixed', left: '400px', top: '140px', zIndex: '10' })
   })
   await button.click()
-  await page.getByRole('option', { name: raid.name, exact: true }).hover()
+  await page
+    .getByRole('option', { name: raid.name, exact: true })
+    .locator('[data-card-name]')
+    .hover()
   const card = page.getByRole('dialog')
   await expect(card.getByRole('heading', { name: raid.name, exact: true })).toBeVisible()
   const menu = (await page.locator('.combobox-menu').boundingBox())!

@@ -53,7 +53,10 @@ interface ComboboxCommonProps {
   shouldFilterLocally?: boolean
   shouldPreserveOptionOrder?: boolean
   optionCount?: number
-  optionCard?: (option: FilterOption, nearbyOptions: readonly FilterOption[]) => HoverCard | null
+  optionCard?: (
+    option: FilterOption,
+    nearbyOptions: () => readonly FilterOption[],
+  ) => HoverCard | null
 }
 
 type ComboboxProps = ComboboxCommonProps &
@@ -154,7 +157,7 @@ export function Combobox(props: ComboboxProps): JSX.Element {
   const optionCards =
     optionCard &&
     availableOptions.map((option, index) =>
-      optionCard(option, hoverPrefetchNeighbours(availableOptions, index)),
+      optionCard(option, () => hoverPrefetchNeighbours(availableOptions, index)),
     )
   useEffect(() => {
     if (!openedOption.current) return
@@ -329,13 +332,7 @@ export function Combobox(props: ComboboxProps): JSX.Element {
                 const isSelected = selectedValues.includes(option.value)
                 const card = optionCards?.[index]
                 const label = option.nestedLabel ?? option.label
-                const name = renderOption ? (
-                  renderOption(option)
-                ) : words.length ? (
-                  <SearchText text={label} />
-                ) : (
-                  label
-                )
+                const name = renderOption ? renderOption(option) : <SearchText text={label} />
                 const isAliasShown = Boolean(option.matchedAlias) && !option.isNested
                 return (
                   <div

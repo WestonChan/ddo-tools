@@ -351,7 +351,7 @@ it.each(['pointer', 'keyboard'])(
               kind: 'option',
               delayMs: NESTED_CARD_OPEN_DELAY_MS,
               render: () => <span>Bonus detail</span>,
-              prefetch: () => prefetch(option, nearby),
+              prefetch: () => prefetch(option, nearby()),
               isReady: () => isReady(option),
             })
           }

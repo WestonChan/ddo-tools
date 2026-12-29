@@ -1285,7 +1285,7 @@ describe('gallery filters', () => {
   it('leaves an option without a detail slug cardless', () => {
     const client = new GalleryQueryClient()
     expect(
-      filterOptionCard(client, 'enchantment', { label: 'Strength', value: 'Strength' }, []),
+      filterOptionCard(client, 'enchantment', { label: 'Strength', value: 'Strength' }, () => []),
     ).toBeNull()
     client.clear()
   })
@@ -1303,7 +1303,7 @@ describe('gallery filters', () => {
       for (const option of options.flatMap((option) => [option, ...(option.children ?? [])])) {
         if (option.detailSlug)
           expect(
-            filterOptionCard(client, declaration.hoverKind, option, options)?.isReady?.(),
+            filterOptionCard(client, declaration.hoverKind, option, () => options)?.isReady?.(),
             `${declaration.label}: ${option.label}`,
           ).toBe(true)
       }
