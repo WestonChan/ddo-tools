@@ -928,6 +928,18 @@ describe('fetchers', () => {
     expect(url.pathname).toBe('/v1/crafting-systems')
     expect(url.searchParams.get('has_items')).toBe('true')
   })
+  it('requests only raids and maps them in served order', async () => {
+    const quests = raidsResponse.quests.filter((quest) => quest.is_raid)
+    mockFetchResponse({ ...raidsResponse, quests })
+    await expect(fetchRaidQuests()).resolves.toEqual(
+      quests.map(({ slug, name }) => ({ slug, name })),
+    )
+    const url = new URL(String(vi.mocked(fetch).mock.calls[0][0]))
+    expect(url.pathname).toBe('/v1/quests')
+    expect(url.searchParams.getAll('is_raid')).toEqual(['true'])
+    expect(url.searchParams.get('limit')).toBe('10000')
+    expect(vi.mocked(fetch)).toHaveBeenCalledOnce()
+  })
   it('keeps effect and stat vocabulary rows in API order and sends the search query', async () => {
     mockFetchResponse(effectPage)
     await expect(fetchEffectVocabulary('acid')).resolves.toMatchObject({
@@ -972,25 +984,6 @@ describe('fetchers', () => {
         },
       ],
       expected: ['Main Hand', 'Trinket'],
-    },
-    {
-      path: '/v1/quests',
-      rowsKey: 'quests',
-      fetchVocabulary: fetchRaidQuests,
-      rows: [
-        {
-          slug: slugFromPathSegment('test-1')!,
-          name: 'Regular quest',
-          pack: 'Storm Pack',
-          is_raid: false,
-        },
-        { slug: slugFromPathSegment('test-2')!, name: 'Raid', pack: 'Storm Pack', is_raid: true },
-        { slug: slugFromPathSegment('test-3')!, name: 'Unpacked raid', pack: null, is_raid: true },
-      ],
-      expected: [
-        { slug: slugFromPathSegment('test-2')!, name: 'Raid' },
-        { slug: slugFromPathSegment('test-3')!, name: 'Unpacked raid' },
-      ],
     },
   ])(
     'maps the $path envelope and requests the whole vocabulary',

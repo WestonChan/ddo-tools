@@ -1176,7 +1176,7 @@ export async function fetchAugment(augmentSlug: Slug): Promise<AugmentDetail> {
 
 export const RAID_QUEST_VOCABULARY_REQUEST = {
   path: '/v1/quests',
-  parameters: {},
+  parameters: { is_raid: 'true' },
 } as const satisfies FilterOptionRequest
 
 export async function fetchRaidQuests(): Promise<RaidQuest[]> {
