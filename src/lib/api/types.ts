@@ -189,46 +189,49 @@ export interface ApiSlotOption {
 
 export interface ApiOptionRow extends ApiSlotOption {
   option_set: ApiEntityReference
-  slot: string
+  slot: ApiName
   position: number
   matched: ApiMatchEvidence | null
 }
 
-export interface ApiSocket {
+interface ApiSlotLabel {
+  label: string
+  slot_type_slug: Slug
+}
+
+type ServedSlotLabel<Reference> =
+  ApiSlotLabel | (Reference & { label?: never; slot_type_slug?: never })
+
+export type ApiSocket = ServedSlotLabel<ApiEntityReference> & {
   kind: 'augment_socket' | 'crafting_slot' | 'random_effect'
   crafting_system: ApiEntityReference | null
-  slot_type_slug: Slug
-  label: string
   family: string
   variant: string
   qualifier: string | null
 }
 
-export interface ApiItemAugmentSocket {
-  label: string
-  slot_type_slug: Slug
+export type ApiItemAugmentSocket = ServedSlotLabel<{ slot_type: ApiEntityReference }> & {
   sort_order: number
 }
 
-export interface ApiItemCraftingSlot extends ApiItemAugmentSocket {
+export type ApiItemRandomEffect = ApiItemAugmentSocket &
+  (
+    | { option_set_slug: Slug | null }
+    | { option_set: ApiEntityReference | null; option_set_slug?: never }
+  ) & {
+    not_crafting_reason: string | null
+    options: ApiSlotOption[]
+  }
+
+export type ApiItemCraftingSlot = ApiItemRandomEffect & {
   name: string | null
   crafting_system: ApiEntityReference | null
-  not_crafting_reason: string | null
-  option_set_slug: Slug | null
-  options: ApiSlotOption[]
 }
 
-export interface ApiItemRandomEffect extends ApiItemAugmentSocket {
-  sort_order: number
-  not_crafting_reason: string | null
-  option_set_slug: Slug | null
-  options: ApiSlotOption[]
-}
-
-export interface ApiItemClickie {
+export type ApiItemClickie = (
+  { clickie_slug: Slug | null; spell_slug: Slug | null } | { kind: string; slug: Slug }
+) & {
   name: string
-  clickie_slug: Slug | null
-  spell_slug: Slug | null
   description: string | null
   icon: string | null
 }
@@ -415,7 +418,7 @@ export interface ApiAugment {
   description: string | null
   min_level: number | null
   icon: string | null
-  slots: string[]
+  slots: ApiName[]
   effects: ServedEffect[]
   grants_sockets: ApiSocket[]
   sets: ApiEntityReference[]
@@ -548,8 +551,8 @@ export interface ApiCraftingSystemRecipe {
   yields_ingredient?: string | null
   yields_ingredient_slug?: Slug | null
   cost: ApiCraftingCost[]
-  grants_slot?: string | null
-  slot?: string | null
+  grants_slot?: ApiName | null
+  slot?: ApiName | null
   note?: string | null
   unlocks: unknown[]
 }
@@ -599,6 +602,9 @@ export interface ApiAugmentSlotType {
   family: string
   item_count: number
 }
+
+export type ServedAugmentSlotType =
+  ApiAugmentSlotType | (Omit<ApiAugmentSlotType, 'label'> & { name: string })
 
 export interface ApiCraftingSystemRow {
   slug: Slug

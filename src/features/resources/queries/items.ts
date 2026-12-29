@@ -1,5 +1,7 @@
 import {
   apiDetailPath,
+  apiName,
+  type ServedAugmentSlotType,
   apiResponseDiagnosticPath,
   type Slug,
   assertApiResponseFields,
@@ -54,7 +56,7 @@ import { toNotes, type Note } from './notes'
 import { detailBatchFetcher } from './fetchDetailBatch'
 import { toCostLine } from './costLines'
 import { toCraftingRecipeEntry, type Recipe } from './recipes'
-import { toSocket, type Socket } from './sockets'
+import { toSocket, socketType, optionSetSlug, type Socket } from './sockets'
 import { toEntityReference, type EntityReference } from './entityReferences'
 import { toMatchEvidence, type MatchEvidence } from './matchEvidence'
 
@@ -431,27 +433,17 @@ function toItemSlot(
   path: string,
   prefix: string,
 ): ItemSlot {
-  assertApiResponseFields(
-    slot,
-    path,
-    { sort_order: 'number', label: 'string', slot_type_slug: 'string' },
-    prefix,
-  )
+  assertApiResponseFields(slot, path, { sort_order: 'number' }, prefix)
   let craftingSystem: EntityReference | null = null
   if (kind === 'crafting_slot') {
-    const craftingSlot = slot as ApiItemCraftingSlot
     assertApiResponseFields(
       slot,
       path,
       { crafting_system: 'nullable-object', name: 'nullable-string' },
       prefix,
     )
-    if (craftingSlot.crafting_system)
-      craftingSystem = toEntityReference(
-        craftingSlot.crafting_system,
-        path,
-        `${prefix}crafting_system.`,
-      )
+    if ('crafting_system' in slot && slot.crafting_system)
+      craftingSystem = toEntityReference(slot.crafting_system, path, `${prefix}crafting_system.`)
   }
   if (kind !== 'augment_socket')
     assertApiResponseFields(
@@ -459,7 +451,6 @@ function toItemSlot(
       path,
       {
         options: 'array',
-        option_set_slug: 'nullable-string',
         not_crafting_reason: 'nullable-string',
       },
       prefix,
@@ -469,10 +460,9 @@ function toItemSlot(
     craftingSystem,
     name: 'name' in slot ? slot.name : null,
     notCraftingReason: 'not_crafting_reason' in slot ? slot.not_crafting_reason : null,
-    slotTypeSlug: slot.slot_type_slug,
-    label: slot.label,
+    ...socketType(slot, path, prefix),
     sortOrder: slot.sort_order,
-    optionSetSlug: 'option_set_slug' in slot ? slot.option_set_slug : null,
+    optionSetSlug: 'options' in slot ? optionSetSlug(slot, path, prefix) : null,
     options:
       'options' in slot
         ? slot.options.map((option, index) =>
@@ -659,7 +649,10 @@ export function toItem(
     effects: apiItemDetail.effects.map((effect, index) =>
       toEffect(effect, index, path, `effects[${index}].`),
     ),
-    clickies: apiItemDetail.clickies.map((c) => ({ name: c.name, description: c.description })),
+    clickies: apiItemDetail.clickies.map((clickie, index) => {
+      assertApiResponseFields(clickie, path, { name: 'string' }, `clickies[${index}].`)
+      return { name: clickie.name, description: clickie.description }
+    }),
     quests: toLootQuests(apiItemDetail),
     questChains: apiItemDetail.quest_chains.map((c) => ({
       lootLabel: lootLabel(apiItemDetail, 'quest_chain', c),
@@ -825,38 +818,50 @@ function toLootQuests(item: ApiItemDetail): LootQuest[] {
   return [...lootQuestsBySlug.values()]
 }
 
-export function toAugmentSummary(apiAugment: ApiAugment): AugmentSummary {
-  const path = apiResponseDiagnosticPath('augments', apiAugment?.slug)
-  assertApiResponseFields(apiAugment, path, {
-    slug: 'string',
-    name: 'string',
-    min_level: 'nullable-number',
-    crafting: 'array',
-    slots: 'array',
-    effects: 'array',
-    grants_sockets: 'array',
-    sets: 'array',
-    suppress_set_bonus: 'boolean',
-    description: 'nullable-string',
-  })
+export function toAugmentSummary(
+  apiAugment: ApiAugment,
+  path = apiResponseDiagnosticPath('augments', apiAugment?.slug),
+  prefix = '',
+): AugmentSummary {
+  assertApiResponseFields(
+    apiAugment,
+    path,
+    {
+      slug: 'string',
+      name: 'string',
+      min_level: 'nullable-number',
+      crafting: 'array',
+      slots: 'array',
+      effects: 'array',
+      grants_sockets: 'array',
+      sets: 'array',
+      suppress_set_bonus: 'boolean',
+      description: 'nullable-string',
+    },
+    prefix,
+  )
   return {
     matched:
-      apiAugment.matched == null ? null : toMatchEvidence(apiAugment.matched, path, 'matched.'),
+      apiAugment.matched == null
+        ? null
+        : toMatchEvidence(apiAugment.matched, path, prefix + 'matched.'),
     slug: apiAugment.slug,
     name: apiAugment.name,
     minimumLevel: apiAugment.min_level,
-    slots: apiAugment.slots,
+    slots: apiAugment.slots.map((slot, index) => apiName(slot, path, `${prefix}slots[${index}]`)),
     description: apiAugment.description,
-    sets: apiAugment.sets.map((set, index) => toEntityReference(set, path, `sets[${index}].`)),
+    sets: apiAugment.sets.map((set, index) =>
+      toEntityReference(set, path, `${prefix}sets[${index}].`),
+    ),
     doesSuppressItemSets: apiAugment.suppress_set_bonus,
     effects: apiAugment.effects.map((effect, index) =>
-      toEffect(effect, index, path, `effects[${index}].`),
+      toEffect(effect, index, path, `${prefix}effects[${index}].`),
     ),
     grantedSockets: apiAugment.grants_sockets.map((socket, index) =>
-      toSocket(socket, path, `grants_sockets[${index}].`),
+      toSocket(socket, path, `${prefix}grants_sockets[${index}].`),
     ),
     recipes: apiAugment.crafting.map((recipe, index) =>
-      toCraftingRecipeEntry(recipe, path, `crafting[${index}].`),
+      toCraftingRecipeEntry(recipe, path, `${prefix}crafting[${index}].`),
     ),
   }
 }
@@ -1068,32 +1073,33 @@ export const SOCKET_TYPE_VOCABULARY_REQUEST = {
 } as const satisfies FilterOptionRequest
 
 export async function fetchSocketTypes(): Promise<ApiAugmentSlotType[]> {
-  const page = await fetchFilterOptionPage<ApiAugmentSlotType, 'augment_slot_types'>(
+  const page = await fetchFilterOptionPage<ServedAugmentSlotType, 'augment_slot_types'>(
     SOCKET_TYPE_VOCABULARY_REQUEST,
     'augment_slot_types',
   )
+  const path = SOCKET_TYPE_VOCABULARY_REQUEST.path
   return page.rows.map((row, index) => {
+    const prefix = `augment_slot_types[${index}].`
     assertApiResponseFields(
       row,
-      SOCKET_TYPE_VOCABULARY_REQUEST.path,
+      path,
       {
         slug: 'string',
         kind: 'string',
-        label: 'string',
         family: 'string',
         item_count: 'number',
         crafting_system: 'nullable-object',
       },
-      `augment_slot_types[${index}].`,
+      prefix,
     )
-    if (row.crafting_system !== null) {
-      assertApiResponseFields(
-        row.crafting_system,
-        SOCKET_TYPE_VOCABULARY_REQUEST.path,
-        { slug: 'string', name: 'string' },
-        `augment_slot_types[${index}].crafting_system.`,
-      )
+    if (row.crafting_system !== null)
+      toEntityReference(row.crafting_system, path, prefix + 'crafting_system.')
+    if ('name' in row) {
+      const { name, ...facts } = row
+      toEntityReference(row, path, prefix)
+      return { ...facts, label: name }
     }
+    assertApiResponseFields(row, path, { label: 'string' }, prefix)
     return row
   })
 }
