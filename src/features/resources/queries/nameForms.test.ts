@@ -32,6 +32,7 @@ import { fetchSet, fetchSetBatch } from './sets'
 import { fetchSocketChoices } from './socketChoices'
 import item from './fixtures/item-adversion.json'
 import effect from './fixtures/effect-charisma.json'
+import socketPage from './fixtures/augment-slot-types-filter-families.json'
 
 type Row = Record<string, unknown>
 type Rewrite = (row: Row, collection: string) => boolean
@@ -323,6 +324,25 @@ it('names the served field when a nested effect slug is invalid', async () => {
   await expect(fetchEffectDetail(slugFromPathSegment(effect.slug)!)).rejects.toThrow(
     `/v1/effects/${effect.slug}: items.items[0].lines[0].effect.slug`,
   )
+})
+
+it('keeps the loose set name a required string', async () => {
+  const answer = structuredClone(effect)
+  Object.assign(answer.set_tiers.set_tiers[0], { set_name: { name: 'Nested' } })
+  serve(answer)
+  await expect(fetchEffectDetail(slugFromPathSegment(effect.slug)!)).rejects.toThrow(
+    `/v1/effects/${effect.slug}: set_tiers.set_tiers[0].set_name`,
+  )
+})
+
+it('rejects malformed socket vocabulary slugs with either label key', async () => {
+  const { label, ...facts } = socketPage.augment_slot_types[0]
+  for (const field of [{ label }, { name: label }]) {
+    serve({ ...socketPage, augment_slot_types: [{ ...facts, ...field, slug: 'bad/slug' }] })
+    await expect(fetchSocketTypes()).rejects.toThrow(
+      '/v1/augment-slot-types: augment_slot_types[0].slug',
+    )
+  }
 })
 
 it('names the invalid stat in a batch', async () => {
