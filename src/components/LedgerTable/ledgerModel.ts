@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { arrayMove } from '@dnd-kit/sortable'
-import type { HoverCardAnchor, HoverCardPointerProps } from '../HoverCard'
+import type { HoverCardAnchor, ListPlaceProps } from '../HoverCard'
 
 export interface LedgerColumn<Row> {
   key: string
@@ -23,7 +23,7 @@ export interface LedgerColumn<Row> {
 export interface LedgerCell {
   visibleColumnKeys?: readonly string[]
   isExpanded?: boolean
-  nameProps?: HoverCardAnchor['nameProps'] | HoverCardPointerProps
+  nameProps?: HoverCardAnchor['nameProps'] | ListPlaceProps
 }
 
 export interface LedgerSort {

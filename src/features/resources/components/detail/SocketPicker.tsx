@@ -1,15 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import {
-  useMemo,
-  useLayoutEffect,
-  createRef,
-  type FocusEvent,
-  type KeyboardEvent,
-  useId,
-  useRef,
-  type JSX,
-  type RefObject,
-} from 'react'
+import { useMemo, type KeyboardEvent, useId, useRef, type JSX, type RefObject } from 'react'
 import { Search } from 'lucide-react'
 import {
   HiddenComma,
@@ -21,7 +11,8 @@ import {
   AnchoredMenu,
   ApiErrorNotice,
   type FittedLedgerColumns,
-  type HoverCardPointerProps,
+  type ListPlaceProps,
+  type ListPlace,
 } from '../../../../components'
 import { HintMarkContext } from '../../contexts/HintMarkContext'
 import type { SocketPicksInput } from './socketPicks'
@@ -57,10 +48,6 @@ export interface SocketPickerProps extends Pick<EffectRow, 'itemName' | 'onOpenI
 }
 
 type ChoicePartRow = ChoiceNameRow | ChoiceLineRow
-interface ChoiceAnchor {
-  nameProps: HoverCardPointerProps
-  onFocus: (event: FocusEvent<HTMLButtonElement>) => void
-}
 
 function choiceCardPlacement(
   choice: HTMLButtonElement,
@@ -88,10 +75,10 @@ export function SocketPicker({
   const id = useId()
   const queryClient = useQueryClient()
   const hover = useHoverCardControl()
-  const pointerPosition = useRef<{ x: number; y: number } | null>(null)
+  const names = new WeakMap<HTMLButtonElement, ListPlace>()
   const selected = input.picks.get(socketKey)
   const searchRef = useRef<HTMLInputElement>(null)
-  const optionsRef = useRef<HTMLDivElement>(null)
+  const { ref: optionsRef, ...listProps } = hover.listProps
   const selectOnOpen = useRef(Boolean(searchQuery))
   const choices = state.kind === 'ready' ? state.choices : []
   const showSelected =
@@ -99,44 +86,22 @@ export function SocketPicker({
     searchQuery.trim() &&
     !choices.some((choice) => socketChoiceKey(choice) === socketChoiceKey(selected))
   const rows = showSelected ? [selected, ...choices] : choices
-  function hideCard(): void {
-    if (hover.target()) hover.hide()
-  }
-  useLayoutEffect(() => {
-    const target = hover.target()
-    if (target && !target.isConnected) hover.hide()
-  })
-  function choiceAnchor(row: ChoicePartRow): ChoiceAnchor | undefined {
+  function choiceAnchor(row: ChoicePartRow): ListPlaceProps | undefined {
     const reference = row.choicePart === 'name' ? row.card : effectRowCard(row)
-    const card = reference && nameHoverCard(queryClient, reference)
-    if (!card) return
-    const ref = createRef<HTMLSpanElement>()
-    const show = (target: HTMLElement, openedBy: 'pointer' | 'focus'): void => {
-      if (hover.target() === target) return
-      const choice = target.closest('button')!
-      hover.show(choice, card, {
-        target,
-        openedBy,
-        ...choiceCardPlacement(choice, hover.canFitBeside),
-      })
+    if (!reference || 'cardless' in reference) return
+    let target: HTMLElement | null
+    const place: ListPlace = () => {
+      const anchor = target?.closest('button')
+      if (!target || !anchor) return null
+      const card = nameHoverCard(queryClient, reference)
+      return card && { anchor, target, card, ...choiceCardPlacement(anchor, hover.canFitBeside) }
     }
+    const registration = hover.placeProps(place)
     return {
-      nameProps: {
-        ref,
-        onPointerMove: (event) => {
-          if (event.pointerType !== 'mouse') return
-          const { clientX: x, clientY: y } = event
-          if (pointerPosition.current?.x === x && pointerPosition.current.y === y) return
-          pointerPosition.current = { x, y }
-          if (event.target instanceof Element && event.target.closest('[data-tip]')) return
-          show(event.currentTarget, 'pointer')
-        },
-        onPointerLeave: (event) => {
-          if (hover.target() === event.currentTarget) hover.hide()
-        },
-      },
-      onFocus: (event) => {
-        if (ref.current && hover.isNavigationFocus(event.target)) show(ref.current, 'focus')
+      ref: (element) => {
+        target = element
+        registration.ref(element)
+        if (element && row.choicePart === 'name') names.set(element.closest('button')!, place)
       },
     }
   }
@@ -153,10 +118,14 @@ export function SocketPicker({
     event.preventDefault()
     event.stopPropagation()
     const last = buttons.length - 1
-    if (key === 'Home') buttons[0].focus()
-    else if (key === 'End') buttons[last].focus()
-    else if (key === 'ArrowUp') buttons[isSearch ? last : Math.max(0, index - 1)].focus()
-    else buttons[Math.min(index + 1, last)].focus()
+    let next: number
+    if (key === 'Home') next = 0
+    else if (key === 'End') next = last
+    else if (key === 'ArrowUp') next = isSearch ? last : Math.max(0, index - 1)
+    else next = Math.min(index + 1, last)
+    const button = buttons[next]
+    if (button === document.activeElement) hover.goTo(names.get(button) ?? null)
+    else button.focus()
   }
   function closeAndFocusSocket(): void {
     onClose()
@@ -183,13 +152,14 @@ export function SocketPicker({
             aria-label={`Search ${slotName} choices`}
             placeholder={choiceKind === 'augment' ? 'Search augments' : 'Search options'}
             onFocus={(event) => {
+              if (hover.isNavigationFocus(event.target)) hover.goTo(null)
               if (selectOnOpen.current) event.currentTarget.select()
               selectOnOpen.current = false
             }}
             onKeyDown={navigateChoices}
             value={searchQuery}
             onChange={(event) => {
-              hideCard()
+              hover.goTo(null)
               onSearchQueryChange(event.target.value)
             }}
           />
@@ -197,9 +167,11 @@ export function SocketPicker({
       </div>
       <div
         ref={optionsRef}
+        {...listProps}
         onKeyDown={navigateChoices}
-        onMouseOver={(event) => {
-          if (event.target instanceof Element && event.target.closest('[data-tip]')) hideCard()
+        onFocus={(event) => {
+          if (event.target instanceof HTMLButtonElement && hover.isNavigationFocus(event.target))
+            hover.goTo(names.get(event.target) ?? null)
         }}
         className="resources-socket-options"
         data-column-layout={fittedColumns.layout}
@@ -240,7 +212,6 @@ export function SocketPicker({
                     closeAndFocusSocket()
                   }}
                   choiceAnchor={choiceAnchor}
-                  hideCard={hideCard}
                 />
               ))}
             </>
@@ -259,13 +230,11 @@ function SocketChoiceButton({
   isSelected,
   onPick,
   choiceAnchor,
-  hideCard,
 }: Pick<SocketPickerProps, 'itemName' | 'onOpenItem' | 'fittedColumns'> & {
   choice: SocketChoice
   isSelected: boolean
   onPick: () => void
-  choiceAnchor: (row: ChoicePartRow) => ChoiceAnchor | undefined
-  hideCard: () => void
+  choiceAnchor: (row: ChoicePartRow) => ListPlaceProps | undefined
 }): JSX.Element {
   const words = useSearchWords()
   const { minimumLevel, matched } = choice.kind === 'option' ? choice.option : choice.augment
@@ -281,13 +250,11 @@ function SocketChoiceButton({
       className={`anchored-menu-row resources-socket-choice focus-ring-proxy${isSelected ? ' anchored-menu-row--selected' : ''}`}
       aria-pressed={isSelected}
       onClick={onPick}
-      onFocus={anchor?.onFocus}
-      onBlur={hideCard}
     >
       <span className="resources-socket-choice__name" data-choice-part={nameRow.choicePart}>
         <span className="resources-choice-heading">
           <SearchFilters values={nameRow.filterValues}>
-            <EffectRowLabel name={nameRow.name} notes={[]} nameProps={anchor?.nameProps} />
+            <EffectRowLabel name={nameRow.name} notes={[]} nameProps={anchor} />
           </SearchFilters>
         </span>
         {level && (
@@ -302,7 +269,7 @@ function SocketChoiceButton({
       <HintMarkContext value="insideButton">
         {lineRows.map((lineRow) => (
           <EffectLine
-            nameProps={choiceAnchor(lineRow)?.nameProps}
+            nameProps={choiceAnchor(lineRow)}
             fittedColumns={fittedColumns}
             row={lineRow}
             key={lineRow.key}

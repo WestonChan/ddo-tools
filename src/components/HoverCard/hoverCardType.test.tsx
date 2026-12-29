@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 import { expect, it } from 'vitest'
 import { LedgerTable, type LedgerCell } from '../LedgerTable'
-import { useHoverCard, createHoverCard, type HoverCard } from './HoverCard'
+import { useHoverCardControl, useHoverCard, createHoverCard, type HoverCard } from './HoverCard'
 
 it('requires handlers for a ledger name with a card', () => {
   // @ts-expect-error a name with no handlers cannot open a card
@@ -10,6 +10,12 @@ it('requires handlers for a ledger name with a card', () => {
 })
 
 function UncheckedAnchor(): null {
+  const { goTo } = useHoverCardControl()
+  goTo(null)
+  // @ts-expect-error a navigation destination is required
+  goTo()
+  // @ts-expect-error only null clears the list
+  goTo(undefined)
   // @ts-expect-error inline cards bypass the constructor
   useHoverCard({ kind: 'item', delayMs: 120, render: () => 'Item' })
   return null

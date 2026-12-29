@@ -77,7 +77,7 @@ export interface HoverCardAnchoring {
 
 type RequestedCard = Omit<CardEntry, 'id' | 'elementRef' | 'isPinned' | 'isLoading'>
 
-type CardOpenTrigger = 'mouseEnter' | 'focus' | 'pin'
+type CardOpenTrigger = 'list' | 'mouseEnter' | 'focus' | 'pin'
 
 interface CardController {
   measureBox: () => FixedBox
@@ -87,7 +87,8 @@ interface CardController {
   closeFocusOpenedFrom: (anchorId: string, depth: number, nextFocus: EventTarget | null) => void
   removeAnchor: (anchorId: string) => void
   clear: () => void
-  controlTarget: (anchorId: string) => HTMLElement | null
+  controlCard: (anchorId: string) => (RequestedCard & { isPinned: boolean }) | undefined
+  isMouseMove: (event: PointerEvent) => boolean
   dismiss: (anchorId: string) => boolean
   isInsideCardFrom: (owner: HTMLElement, target: EventTarget | null) => boolean
   isNavigationFocus: (target: EventTarget | null) => boolean
@@ -824,7 +825,12 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
   )
   const open = useCallback<CardController['open']>(
     (entry, delayMs, trigger) => {
-      if (trigger !== 'mouseEnter' && dismissedFocusAnchor.current === entry.anchorElement) return
+      if (
+        trigger !== 'mouseEnter' &&
+        trigger !== 'list' &&
+        dismissedFocusAnchor.current === entry.anchorElement
+      )
+        return
       if (pendingCard.current?.isPinned) return
       const isPinned = trigger === 'pin'
       if (isPinned && hasPinAtOrBelowDepth(cardsRef.current, entry.depth)) return
@@ -959,13 +965,24 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
     cancelPending()
     setCards([])
   }, [cancelPending])
-  const controlTarget = useCallback((anchorId: string): HTMLElement | null => {
-    const pending = pendingCard.current?.entry
-    const entry =
-      pending?.anchorId === anchorId
-        ? pending
-        : cardsRef.current.find((card) => card.anchorId === anchorId)
-    return entry?.controlTarget ?? null
+  const controlCard = useCallback((anchorId: string) => {
+    const pending = pendingCard.current
+    if (pending?.entry.anchorId === anchorId && pending.openedCardId === null)
+      return { ...pending.entry, isPinned: pending.isPinned }
+    return cardsRef.current.find((card) => card.anchorId === anchorId)
+  }, [])
+  const mouseMoves = useRef(new WeakSet<PointerEvent>())
+  useEffect(() => {
+    let last: { x: number; y: number } | undefined
+    function recordMovement(event: PointerEvent): void {
+      if (event.pointerType !== 'mouse') return
+      const { clientX: x, clientY: y } = event
+      if (last?.x === x && last.y === y) return
+      last = { x, y }
+      mouseMoves.current.add(event)
+    }
+    window.addEventListener('pointermove', recordMovement, true)
+    return () => window.removeEventListener('pointermove', recordMovement, true)
   }, [])
   const dismiss = useCallback(
     (anchorId: string): boolean => {
@@ -1313,12 +1330,22 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
     }
     function onMouseOver(event: globalThis.MouseEvent): void {
       const anchor = (event.target as Element).closest<HTMLElement>('[data-tip]')
-      if (!anchor || anchor.contains(event.relatedTarget as Node | null)) return
+      if (
+        !anchor ||
+        anchor.closest('[data-card-list]') ||
+        anchor.contains(event.relatedTarget as Node | null)
+      )
+        return
       openHint(anchor, 'mouseEnter')
     }
     function onMouseOut(event: globalThis.MouseEvent): void {
       const anchor = (event.target as Element).closest<HTMLElement>('[data-tip]')
-      if (!anchor || anchor.contains(event.relatedTarget as Node | null)) return
+      if (
+        !anchor ||
+        anchor.closest('[data-card-list]') ||
+        anchor.contains(event.relatedTarget as Node | null)
+      )
+        return
       if (dismissedFocusAnchor.current === anchor || !anchor.contains(document.activeElement))
         closeHint(anchor)
     }
@@ -1361,7 +1388,8 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
         closeFocusOpenedFrom,
         removeAnchor,
         clear,
-        controlTarget,
+        controlCard,
+        isMouseMove: (event) => mouseMoves.current.has(event),
         dismiss,
         isInsideCardFrom,
         isNavigationFocus,
@@ -1408,10 +1436,8 @@ interface CardFocusHandlers {
   onKeyUp: (event: React.KeyboardEvent<HTMLElement>) => void
 }
 
-export interface HoverCardPointerProps {
-  ref: RefObject<HTMLSpanElement | null>
-  onPointerMove: React.PointerEventHandler<HTMLSpanElement>
-  onPointerLeave: React.PointerEventHandler<HTMLSpanElement>
+export interface ListPlaceProps {
+  ref: (element: HTMLElement | null) => void
 }
 
 export interface HoverCardAnchor {
@@ -1582,12 +1608,50 @@ export function useCardContainment(): CardController['isInsideCardFrom'] | undef
   return useContext(ControllerContext)?.isInsideCardFrom
 }
 
+interface ListCard {
+  anchor: HTMLElement
+  target?: HTMLElement
+  card: HoverCard
+  placement?: HoverCardAnchoring['placement']
+  placementAnchor?: HTMLElement
+}
+export type ListPlace = () => ListCard | null
+
+function pointedPlace(
+  list: HTMLElement,
+  target: Element,
+  places: WeakMap<Element, ListPlace>,
+): ListPlace | null {
+  for (
+    let element: Element | null = target;
+    element && element !== list;
+    element = element.parentElement
+  ) {
+    const place = places.get(element)
+    if (place) return place
+    if (element instanceof HTMLElement && element.dataset.tip) {
+      const anchor = element
+      return () => ({
+        anchor,
+        card: createHoverCard({
+          kind: 'hint',
+          delayMs: HINT_OPEN_DELAY_MS,
+          render: () => anchor.dataset.tip,
+        }),
+      })
+    }
+  }
+  return null
+}
+
 export function useHoverCardControl({
   isRow = false,
   getBesideElement,
 }: Pick<HoverCardAnchoring, 'isRow' | 'getBesideElement'> = {}): {
   isNavigationFocus: CardController['isNavigationFocus']
-  target: () => HTMLElement | null
+  listProps: { ref: RefObject<HTMLDivElement | null>; 'data-card-list': '' }
+  placeProps: (place: ListPlace) => ListPlaceProps
+  goTo: (place: ListPlace | null) => void
   canFitBeside: (menu: HTMLElement) => boolean
   show: (
     anchor: HTMLElement,
@@ -1606,17 +1670,117 @@ export function useHoverCardControl({
   const measureBox = controller?.measureBox ?? documentBox
   const depth = useContext(DepthContext)
   const anchorId = useId()
-  const controlTarget = controller?.controlTarget
+  const list = useRef<HTMLDivElement>(null)
+  const places = useRef(new WeakMap<Element, ListPlace>())
+  const owner = useRef<'mouse' | 'keys' | null>(null)
+  const controlCard = controller?.controlCard
   const removeAnchor = controller?.removeAnchor
+  function clearDetached(): void {
+    const card = controlCard?.(anchorId)
+    if (controller?.pinnedAnchorIds.has(anchorId) || card?.isPinned) owner.current = null
+    else if (card && !card.controlTarget?.isConnected) removeAnchor?.(anchorId)
+  }
+  useLayoutEffect(clearDetached)
   useEffect(
     () => () => {
-      const target = controlTarget?.(anchorId)
+      const target = controlCard?.(anchorId)?.controlTarget
       if (target && !target.isConnected) removeAnchor?.(anchorId)
     },
-    [controlTarget, removeAnchor, anchorId],
+    [anchorId, controlCard, removeAnchor],
   )
+  const show: ReturnType<typeof useHoverCardControl>['show'] = (
+    anchor,
+    { kind, delayMs, render, prefetch, isReady },
+    options,
+  ) => {
+    const box = measureBox()
+    const anchorRect = box.rect((options.placementAnchor ?? anchor).getBoundingClientRect())
+    controller?.open(
+      {
+        kind,
+        anchorId,
+        anchorElement: anchor,
+        controlTarget: options.target ?? anchor,
+        placementElement: options.placementAnchor,
+        depth,
+        anchorRect,
+        besideRect:
+          isRow && options.openedBy === 'focus'
+            ? besideRowRect(box, anchorRect, anchor, getBesideElement)
+            : undefined,
+        getBesideElement,
+        pointerOffsetX: null,
+        isRow,
+        wasOpenedWithKeyboard: options.openedBy === 'focus',
+        openedBy: options.openedBy,
+        placement: options.placement,
+        render,
+        prefetch,
+        isReady,
+      },
+      delayMs,
+      list.current ? 'list' : options.openedBy === 'pointer' ? 'mouseEnter' : 'focus',
+    )
+  }
+  function visit(place: ListPlace | null, input: 'mouse' | 'keys'): void {
+    const current = controlCard?.(anchorId)
+    if (current?.isPinned) return
+    owner.current = input
+    const next = place?.()
+    if (current) {
+      if (
+        next &&
+        current.controlTarget === (next.target ?? next.anchor) &&
+        current.kind === next.card.kind
+      )
+        return
+      removeAnchor?.(anchorId)
+    }
+    if (next)
+      show(next.anchor, next.card, { ...next, openedBy: input === 'mouse' ? 'pointer' : 'focus' })
+  }
+  useEffect(() => {
+    const root = list.current
+    if (!root) return
+    function point(event: PointerEvent | WheelEvent): void {
+      const target = event.target
+      if (!root || !(target instanceof Element)) return
+      const current = controlCard?.(anchorId)
+      if (current?.isPinned) return
+      const isMouseInControl = owner.current === 'mouse'
+      if (event.type === 'wheel') {
+        if (!root.contains(target)) return
+      } else if ('pointerType' in event) {
+        if (event.pointerType !== 'mouse') return
+        if (!isMouseInControl && !controller?.isMouseMove(event)) return
+      }
+      if (root.contains(target)) {
+        visit(pointedPlace(root, target, places.current), 'mouse')
+      } else if (
+        (isMouseInControl || current?.isReleased) &&
+        !controller?.isInsideCardFrom(root, target)
+      ) {
+        if (current) removeAnchor?.(anchorId)
+        owner.current = null
+      }
+    }
+    document.addEventListener('pointermove', point, true)
+    document.addEventListener('pointerover', point, true)
+    document.addEventListener('wheel', point, { capture: true, passive: true })
+    return () => {
+      document.removeEventListener('pointermove', point, true)
+      document.removeEventListener('pointerover', point, true)
+      document.removeEventListener('wheel', point, true)
+    }
+  })
   return {
-    target: () => controlTarget?.(anchorId) ?? null,
+    listProps: { ref: list, 'data-card-list': '' },
+    placeProps: (place) => ({
+      ref: (element) => {
+        if (element) places.current.set(element, place)
+      },
+    }),
+    goTo: (place) => visit(place, 'keys'),
     isNavigationFocus: (target) => controller?.isNavigationFocus(target) ?? false,
     canFitBeside: (menu) => {
       const box = measureBox()
@@ -1625,38 +1789,17 @@ export function useHoverCardControl({
         null
       )
     },
-    show: (anchor, { kind, delayMs, render, prefetch, isReady }, options) => {
-      const box = measureBox()
-      const anchorRect = box.rect((options.placementAnchor ?? anchor).getBoundingClientRect())
-      controller?.open(
-        {
-          kind,
-          anchorId,
-          anchorElement: anchor,
-          controlTarget: options.target ?? anchor,
-          placementElement: options.placementAnchor,
-          depth,
-          anchorRect,
-          besideRect:
-            isRow && options.openedBy === 'focus'
-              ? besideRowRect(box, anchorRect, anchor, getBesideElement)
-              : undefined,
-          getBesideElement,
-          pointerOffsetX: null,
-          isRow,
-          wasOpenedWithKeyboard: options.openedBy === 'focus',
-          openedBy: options.openedBy,
-          placement: options.placement,
-          render,
-          prefetch,
-          isReady,
-        },
-        delayMs,
-        options.openedBy === 'pointer' ? 'mouseEnter' : 'focus',
-      )
-    },
+    show,
     hide: () => controller?.closeFrom(depth),
-    dismiss: () => controller?.dismiss(anchorId) ?? false,
+    dismiss: () => {
+      const wasKeyboard = owner.current === 'keys'
+      owner.current = null
+      const current = controlCard?.(anchorId)
+      if (!current || !list.current) return controller?.dismiss(anchorId) ?? false
+      const wasOpen = controller?.dismiss(anchorId)
+      if (!wasOpen) removeAnchor?.(anchorId)
+      return wasKeyboard || Boolean(wasOpen && current.kind !== 'hint')
+    },
   }
 }
 

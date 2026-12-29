@@ -33,6 +33,37 @@ async function openBlueChoices(
   return { row, picker, choice }
 }
 
+for (const input of ['End', 'wheel']) {
+  test(`a stationary mouse follows ${input} in blue choices`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 350 })
+    const { picker, choice } = await openBlueChoices(page)
+    await page.evaluate(() => document.fonts.ready)
+    const names = picker.locator('.resources-choice-heading .resources-hover-anchor')
+    const first = names.first()
+    const next = input === 'End' ? picker.locator('.resources-note-marker').first() : names.nth(1)
+    const options = picker.locator('.resources-socket-options')
+    const from = (await first.boundingBox())!
+    const to = (await next.boundingBox())!
+    const distance = Math.round(to.y + to.height / 2 - from.y - from.height / 2)
+    await options.evaluate((el, delta) => {
+      el.style.maxHeight = `${el.scrollHeight - delta}px`
+    }, distance)
+    const start = (await first.boundingBox())!
+    await first.hover({ position: { x: to.x + 5 - start.x, y: start.height / 2 } })
+    await expect.poll(() => first.evaluate((el) => el.matches(':hover'))).toBe(true)
+    const card = page.locator('.hover-card[data-kind="augment"]')
+    await expect(card).toContainText('Unverified Skill Gem')
+    if (input === 'End') {
+      await page.keyboard.press('ArrowDown')
+      await expect(picker.locator('.resources-socket-choice').first()).toBeFocused()
+      await page.keyboard.press('End')
+      await expect(choice).toBeFocused()
+    } else await page.mouse.wheel(0, distance)
+    await expect.poll(() => next.evaluate((el) => el.matches(':hover'))).toBe(true)
+    await expect(card).toContainText(input === 'End' ? 'Blue Warding Gem' : 'Blue Skill Gem')
+  })
+}
+
 test('Alt from search pins a choice link until Escape returns to the list', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   const { row, picker } = await openBlueChoices(page)

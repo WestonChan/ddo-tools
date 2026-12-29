@@ -14,4 +14,4 @@ export {
   NESTED_CARD_OPEN_DELAY_MS,
 } from './HoverCard'
 export { HintMark } from './HintMark'
-export type { HoverCardAnchor, HoverCardPointerProps, HoverCard } from './HoverCard'
+export type { HoverCardAnchor, ListPlaceProps, ListPlace, HoverCard } from './HoverCard'

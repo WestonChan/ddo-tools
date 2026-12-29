@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, screen, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { render } from '../../../../test/renderWithQueryClient'
+import { movePointerTo as moveTo } from '../../../../test/movePointerTo'
 import { tapPinKey } from '../../../../test/tapPinKey'
 import { HoverCardProvider, factsAsPlainText } from '../../../../components'
 import { apiFixture } from '../../../../test/apiFixture'
@@ -243,10 +244,6 @@ function choiceName(choice: Element): Element {
   return choice.querySelector('.resources-choice-heading .resources-hover-anchor')!
 }
 
-function moveTo(element: Element, clientY: number, pointerType = 'mouse'): void {
-  fireEvent.pointerMove(element, { pointerType, clientX: 10, clientY })
-}
-
 it.each(GALLERY_CHOICE_SHAPES)(
   'Which card opens for each part of $shape agrees with the picked row in pane and hover',
   async ({ socketKey, pick }) => {
@@ -312,7 +309,7 @@ it.each(GALLERY_CHOICE_SHAPES)(
         moveTo(link ?? part.querySelector('.resources-choice-heading')!, ++y)
         await afterCardDelay()
         expect(shownCard()).toEqual(expected)
-        if (link) fireEvent.pointerLeave(link, { pointerType: 'mouse' })
+        if (link) moveTo(choice, ++y)
         expect(screen.queryByRole('dialog')).toBeNull()
       }
     }
@@ -376,14 +373,14 @@ it.each(['Escape', 'pointer exit after releasing', 'Shift+Tab after releasing'])
         await userEvent.tab({ shift: true })
         expect(search).toHaveFocus()
         vi.useFakeTimers()
-      } else fireEvent.pointerLeave(choiceName(first), { pointerType: 'mouse' })
+      } else moveTo(search, 0)
     }
     expect(screen.queryByRole('dialog')).toBeNull()
     for (const y of [1, 2]) {
       moveTo(choiceName(first), y)
       await afterCardDelay()
       expect(screen.getByRole('dialog')).toHaveTextContent(choices[0].augment.name)
-      fireEvent.pointerLeave(choiceName(first), { pointerType: 'mouse' })
+      moveTo(search, 0)
       expect(screen.queryByRole('dialog')).toBeNull()
     }
   },
@@ -400,8 +397,7 @@ it.each(['return', 'leave', 'search', 'remove choice'])(
     const title = screen.getByRole('dialog').querySelector('.detail-card__name')!.textContent!
     fireEvent.mouseOver(mark, { relatedTarget: line })
     moveTo(mark, 2)
-    fireEvent.mouseOut(mark, { relatedTarget: action === 'return' ? line : search })
-    if (action === 'leave') fireEvent.pointerLeave(line, { pointerType: 'mouse' })
+    if (action === 'leave' || action === 'return') moveTo(search, 4)
     if (action === 'search') fireEvent.change(search, { target: { value: 'Blue' } })
     if (action === 'remove choice') {
       props.state = { kind: 'ready', choices: [choices[1]], total: 1 }
@@ -452,7 +448,7 @@ it.each(['filtering', 'Escape', 'picking during the delay'])(
   async (action) => {
     const { row, search, first } = openFilledSocket()
     const mark = first.querySelector('.resources-effect-line .resources-note-marker')!
-    fireEvent.mouseOver(mark)
+    moveTo(mark, 1)
     if (action === 'picking during the delay') {
       fireEvent.click(mark)
       expect(row).toHaveTextContent(GALLERY_AUGMENTS[0].name)
@@ -539,7 +535,7 @@ it.each(['pending', 'open'])(
     tapPinKey(search)
     const card = screen.getByRole('dialog')
     expect(card).toHaveFocus()
-    fireEvent.pointerLeave(name, { pointerType: 'mouse' })
+    moveTo(card, 2)
     const link = card.querySelector<HTMLElement>(
       '.resources-hover-effect-row .resources-hover-anchor',
     )!
@@ -704,7 +700,7 @@ it('ignores touch, programmatic focus and stationary pointers, and still picks o
   moveTo(choiceName(first), 2)
   await afterCardDelay()
   expect(screen.getByRole('dialog')).toHaveTextContent(choices[0].augment.name)
-  fireEvent.pointerLeave(choiceName(first), { pointerType: 'mouse' })
+  fireEvent.keyDown(first, { key: 'Escape' })
   moveTo(choiceName(last), 2)
   await afterCardDelay()
   expect(screen.queryByRole('dialog')).toBeNull()
