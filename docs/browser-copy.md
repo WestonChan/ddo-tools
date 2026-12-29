@@ -56,6 +56,8 @@ Between 2 and 3 nobody is without data: a visitor with a copy keeps it, with the
 
 The [Published Copy](../.github/workflows/published-copy.yml) workflow opens the site with the really published copy every day, on pull requests that touch this code, and by hand. It refuses every request to the live API. It is not part of CI, so an outage of GitHub Pages cannot turn CI red.
 
+The check runs on Ubuntu in Chromium and Playwright's WebKit. GitHub often had no Mac free for WebKit, so the run went red without the WebKit job ever starting. On Linux as on the Mac, Playwright's WebKit is a separate build from Safari.
+
 - **"Visitors keep older data, or ask the server…":** the published answers changed shape and the site has not followed. Do the steps above.
 - **Anything else:** the published copy does not work in that browser. Compare with the last green run of "Publish the browser API" in `ddo-data`.
 
