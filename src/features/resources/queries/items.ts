@@ -1184,15 +1184,13 @@ export async function fetchRaidQuests(): Promise<RaidQuest[]> {
     RAID_QUEST_VOCABULARY_REQUEST,
     'quests',
   )
-  return page.rows
-    .filter((quest, index) => {
-      assertApiResponseFields(
-        quest,
-        RAID_QUEST_VOCABULARY_REQUEST.path,
-        { slug: 'string', name: 'string', is_raid: 'boolean' },
-        `quests[${index}].`,
-      )
-      return quest.is_raid
-    })
-    .map((quest) => ({ slug: quest.slug, name: quest.name }))
+  return page.rows.map((quest, index) => {
+    assertApiResponseFields(
+      quest,
+      RAID_QUEST_VOCABULARY_REQUEST.path,
+      { slug: 'string', name: 'string', is_raid: 'boolean' },
+      `quests[${index}].`,
+    )
+    return { slug: quest.slug, name: quest.name }
+  })
 }

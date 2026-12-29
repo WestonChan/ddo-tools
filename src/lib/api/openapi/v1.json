@@ -15249,6 +15249,13 @@
             "required": false,
             "schema": { "items": { "type": "string" }, "maxItems": 100, "type": "array" },
             "style": "form"
+          },
+          {
+            "description": "Set to true for raids or false for other quests, or omit to list every quest.",
+            "in": "query",
+            "name": "is_raid",
+            "required": false,
+            "schema": { "type": "boolean" }
           }
         ],
         "responses": {

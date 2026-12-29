@@ -22,7 +22,7 @@ import materialsResponse from '../queries/fixtures/item-materials.json'
 import socketsResponse from '../queries/fixtures/augment-slot-types-filter-families.json'
 import craftingResponse from '../queries/fixtures/crafting-systems.json'
 import packsResponse from '../../../lib/api/fixtures/adventure-packs.json'
-import raidsResponse from '../queries/fixtures/quests-page-raid-and-quest.json'
+import raidsResponse from '../queries/fixtures/quests-page-raids.json'
 import { matchingFacts, namedByFacts } from '../../../test/matchingFacts'
 
 const capturedNullIconSetPage = apiFixture(capturedNullIconSetPageResponse)
