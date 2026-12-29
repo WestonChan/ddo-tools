@@ -152,6 +152,14 @@ export interface ApiEffect {
   damage: ApiEffectDamage[]
 }
 
+type ServedEffectBonus = Omit<ApiEffectBonus, 'stat'> & { stat: ApiName }
+
+export interface ServedEffect extends Omit<ApiEffect, 'effect_slug' | 'bonuses'> {
+  effect?: ApiEntityReference
+  effect_slug?: Slug
+  bonuses: ServedEffectBonus[]
+}
+
 export interface ApiModifier {
   effect_type: string
   display_name: string | null
@@ -172,7 +180,7 @@ export interface ApiSlotOption {
   name: string
   description: string | null
   min_level: number | null
-  effects: ApiEffect[]
+  effects: ServedEffect[]
   grants_sockets: ApiSocket[]
   sets: ApiEntityReference[]
   crafting: ApiOptionCraftingRecipe[]
@@ -380,7 +388,7 @@ export interface ApiItemDetail {
   is_legacy: boolean
   weapon: ApiWeaponStats | null
   armor: ApiArmorStats | null
-  effects: ApiEffect[]
+  effects: ServedEffect[]
   modifiers: ApiModifier[]
   augment_sockets: ApiItemAugmentSocket[]
   crafting_slots: ApiItemCraftingSlot[]
@@ -408,7 +416,7 @@ export interface ApiAugment {
   min_level: number | null
   icon: string | null
   slots: string[]
-  effects: ApiEffect[]
+  effects: ServedEffect[]
   grants_sockets: ApiSocket[]
   sets: ApiEntityReference[]
   suppress_set_bonus: boolean
@@ -609,22 +617,14 @@ export interface ApiEffectVocabularyRow {
   bonus_types: Array<{ name: string; item_count: number }>
 }
 
-export interface ApiEffectCarrier {
+export interface ApiEffectCarrier extends ApiEffectCarrierLine {
   slug: Slug
   name: string
-  line: ApiEffect
-  amount_source?: string | null
-  bonus_type?: string | null
-  effect?: string | null
-  effect_slug?: Slug | null
-  scale?: number | null
-  value?: number | null
-  value2?: number | null
-  bonuses?: ApiEffectBonus[] | null
   lines?: ApiEffectCarrierLine[]
 }
 
 export interface ApiEffectCarrierLine {
+  bonuses?: ApiEffectBonus[] | null
   line: ApiEffect
   amount_source?: string | null
   bonus_type?: string | null
@@ -673,6 +673,38 @@ export interface ApiEffectDetail {
   >
 }
 
+export interface ServedCarrierLine extends Omit<
+  ApiEffectCarrierLine,
+  'effect' | 'line' | 'bonuses'
+> {
+  line: ServedEffect
+  bonuses?: ServedEffectBonus[] | null
+  effect?: ApiName | null
+}
+
+export interface ServedCarrier extends ServedCarrierLine {
+  name: string
+  lines?: ServedCarrierLine[]
+}
+
+export interface ServedEffectDetail extends Omit<
+  ApiEffectDetail,
+  'bonuses' | 'items' | 'augments' | 'set_tiers'
+> {
+  bonuses: Array<Omit<ApiEffectDetail['bonuses'][number], 'target'> & { target: ApiName }>
+  items: ApiPage<ServedCarrier & { slug: Slug }, 'items'>
+  augments: ApiPage<ServedCarrier & { slug: Slug }, 'augments'>
+  set_tiers: ApiPage<
+    ServedCarrier & {
+      set?: ApiEntityReference
+      set_slug?: Slug
+      set_name?: string
+      equipped_count: number
+    },
+    'set_tiers'
+  >
+}
+
 export interface ApiQuestSummary {
   slug: Slug
   name: string
@@ -708,7 +740,7 @@ export interface ApiSetDetail {
   icon: string | null
   tiers: Array<{
     equipped_count: number
-    effects: ApiEffect[]
+    effects: ServedEffect[]
     modifiers: ApiSetModifier[]
   }>
   items: Array<{

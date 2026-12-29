@@ -32,7 +32,10 @@ export {
 } from './entityPaths'
 export {
   isApiEffect,
-  isApiEffectList,
+  effectListResponseError,
+  effectDetailResponseError,
+  toApiEffect,
+  toApiEffectDetail,
   isApiEffectVocabularyRow,
   isApiEffectDetail,
   statBonusFilterValue,

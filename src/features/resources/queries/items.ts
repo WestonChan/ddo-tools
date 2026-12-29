@@ -4,7 +4,12 @@ import {
   type Slug,
   assertApiResponseFields,
   fetchValidatedApiJson,
-  isApiEffectList,
+  effectListResponseError,
+  effectDetailResponseError,
+  toApiEffect,
+  toApiEffectDetail,
+  type ServedEffect,
+  type ServedEffectDetail,
   responseErrorMessage,
   isApiEffectDetail,
   isApiEffectVocabularyRow,
@@ -887,11 +892,12 @@ export function toAugmentDetail(apiAugment: ApiAugmentDetail): AugmentDetail {
 }
 
 export function toEffect(
-  apiEffect: ApiEffect,
+  response: ServedEffect,
   sortOrder: number,
   path = '/v1/effects',
   prefix = '',
 ): Effect {
+  const apiEffect = toApiEffect(response, path, prefix)
   return {
     notes: toNotes(apiEffect, path, prefix),
     slug: apiEffect.effect_slug,
@@ -929,15 +935,19 @@ export function toEffectDamage(damage: ApiEffectDamage): EffectDamage {
   }
 }
 
-function itemResponseError(value: unknown, path: string): string | null {
-  if (
-    value === null ||
-    typeof value !== 'object' ||
-    !('effects' in value) ||
-    !isApiEffectList(value.effects)
+function ownerEffectsError(value: unknown, path: string, prefix = ''): string | null {
+  return effectListResponseError(
+    value !== null && typeof value === 'object' && 'effects' in value ? value.effects : undefined,
+    path,
+    prefix,
   )
-    return `Invalid response for ${path}: effects`
-  return responseErrorMessage(() => toItem(value as ApiItemDetail, path))
+}
+
+function itemResponseError(value: unknown, path: string, prefix = ''): string | null {
+  return (
+    ownerEffectsError(value, path, prefix) ??
+    responseErrorMessage(() => toItem(value as ApiItemDetail, path))
+  )
 }
 
 function isApiItemDetail(value: unknown): value is ApiItemDetail {
@@ -947,7 +957,7 @@ function isApiItemDetail(value: unknown): value is ApiItemDetail {
 export const fetchItemBatch = detailBatchFetcher({
   path: '/v1/items',
   rowsKey: 'items',
-  isValidRow: isApiItemDetail,
+  rowError: itemResponseError,
   toDetail: toItem,
 })
 
@@ -1142,18 +1152,19 @@ export const fetchEffectBatch = detailBatchFetcher({
   path: '/v1/effects',
   rowsKey: 'effects',
   parameters: effectCarrierLimits,
-  isValidRow: isApiEffectDetail,
-  toDetail: (effect) => effect,
+  rowError: effectDetailResponseError,
+  toDetail: (effect: ServedEffectDetail) => toApiEffectDetail(effect, '/v1/effects'),
 })
 
 export async function fetchEffectDetail(slug: Slug): Promise<ApiEffectDetail> {
   const path = apiDetailPath('effects', slug)
-  return fetchValidatedApiJson(
+  const response = await fetchValidatedApiJson(
     path,
     effectCarrierLimits,
     isApiEffectDetail,
-    `Invalid effect detail for ${path}`,
+    (invalid) => effectDetailResponseError(invalid, path)!,
   )
+  return toApiEffectDetail(response, path)
 }
 
 export async function fetchAugment(augmentSlug: Slug): Promise<AugmentDetail> {
@@ -1161,12 +1172,8 @@ export async function fetchAugment(augmentSlug: Slug): Promise<AugmentDetail> {
   const response = await fetchValidatedApiJson<ApiAugmentDetail>(
     path,
     undefined,
-    (value): value is ApiAugmentDetail =>
-      value !== null &&
-      typeof value === 'object' &&
-      'effects' in value &&
-      isApiEffectList(value.effects),
-    `Invalid response for ${path}: effects`,
+    (value): value is ApiAugmentDetail => ownerEffectsError(value, path) === null,
+    (invalid) => ownerEffectsError(invalid, path)!,
   )
   return toAugmentDetail(response)
 }

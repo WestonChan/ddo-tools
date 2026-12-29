@@ -4,7 +4,7 @@ import {
   type Slug,
   assertApiResponseFields,
   fetchValidatedApiJson,
-  isApiEffectList,
+  effectListResponseError,
   type ApiSetDetail,
   type ApiSetRow,
 } from '../../../lib/api'
@@ -104,31 +104,28 @@ export function toSetDetail(
   }
 }
 
-function invalidSetField(response: unknown): string | null {
-  if (response === null || typeof response !== 'object' || Array.isArray(response)) return 'body'
-  const { items, augments, tiers } = response as Partial<
-    Record<'items' | 'augments' | 'tiers', unknown>
-  >
-  if (!Array.isArray(items)) return 'items'
-  if (!Array.isArray(augments)) return 'augments'
-  if (!Array.isArray(tiers)) return 'tiers'
-  const invalidTierIndex = tiers.findIndex(
-    (tier) =>
-      tier === null ||
-      typeof tier !== 'object' ||
-      !isApiEffectList((tier as { effects?: unknown }).effects),
-  )
-  return invalidTierIndex === -1 ? null : `tiers[${invalidTierIndex}].effects`
+function setResponseError(response: unknown, path: string, prefix = ''): string | null {
+  const invalid = (field: string): string => `Invalid response for ${path}: ${prefix}${field}`
+  if (response === null || typeof response !== 'object' || Array.isArray(response))
+    return invalid('body')
+  if (!('items' in response && Array.isArray(response.items))) return invalid('items')
+  if (!('augments' in response && Array.isArray(response.augments))) return invalid('augments')
+  if (!('tiers' in response && Array.isArray(response.tiers))) return invalid('tiers')
+  for (const [index, tier] of response.tiers.entries()) {
+    const error = effectListResponseError(tier?.effects, path, `${prefix}tiers[${index}].`)
+    if (error) return error
+  }
+  return null
 }
 
 function isApiSetDetail(value: unknown): value is ApiSetDetail {
-  return invalidSetField(value) === null
+  return setResponseError(value, '/v1/sets') === null
 }
 
 export const fetchSetBatch = detailBatchFetcher({
   path: '/v1/sets',
   rowsKey: 'sets',
-  isValidRow: isApiSetDetail,
+  rowError: setResponseError,
   toDetail: toSetDetail,
 })
 
@@ -138,7 +135,7 @@ export async function fetchSet(slug: Slug): Promise<SetDetail> {
     path,
     undefined,
     isApiSetDetail,
-    (invalidResponse) => `Invalid response for ${path}: ${invalidSetField(invalidResponse)}`,
+    (invalidResponse) => setResponseError(invalidResponse, path)!,
   )
   return toSetDetail(response, path)
 }
