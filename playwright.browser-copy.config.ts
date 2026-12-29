@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
-import devServerConfiguration from './playwright.config'
+import devServerConfiguration, { offlineChromium } from './playwright.config'
 
 const port = Number(process.env.DDO_E2E_PORT ?? 5182)
 const PUBLISHED_COPY_SPEC = '**/published.spec.ts'
@@ -14,10 +14,7 @@ export default defineConfig({
     {
       name: 'stand-in',
       testIgnore: PUBLISHED_COPY_SPEC,
-      use: {
-        ...devices['Desktop Chrome'],
-        launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] },
-      },
+      use: offlineChromium,
     },
     {
       name: 'published-chromium',

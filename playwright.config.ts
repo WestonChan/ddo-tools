@@ -4,6 +4,11 @@ const port = Number(process.env.DDO_E2E_PORT ?? 5181)
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid DDO_E2E_PORT')
 const origin = `http://127.0.0.1:${port}`
 
+export const offlineChromium = {
+  ...devices['Desktop Chrome'],
+  launchOptions: { args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] },
+}
+
 export default defineConfig({
   testDir: './e2e',
   testIgnore: 'browser-copy/**',
@@ -45,7 +50,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: offlineChromium,
     },
   ],
   webServer: {
