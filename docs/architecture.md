@@ -2497,9 +2497,10 @@ batching pass of its own: eight list routes (clickies, filigrees, enhancement-tr
 crafting-systems, feats, augments) still run a child query per row, so their cost grows with `limit`;
 the fix loads the children in one query per page and lands with a test asserting the query count does
 not grow with the row count.
-Also deferred: `/v1/quests` has no `raid` filter, so the Raid picker's `fetchRaidQuests` still downloads
-every quest and keeps `is_raid` rows in the browser, against the filtering rule; add `raid` to `/v1/quests`
-(and `pack`, so pickers can narrow by pack) in ddo-data, then point the fetcher at it.
+
+**Raid filter (shipped).** WestonChan/ddo-data#106 added `is_raid` to `/v1/quests`. In
+WestonChan/ddo-tools#156, the Raid chip's `fetchRaidQuests` switched to `/v1/quests?is_raid=true`
+and now keeps every row the API returns. Filtering `/v1/quests` by `pack` is still deferred.
 
 **Pack derivation (shipped 2026-10-03, ddo-data b3eb031 and 0862301).** An item's pack reached the API
 only from quest and pack source rows, so 2,805 of 8,077 non-legacy items showed none. A
