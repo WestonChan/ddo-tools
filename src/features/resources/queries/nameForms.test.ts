@@ -14,6 +14,8 @@ import {
   fetchRaidQuests,
   fetchSocketTypes,
 } from './items'
+import { itemMatchReasons } from '../components/itemMatchReasons'
+import packs from './fixtures/data-build-search-packs.json'
 import chime from './fixtures/item-epic-blasting-chime.json'
 import quest from './fixtures/quest-death-house.json'
 import packPage from './fixtures/data-build-search-pack.json'
@@ -46,7 +48,29 @@ function namedField(field: string): (row: Row) => boolean {
   }
 }
 
+function newFieldPath(path: string): string {
+  if (/^\/(quests\/\d+\/pack|packs\/\d+|sources\/\d+\/recipes\/\d+\/system)$/.test(path))
+    return path + '/name'
+  return path.replace(
+    /^\/(augment_sockets|crafting_slots|random_effects)\/(\d+)\/label$/,
+    '/$1/$2/slot_type/name',
+  )
+}
+
 const rewrites: Record<string, Rewrite> = {
+  searchFields(row, collection) {
+    if (collection !== 'search' || !Array.isArray(row.fields)) return false
+    const fields = row.fields
+    row.fields = fields.map(newFieldPath)
+    return fields.some((field) => newFieldPath(field) !== field)
+  },
+  reasonPath(row, collection) {
+    if (collection !== 'source' || row.kind !== 'field' || typeof row.path !== 'string')
+      return false
+    const old = row.path
+    row.path = newFieldPath(old)
+    return row.path !== old
+  },
   effectLine(row) {
     if (!('effect_slug' in row && 'verbose_name' in row)) return false
     row.effect = reference(row.name, row.effect_slug, row.effect_id)
@@ -357,4 +381,38 @@ it('reports the index of a malformed loot quest', async () => {
   await expect(fetchItem(slugFromPathSegment(item.slug)!)).rejects.toThrow(
     `/v1/items/${item.slug}: quests[0].pack.name`,
   )
+})
+
+it.each([
+  ['/quests/0/pack/name', '/quests/0/pack'],
+  ['/packs/10/name', '/packs/10'],
+  ['/sources/2/recipes/12/system/name', '/sources/2/recipes/12/system'],
+  ['/augment_sockets/3/slot_type/name', '/augment_sockets/3/label'],
+  ['/crafting_slots/4/slot_type/name', '/crafting_slots/4/label'],
+  ['/random_effects/5/slot_type/name', '/random_effects/5/label'],
+])('keeps the search field and reason key for %s', async (path, original) => {
+  const answer = structuredClone(packs)
+  const { matched } = answer.items[0]
+  const unchanged = [
+    '/crafting_slots/0/name',
+    '/crafting_slots/0/crafting_system/name',
+    '/sources/1/name',
+    '/sources/1/recipes/0/cost/2/name',
+    '/packs/1',
+    '/packs/x/name',
+    '/other/1/slot_type/name',
+  ]
+  matched.search.fields = [path, ...unchanged]
+  const [reason] = matched.reasons
+  matched.reasons = matched.search.fields.map((field) => ({
+    ...reason,
+    source: { ...reason.source, path: field },
+  }))
+  serve(answer)
+  const [summary] = (await fetchItemSummaries({})).items
+  const expected = [original, ...unchanged]
+  expect(summary.matched?.search?.fields).toEqual(expected)
+  expect(
+    itemMatchReasons(summary, ['name', 'slot', 'pack']).map(({ key, text }) => ({ key, text })),
+  ).toEqual(expected.map((key) => ({ key, text: reason.text })))
 })
