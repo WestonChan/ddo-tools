@@ -665,7 +665,7 @@ test('a repeated Bonuses search never leaves a card for a different option', asy
   await serveBonusOptions(page, effects)
   await page.goto('/resources/items')
   await page.getByRole('button', { name: 'Bonuses', exact: true }).click()
-  const search = page.getByRole('combobox', { name: 'Bonuses' })
+  const search = page.getByRole('combobox', { name: 'Bonuses', exact: true })
   const options = page.getByRole('option')
   const third = options.nth(2)
   const card = page.getByRole('dialog')
