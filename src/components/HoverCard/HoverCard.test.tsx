@@ -433,7 +433,7 @@ it.each([
   expect(screen.getByRole('dialog')).toHaveClass('hover-card--pinned')
 })
 
-it('pins and unpins when Alt is tapped in a field', () => {
+function fieldWithOpenCard() {
   vi.useFakeTimers()
   render(
     <HoverCardProvider>
@@ -445,6 +445,24 @@ it('pins and unpins when Alt is tapped in a field', () => {
   act(() => vi.advanceTimersByTime(260))
   const search = screen.getByRole('textbox', { name: 'Search' })
   act(() => search.focus())
+  return search
+}
+
+it.each([
+  [true, true],
+  [true, false],
+  [false, true],
+])('leaves Alt to composition on press %s or release %s', (press, release) => {
+  const search = fieldWithOpenCard()
+  const allowed = fireEvent.keyDown(search, { key: 'Alt', altKey: true, isComposing: press })
+  fireEvent.keyUp(search, { key: 'Alt', isComposing: release })
+  expect(screen.getByRole('dialog')).not.toHaveClass('hover-card--pinned')
+  expect(search).toHaveFocus()
+  if (press) expect(allowed).toBe(true)
+})
+
+it('pins and unpins when Alt is tapped in a field', () => {
+  const search = fieldWithOpenCard()
   tapPinKey(search)
   const card = screen.getByRole('dialog')
   expect(card).toHaveClass('hover-card--pinned')
