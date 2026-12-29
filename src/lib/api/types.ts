@@ -11,7 +11,9 @@ export type ApiPage<T, K extends string> = {
   offset: number
 } & Record<K, T[]>
 
-export type ApiItemRow = ({ pack: string | null } | { packs: ApiEntityReference[] }) & {
+export type ApiItemRow = (
+  { pack: string | null } | { packs: ApiEntityReference[]; pack?: never }
+) & {
   matched: ApiItemMatch | null
   slug: Slug
   name: string
