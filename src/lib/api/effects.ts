@@ -296,10 +296,7 @@ export function toApiEffectDetail(
         const field = `${prefix}set_tiers.set_tiers[${index}].`
         const identity =
           set === undefined
-            ? {
-                slug: apiSlug(tier.set_slug, path, field + 'set_slug'),
-                name: apiName(tier.set_name, path, field + 'set_name'),
-              }
+            ? apiReference({ slug: tier.set_slug, name: tier.set_name }, path, field + 'set_')
             : apiReference(set, path, field + 'set.')
         return {
           ...carrier(tier, path, field),

@@ -2,6 +2,7 @@ import {
   apiDetailPath,
   apiName,
   apiReferenceName,
+  apiSlug,
   nullableApiName,
   type ServedCraftingSystemRow,
   type ServedAugmentSlotType,
@@ -1101,7 +1102,6 @@ export async function fetchSocketTypes(): Promise<ApiAugmentSlotType[]> {
       row,
       path,
       {
-        slug: 'string',
         kind: 'string',
         family: 'string',
         item_count: 'number',
@@ -1116,6 +1116,7 @@ export async function fetchSocketTypes(): Promise<ApiAugmentSlotType[]> {
       toEntityReference(row, path, prefix)
       return { ...facts, label: name }
     }
+    apiSlug(row.slug, path, prefix + 'slug')
     assertApiResponseFields(row, path, { label: 'string' }, prefix)
     return row
   })
