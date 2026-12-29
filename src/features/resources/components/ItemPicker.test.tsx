@@ -1,3 +1,4 @@
+import { movePointerTo } from '../../../test/movePointerTo'
 import * as reader from '../../../lib/searchWords'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -580,7 +581,7 @@ describe('ItemPicker server-backed filters', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Socket' }))
     const option = (await screen.findByText(socket.label)).closest('[role="option"]')!
-    fireEvent.mouseEnter(option)
+    movePointerTo(option)
     const card = await screen.findByRole('dialog')
     expect(within(card).getByText(slotName(socket))).toBeVisible()
     expect(within(card).getByText(socket.crafting_system!.name)).toBeVisible()

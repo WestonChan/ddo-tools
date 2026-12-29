@@ -616,6 +616,67 @@ for (const interaction of ['pointer', 'ArrowDown']) {
   })
 }
 
+for (const action of ['mouse', 'keyboard', 'typing']) {
+  test(`Socket options under the pointer after ${action}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/dev/components')
+    const specimen = page
+      .locator('article')
+      .filter({ has: page.getByRole('heading', { name: 'Every chip', exact: true }) })
+    await specimen.getByRole('button', { name: 'Socket', exact: true }).click()
+    const search = page.getByRole('combobox', { name: 'Socket', exact: true })
+    const options = page.getByRole('option')
+    await expect(options.nth(3)).toBeVisible()
+    const list = page.locator('.combobox-options')
+    await list.evaluate((el) => {
+      el.style.height = '120px'
+      el.style.maxHeight = '120px'
+    })
+    const first = options.first()
+    const third = options.nth(2)
+    const start = (await first.boundingBox())!
+    const end = (await third.boundingBox())!
+    const card = page.getByRole('dialog')
+    if (action === 'typing') {
+      await search.fill('red')
+      await expect(options).toHaveCount(1)
+      await page.mouse.move(end.x + 10, end.y + end.height / 2)
+      await expect(list).toBeVisible()
+      await expect.poll(() => list.evaluate((el) => el.matches(':hover'))).toBe(true)
+      await page.clock.install()
+      await search.fill('')
+      await expect.poll(() => third.evaluate((el) => el.matches(':hover'))).toBe(true)
+      await page.clock.runFor(500)
+      await expect(search).toHaveAttribute(
+        'aria-activedescendant',
+        await first.evaluate((el) => el.id),
+      )
+      await expect(card).toHaveCount(0)
+      return
+    }
+    await page.mouse.move(start.x + 10, start.y + start.height / 2)
+    await expect(card).toContainText(await first.locator('.combobox-option-label').innerText(), {
+      ignoreCase: true,
+    })
+    if (action === 'keyboard') {
+      await search.press('ArrowDown')
+      await expect(card).toContainText(
+        await options.nth(1).locator('.combobox-option-label').innerText(),
+        { ignoreCase: true },
+      )
+    }
+    await page.mouse.wheel(0, Math.round(end.y - start.y))
+    await expect.poll(() => third.evaluate((el) => el.matches(':hover'))).toBe(true)
+    await expect(search).toHaveAttribute(
+      'aria-activedescendant',
+      await third.evaluate((el) => el.id),
+    )
+    await expect(card).toContainText(await third.locator('.combobox-option-label').innerText(), {
+      ignoreCase: true,
+    })
+  })
+}
+
 for (const picker of ['Socket', 'Bonuses']) {
   for (const pointerAction of ['move', 'click']) {
     test(`${picker} keyboard cards survive a stationary pointer and yield to ${pointerAction}`, async ({

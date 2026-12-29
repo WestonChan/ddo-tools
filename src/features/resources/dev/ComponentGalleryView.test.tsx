@@ -1,3 +1,4 @@
+import { movePointerTo } from '../../../test/movePointerTo'
 import { itemSlots, type AugmentDetail, type Item, type ItemSourceKind } from '../queries/items'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -1324,7 +1325,7 @@ describe('gallery filters', () => {
       )
       fireEvent.click(specimen.getByRole('button', { name: chipName }))
       const option = await screen.findByRole('option', { name: /Strength/ })
-      fireEvent.mouseEnter(option)
+      movePointerTo(option)
       const card = await screen.findByRole('dialog')
       expect(within(card).getByText('Strength')).toBeVisible()
       expect(within(card).getByText('Items').closest('.detail-value-row')).toHaveTextContent('12')
@@ -1345,7 +1346,7 @@ describe('gallery filters', () => {
     fireEvent.click(within(parent).getByText(matchingFacts('Stat', 'Any type')))
     const option = screen.getByRole('option', { name: /Strength \(Insightful\)/ })
     const itemCount = option.textContent!.match(/\d+$/)![0]
-    fireEvent.mouseEnter(option)
+    movePointerTo(option)
     const card = await screen.findByRole('dialog')
     expect(
       within(card).getByText('Items with Insightful').closest('.detail-value-row'),

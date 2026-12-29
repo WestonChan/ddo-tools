@@ -2,16 +2,19 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render } from '@testing-library/react'
 import { createRef } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { HoverCardProvider } from '../../../components'
+import { Combobox, HoverCardProvider } from '../../../components'
 import { movePointerTo } from '../../../test/movePointerTo'
 import { tapPinKey } from '../../../test/tapPinKey'
 import { GalleryQueryClient } from '../dev/GalleryQueryClient'
 import { GALLERY_AUGMENTS, GALLERY_CHOICE_SHAPES } from '../dev/galleryItems'
 import { EFFECT_LINE_COLUMNS } from './detail/effectLineColumns'
 import { EMPTY_SOCKET_PICKS } from './detail/socketPicks'
+import { filterOptionCard } from './filterOptionCards'
+import { declaredItemFilters, EMPTY_ITEM_FILTERS } from '../queries/itemList'
 import { SocketPicker } from './detail/SocketPicker'
 
 afterEach(() => {
+  vi.restoreAllMocks()
   cleanup()
   vi.useRealTimers()
 })
@@ -19,6 +22,7 @@ afterEach(() => {
 type Place = 'first' | 'second' | 'hint' | 'plain' | 'space'
 interface List {
   places: Record<Place, Element>
+  titles: string[]
   search: HTMLElement
   key: () => 'first' | 'second'
 }
@@ -81,6 +85,7 @@ function socketList(kind: 'augment' | 'option' = 'augment'): List {
       plain: first.querySelector('.resources-socket-choice__details')!,
       space,
     },
+    titles: GALLERY_AUGMENTS.map((augment) => augment.name),
     search: container.querySelector('input')!,
     key: () => {
       const destination = document.activeElement === first ? 'second' : 'first'
@@ -93,17 +98,72 @@ function socketList(kind: 'augment' | 'option' = 'augment'): List {
   }
 }
 
+function filterList(): List {
+  const client = new GalleryQueryClient()
+  const anchorRef = createRef<HTMLButtonElement>()
+  const declaration = declaredItemFilters({ canListWeapons: true }).find(
+    (filter) => filter.key === 'bonuses',
+  )
+  if (declaration?.kind !== 'multi' || !declaration.hoverKind)
+    throw new Error('Missing Bonuses filter')
+  const { hoverKind, optionSource } = declaration
+  const vocabulary = client.getQueryData(optionSource.queryOptions('').queryKey)
+  const { options } = optionSource.toOptionSet({
+    shown: vocabulary,
+    unsearched: vocabulary,
+    values: EMPTY_ITEM_FILTERS,
+  })
+  const { container } = render(
+    <QueryClientProvider client={client}>
+      <HoverCardProvider>
+        <button ref={anchorRef}>Filter</button>
+        <Combobox
+          label="Filter"
+          anchorRef={anchorRef}
+          searchPlaceholder="Search"
+          values={[]}
+          options={[...options.slice(0, 2), { value: 'plain', label: 'Plain' }]}
+          optionCard={(option, nearby) => filterOptionCard(client, hoverKind, option, nearby)}
+          onChange={vi.fn()}
+          onRequestClose={vi.fn()}
+        />
+      </HoverCardProvider>
+    </QueryClientProvider>,
+  )
+  const search = container.querySelector('input')!
+  const [first, second, plain] = container.querySelectorAll<HTMLElement>('[role="option"]')
+  const hint = first.querySelector('.combobox-option-caption')!
+  const range = document.createRange()
+  Object.defineProperty(range, 'getBoundingClientRect', { value: () => new DOMRect(0, 0, 120, 12) })
+  vi.spyOn(document, 'createRange').mockReturnValue(range)
+  return {
+    titles: options.map((option) => option.label),
+    places: { first, second, hint, plain, space: container.querySelector('[role="listbox"]')! },
+    search,
+    key: () => {
+      const isFirst = search.getAttribute('aria-activedescendant') === first.id
+      fireEvent.keyDown(search, { key: isFirst ? 'ArrowDown' : 'ArrowUp' })
+      expect(search).toHaveAttribute('aria-activedescendant', isFirst ? second.id : first.id)
+      return isFirst ? 'second' : 'first'
+    },
+  }
+}
+
 async function settle(): Promise<void> {
   await act(() => vi.advanceTimersByTimeAsync(350))
 }
 
-function expectPlace(place: Place | null, isPinned = false): void {
+function expectPlace(
+  place: Place | null,
+  isPinned = false,
+  titles = GALLERY_AUGMENTS.map((augment) => augment.name),
+): void {
   const card = document.querySelector('[role="dialog"]')
   const hint = document.querySelector('[role="tooltip"]')
   if (place === 'hint') expect(hint).toBeInTheDocument()
   else expect(hint).toBeNull()
   if (place === 'first' || place === 'second') {
-    expect(card).toHaveTextContent(GALLERY_AUGMENTS[place === 'first' ? 0 : 1].name)
+    expect(card).toHaveTextContent(titles[place === 'first' ? 0 : 1])
     expect(card?.classList.contains('hover-card--pinned')).toBe(isPinned)
   } else expect(card).toBeNull()
 }
@@ -114,11 +174,15 @@ const pairs = actions.flatMap((first) =>
   actions.flatMap((second) => [false, true].map((shouldWait) => ({ first, second, shouldWait }))),
 )
 
-it.each(pairs)(
-  'socket $first then $second with shouldWait=$shouldWait',
-  async ({ first, second, shouldWait }) => {
+const lists = [
+  { name: 'socket', open: socketList },
+  { name: 'filter', open: filterList },
+]
+it.each(lists.flatMap((list) => pairs.map((pair) => ({ ...list, ...pair }))))(
+  '$name $first then $second with shouldWait=$shouldWait',
+  async ({ open, first, second, shouldWait }) => {
     vi.useFakeTimers()
-    const list = socketList()
+    const list = open()
     let owner: 'mouse' | 'keys' | null = null
     let pointed: Place | null = null
     let focused: Place | null = null
@@ -134,6 +198,7 @@ it.each(pairs)(
           owner = 'keys'
           break
         case 'move':
+          fireEvent.mouseOver(target)
           movePointerTo(target)
           pointed = place
           owner = 'mouse'
@@ -165,11 +230,45 @@ it.each(pairs)(
     actOn(first, 'first')
     if (shouldWait) {
       await settle()
-      expectPlace(current(), isPinned)
+      expectPlace(current(), isPinned, list.titles)
     }
-    actOn(second, second === 'arrive' ? 'hint' : 'second')
+    actOn(second, second === 'arrive' ? 'hint' : current() === 'second' ? 'first' : 'second')
     await settle()
-    expectPlace(current(), isPinned)
+    expectPlace(current(), isPinned, list.titles)
+  },
+)
+
+it.each(lists)('reopens the same $name place on moving after Escape', async ({ open }) => {
+  vi.useFakeTimers()
+  const { places, search, titles } = open()
+  movePointerTo(places.first)
+  fireEvent.mouseOver(places.first)
+  await settle()
+  expectPlace('first', false, titles)
+  fireEvent.keyDown(search, { key: 'Escape' })
+  expectPlace(null)
+  movePointerTo(places.first)
+  await settle()
+  expectPlace('first', false, titles)
+})
+
+it.each(['choose', 'expand'] as const)(
+  'waits for actual movement after a filter click to %s',
+  async (action) => {
+    vi.useFakeTimers()
+    const { places, titles } = filterList()
+    movePointerTo(places.first)
+    fireEvent.mouseOver(places.first)
+    await settle()
+    expectPlace('first', false, titles)
+    fireEvent.click(action === 'choose' ? places.first : places.hint)
+    if (action === 'expand') expect(places.space).toHaveTextContent('Insightful')
+    fireEvent.pointerOver(places.second, { pointerType: 'mouse' })
+    await settle()
+    expectPlace(null)
+    movePointerTo(places.first)
+    await settle()
+    expectPlace('first', false, titles)
   },
 )
 
@@ -244,16 +343,15 @@ it('pins the new destination during a swap', async () => {
   expectPlace('first', true)
 })
 
-it.each(['plain', 'space'] as const)(
-  'yields the keyboard card to movement over %s',
-  async (place) => {
-    vi.useFakeTimers()
-    const list = socketList()
-    list.key()
-    await settle()
-    expectPlace('first')
-    movePointerTo(list.places[place])
-    await settle()
-    expectPlace(null)
-  },
-)
+it.each(
+  lists.flatMap((list) => (['plain', 'space'] as const).map((place) => ({ ...list, place }))),
+)('yields the $name keyboard card to movement over $place', async ({ place, open }) => {
+  vi.useFakeTimers()
+  const list = open()
+  const destination = list.key()
+  await settle()
+  expectPlace(destination, false, list.titles)
+  movePointerTo(list.places[place])
+  await settle()
+  expectPlace(null)
+})

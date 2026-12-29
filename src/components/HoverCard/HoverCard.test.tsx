@@ -1029,10 +1029,10 @@ it('reopens a dismissed focus card on first mouse entry or returning focus', () 
 })
 
 it.each(['pinned', 'disconnected'])(
-  'keeps a pointer-opened control card at the row’s left edge when %s before placement',
+  'keeps a control card at the row’s left edge when %s before placement',
   (state) => {
     vi.useFakeTimers()
-    const { result: control } = renderHook(() => useHoverCardControl({ isRow: true }), {
+    const { result: control } = renderHook(() => useHoverCardControl(), {
       wrapper: HoverCardProvider,
     })
     const row = render(
@@ -1043,11 +1043,10 @@ it.each(['pinned', 'disconnected'])(
     const anchor = screen.getByRole('option')
     vi.spyOn(anchor, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 200, 240, 30))
     act(() =>
-      control.current.show(
+      control.current.goTo(() => ({
         anchor,
-        createHoverCard({ kind: 'option', delayMs: 120, render: () => 'Row details' }),
-        { openedBy: 'pointer' },
-      ),
+        card: createHoverCard({ kind: 'option', delayMs: 120, render: () => 'Row details' }),
+      })),
     )
     expect(screen.queryByRole('dialog')).toBeNull()
     if (state === 'pinned') tapPinKey(document)
@@ -1082,37 +1081,6 @@ it('reports navigation focus to a list control only after keyboard navigation', 
   expect(focus).toHaveBeenLastCalledWith(first, false)
   await userEvent.tab()
   expect(focus).toHaveBeenLastCalledWith(next, true)
-})
-
-it('keeps a dismissed focus card closed when the control shows the same anchor again', () => {
-  vi.useFakeTimers()
-  const { result: control } = renderHook(() => useHoverCardControl(), {
-    wrapper: ({ children }) => (
-      <HoverCardProvider>
-        <div role="option" aria-selected="false">
-          Strength
-        </div>
-        {children}
-      </HoverCardProvider>
-    ),
-  })
-  const anchor = screen.getByRole('option')
-  function showOption(): void {
-    act(() =>
-      control.current.show(
-        anchor,
-        createHoverCard({ kind: 'option', delayMs: 120, render: () => 'Option details' }),
-        { openedBy: 'focus' },
-      ),
-    )
-    act(() => vi.advanceTimersByTime(120))
-  }
-  showOption()
-  expect(screen.getByRole('dialog')).toHaveTextContent('Option details')
-  act(() => expect(control.current.dismiss()).toBe(true))
-  expect(screen.queryByRole('dialog')).toBeNull()
-  showOption()
-  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 function renderLedgerCard(anchor: 'row' | 'name'): HTMLElement {

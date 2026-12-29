@@ -1,5 +1,6 @@
 export {
   createHoverCard,
+  listHint,
   HoverCardProvider,
   HintAnchor,
   HoverCardPreview,
@@ -14,4 +15,4 @@ export {
   NESTED_CARD_OPEN_DELAY_MS,
 } from './HoverCard'
 export { HintMark } from './HintMark'
-export type { HoverCardAnchor, ListPlaceProps, ListPlace, HoverCard } from './HoverCard'
+export type { HoverCardAnchor, ListCard, ListPlaceProps, ListPlace, HoverCard } from './HoverCard'

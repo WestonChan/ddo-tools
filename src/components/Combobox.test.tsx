@@ -10,6 +10,7 @@ import {
   NESTED_CARD_OPEN_DELAY_MS,
   HoverCardProvider,
 } from './HoverCard'
+import { movePointerTo } from '../test/movePointerTo'
 import { tapPinKey } from '../test/tapPinKey'
 import { matchingFacts } from '../test/matchingFacts'
 
@@ -358,7 +359,7 @@ it.each(['pointer', 'keyboard'])(
     )
     for (let index = 1; index <= 15; index++) {
       if (interaction === 'pointer')
-        fireEvent.mouseEnter(screen.getByRole('option', { name: `Bonus ${index}` }))
+        movePointerTo(screen.getByRole('option', { name: `Bonus ${index}` }))
       else fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
     }
     expect(prefetch).not.toHaveBeenCalled()
@@ -427,7 +428,7 @@ describe('Combobox', () => {
     fireEvent.mouseOver(chip)
     await user.click(chip)
     const option = screen.getByRole('option', { name: 'Strength' })
-    fireEvent.mouseEnter(option)
+    movePointerTo(option)
     fireEvent.mouseOut(chip, { relatedTarget: option })
     expect(await screen.findByRole('dialog')).toHaveTextContent('Strength detail')
   })
@@ -596,6 +597,19 @@ describe('Combobox', () => {
     },
   )
 
+  it('keeps the filter closed to hover on a touch tap', async () => {
+    vi.useFakeTimers()
+    render(<HoverPicker />)
+    const option = screen.getByRole('option', { name: 'Strength' })
+    movePointerTo(option, 1, 'touch')
+    fireEvent.mouseOver(option)
+    await act(() => vi.advanceTimersByTimeAsync(NESTED_CARD_OPEN_DELAY_MS))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(option)
+    await act(() => vi.advanceTimersByTimeAsync(NESTED_CARD_OPEN_DELAY_MS))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('closes the option card on Alt with a letter without pinning', async () => {
     const user = userEvent.setup()
     render(<HoverPicker />)
@@ -641,23 +655,23 @@ describe('Combobox', () => {
       const caption = second!.querySelector('.combobox-option-caption')!
       setCaptionWidths(within(second!).getByText('A clipped caption'), 200, 20)
       if (hasHint) {
-        fireEvent.mouseEnter(caption, { clientX: 40, clientY: 40 })
+        movePointerTo(caption, 40)
         await act(() => vi.runAllTimersAsync())
         expect(screen.getByRole('tooltip')).toHaveTextContent('A clipped caption')
         fireEvent.mouseOut(caption, { relatedTarget: first, clientX: 20, clientY: 20 })
       }
-      fireEvent.mouseEnter(first!, { clientX: 20, clientY: 20 })
-      fireEvent.mouseMove(first!, { clientX: 20, clientY: 20 })
+      movePointerTo(first!, 20)
       fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowUp' })
       fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
       await act(() => vi.runAllTimersAsync())
       expect(screen.getByRole('dialog')).toHaveTextContent('Strength detail')
       fireEvent.mouseOut(first!, { relatedTarget: caption, clientX: 20, clientY: 20 })
+      fireEvent.pointerOver(caption, { pointerType: 'mouse', clientY: 20 })
       fireEvent.mouseOver(caption, { relatedTarget: first, clientX: 20, clientY: 20 })
       await act(() => vi.runAllTimersAsync())
       expect(screen.queryByRole('tooltip')).toBeNull()
       expect(screen.getByRole('dialog')).toHaveTextContent('Strength detail')
-      fireEvent.mouseMove(caption, { clientX: 21, clientY: 20 })
+      movePointerTo(caption, 21)
       await act(() => vi.runAllTimersAsync())
       expect(screen.getByRole('tooltip')).toHaveTextContent('A clipped caption')
     },
@@ -667,7 +681,7 @@ describe('Combobox', () => {
     render(<MultiPicker />)
     const search = screen.getByRole('combobox')
     const rows = screen.getAllByRole('option')
-    fireEvent.mouseMove(rows[0]!, { clientX: 20, clientY: 20 })
+    movePointerTo(rows[0]!, 20)
     fireEvent.keyDown(search, { key: 'ArrowDown' })
     expect(search).toHaveAttribute('aria-activedescendant', rows[1]!.id)
     fireEvent.click(rows[0]!, { clientX: 20, clientY: 20 })
@@ -680,7 +694,7 @@ describe('Combobox', () => {
   it('tracks a stationary pointer in empty menu space before options appear', () => {
     const view = render(<HoverPicker pickerOptions={[]} />)
     const menu = screen.getByRole('group', { name: 'Bonuses picker' })
-    fireEvent.mouseMove(menu, { clientX: 20, clientY: 120 })
+    movePointerTo(menu, 120)
     view.rerender(
       <HoverPicker
         pickerOptions={[
@@ -694,6 +708,7 @@ describe('Combobox', () => {
     fireEvent.keyDown(search, { key: 'ArrowDown' })
     expect(search).toHaveAttribute('aria-activedescendant', rows[1]!.id)
     fireEvent.mouseOut(menu, { relatedTarget: rows[0], clientX: 20, clientY: 120 })
+    fireEvent.pointerOver(rows[0]!, { pointerType: 'mouse', clientY: 120 })
     fireEvent.mouseOver(rows[0]!, { relatedTarget: menu, clientX: 20, clientY: 120 })
     expect(search).toHaveAttribute('aria-activedescendant', rows[1]!.id)
   })
@@ -734,8 +749,7 @@ describe('Combobox', () => {
       )
       const prefetch = vi.fn().mockResolvedValue(undefined)
       render(<HoverPicker prefetch={prefetch} />)
-      if (interaction === 'pointer')
-        fireEvent.mouseEnter(screen.getByRole('option', { name: 'Strength' }))
+      if (interaction === 'pointer') movePointerTo(screen.getByRole('option', { name: 'Strength' }))
       else fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown' })
       await act(() => vi.runAllTimersAsync())
       expect(screen.queryByRole('dialog')).toBeNull()
@@ -817,8 +831,8 @@ describe('Combobox', () => {
       ]) {
         setCaptionWidths(caption, textWidth, captionWidth)
         if (interaction === 'mouse') {
-          await user.unhover(caption)
-          await user.hover(caption)
+          movePointerTo(document.body)
+          movePointerTo(caption)
         } else {
           await user.keyboard('{ArrowDown}')
         }

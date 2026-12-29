@@ -1608,7 +1608,7 @@ export function useCardContainment(): CardController['isInsideCardFrom'] | undef
   return useContext(ControllerContext)?.isInsideCardFrom
 }
 
-interface ListCard {
+export interface ListCard {
   anchor: HTMLElement
   target?: HTMLElement
   card: HoverCard
@@ -1616,6 +1616,17 @@ interface ListCard {
   placementAnchor?: HTMLElement
 }
 export type ListPlace = () => ListCard | null
+
+export function listHint(anchor: HTMLElement): ListCard {
+  return {
+    anchor,
+    card: createHoverCard({
+      kind: 'hint',
+      delayMs: HINT_OPEN_DELAY_MS,
+      render: () => anchor.dataset.tip,
+    }),
+  }
+}
 
 function pointedPlace(
   list: HTMLElement,
@@ -1631,39 +1642,18 @@ function pointedPlace(
     if (place) return place
     if (element instanceof HTMLElement && element.dataset.tip) {
       const anchor = element
-      return () => ({
-        anchor,
-        card: createHoverCard({
-          kind: 'hint',
-          delayMs: HINT_OPEN_DELAY_MS,
-          render: () => anchor.dataset.tip,
-        }),
-      })
+      return () => listHint(anchor)
     }
   }
   return null
 }
 
-export function useHoverCardControl({
-  isRow = false,
-  getBesideElement,
-}: Pick<HoverCardAnchoring, 'isRow' | 'getBesideElement'> = {}): {
+export function useHoverCardControl(onPointed?: (element: Element) => void): {
   isNavigationFocus: CardController['isNavigationFocus']
   listProps: { ref: RefObject<HTMLDivElement | null>; 'data-card-list': '' }
   placeProps: (place: ListPlace) => ListPlaceProps
   goTo: (place: ListPlace | null) => void
   canFitBeside: (menu: HTMLElement) => boolean
-  show: (
-    anchor: HTMLElement,
-    card: HoverCard,
-    options: {
-      placement?: HoverCardAnchoring['placement']
-      target?: HTMLElement
-      placementAnchor?: HTMLElement
-      openedBy: CardEntry['openedBy']
-    },
-  ) => void
-  hide: () => void
   dismiss: () => boolean
 } {
   const controller = useContext(ControllerContext)
@@ -1688,40 +1678,6 @@ export function useHoverCardControl({
     },
     [anchorId, controlCard, removeAnchor],
   )
-  const show: ReturnType<typeof useHoverCardControl>['show'] = (
-    anchor,
-    { kind, delayMs, render, prefetch, isReady },
-    options,
-  ) => {
-    const box = measureBox()
-    const anchorRect = box.rect((options.placementAnchor ?? anchor).getBoundingClientRect())
-    controller?.open(
-      {
-        kind,
-        anchorId,
-        anchorElement: anchor,
-        controlTarget: options.target ?? anchor,
-        placementElement: options.placementAnchor,
-        depth,
-        anchorRect,
-        besideRect:
-          isRow && options.openedBy === 'focus'
-            ? besideRowRect(box, anchorRect, anchor, getBesideElement)
-            : undefined,
-        getBesideElement,
-        pointerOffsetX: null,
-        isRow,
-        wasOpenedWithKeyboard: options.openedBy === 'focus',
-        openedBy: options.openedBy,
-        placement: options.placement,
-        render,
-        prefetch,
-        isReady,
-      },
-      delayMs,
-      list.current ? 'list' : options.openedBy === 'pointer' ? 'mouseEnter' : 'focus',
-    )
-  }
   function visit(place: ListPlace | null, input: 'mouse' | 'keys'): void {
     const current = controlCard?.(anchorId)
     if (current?.isPinned) return
@@ -1736,8 +1692,28 @@ export function useHoverCardControl({
         return
       removeAnchor?.(anchorId)
     }
-    if (next)
-      show(next.anchor, next.card, { ...next, openedBy: input === 'mouse' ? 'pointer' : 'focus' })
+    if (!next) return
+    const { anchor, placementAnchor, placement, target, card } = next
+    const { delayMs, ...content } = card
+    const box = measureBox()
+    controller?.open(
+      {
+        ...content,
+        anchorId,
+        anchorElement: anchor,
+        controlTarget: target ?? anchor,
+        placementElement: placementAnchor,
+        depth,
+        anchorRect: box.rect((placementAnchor ?? anchor).getBoundingClientRect()),
+        pointerOffsetX: null,
+        isRow: false,
+        wasOpenedWithKeyboard: input === 'keys',
+        openedBy: input === 'mouse' ? 'pointer' : 'focus',
+        placement,
+      },
+      delayMs,
+      'list',
+    )
   }
   useEffect(() => {
     const root = list.current
@@ -1755,6 +1731,7 @@ export function useHoverCardControl({
         if (!isMouseInControl && !controller?.isMouseMove(event)) return
       }
       if (root.contains(target)) {
+        onPointed?.(target)
         visit(pointedPlace(root, target, places.current), 'mouse')
       } else if (
         (isMouseInControl || current?.isReleased) &&
@@ -1789,13 +1766,11 @@ export function useHoverCardControl({
         null
       )
     },
-    show,
-    hide: () => controller?.closeFrom(depth),
     dismiss: () => {
       const wasKeyboard = owner.current === 'keys'
       owner.current = null
       const current = controlCard?.(anchorId)
-      if (!current || !list.current) return controller?.dismiss(anchorId) ?? false
+      if (!current) return false
       const wasOpen = controller?.dismiss(anchorId)
       if (!wasOpen) removeAnchor?.(anchorId)
       return wasKeyboard || Boolean(wasOpen && current.kind !== 'hint')
