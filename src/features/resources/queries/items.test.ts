@@ -988,11 +988,13 @@ describe('fetchers', () => {
       fetchVocabulary: fetchRaidQuests,
       rows: [
         { slug: slugFromPathSegment('test-2')!, name: 'Unpacked raid', pack: null, is_raid: true },
-        { slug: slugFromPathSegment('test-1')!, name: 'Raid', is_raid: true },
+        { slug: slugFromPathSegment('test-1')!, name: 'Quest', pack: 'Storm Pack', is_raid: false },
+        { slug: slugFromPathSegment('test-3')!, name: 'Raid' },
       ],
       expected: [
         { slug: slugFromPathSegment('test-2')!, name: 'Unpacked raid' },
-        { slug: slugFromPathSegment('test-1')!, name: 'Raid' },
+        { slug: slugFromPathSegment('test-1')!, name: 'Quest' },
+        { slug: slugFromPathSegment('test-3')!, name: 'Raid' },
       ],
     },
   ])(

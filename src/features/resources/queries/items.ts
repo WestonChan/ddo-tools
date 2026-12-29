@@ -285,10 +285,7 @@ export interface ItemSource {
   wikiUrl: string | null
 }
 
-export interface RaidQuest {
-  slug: Slug
-  name: string
-}
+export type RaidQuest = Pick<ApiQuestSummary, 'slug' | 'name'>
 
 export interface Item extends ItemAttributes {
   notes: Note[]
@@ -1180,7 +1177,7 @@ export const RAID_QUEST_VOCABULARY_REQUEST = {
 } as const satisfies FilterOptionRequest
 
 export async function fetchRaidQuests(): Promise<RaidQuest[]> {
-  const page = await fetchFilterOptionPage<ApiQuestSummary, 'quests'>(
+  const page = await fetchFilterOptionPage<RaidQuest, 'quests'>(
     RAID_QUEST_VOCABULARY_REQUEST,
     'quests',
   )
@@ -1188,7 +1185,7 @@ export async function fetchRaidQuests(): Promise<RaidQuest[]> {
     assertApiResponseFields(
       quest,
       RAID_QUEST_VOCABULARY_REQUEST.path,
-      { slug: 'string', name: 'string', is_raid: 'boolean' },
+      { slug: 'string', name: 'string' },
       `quests[${index}].`,
     )
     return { slug: quest.slug, name: quest.name }
