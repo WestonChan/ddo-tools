@@ -133,13 +133,28 @@ export function toEffectNames(values: ApiEffectNames[], prefix: string): EffectN
   })
 }
 
+const referenceFields = [
+  [/^(\/quests\/\d+\/pack)\/name$/, '$1'],
+  [/^(\/packs\/\d+)\/name$/, '$1'],
+  [/^(\/sources\/\d+\/recipes\/\d+\/system)\/name$/, '$1'],
+  [/^(\/augment_sockets\/\d+)\/slot_type\/name$/, '$1/label'],
+  [/^(\/crafting_slots\/\d+)\/slot_type\/name$/, '$1/label'],
+  [/^(\/random_effects\/\d+)\/slot_type\/name$/, '$1/label'],
+] as const
+
+function itemFieldPath(field: string): string {
+  for (const [pattern, replacement] of referenceFields)
+    if (pattern.test(field)) return field.replace(pattern, replacement)
+  return field
+}
+
 function toReasonSource(source: ReasonSource, prefix: string): ItemReason['source'] {
   assertApiResponseFields(source, path, { kind: 'string' }, prefix)
   switch (source.kind) {
     case 'field':
       assertApiResponseFields(source, path, { path: 'string' }, prefix)
       if (!source.path.startsWith('/')) invalidField(prefix + 'path')
-      return source
+      return { ...source, path: itemFieldPath(source.path) }
     case 'set':
       assertApiResponseFields(source, path, { slug: 'string' }, prefix)
       if (!slugFromPathSegment(source.slug)) invalidField(prefix + 'slug')
@@ -206,7 +221,7 @@ export function toItemSearchEvidence(
     ...toMatchEvidence(search, path, prefix),
     effectNames: toEffectNames(search.effect_names, prefix),
     words: strings(search.words, prefix + 'words'),
-    fields: search.fields,
+    fields: search.fields.map(itemFieldPath),
     augmentSockets: search.augment_sockets.map((slot, index) =>
       toSearchSlot(slot, `${prefix}augment_sockets[${index}].`),
     ),
