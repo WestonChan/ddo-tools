@@ -1,6 +1,9 @@
 import {
   apiDetailPath,
   apiName,
+  apiReferenceName,
+  nullableApiName,
+  type ServedCraftingSystemRow,
   type ServedAugmentSlotType,
   apiResponseDiagnosticPath,
   type Slug,
@@ -472,6 +475,19 @@ function toItemSlot(
   }
 }
 
+function firstPack(row: ApiItemRow, prefix: string): string | null {
+  const path = '/v1/items'
+  if (!('packs' in row)) {
+    assertApiResponseFields(row, path, { pack: 'nullable-string' }, prefix)
+    return row.pack
+  }
+  assertApiResponseFields(row, path, { packs: 'array' }, prefix)
+  const names = row.packs.map((pack, index) =>
+    apiReferenceName(pack, path, `${prefix}packs[${index}]`),
+  )
+  return names[0] ?? null
+}
+
 export function toItemSummary(apiItemRow: ApiItemRow, rowIndex = 0): ItemSummary {
   assertApiResponseFields(
     apiItemRow,
@@ -482,7 +498,6 @@ export function toItemSummary(apiItemRow: ApiItemRow, rowIndex = 0): ItemSummary
       slot: 'string',
       category: 'string',
       minimum_level: 'nullable-number',
-      pack: 'nullable-string',
       is_raid: 'boolean',
       is_rare: 'boolean',
       is_legacy: 'boolean',
@@ -497,7 +512,7 @@ export function toItemSummary(apiItemRow: ApiItemRow, rowIndex = 0): ItemSummary
     equipmentSlot: apiItemRow.slot,
     category: apiItemRow.category,
     minimumLevel: apiItemRow.minimum_level,
-    pack: apiItemRow.pack,
+    pack: firstPack(apiItemRow, `items[${rowIndex}].`),
     isRaidLoot: apiItemRow.is_raid,
     isRareLoot: apiItemRow.is_rare,
     isLegacy: apiItemRow.is_legacy,
@@ -653,7 +668,7 @@ export function toItem(
       assertApiResponseFields(clickie, path, { name: 'string' }, `clickies[${index}].`)
       return { name: clickie.name, description: clickie.description }
     }),
-    quests: toLootQuests(apiItemDetail),
+    quests: toLootQuests(apiItemDetail, path),
     questChains: apiItemDetail.quest_chains.map((c) => ({
       lootLabel: lootLabel(apiItemDetail, 'quest_chain', c),
       slug: c.slug,
@@ -789,16 +804,18 @@ function toSourcesBeyondQuests(apiItemDetail: ApiItemDetail, path: string): Item
   ]
 }
 
-function toLootQuests(item: ApiItemDetail): LootQuest[] {
+function toLootQuests(item: ApiItemDetail, path: string): LootQuest[] {
   const lootQuestsBySlug = new Map<Slug, LootQuest>()
-  for (const apiLootQuest of item.quests) {
+  for (const [index, apiLootQuest] of item.quests.entries()) {
+    const pack = nullableApiName(apiLootQuest.pack, path, `quests[${index}].pack`)
+    const patron = nullableApiName(apiLootQuest.patron, path, `quests[${index}].patron`)
     const lootQuest = lootQuestsBySlug.get(apiLootQuest.slug) ?? {
       slug: apiLootQuest.slug,
       name: apiLootQuest.name,
       level: apiLootQuest.level,
       epicLevel: apiLootQuest.epic_level,
-      pack: apiLootQuest.pack,
-      patron: apiLootQuest.patron,
+      pack,
+      patron,
       rewardLabel: null,
       raidLabel: null,
       isRaid: false,
@@ -1110,7 +1127,7 @@ export const CRAFTING_SYSTEM_VOCABULARY_REQUEST = {
 } as const satisfies FilterOptionRequest
 
 export async function fetchCraftingSystemVocabulary(): Promise<ApiCraftingSystemRow[]> {
-  const page = await fetchFilterOptionPage<ApiCraftingSystemRow, 'crafting_systems'>(
+  const page = await fetchFilterOptionPage<ServedCraftingSystemRow, 'crafting_systems'>(
     CRAFTING_SYSTEM_VOCABULARY_REQUEST,
     'crafting_systems',
   )
@@ -1121,7 +1138,17 @@ export async function fetchCraftingSystemVocabulary(): Promise<ApiCraftingSystem
       { slug: 'string', name: 'string', item_count: 'number' },
       `crafting_systems[${index}].`,
     )
-    return row
+    const { pack, ...system } = row
+    return pack === undefined
+      ? system
+      : {
+          ...system,
+          pack: nullableApiName(
+            pack,
+            CRAFTING_SYSTEM_VOCABULARY_REQUEST.path,
+            `crafting_systems[${index}].pack`,
+          ),
+        }
   })
 }
 

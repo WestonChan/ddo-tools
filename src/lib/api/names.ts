@@ -11,10 +11,13 @@ function nameField(value: unknown, path: string, field: string): string {
   return typeof value === 'string' ? value : invalidField(path, field)
 }
 
+export function apiReferenceName(value: unknown, path: string, field: string): string {
+  if (!isRecord(value)) invalidField(path, field)
+  return nameField(value.name, path, field + '.name')
+}
+
 export function apiName(value: unknown, path: string, field: string): string {
-  return isRecord(value)
-    ? nameField(value.name, path, field + '.name')
-    : nameField(value, path, field)
+  return typeof value === 'string' ? value : apiReferenceName(value, path, field)
 }
 
 export function nullableApiName(value: unknown, path: string, field: string): string | null {

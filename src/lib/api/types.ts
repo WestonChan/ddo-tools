@@ -11,7 +11,7 @@ export type ApiPage<T, K extends string> = {
   offset: number
 } & Record<K, T[]>
 
-export interface ApiItemRow {
+export type ApiItemRow = ({ pack: string | null } | { packs: ApiEntityReference[] }) & {
   matched: ApiItemMatch | null
   slug: Slug
   name: string
@@ -21,11 +21,10 @@ export interface ApiItemRow {
   minimum_level: number | null
   enhancement_bonus: number | null
   icon: string | null
-  pack: string | null
   is_raid: boolean
   is_rare: boolean
   is_legacy: boolean
-  sets: string[]
+  sets: ApiName[]
 }
 
 export type ApiName = string | ApiEntityReference
@@ -242,8 +241,8 @@ export interface ApiLootQuest {
   level: number | null
   epic_level: number | null
   is_raid: boolean
-  pack: string | null
-  patron: string | null
+  pack: ApiName | null
+  patron: ApiName | null
   loot_type: string | null
   is_rare: boolean
   is_free_to_play: boolean
@@ -458,7 +457,7 @@ export interface ApiCraftingCost extends ApiCostLine {
 }
 
 export interface ApiCraftingRecipeEntry {
-  system: string
+  system: ApiName
   tier: ApiCraftingTier
   option: string
   recipe_group?: string | null
@@ -487,7 +486,7 @@ export interface ApiSourceItem {
   chest?: string | null
   price?: ApiCostLine[]
   tier?: string | null
-  pack?: string | null
+  pack?: ApiName | null
 }
 
 export interface ApiSourceQuest {
@@ -508,7 +507,7 @@ export interface ApiAdventurePackDetail {
 export interface ApiQuestSeriesDetail {
   slug: Slug
   name: string
-  pack: string | null
+  pack: ApiName | null
   quests: ApiSourceQuest[]
   rewards: ApiSourceItem[]
 }
@@ -530,7 +529,7 @@ export interface ApiItemRuleDefinition {
 export interface ApiCraftingSystemDetail {
   slug: Slug
   name: string
-  pack: string | null
+  pack: ApiName | null
   npc: string | null
   ingredient_count: number
   item_lists: ApiItemListDefinition[]
@@ -548,7 +547,7 @@ export interface ApiCraftingSystemRecipe {
   set_options: Array<{ set: ApiEntityReference; name: string }>
   upgrades_items: ApiEntityReference[]
   grants_sockets: ApiSocket[]
-  yields_ingredient?: string | null
+  yields_ingredient?: ApiName | null
   yields_ingredient_slug?: Slug | null
   cost: ApiCraftingCost[]
   grants_slot?: ApiName | null
@@ -560,7 +559,7 @@ export interface ApiCraftingSystemRecipe {
 export interface ApiVendorDetail {
   slug: Slug
   name: string
-  pack: string | null
+  pack: ApiName | null
   location: string | null
   item_lists: ApiItemListDefinition[]
   item_rules: ApiItemRuleDefinition[]
@@ -610,6 +609,10 @@ export interface ApiCraftingSystemRow {
   slug: Slug
   name: string
   item_count: number
+}
+
+export interface ServedCraftingSystemRow extends ApiCraftingSystemRow {
+  pack?: ApiName | null
 }
 
 export interface ApiEffectVocabularyRow {
@@ -714,7 +717,7 @@ export interface ServedEffectDetail extends Omit<
 export interface ApiQuestSummary {
   slug: Slug
   name: string
-  pack: string | null
+  pack: ApiName | null
   is_raid: boolean
 }
 
@@ -761,8 +764,8 @@ export interface ApiSetDetail {
 export interface ApiQuestDetail {
   slug: Slug
   name: string
-  pack: string | null
-  patron: string | null
+  pack: ApiName | null
+  patron: ApiName | null
   level: number | null
   epic_level: number | null
   is_raid: boolean

@@ -1,5 +1,7 @@
 import {
   assertApiResponseFields,
+  apiName,
+  nullableApiName,
   type ApiCraftingRecipeEntry,
   type ApiCraftingSystemRecipe,
   type ApiCraftingTier,
@@ -83,12 +85,10 @@ export function toCraftingSystemRecipe(
     },
     prefix,
   )
-  const ingredient = response.yields_ingredient ?? null
-  assertApiResponseFields(
-    { yields_ingredient: ingredient },
+  const ingredient = nullableApiName(
+    response.yields_ingredient ?? null,
     path,
-    { yields_ingredient: 'nullable-string' },
-    prefix,
+    prefix + 'yields_ingredient',
   )
   const upgradedItems = response.upgrades_items.map((item, index) =>
     toEntityReference(item, path, `${prefix}upgrades_items[${index}].`),
@@ -140,6 +140,5 @@ export function toCraftingRecipeEntry(
   prefix: string,
 ): Recipe {
   const recipe = toRecipe(response, path, prefix)
-  assertApiResponseFields(response, path, { system: 'string' }, prefix)
-  return { ...recipe, systemName: response.system }
+  return { ...recipe, systemName: apiName(response.system, path, prefix + 'system') }
 }
