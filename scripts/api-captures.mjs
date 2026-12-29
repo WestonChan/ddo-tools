@@ -314,6 +314,10 @@ export const manifest = {
     '/v1/augment-slot-types?family=standard&family=dino&family=lamordia&family=upgrade&limit=100',
   'src/features/resources/queries/fixtures/crafting-systems.json':
     '/v1/crafting-systems?has_items=true&limit=100',
+  'src/features/resources/queries/fixtures/effect-abjuration-focus.json':
+    '/v1/effects/abjuration-focus?items_limit=0&augments_limit=0&set_tiers_limit=0',
+  'src/features/resources/queries/fixtures/effects-full-abjuration-focus.json':
+    '/v1/effects?items_limit=0&augments_limit=0&set_tiers_limit=0&slug=abjuration-focus&view=full&limit=50',
   'src/features/resources/queries/fixtures/effect-elemental-resistance.json':
     '/v1/effects/elemental-resistance?items_limit=1&items_offset=15&augments_limit=0&set_tiers_limit=0',
   'src/features/resources/queries/fixtures/item-docent-of-shadow-level-8.json':
@@ -431,6 +435,8 @@ export const manifest = {
     '/v1/sets/the-devils-handiwork',
   'src/features/resources/queries/fixtures/set-adherent-of-the-mists-set-heroic.json':
     '/v1/sets/adherent-of-the-mists-set-heroic',
+  'src/features/resources/queries/fixtures/sets-full-adherent-of-the-mists-set-heroic.json':
+    '/v1/sets?slug=adherent-of-the-mists-set-heroic&view=full&limit=50',
   'src/features/resources/queries/fixtures/set-devoted-heart.json': '/v1/sets/devoted-heart',
   'src/features/resources/queries/fixtures/event-treasure-of-crystal-cove.json':
     '/v1/events/treasure-of-crystal-cove',
