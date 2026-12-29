@@ -9,7 +9,8 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
     changes: [
       'Show bonus types as plain text on augment cards, as on enchantment cards',
       'Open a card from more names: the choices in the list under a slot, crafting systems, what a recipe makes, and the prices in a vendor’s list',
-      'Open a card in the list under a slot from its gold, underlined name alone, without tinting the row',
+      'Open a card in the filters and in the list under a slot from its gold, underlined name alone, without tinting the row',
+      'Open a filter option’s card on narrow windows too, above or below the option',
       'Move through the choices under a slot with Up, Down, Home and End',
       'Pin a card with Alt (Option on a Mac) in the list under a slot, in the filters and while typing in a search box',
       'Close a hint when the mark it belongs to leaves the page',
