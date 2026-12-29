@@ -1,5 +1,6 @@
 import {
   apiDetailPath,
+  nullableApiName,
   apiResponseDiagnosticPath,
   type Slug,
   assertApiResponseFields,
@@ -26,8 +27,8 @@ export function toQuestDetail(
   return {
     slug: apiQuest.slug,
     name: apiQuest.name,
-    pack: apiQuest.pack,
-    patron: apiQuest.patron,
+    pack: nullableApiName(apiQuest.pack, path, 'pack'),
+    patron: nullableApiName(apiQuest.patron, path, 'patron'),
     level: apiQuest.level,
     epicLevel: apiQuest.epic_level,
     isRaid: apiQuest.is_raid,

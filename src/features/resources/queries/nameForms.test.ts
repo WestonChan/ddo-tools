@@ -9,10 +9,23 @@ import {
   fetchEffectDetail,
   fetchItem,
   fetchItemBatch,
+  fetchCraftingSystemVocabulary,
+  fetchItemSummaries,
+  fetchRaidQuests,
   fetchSocketTypes,
 } from './items'
 import chime from './fixtures/item-epic-blasting-chime.json'
-import { fetchCraftingSystem } from './sources'
+import quest from './fixtures/quest-death-house.json'
+import packPage from './fixtures/data-build-search-pack.json'
+import { fetchQuest } from './quests'
+import {
+  fetchCraftingSystem,
+  fetchQuestChain,
+  fetchSaga,
+  fetchVendor,
+  fetchAdventurePack,
+  fetchEvent,
+} from './sources'
 import { fetchSet, fetchSetBatch } from './sets'
 import { fetchSocketChoices } from './socketChoices'
 import item from './fixtures/item-adversion.json'
@@ -55,6 +68,43 @@ const rewrites: Record<string, Rewrite> = {
     delete row.set_slug
     delete row.set_id
     return true
+  },
+  itemPacks(row) {
+    if (!('pack' in row && 'sets' in row && 'matched' in row)) return false
+    row.packs = row.pack === null ? [] : [reference(row.pack)]
+    delete row.pack
+    return true
+  },
+  itemSets(row) {
+    if (!('set' in row && 'matched' in row && Array.isArray(row.sets)) || 'set_name' in row)
+      return false
+    const sets = row.sets.map((name) => reference(name))
+    delete row.set
+    row.sets = sets
+    return sets.length > 0
+  },
+  itemDetail(row) {
+    if (!('set_name' in row && 'adventure_packs' in row)) return false
+    delete row.set_name
+    delete row.set
+    row.packs = Array.isArray(row.adventure_packs)
+      ? row.adventure_packs.map(({ name, slug, id }) => reference(name, slug, id))
+      : []
+    return true
+  },
+  pack: namedField('pack'),
+  patron: namedField('patron'),
+  system: namedField('system'),
+  ingredient(row) {
+    if (!('yields_ingredient' in row)) return false
+    row.yields_ingredient = reference(
+      row.yields_ingredient,
+      row.yields_ingredient_slug,
+      row.yields_ingredient_id,
+    )
+    delete row.yields_ingredient_id
+    delete row.yields_ingredient_slug
+    return row.yields_ingredient !== null
   },
   itemSlot(row) {
     if (!('slot_type_slug' in row && 'sort_order' in row)) return false
@@ -160,6 +210,12 @@ function parity(title: string, answer: unknown, fetchAnswer: () => Promise<unkno
 
 const details: Record<string, (slug: Slug) => Promise<unknown>> = {
   'crafting-systems': fetchCraftingSystem,
+  quests: fetchQuest,
+  'quest-chains': fetchQuestChain,
+  sagas: fetchSaga,
+  vendors: fetchVendor,
+  'adventure-packs': fetchAdventurePack,
+  events: fetchEvent,
   items: fetchItem,
   effects: fetchEffectDetail,
   sets: fetchSet,
@@ -185,6 +241,12 @@ for (const file of readdirSync(directory)) {
       parity('batch ' + file, { [resource]: [answer], total: 1, offset: 0, limit: 50 }, () =>
         batch([key]),
       )
+  } else if (resource === 'quests') {
+    parity(file, answer, fetchRaidQuests)
+  } else if (resource === 'crafting-systems' && !key) {
+    parity(file, answer, fetchCraftingSystemVocabulary)
+  } else if (resource === 'items' && searchParams.get('view') !== 'full') {
+    parity(file, answer, () => fetchItemSummaries({}))
   } else if (resource === 'augment-slot-types') {
     parity(file, answer, fetchSocketTypes)
   } else if (resource === 'items' && searchParams.get('view') === 'full') {
@@ -258,5 +320,41 @@ it.each([
   serve(answer)
   await expect(fetchItem(slugFromPathSegment(chime.slug)!)).rejects.toThrow(
     `/v1/items/${chime.slug}: crafting_slots[0].${field}`,
+  )
+})
+
+it('uses only the first served pack and keeps the old sets independent', async () => {
+  const first = packPage.items[0]
+  serve({
+    ...packPage,
+    items: [{ ...first, pack: undefined, packs: [reference(first.pack), reference('Second')] }],
+  })
+  expect((await fetchItemSummaries({})).items[0].pack).toBe(first.pack)
+})
+
+it.each([
+  [{}, 'pack'],
+  [{ packs: null }, 'packs'],
+  [{ packs: [reference('First'), { name: 2 }] }, 'packs[1].name'],
+  [{ pack: 1 }, 'pack'],
+] as const)('rejects malformed item packs %j', async (fields, field) => {
+  serve({ ...packPage, items: [{ ...packPage.items[0], pack: undefined, ...fields }] })
+  await expect(fetchItemSummaries({})).rejects.toThrow(`/v1/items: items[0].${field}`)
+})
+
+it('reads the patron independently of the pack', async () => {
+  serve({ ...quest, patron: reference(quest.patron) })
+  expect(await fetchQuest(slugFromPathSegment(quest.slug)!)).toMatchObject({
+    pack: quest.pack,
+    patron: quest.patron,
+  })
+})
+
+it('reports the index of a malformed loot quest', async () => {
+  const answer = structuredClone(item)
+  Object.assign(answer.quests[0], { pack: { name: 1 } })
+  serve(answer)
+  await expect(fetchItem(slugFromPathSegment(item.slug)!)).rejects.toThrow(
+    `/v1/items/${item.slug}: quests[0].pack.name`,
   )
 })

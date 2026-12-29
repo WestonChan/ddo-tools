@@ -1,5 +1,6 @@
 import {
   apiDetailPath,
+  nullableApiName,
   apiResponseDiagnosticPath,
   type Slug,
   assertApiResponseFields,
@@ -102,7 +103,7 @@ function sourceItems(items: ApiSourceItem[], path: string, collection = 'items')
       toCostLine(line, path, `${collection}[${itemIndex}].price[${lineIndex}].`),
     ),
     tier: item.tier ?? null,
-    pack: item.pack ?? null,
+    pack: nullableApiName(item.pack ?? null, path, `${collection}[${itemIndex}].pack`),
   }))
 }
 
@@ -195,7 +196,7 @@ export function toQuestChain(
   })
   return {
     ...sourceDetail('questChain', response.slug, response.name),
-    pack: response.pack,
+    pack: nullableApiName(response.pack, path, 'pack'),
     quests: sourceQuests(response.quests),
     items: sourceItems(response.rewards, path, 'rewards'),
   }
@@ -213,7 +214,7 @@ export function toSaga(
   })
   return {
     ...sourceDetail('saga', response.slug, response.name),
-    pack: response.pack,
+    pack: nullableApiName(response.pack, path, 'pack'),
     quests: sourceQuests(response.quests),
     items: sourceItems(response.rewards, path, 'rewards'),
   }
@@ -227,7 +228,7 @@ export function toCraftingSystem(
   return {
     ...sourceDetail('craftingSystem', response.slug, response.name),
     ...sourceItemDefinitions(response, path),
-    pack: response.pack,
+    pack: nullableApiName(response.pack, path, 'pack'),
     npc: response.npc,
     ingredientCount: response.ingredient_count,
     recipes: response.recipes.map((recipe, index) =>
@@ -244,7 +245,7 @@ export function toVendor(
   return {
     ...sourceDetail('vendor', response.slug, response.name),
     ...sourceItemDefinitions(response, path),
-    pack: response.pack,
+    pack: nullableApiName(response.pack, path, 'pack'),
     location: response.location,
     items: sourceItems(response.items, path),
   }
