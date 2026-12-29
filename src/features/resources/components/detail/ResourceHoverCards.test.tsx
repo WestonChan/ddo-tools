@@ -11,6 +11,7 @@ import {
   type Slug,
   ApiError,
   API_RESPONSE_ERROR,
+  type ApiAugment,
   type ApiAugmentDetail,
   type ApiEffect,
   type ApiItemDetail,
@@ -46,6 +47,7 @@ import craftingSystemResponse from '../../queries/fixtures/crafting-system-slave
 import vendorResponse from '../../../../test/fixtures/vendor-morten-edgewright.json'
 import stepsVendorResponse from '../../queries/fixtures/vendor-steps-obliss.json'
 import eventResponse from '../../queries/fixtures/event-treasure-of-crystal-cove.json'
+import blueChoices from '../../queries/fixtures/augments-picker-blue.json'
 import augmentResponse from '../../queries/fixtures/augment-martial--shocking-burst-stunning-10-heightened-awareness-4.json'
 import capturedAugmentResponse from '../../queries/fixtures/augment-solar-gem-of-physical-resistance-rating-heroic.json'
 import groupedAugmentResponse from '../../queries/fixtures/augment-eldritch-rune-of-skill--charisma.json'
@@ -58,7 +60,7 @@ import capturedSetResponse from '../../queries/fixtures/set-devoted-heart.json'
 import riposteDetailResponse from '../../queries/fixtures/effect-riposte.json'
 import groupDetailResponse from '../../queries/fixtures/effect-charisma-skills.json'
 import charismaDetailResponse from '../../queries/fixtures/effect-charisma.json'
-import { toAugmentDetail, toItem } from '../../queries/items'
+import { toAugmentDetail, toAugmentSummary, toItem } from '../../queries/items'
 import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
 import { toSetDetail } from '../../queries/sets'
 import {
@@ -94,6 +96,16 @@ const setsBySlug = new Map(
   ),
 )
 const riposteDetail = apiFixture(riposteDetailResponse)
+const riposteGem = apiFixture(blueChoices).augments.find((gem) =>
+  gem.effects.some((effect) => effect.effect_slug === riposteDetail.slug),
+)!
+const riposteAugment = {
+  ...toAugmentSummary(riposteGem as ApiAugment),
+  notes: [],
+  modifiers: [],
+  effectDescription: riposteGem.effect_description,
+}
+const augmentDetails = [...GALLERY_AUGMENT_DETAILS, riposteAugment]
 const groupDetail = apiFixture(groupDetailResponse)
 const charismaDetail = apiFixture(charismaDetailResponse)
 
@@ -168,7 +180,7 @@ vi.mock('../../queries/useItems', () => ({
     data:
       pendingHoverKind === 'augment' || failedHoverKind === 'augment'
         ? undefined
-        : (GALLERY_AUGMENT_DETAILS.find((piece) => piece.slug === slug) ??
+        : (augmentDetails.find((piece) => piece.slug === slug) ??
           toAugmentDetail({
             ...(capturedAugment as ApiAugmentDetail),
             effects: (hasItemEffectInAugment
@@ -380,13 +392,54 @@ it('does not add modifier-only damage rows that the pane does not show', () => {
 it('shows the captured augment effect and dice as separate rows', () => {
   render(<AugmentHoverCard augmentSlug={slugFromPathSegment('test-77')!} />)
   expect(screen.getByText(/Solar Gem of Physical Resistance Rating/)).toBeInTheDocument()
-  expect(screen.getByText('Artifact')).toHaveClass('detail-type-tag')
+  expect(screen.getByText(capturedAugment.effects[0].bonus_type)).toHaveClass(
+    'detail-value-row__type',
+  )
   expect(screen.getByText('1d6 Electric')).toHaveClass('detail-value-row__value')
   expect(screen.queryByText('1d10 Electric')).toBeNull()
   expect(screen.getByRole('img', { name: 'Sun Augment Slot' })).toHaveClass(
     'augment-slot-symbol--sun',
   )
 })
+
+for (const [variant, AugmentCard, BonusCard] of [
+  ['pane', AugmentDetailCard, BonusDetailCard],
+  ['hover', AugmentHoverCard, BonusHoverCard],
+] as const) {
+  it(`matches the plain bonus type on the ${variant} cards for an augment and its enchantment`, () => {
+    const effect = riposteAugment.effects.find((effect) => effect.slug === riposteDetail.slug)!
+    const { container } = render(
+      <>
+        <AugmentCard augmentSlug={riposteAugment.slug} />
+        <BonusCard effect={effect} />
+      </>,
+    )
+    const augmentRows = container.querySelectorAll<HTMLElement>(
+      '[data-section-key="enchantments"] .detail-value-row',
+    )
+    const statRows = container.querySelectorAll<HTMLElement>(
+      '[data-section-key="stats"] .detail-value-row',
+    )
+    expect(augmentRows).toHaveLength(1)
+    expect(statRows.length).toBeGreaterThan(0)
+    const [augmentType, ...statTypes] = [...augmentRows, ...statRows].map((row) => {
+      const cell = within(row).getByText(effect.bonusType!)
+      return {
+        tag: cell.tagName,
+        className: cell.className,
+        index: [...row.children].indexOf(cell),
+        isBeforeValue: cell.nextElementSibling?.classList.contains('detail-value-row__value'),
+      }
+    })
+    for (const statType of statTypes) expect(augmentType).toEqual(statType)
+    expect(augmentType).toEqual({
+      tag: 'SPAN',
+      className: 'detail-value-row__type',
+      index: 1,
+      isBeforeValue: true,
+    })
+  })
+}
 
 it('shows an augment effect verbose name before its stat rows on nested hover', () => {
   vi.useFakeTimers()

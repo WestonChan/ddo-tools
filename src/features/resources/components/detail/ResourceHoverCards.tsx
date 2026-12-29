@@ -177,7 +177,6 @@ function AugmentEffectsView({
           key={`${effect.slug}-${effect.sortOrder}`}
           effect={effect}
           originName={originName}
-          typePresentation="tag"
         />
       ))}
     </>
@@ -188,12 +187,10 @@ function EffectCardRow({
   effect,
   originName,
   emptyCell,
-  typePresentation,
 }: {
   effect: Effect
   originName: string
   emptyCell?: string
-  typePresentation?: 'tag'
 }): JSX.Element {
   const queryClient = useQueryClient()
   const { nameProps, keyboardProps } = useHoverCard(
@@ -213,7 +210,6 @@ function EffectCardRow({
         label={<EffectRowLabel name={effect.name} notes={effect.notes} nameProps={nameProps} />}
         value={effectValue(effect) ?? emptyCell ?? ''}
         type={effect.bonusType ?? emptyCell}
-        typePresentation={typePresentation}
         className="hover-card-row"
       />
       {effect.damage.map((damage, index) => (
