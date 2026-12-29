@@ -28,6 +28,8 @@ export interface ApiItemRow {
   sets: string[]
 }
 
+export type ApiName = string | ApiEntityReference
+
 export interface ApiEntityReference {
   slug: Slug
   name: string
