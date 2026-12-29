@@ -22,16 +22,12 @@ env:
 jobs:
   published-copy:
     name: Published Copy in ${{ matrix.browser }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - browser: chromium
-            runner: ubuntu-latest
-          - browser: webkit
-            runner: macos-latest
+        browser: [chromium, webkit]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
