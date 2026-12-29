@@ -1,5 +1,5 @@
 import { browserAccessibleNames } from './accessibleNames'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import type { ApiEffectDetail, ApiQuestDetail } from '../src/lib/api'
 import { slugFromPathSegment } from '../src/lib/api/entityPaths'
 import capturedGroupPage from '../src/features/resources/queries/fixtures/effects-page-groups.json' with { type: 'json' }
@@ -616,6 +616,85 @@ for (const interaction of ['pointer', 'ArrowDown']) {
   })
 }
 
+async function serveBonusOptions(
+  page: Page,
+  effects = [...effectPage.effects, ...mightyResponse.effects],
+): Promise<void> {
+  const details: ApiEffectDetail[] = effects.map((effect) => ({
+    ...capturedGroupDetail,
+    ...effect,
+    slug: slugFromPathSegment(effect.slug)!,
+    kind: effect.kind as ApiEffectDetail['kind'],
+    bonuses: [],
+    items: { ...capturedGroupDetail.items, items: [] },
+    augments: { ...capturedGroupDetail.augments, augments: [] },
+    set_tiers: { ...capturedGroupDetail.set_tiers, set_tiers: [] },
+  }))
+  await page.route(
+    (url) => url.pathname === '/v1/effects',
+    (route) => {
+      const parameters = new URL(route.request().url()).searchParams
+      const query = parameters.get('q') ?? ''
+      return route.fulfill({
+        json:
+          parameters.get('view') === 'full'
+            ? listPage('effects', details)
+            : listPage(
+                'effects',
+                effects.filter((effect) => effect.name.toLowerCase().includes(query)),
+              ),
+      })
+    },
+  )
+}
+
+test('leaving the browser closes the hovered filter card', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await serveBonusOptions(page)
+  await page.goto('/resources/items')
+  await page.getByRole('button', { name: 'Bonuses', exact: true }).click()
+  await page.locator('.combobox-option-label').first().hover()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.mouse.move(-1, -1)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('a repeated Bonuses search never leaves a card for a different option', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const effects = [...effectPage.effects, capturedGroupPage.effects[0]]
+  await serveBonusOptions(page, effects)
+  await page.goto('/resources/items')
+  await page.getByRole('button', { name: 'Bonuses', exact: true }).click()
+  const search = page.getByRole('combobox', { name: 'Bonuses' })
+  const options = page.getByRole('option')
+  const third = options.nth(2)
+  const card = page.getByRole('dialog')
+  await expect(options).toHaveCount(effects.length)
+  await third.locator('.combobox-option-label').hover()
+  await expect(card).toBeVisible()
+  await page.mouse.move(0, 0)
+  await expect(card).toHaveCount(0)
+  await search.fill('c')
+  await expect(options).toHaveCount(3)
+  await page.clock.install()
+  await page.clock.pauseAt(Date.now() + 1000)
+  await search.clear()
+  await page.clock.runFor(200)
+  await expect(options).toHaveCount(effects.length)
+  await search.fill('c')
+  await search.press('ArrowDown')
+  await search.press('ArrowDown')
+  await page.clock.runFor(125)
+  await expect(search).toHaveAttribute('aria-activedescendant', await third.evaluate((el) => el.id))
+  const before = await third.locator('.combobox-option-label').innerText()
+  await expect(card).toContainText(before, { ignoreCase: true })
+  await page.clock.runFor(300)
+  await expect(options).toHaveCount(3)
+  await expect(search).toHaveAttribute('aria-activedescendant', await third.evaluate((el) => el.id))
+  expect(await third.locator('.combobox-option-label').innerText()).not.toBe(before)
+  await expect(card).toHaveCount(0)
+})
+
 for (const picker of ['Socket', 'Bonuses']) {
   for (const pointerAction of ['move', 'click']) {
     test(`${picker} keyboard cards survive a stationary pointer and yield to ${pointerAction}`, async ({
@@ -623,27 +702,7 @@ for (const picker of ['Socket', 'Bonuses']) {
     }) => {
       await page.setViewportSize({ width: 1440, height: 900 })
       if (picker === 'Bonuses') {
-        const effects = [...effectPage.effects, ...mightyResponse.effects]
-        const details: ApiEffectDetail[] = effects.map((effect) => ({
-          ...capturedGroupDetail,
-          ...effect,
-          slug: slugFromPathSegment(effect.slug)!,
-          kind: effect.kind as ApiEffectDetail['kind'],
-          bonuses: [],
-          items: { ...capturedGroupDetail.items, items: [] },
-          augments: { ...capturedGroupDetail.augments, augments: [] },
-          set_tiers: { ...capturedGroupDetail.set_tiers, set_tiers: [] },
-        }))
-        await page.route(
-          (url) => url.pathname === '/v1/effects',
-          (route) =>
-            route.fulfill({
-              json:
-                new URL(route.request().url()).searchParams.get('view') === 'full'
-                  ? listPage('effects', details)
-                  : listPage('effects', effects),
-            }),
-        )
+        await serveBonusOptions(page)
         await page.goto('/resources/items')
         await page.getByRole('button', { name: picker, exact: true }).click()
       } else {

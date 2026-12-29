@@ -62,6 +62,64 @@ test('Alt from search pins a choice link until Escape returns to the list', asyn
   await expect(row).toBeFocused()
 })
 
+test('leaving the browser closes the hovered choice card', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const { choice } = await openBlueChoices(page)
+  await choice.locator('.resources-choice-heading .resources-hover-anchor').hover()
+  const card = page.locator('.hover-card[data-kind="augment"]')
+  await expect(card).toBeVisible()
+  await page.mouse.move(-1, -1)
+  await expect(card).toHaveCount(0)
+})
+
+for (const key of ['End', 'PageDown']) {
+  test(`a key scroll with ${key} keeps a still mouse from opening the Bug hint`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 350 })
+    const { choice, picker } = await openBlueChoices(page)
+    const name = picker.locator('.resources-choice-heading .resources-hover-anchor').first()
+    const card = page.locator('.hover-card[data-kind="augment"]')
+    const mark = picker.locator('.resources-note-marker')
+    await page.evaluate(() => document.fonts.ready)
+    await page.clock.install()
+    const first = picker.locator('.resources-socket-choice').first()
+    const options = picker.locator('.resources-socket-options')
+    const scroll = await options.evaluate((element) => element.scrollHeight - element.clientHeight)
+    const note = (await mark.boundingBox())!
+    const heading = (await name.boundingBox())!
+    const x = note.x + note.width / 2
+    const y =
+      (Math.max(heading.y, note.y - scroll) +
+        Math.min(heading.y + heading.height, note.y + note.height - scroll)) /
+      2
+    if (key === 'PageDown') {
+      await page.keyboard.press('ArrowDown')
+      await expect(first).toBeFocused()
+      await expect(card).toContainText('Unverified Skill Gem')
+    }
+    await page.mouse.move(x, y)
+    await expect(
+      picker.locator('.resources-choice-heading .resources-hover-anchor:hover'),
+    ).toHaveText('Unverified Skill Gem')
+    await expect(card).toContainText('Unverified Skill Gem')
+    if (key === 'End') {
+      await page.keyboard.press('ArrowDown')
+      await expect(first).toBeFocused()
+    } else {
+      await page.keyboard.press('Escape')
+      await expect(card).toHaveCount(0)
+    }
+    await page.keyboard.press(key)
+    if (key === 'End') await expect(choice).toBeFocused()
+    await expect(picker.locator('.resources-note-marker:hover')).toHaveCount(1)
+    await page.clock.runFor(500)
+    expect(await page.getByRole('tooltip').count()).toBe(0)
+    if (key === 'End') await expect(card).toContainText('Blue Warding Gem')
+    else await expect(card).toHaveCount(0)
+  })
+}
+
 test('Down keeps the whole choice ring in a short list at 375px', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 900 })
   const { picker } = await openBlueChoices(page)
