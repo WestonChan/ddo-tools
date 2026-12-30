@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
-import { slugFromPathSegment, type Slug } from '../../../lib/api'
+import { slugFromPathSegment, type ApiItemClickie, type Slug } from '../../../lib/api'
 import { isRecord } from '../../../lib/isRecord'
 import { capturedAnswer, capturedRequest } from '../../../test/capturedAnswer'
 import {
@@ -19,6 +19,7 @@ import packs from './fixtures/data-build-search-packs.json'
 import systems from './fixtures/crafting-systems.json'
 import vaults from './fixtures/options-vaults-blasting-chime.json'
 import chime from './fixtures/item-epic-blasting-chime.json'
+import verge from './fixtures/item-cacophonic-verge.json'
 import necklace from './fixtures/item-stolen-necklace-level-25.json'
 import chain from './fixtures/quest-chain-the-lost-seekers.json'
 import saga from './fixtures/saga-the-haunting-of-saltmarsh.json'
@@ -167,7 +168,7 @@ const rewrites: Record<string, Rewrite> = {
   grantsSlot: namedField('grants_slot'),
   clickie(row, collection) {
     if (collection !== 'clickies') return
-    row.kind = row.clickie_slug ? 'clickie' : 'spell'
+    row.kind = row.clickie_slug ? 'clickie' : row.spell_slug ? 'spell' : null
     row.slug = row.clickie_slug ?? row.spell_slug
     row.id = row.clickie_id ?? row.spell_id
     delete row.clickie_slug
@@ -410,6 +411,22 @@ for (const kind of new Set([...Object.keys(requiredPlaces), ...cases.keys()])) {
     expect(requiredPlaces[kind]?.filter((field) => !paths.has(field)) ?? [], kind).toEqual([])
   })
 }
+
+it('keeps the text and null identity of an unresolved clickie', async () => {
+  const { name, icon, description } = verge.clickies[0]
+  const unresolved = { name, icon, description, kind: null, slug: null } satisfies ApiItemClickie
+  const answer = structuredClone(verge)
+  Object.assign(answer.clickies[0], { spell_id: null, spell_slug: null })
+  const slug = slugFromPathSegment(answer.slug)!
+  serve(answer)
+  const original = await fetchItem(slug)
+  rewrite(answer)
+  expect(answer.clickies).toStrictEqual([{ ...unresolved, id: null }])
+  serve(answer)
+  const mapped = await fetchItem(slug)
+  expect(mapped).toStrictEqual(original)
+  expect(mapped.clickies).toEqual([{ name, description }])
+})
 
 it('uses the effect identity without replacing the line name or requiring a new stat', async () => {
   const slug = slugFromPathSegment(item.slug)!

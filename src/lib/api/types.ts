@@ -229,7 +229,9 @@ export type ApiItemCraftingSlot = ApiItemRandomEffect & {
 }
 
 export type ApiItemClickie = (
-  { clickie_slug: Slug | null; spell_slug: Slug | null } | { kind: string; slug: Slug }
+  | { clickie_slug: Slug | null; spell_slug: Slug | null }
+  | { kind: 'clickie' | 'spell'; slug: Slug }
+  | { kind: null; slug: null }
 ) & {
   name: string
   description: string | null
