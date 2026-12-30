@@ -227,7 +227,10 @@ export function effectDetailResponseError(
   path: string,
   prefix = '',
 ): string | null {
-  if (!hasEffectDetailFields(value)) return `Invalid effect detail for ${path}`
+  if (!hasEffectDetailFields(value))
+    return prefix
+      ? `Invalid response for ${path}: ${prefix}body`
+      : `Invalid effect detail for ${path}`
   return responseErrorMessage(() => toApiEffectDetail(value, path, prefix))
 }
 

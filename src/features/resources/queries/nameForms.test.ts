@@ -38,6 +38,9 @@ import {
 import { fetchSet, fetchSetBatch } from './sets'
 import { fetchSocketChoices, socketChoiceAddress } from './socketChoices'
 import item from './fixtures/item-adversion.json'
+import strength from './fixtures/effect-strength.json'
+import firstSet from './fixtures/set-alluring-elocution.json'
+import secondSet from './fixtures/set-adherent-of-the-mists-set-heroic.json'
 import effect from './fixtures/effect-charisma.json'
 import socketPage from './fixtures/augment-slot-types-filter-families.json'
 
@@ -512,6 +515,29 @@ it('rejects malformed socket vocabulary slugs with either label key', async () =
       '/v1/augment-slot-types: augment_slot_types[0].slug',
     )
   }
+})
+
+it('names the second item in a batch with a malformed quest pack', async () => {
+  const answer = structuredClone(item)
+  Object.assign(answer.quests[0], { pack: { name: 1 } })
+  serve({ items: [chime, answer], total: 2, limit: 50, offset: 0 })
+  await expect(
+    fetchItemBatch([slugFromPathSegment(chime.slug)!, slugFromPathSegment(item.slug)!]),
+  ).rejects.toThrow('/v1/items: items[1].quests[0].pack.name')
+})
+
+it('names the second effect in a batch with a malformed detail', async () => {
+  serve({ effects: [strength, { ...effect, bonuses: null }], total: 2, limit: 50, offset: 0 })
+  await expect(
+    fetchEffectBatch([slugFromPathSegment(strength.slug)!, slugFromPathSegment(effect.slug)!]),
+  ).rejects.toThrow('/v1/effects: effects[1]')
+})
+
+it('names the second set in a batch with malformed notes', async () => {
+  serve({ sets: [firstSet, { ...secondSet, notes: null }], total: 2, limit: 50, offset: 0 })
+  await expect(
+    fetchSetBatch([slugFromPathSegment(firstSet.slug)!, slugFromPathSegment(secondSet.slug)!]),
+  ).rejects.toThrow('/v1/sets: sets[1].notes')
 })
 
 it('names the invalid stat in a batch', async () => {

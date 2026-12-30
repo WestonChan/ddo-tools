@@ -69,19 +69,25 @@ export async function fetchSetVocabulary(
 export function toSetDetail(
   apiSet: ApiSetDetail,
   path = apiResponseDiagnosticPath('sets', apiSet?.slug),
+  prefix = '',
 ): SetDetail {
-  assertApiResponseFields(apiSet, path, {
-    slug: 'string',
-    name: 'string',
-    items: 'array',
-    augments: 'array',
-    tiers: 'array',
-  })
+  assertApiResponseFields(
+    apiSet,
+    path,
+    {
+      slug: 'string',
+      name: 'string',
+      items: 'array',
+      augments: 'array',
+      tiers: 'array',
+    },
+    prefix,
+  )
   apiSet.tiers.forEach((tier, index) => {
-    assertApiResponseFields(tier, path, { effects: 'array' }, `tiers[${index}].`)
+    assertApiResponseFields(tier, path, { effects: 'array' }, `${prefix}tiers[${index}].`)
   })
   return {
-    notes: toNotes(apiSet, path),
+    notes: toNotes(apiSet, path, prefix),
     slug: apiSet.slug,
     name: apiSet.name,
     items: apiSet.items.map((item) => ({
@@ -98,7 +104,7 @@ export function toSetDetail(
     tiers: apiSet.tiers.map((tier, tierIndex) => ({
       equippedCount: tier.equipped_count,
       effects: tier.effects.map((effect, index) =>
-        toEffect(effect, index, path, `tiers[${tierIndex}].effects[${index}].`),
+        toEffect(effect, index, path, `${prefix}tiers[${tierIndex}].effects[${index}].`),
       ),
     })),
   }
