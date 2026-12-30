@@ -1,6 +1,6 @@
 import {
   apiSlug,
-  apiReference,
+  apiReferenceSlug,
   type ApiItemAugmentSocket,
   type ApiItemRandomEffect,
   assertApiResponseFields,
@@ -10,7 +10,7 @@ import {
 import { toEntityReference, type EntityReference } from './entityReferences'
 
 export interface Socket {
-  slotTypeSlug: Slug
+  slotTypeSlug: string
   label: string
   kind: ApiSocket['kind']
   craftingSystem: EntityReference | null
@@ -31,16 +31,23 @@ export function socketType(
   path: string,
   prefix: string,
 ): Pick<Socket, 'slotTypeSlug' | 'label'> {
-  if ('slot_type' in response || 'slug' in response || ('name' in response && 'kind' in response)) {
-    const reference =
-      'slot_type' in response
-        ? toEntityReference(response.slot_type, path, prefix + 'slot_type.')
-        : apiReference(response, path, prefix)
+  if (
+    'slot_type' in response ||
+    'slug' in response ||
+    (!('label' in response) && !('slot_type_slug' in response))
+  ) {
+    const reference = 'slot_type' in response ? response.slot_type : response
+    assertApiResponseFields(
+      reference,
+      path,
+      { slug: 'string', name: 'string' },
+      'slot_type' in response ? prefix + 'slot_type.' : prefix,
+    )
     return { slotTypeSlug: reference.slug, label: reference.name }
   }
   assertApiResponseFields(response, path, slotLabelFields, prefix)
   return {
-    slotTypeSlug: apiSlug(response.slot_type_slug, path, prefix + 'slot_type_slug'),
+    slotTypeSlug: response.slot_type_slug,
     label: response.label,
   }
 }
@@ -53,7 +60,7 @@ export function optionSetSlug(
   if ('option_set' in slot)
     return slot.option_set === null
       ? null
-      : toEntityReference(slot.option_set, path, prefix + 'option_set.').slug
+      : apiReferenceSlug(slot.option_set, path, prefix + 'option_set')
   return slot.option_set_slug === null
     ? null
     : apiSlug(slot.option_set_slug, path, prefix + 'option_set_slug')

@@ -29,6 +29,11 @@ export function apiSlug(value: unknown, path: string, field: string): Slug {
   return slug ?? invalidField(path, field)
 }
 
+export function apiReferenceSlug(value: unknown, path: string, field: string): Slug {
+  if (!isRecord(value)) invalidField(path, field)
+  return apiSlug(value.slug, path, field + '.slug')
+}
+
 export function apiReference(value: unknown, path: string, prefix: string): ApiEntityReference {
   if (!isRecord(value)) invalidField(path, prefix)
   return {

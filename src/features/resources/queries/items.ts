@@ -4,7 +4,6 @@ import {
   apiReferenceName,
   apiSlug,
   nullableApiName,
-  type ServedCraftingSystemRow,
   type ServedAugmentSlotType,
   apiResponseDiagnosticPath,
   type Slug,
@@ -1128,7 +1127,7 @@ export const CRAFTING_SYSTEM_VOCABULARY_REQUEST = {
 } as const satisfies FilterOptionRequest
 
 export async function fetchCraftingSystemVocabulary(): Promise<ApiCraftingSystemRow[]> {
-  const page = await fetchFilterOptionPage<ServedCraftingSystemRow, 'crafting_systems'>(
+  const page = await fetchFilterOptionPage<ApiCraftingSystemRow, 'crafting_systems'>(
     CRAFTING_SYSTEM_VOCABULARY_REQUEST,
     'crafting_systems',
   )
@@ -1139,17 +1138,7 @@ export async function fetchCraftingSystemVocabulary(): Promise<ApiCraftingSystem
       { slug: 'string', name: 'string', item_count: 'number' },
       `crafting_systems[${index}].`,
     )
-    const { pack, ...system } = row
-    return pack === undefined
-      ? system
-      : {
-          ...system,
-          pack: nullableApiName(
-            pack,
-            CRAFTING_SYSTEM_VOCABULARY_REQUEST.path,
-            `crafting_systems[${index}].pack`,
-          ),
-        }
+    return { slug: row.slug, name: row.name, item_count: row.item_count }
   })
 }
 

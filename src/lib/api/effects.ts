@@ -1,17 +1,12 @@
 import { isRecord } from '../isRecord'
 import { slugFromPathSegment } from './entityPaths'
-import { apiName, apiReference, apiSlug } from './names'
+import { apiName, apiReferenceSlug, apiSlug } from './names'
 import { responseErrorMessage } from './responseErrorMessage'
 import { isApiNote } from './notes'
 import type {
   ServedEffect,
   ServedEffectDetail,
-  ServedCarrierLine,
-  ServedCarrier,
-  ApiEffectCarrier,
-  ApiEffectBonus,
   ApiEffect,
-  ApiEffectCarrierLine,
   ApiEffectDetail,
   ApiEffectVocabularyRow,
 } from './types'
@@ -69,32 +64,18 @@ function hasEffectFields(value: unknown): value is ServedEffect {
   )
 }
 
-function effectBonuses(
-  bonuses: ServedEffect['bonuses'],
-  path: string,
-  prefix: string,
-): ApiEffectBonus[] {
-  return bonuses.map((bonus, index) => ({
-    ...bonus,
-    stat: apiName(bonus.stat, path, `${prefix}bonuses[${index}].stat`),
-  }))
-}
-
 export function toApiEffect(value: ServedEffect, path: string, prefix: string): ApiEffect {
   const { effect, ...line } = value
-  const bonuses = effectBonuses(line.bonuses, path, prefix)
-  if (effect === undefined)
-    return {
-      ...line,
-      bonuses,
-      effect_slug: apiSlug(line.effect_slug, path, prefix + 'effect_slug'),
-    }
-  const { slug } = apiReference(effect, path, prefix + 'effect.')
   return {
     ...line,
-    bonuses,
-    effect_slug: slug,
-    ...('id' in effect ? { effect_id: effect.id } : {}),
+    bonuses: line.bonuses.map((bonus, index) => ({
+      ...bonus,
+      stat: apiName(bonus.stat, path, `${prefix}bonuses[${index}].stat`),
+    })),
+    effect_slug:
+      effect === undefined
+        ? apiSlug(line.effect_slug, path, prefix + 'effect_slug')
+        : apiReferenceSlug(effect, path, prefix + 'effect'),
   }
 }
 
@@ -137,10 +118,12 @@ export function isApiEffectVocabularyRow(value: unknown): value is ApiEffectVoca
   )
 }
 
-function isEffectCarrierLine(value: unknown): value is ServedCarrierLine {
+function isEffectCarrierLine(value: unknown): boolean {
   return (
     isRecord(value) &&
-    hasEffectFields(value.line) &&
+    isRecord(value.line) &&
+    Array.isArray(value.line.notes) &&
+    value.line.notes.every(isApiNote) &&
     (value.bonuses == null ||
       (Array.isArray(value.bonuses) && value.bonuses.every(isApiEffectBonus))) &&
     (value.amount_source == null || typeof value.amount_source === 'string') &&
@@ -155,8 +138,6 @@ function isEffectCarrier(value: unknown, isSetTier: boolean): boolean {
   return (
     isRecord(value) &&
     isEffectCarrierLine(value) &&
-    (isSetTier || (typeof value.slug === 'string' && slugFromPathSegment(value.slug) !== null)) &&
-    typeof value.name === 'string' &&
     (value.lines === undefined ||
       (Array.isArray(value.lines) && value.lines.every(isEffectCarrierLine))) &&
     (!isSetTier || Number.isSafeInteger(value.equipped_count))
@@ -224,47 +205,6 @@ function hasEffectDetailFields(value: unknown): value is ServedEffectDetail {
   )
 }
 
-function carrierLine(value: ServedCarrierLine, path: string, prefix: string): ApiEffectCarrierLine {
-  const line = toApiEffect(value.line, path, prefix + 'line.')
-  const { effect, bonuses, ...fields } = value
-  const mapped = {
-    ...fields,
-    line,
-    ...(bonuses !== undefined && { bonuses: bonuses && effectBonuses(bonuses, path, prefix) }),
-  }
-  if (effect === undefined || effect === null || typeof effect === 'string') {
-    if (value.effect_slug != null) apiSlug(value.effect_slug, path, prefix + 'effect_slug')
-    return {
-      ...mapped,
-      effect,
-      ...(effect === null ? { effect_id: null, effect_slug: null } : {}),
-    }
-  }
-  const { name, slug } = apiReference(effect, path, prefix + 'effect.')
-  return {
-    ...mapped,
-    effect: name,
-    effect_slug: slug,
-    ...('id' in effect ? { effect_id: effect.id } : {}),
-  }
-}
-
-function carrier(
-  value: ServedCarrier,
-  path: string,
-  prefix: string,
-): Omit<ApiEffectCarrier, 'slug'> {
-  return {
-    ...carrierLine(value, path, prefix),
-    name: value.name,
-    ...(value.lines && {
-      lines: value.lines.map((entry, index) =>
-        carrierLine(entry, path, `${prefix}lines[${index}].`),
-      ),
-    }),
-  }
-}
-
 export function toApiEffectDetail(
   value: ServedEffectDetail,
   path: string,
@@ -276,37 +216,9 @@ export function toApiEffectDetail(
       ...bonus,
       target: apiName(bonus.target, path, `${prefix}bonuses[${index}].target`),
     })),
-    items: {
-      ...value.items,
-      items: value.items.items.map((item, index) => ({
-        ...carrier(item, path, `${prefix}items.items[${index}].`),
-        slug: item.slug,
-      })),
-    },
-    augments: {
-      ...value.augments,
-      augments: value.augments.augments.map((augment, index) => ({
-        ...carrier(augment, path, `${prefix}augments.augments[${index}].`),
-        slug: augment.slug,
-      })),
-    },
-    set_tiers: {
-      ...value.set_tiers,
-      set_tiers: value.set_tiers.set_tiers.map(({ set, ...tier }, index) => {
-        const field = `${prefix}set_tiers.set_tiers[${index}].`
-        const identity =
-          set === undefined
-            ? apiReference({ slug: tier.set_slug, name: tier.set_name }, path, field + 'set_')
-            : apiReference(set, path, field + 'set.')
-        return {
-          ...carrier(tier, path, field),
-          equipped_count: tier.equipped_count,
-          set_slug: identity.slug,
-          set_name: identity.name,
-          ...(set && 'id' in set ? { set_id: set.id } : {}),
-        }
-      }),
-    },
+    items: { total: value.items.total, limit: 0, offset: 0, items: [] },
+    augments: { total: value.augments.total, limit: 0, offset: 0, augments: [] },
+    set_tiers: { total: value.set_tiers.total, limit: 0, offset: 0, set_tiers: [] },
   }
 }
 
