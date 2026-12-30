@@ -923,7 +923,13 @@ describe('fetchers', () => {
   })
   it('maps the captured crafting-systems vocabulary in served order', async () => {
     mockFetchResponse(craftingPage)
-    await expect(fetchCraftingSystemVocabulary()).resolves.toEqual(craftingPage.crafting_systems)
+    await expect(fetchCraftingSystemVocabulary()).resolves.toEqual(
+      craftingPage.crafting_systems.map(({ slug, name, item_count }) => ({
+        slug,
+        name,
+        item_count,
+      })),
+    )
     const url = new URL(String(vi.mocked(fetch).mock.calls[0][0]))
     expect(url.pathname).toBe('/v1/crafting-systems')
     expect(url.searchParams.get('has_items')).toBe('true')

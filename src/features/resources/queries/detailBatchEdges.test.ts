@@ -31,7 +31,12 @@ const MISSING_ITEM = 'src/lib/api/fixtures/missing-item.json'
 afterEach(() => vi.restoreAllMocks())
 
 const item = apiFixture(itemCapture) as ApiItemDetail
-const effect = apiFixture(effectCapture)
+const effect = apiFixture({
+  ...effectCapture,
+  items: { ...effectCapture.items, limit: 0, items: [] },
+  augments: { ...effectCapture.augments, limit: 0, augments: [] },
+  set_tiers: { ...effectCapture.set_tiers, limit: 0, set_tiers: [] },
+})
 
 function detailPage(rowsKey: string, rows: unknown[]): Response {
   return new Response(JSON.stringify({ total: rows.length, limit: 50, offset: 0, [rowsKey]: rows }))

@@ -1,6 +1,5 @@
 import {
   apiDetailPath,
-  apiName,
   assertApiResponseFields,
   ApiError,
   API_RESPONSE_ERROR,
@@ -18,7 +17,6 @@ import {
   type SlotOption,
   type ItemSlot,
 } from './items'
-import { toEntityReference } from './entityReferences'
 import type { Socket } from './sockets'
 import { mergedMatchEvidence } from './matchEvidence'
 
@@ -133,8 +131,7 @@ async function fetchSocketChoicePage(
   return options.map((row, index) => {
     const prefix = `${collection}[${index}].`
     assertApiResponseFields(row, request.path, { position: 'number' }, prefix)
-    apiName(row.slot, request.path, prefix + 'slot')
-    toEntityReference(row.option_set, request.path, prefix + 'option_set.')
+    assertApiResponseFields(row.option_set, request.path, {}, prefix + 'option_set')
     return {
       kind: 'option',
       position: row.position,

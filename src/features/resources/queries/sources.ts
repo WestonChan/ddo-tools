@@ -31,7 +31,6 @@ export interface SourceItem {
   chest: string | null
   price: CostLine[]
   tier: string | null
-  pack: string | null
 }
 
 export interface SourceQuest {
@@ -103,7 +102,6 @@ function sourceItems(items: ApiSourceItem[], path: string, collection = 'items')
       toCostLine(line, path, `${collection}[${itemIndex}].price[${lineIndex}].`),
     ),
     tier: item.tier ?? null,
-    pack: nullableApiName(item.pack ?? null, path, `${collection}[${itemIndex}].pack`),
   }))
 }
 

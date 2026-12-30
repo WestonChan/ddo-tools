@@ -16,6 +16,8 @@ import {
 } from './items'
 import { itemMatchReasons } from '../components/itemMatchReasons'
 import packs from './fixtures/data-build-search-packs.json'
+import systems from './fixtures/crafting-systems.json'
+import vaults from './fixtures/options-vaults-blasting-chime.json'
 import chime from './fixtures/item-epic-blasting-chime.json'
 import chain from './fixtures/quest-chain-the-lost-seekers.json'
 import saga from './fixtures/saga-the-haunting-of-saltmarsh.json'
@@ -33,7 +35,7 @@ import {
   fetchEvent,
 } from './sources'
 import { fetchSet, fetchSetBatch } from './sets'
-import { fetchSocketChoices } from './socketChoices'
+import { fetchSocketChoices, socketChoiceAddress } from './socketChoices'
 import item from './fixtures/item-adversion.json'
 import effect from './fixtures/effect-charisma.json'
 import socketPage from './fixtures/augment-slot-types-filter-families.json'
@@ -321,22 +323,85 @@ it('uses the effect identity without replacing the line name or requiring a new 
   expect(await fetchItem(slug)).toStrictEqual(original)
 })
 
-it('names the served field when a nested effect slug is invalid', async () => {
+it('projects only the carrier totals requested by the bonus card', async () => {
   const answer = structuredClone(effect)
   Object.assign(answer.items.items[0].lines[0], { effect: reference('Effect', 'bad/slug') })
+  Object.assign(answer.items.items[0].line, { name: 1, verbose_name: 1 })
+  Object.assign(answer.augments.augments[0], { effect: { name: 1 } })
+  Object.assign(answer.set_tiers.set_tiers[0], { set_name: { name: 'Nested' } })
+  const slug = slugFromPathSegment(effect.slug)!
   serve(answer)
-  await expect(fetchEffectDetail(slugFromPathSegment(effect.slug)!)).rejects.toThrow(
-    `/v1/effects/${effect.slug}: items.items[0].lines[0].effect.slug`,
+  const detail = await fetchEffectDetail(slug)
+  expect(detail.items).toEqual({ total: effect.items.total, limit: 0, offset: 0, items: [] })
+  expect(detail.augments).toEqual({
+    total: effect.augments.total,
+    limit: 0,
+    offset: 0,
+    augments: [],
+  })
+  expect(detail.set_tiers).toEqual({
+    total: effect.set_tiers.total,
+    limit: 0,
+    offset: 0,
+    set_tiers: [],
+  })
+  serve({ effects: [answer], total: 1, limit: 50, offset: 0 })
+  expect(await fetchEffectBatch([slug])).toStrictEqual([detail])
+})
+
+it('discards unused option labels and option set names', async () => {
+  serve(chime)
+  const detail = await fetchItem(slugFromPathSegment(chime.slug)!)
+  const slot = detail.craftingSlots[0]
+  const address = socketChoiceAddress(slot, detail.slug, slot.optionSetSlug)!
+  serve(vaults)
+  const choices = await fetchSocketChoices(address, '')
+  const answer = structuredClone(vaults)
+  Object.assign(answer.options[0], { slot: { name: 1 }, option_set: { slug: 'bad/slug' } })
+  serve(answer)
+  expect(await fetchSocketChoices(address, '')).toStrictEqual(choices)
+})
+
+it('discards unused system vocabulary packs', async () => {
+  const answer = structuredClone(systems)
+  Object.assign(answer.crafting_systems[0], { pack: { name: 1 } })
+  serve(answer)
+  expect(await fetchCraftingSystemVocabulary()).toStrictEqual(
+    systems.crafting_systems.map(({ slug, name, item_count }) => ({ slug, name, item_count })),
   )
 })
 
-it('keeps the loose set name a required string', async () => {
-  const answer = structuredClone(effect)
-  Object.assign(answer.set_tiers.set_tiers[0], { set_name: { name: 'Nested' } })
+it('discards unused packs on source items', async () => {
+  const answer = structuredClone(vendor)
+  Object.assign(answer.items[0], { pack: { name: 1 } })
   serve(answer)
-  await expect(fetchEffectDetail(slugFromPathSegment(effect.slug)!)).rejects.toThrow(
-    `/v1/effects/${effect.slug}: set_tiers.set_tiers[0].set_name`,
-  )
+  expect((await fetchVendor(slugFromPathSegment(vendor.slug)!)).items[0]).not.toHaveProperty('pack')
+})
+
+it('reads only the slug of effect and option set references', async () => {
+  const answer = structuredClone(chime)
+  const slot = answer.crafting_slots[0]
+  Object.assign(slot, { option_set: { slug: slot.option_set_slug } })
+  const line = answer.effects[0]
+  Object.assign(line, { effect: { slug: line.effect_slug } })
+  const slug = slugFromPathSegment(chime.slug)!
+  serve(chime)
+  const original = await fetchItem(slug)
+  serve(answer)
+  expect(await fetchItem(slug)).toStrictEqual(original)
+})
+
+it('accepts opaque slot type strings in both forms', async () => {
+  const answer = structuredClone(chime)
+  const slot = answer.crafting_slots[0]
+  slot.slot_type_slug = 'bad/slug'
+  const slug = slugFromPathSegment(chime.slug)!
+  serve(answer)
+  const detail = await fetchItem(slug)
+  expect(detail.craftingSlots[0].label).toBe(slot.label)
+  rewrite(answer)
+  serve(answer)
+  expect(await fetchItem(slug)).toStrictEqual(detail)
 })
 
 it('rejects malformed socket vocabulary slugs with either label key', async () => {
