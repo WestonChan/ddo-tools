@@ -14,7 +14,7 @@ export function detailBatchFetcher<Row, Detail>(declaration: {
   rowError: (row: unknown, path: string, prefix: string) => string | null
   toDetail: (row: Row, path: string, prefix: string) => Detail
 }): (slugs: readonly Slug[]) => Promise<Detail[]> {
-  const prefix = (index: number) => `${declaration.rowsKey}[${index}].`
+  const prefix = (index: number): string => `${declaration.rowsKey}[${index}].`
   return async (slugs) => {
     let error: string | null = null
     const page = await fetchApiPage<Row, string>(
