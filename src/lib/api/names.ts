@@ -1,7 +1,7 @@
 import { isRecord } from '../isRecord'
 import { ApiError, API_RESPONSE_ERROR } from './client'
 import { slugFromPathSegment } from './entityPaths'
-import type { ApiEntityReference, Slug } from './types'
+import type { ApiEntityReference, ApiName, Slug } from './types'
 
 function invalidField(path: string, field: string): never {
   throw new ApiError(API_RESPONSE_ERROR, 0, `Invalid response for ${path}: ${field}`)
@@ -20,7 +20,7 @@ export function apiName(value: unknown, path: string, field: string): string {
   return typeof value === 'string' ? value : apiReferenceName(value, path, field)
 }
 
-export function nullableApiName(value: unknown, path: string, field: string): string | null {
+export function nullableApiName(value: ApiName | null, path: string, field: string): string | null {
   return value === null ? null : apiName(value, path, field)
 }
 

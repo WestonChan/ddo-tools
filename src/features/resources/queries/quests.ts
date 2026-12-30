@@ -28,7 +28,7 @@ export function toQuestDetail(
     slug: apiQuest.slug,
     name: apiQuest.name,
     pack: nullableApiName(apiQuest.pack, path, 'pack'),
-    patron: nullableApiName(apiQuest.patron, path, 'patron'),
+    patron: nullableApiName(apiQuest.patron ?? null, path, 'patron'),
     level: apiQuest.level,
     epicLevel: apiQuest.epic_level,
     isRaid: apiQuest.is_raid,

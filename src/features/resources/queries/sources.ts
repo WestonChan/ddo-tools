@@ -196,7 +196,7 @@ export function toQuestChain(
   })
   return {
     ...sourceDetail('questChain', response.slug, response.name),
-    pack: nullableApiName(response.pack, path, 'pack'),
+    pack: nullableApiName(response.pack ?? null, path, 'pack'),
     quests: sourceQuests(response.quests),
     items: sourceItems(response.rewards, path, 'rewards'),
   }
@@ -214,7 +214,7 @@ export function toSaga(
   })
   return {
     ...sourceDetail('saga', response.slug, response.name),
-    pack: nullableApiName(response.pack, path, 'pack'),
+    pack: nullableApiName(response.pack ?? null, path, 'pack'),
     quests: sourceQuests(response.quests),
     items: sourceItems(response.rewards, path, 'rewards'),
   }
@@ -228,7 +228,7 @@ export function toCraftingSystem(
   return {
     ...sourceDetail('craftingSystem', response.slug, response.name),
     ...sourceItemDefinitions(response, path),
-    pack: nullableApiName(response.pack, path, 'pack'),
+    pack: nullableApiName(response.pack ?? null, path, 'pack'),
     npc: response.npc,
     ingredientCount: response.ingredient_count,
     recipes: response.recipes.map((recipe, index) =>
@@ -245,7 +245,7 @@ export function toVendor(
   return {
     ...sourceDetail('vendor', response.slug, response.name),
     ...sourceItemDefinitions(response, path),
-    pack: nullableApiName(response.pack, path, 'pack'),
+    pack: nullableApiName(response.pack ?? null, path, 'pack'),
     location: response.location,
     items: sourceItems(response.items, path),
   }
