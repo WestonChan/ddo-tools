@@ -318,6 +318,10 @@ export const manifest = {
     '/v1/effects/abjuration-focus?items_limit=0&augments_limit=0&set_tiers_limit=0',
   'src/features/resources/queries/fixtures/effects-full-abjuration-focus.json':
     '/v1/effects?items_limit=0&augments_limit=0&set_tiers_limit=0&slug=abjuration-focus&view=full&limit=50',
+  'src/features/resources/queries/fixtures/effect-constitution.json':
+    '/v1/effects/constitution?items_limit=0&augments_limit=0&set_tiers_limit=0',
+  'src/features/resources/queries/fixtures/effects-full-constitution.json':
+    '/v1/effects?items_limit=0&augments_limit=0&set_tiers_limit=0&slug=constitution&view=full&limit=50',
   'src/features/resources/queries/fixtures/effect-elemental-resistance.json':
     '/v1/effects/elemental-resistance?items_limit=1&items_offset=15&augments_limit=0&set_tiers_limit=0',
   'src/features/resources/queries/fixtures/item-docent-of-shadow-level-8.json':
