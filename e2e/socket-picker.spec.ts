@@ -1133,7 +1133,10 @@ test('Green Steel bracers show five folded sets from three picks in slot order',
     const row = detail.locator(`[data-row-key="${key}"]`)
     await row.press('Enter')
     await expect(row).toHaveAttribute('aria-expanded', 'true')
-    await picker.getByText(choice.name, { exact: true }).click()
+    const choiceName = picker.getByText(choice.name, { exact: true })
+    await choiceName.hover()
+    await expect(page.locator('.hover-card[data-kind="augment"]')).toContainText(choice.name)
+    await choiceName.click()
     await expect(picker).toHaveCount(0)
     await expect(row).toContainText(choice.name)
     await expect(detail.locator(`[data-row-key^="${key}/set-"] .resources-effect-name`)).toHaveText(

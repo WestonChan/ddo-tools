@@ -33,14 +33,25 @@ test('crafting matches highlight the open item sockets and change the list resul
   await page.route('**/v1/items?*', (route) =>
     route.fulfill({ json: answerItemList(new URL(route.request().url()).searchParams) }),
   )
-  await page.route('**/v1/effects?*', (route) => route.fulfill({ json: effectsNamedConstitution }))
+  await page.route(
+    (url) => url.pathname === '/v1/effects' && !url.searchParams.has('view'),
+    (route) => route.fulfill({ json: effectsNamedConstitution }),
+  )
   await page.goto(`/resources/items/${captured.slug}`)
   const pane = page.locator('.resources-detail-pane')
   await expect(pane.getByRole('heading', { name: captured.name, exact: true })).toBeVisible()
   await page.getByRole('searchbox', { name: 'Search items', exact: true }).fill(captured.name)
   await page.getByRole('button', { name: 'Bonuses', exact: true }).click()
+  const filteredOptions = page.waitForResponse((response) => {
+    const url = new URL(response.url())
+    return url.pathname === '/v1/effects' && url.searchParams.get('q') === 'Constitution'
+  })
   await page.getByRole('combobox', { name: 'Bonuses', exact: true }).fill('Constitution')
-  await page.getByRole('option', { name: /^Constitution\s+Stat/ }).click()
+  await filteredOptions
+  const constitution = page.getByRole('option', { name: /^Constitution\s+Stat/ })
+  await constitution.locator('[data-card-name]').hover()
+  await expect(page.getByRole('dialog')).toContainText('Constitution')
+  await constitution.click()
   await expect(
     page.getByRole('checkbox', { name: 'Include crafting options', exact: true }),
   ).toBeChecked()

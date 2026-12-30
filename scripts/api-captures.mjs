@@ -106,6 +106,8 @@ export const manifest = {
     '/v1/items/rune-arm-of-the-great-decay',
   'src/features/resources/queries/fixtures/equipment-slots.json': '/v1/equipment-slots?limit=20',
   'src/lib/api/openapi/v1.json': '/v1/openapi.json',
+  'src/features/resources/queries/fixtures/items-page-default.json':
+    '/v1/items?sort=-minimum_level&sort=name&limit=200&offset=0',
   'src/features/resources/queries/fixtures/item-amaras-band.json': '/v1/items/amaras-band',
   'src/features/resources/queries/fixtures/item-chieftain.json': '/v1/items/chieftain',
   'src/features/resources/queries/fixtures/data-build-search-details.json':
@@ -312,6 +314,14 @@ export const manifest = {
     '/v1/augment-slot-types?family=standard&family=dino&family=lamordia&family=upgrade&limit=100',
   'src/features/resources/queries/fixtures/crafting-systems.json':
     '/v1/crafting-systems?has_items=true&limit=100',
+  'src/features/resources/queries/fixtures/effect-abjuration-focus.json':
+    '/v1/effects/abjuration-focus?items_limit=0&augments_limit=0&set_tiers_limit=0',
+  'src/features/resources/queries/fixtures/effects-full-abjuration-focus.json':
+    '/v1/effects?items_limit=0&augments_limit=0&set_tiers_limit=0&slug=abjuration-focus&view=full&limit=50',
+  'src/features/resources/queries/fixtures/effect-constitution.json':
+    '/v1/effects/constitution?items_limit=0&augments_limit=0&set_tiers_limit=0',
+  'src/features/resources/queries/fixtures/effects-full-constitution.json':
+    '/v1/effects?items_limit=0&augments_limit=0&set_tiers_limit=0&slug=constitution&view=full&limit=50',
   'src/features/resources/queries/fixtures/effect-elemental-resistance.json':
     '/v1/effects/elemental-resistance?items_limit=1&items_offset=15&augments_limit=0&set_tiers_limit=0',
   'src/features/resources/queries/fixtures/item-docent-of-shadow-level-8.json':
@@ -359,6 +369,8 @@ export const manifest = {
     '/v1/crafting-systems/alchemical-crafting',
   'src/features/resources/queries/fixtures/crafting-system-rune-arm-reset.json':
     '/v1/crafting-systems/rune-arm-reset',
+  'src/features/resources/queries/fixtures/crafting-system-legendary-green-steel-items.json':
+    '/v1/crafting-systems/legendary-green-steel-items',
   'src/features/resources/queries/fixtures/crafting-system-nearly-complete.json':
     '/v1/crafting-systems/nearly-complete',
   'src/features/resources/queries/fixtures/crafting-system-mikrom-sum.json':
@@ -393,6 +405,14 @@ export const manifest = {
     '/v1/effects/riposte?items_limit=1&augments_limit=1&set_tiers_limit=1',
   'src/features/resources/queries/fixtures/effect-charisma.json':
     '/v1/effects/charisma?items_limit=1&augments_limit=1&set_tiers_limit=1',
+  'src/features/resources/queries/fixtures/augment-2-festive-wisdom.json':
+    '/v1/augments/2-festive-wisdom',
+  'src/features/resources/queries/fixtures/augment-2-will-save-quality.json':
+    '/v1/augments/2-will-save-quality',
+  'src/features/resources/queries/fixtures/augment-22-charisma-skills-6-umd-151-spell-points.json':
+    '/v1/augments/22-charisma-skills-6-umd-151-spell-points',
+  'src/features/resources/queries/fixtures/augment-acid-damage-on-being-hit-10d6.json':
+    '/v1/augments/acid-damage-on-being-hit-10d6',
   'src/features/resources/queries/fixtures/augment-eldritch-rune-of-skill--charisma.json':
     '/v1/augments/eldritch-rune-of-skill--charisma',
   'src/features/resources/queries/fixtures/augment-alluring-elocution.json':
@@ -429,6 +449,8 @@ export const manifest = {
     '/v1/sets/the-devils-handiwork',
   'src/features/resources/queries/fixtures/set-adherent-of-the-mists-set-heroic.json':
     '/v1/sets/adherent-of-the-mists-set-heroic',
+  'src/features/resources/queries/fixtures/sets-full-adherent-of-the-mists-set-heroic.json':
+    '/v1/sets?slug=adherent-of-the-mists-set-heroic&view=full&limit=50',
   'src/features/resources/queries/fixtures/set-devoted-heart.json': '/v1/sets/devoted-heart',
   'src/features/resources/queries/fixtures/event-treasure-of-crystal-cove.json':
     '/v1/events/treasure-of-crystal-cove',
