@@ -54,7 +54,7 @@ export interface FilterChipRowProps<Values extends { [Key in keyof Values]: Filt
   pickerOptionCard?: (
     key: keyof Values,
     option: FilterOption,
-    nearbyOptions: readonly FilterOption[],
+    nearbyOptions: () => readonly FilterOption[],
   ) => HoverCard | null
 }
 
@@ -492,7 +492,8 @@ export function FilterChipRow<Values extends { [Key in keyof Values]: FilterValu
                 }
                 optionCard={
                   pickerOptionCard
-                    ? (option, nearby) => pickerOptionCard(definition.key, option, nearby)
+                    ? (option, nearbyOptions) =>
+                        pickerOptionCard(definition.key, option, nearbyOptions)
                     : undefined
                 }
                 tabIndex={chipGroup.tabStopKey === String(definition.key) ? 0 : -1}

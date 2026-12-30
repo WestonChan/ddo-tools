@@ -62,14 +62,6 @@ interface ChoiceAnchor {
   onFocus: (event: FocusEvent<HTMLButtonElement>) => void
 }
 
-function choiceCardPlacement(
-  choice: HTMLButtonElement,
-  canFitBeside: (menu: HTMLElement) => boolean,
-): { placement?: 'beside'; placementAnchor?: HTMLElement } {
-  const menu = choice.closest<HTMLElement>('.anchored-menu')!
-  return canFitBeside(menu) ? { placement: 'beside', placementAnchor: menu } : {}
-}
-
 export function SocketPicker({
   itemName,
   onOpenItem,
@@ -122,7 +114,7 @@ export function SocketPicker({
       hover.show(choice, card, {
         target,
         openedBy,
-        ...choiceCardPlacement(choice, hover.canFitBeside),
+        besideMenu: choice.closest<HTMLElement>('.anchored-menu')!,
       })
     }
     return {

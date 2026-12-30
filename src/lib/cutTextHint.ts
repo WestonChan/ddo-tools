@@ -1,4 +1,4 @@
-function isCutShort(text: Element): boolean {
+export function isCutShort(text: Element): boolean {
   const range = document.createRange()
   range.selectNodeContents(text)
   return range.getBoundingClientRect().width > text.getBoundingClientRect().width

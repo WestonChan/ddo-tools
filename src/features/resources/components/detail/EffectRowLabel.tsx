@@ -48,7 +48,7 @@ function CardName({
   children: ReactNode
 }): JSX.Element {
   return nameProps ? (
-    <span className="resources-hover-anchor" {...nameProps}>
+    <span className="resources-hover-anchor" data-card-name="" {...nameProps}>
       {children}
     </span>
   ) : (

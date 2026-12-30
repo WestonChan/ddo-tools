@@ -29,12 +29,13 @@ export function filterOptionCard(
   client: QueryClient,
   kind: ItemFilterCardKind,
   option: FilterOption,
-  nearby: readonly FilterOption[],
+  nearbyOptions: () => readonly FilterOption[],
 ): HoverCard | null {
   if (!option.detailSlug) return null
   const reference = FILTER_OPTION_REFERENCES[kind](option.detailSlug, option)
   return referenceHoverCard(client, reference, {
-    nearbySlugs: () => nearby.flatMap((option) => (option.detailSlug ? [option.detailSlug] : [])),
+    nearbySlugs: () =>
+      nearbyOptions().flatMap((option) => (option.detailSlug ? [option.detailSlug] : [])),
   })
 }
 
@@ -43,10 +44,10 @@ export function useFilterOptionCards(
 ): Pick<ComponentProps<typeof DeclaredFilterChipRow<ItemListFilters>>, 'pickerOptionCard'> {
   const client = useQueryClient()
   return {
-    pickerOptionCard: (key, option, nearby) => {
+    pickerOptionCard: (key, option, nearbyOptions) => {
       const declaration = declarations.find((declaration) => declaration.key === key)
       return declaration && 'hoverKind' in declaration && declaration.hoverKind
-        ? filterOptionCard(client, declaration.hoverKind, option, nearby)
+        ? filterOptionCard(client, declaration.hoverKind, option, nearbyOptions)
         : null
     },
   }

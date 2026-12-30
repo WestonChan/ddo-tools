@@ -51,6 +51,7 @@ import { ItemPicker } from './ItemPicker'
 import { toItemSummary, type EffectVocabularyRow, type ItemSummary } from '../queries/items'
 import { resetPersistedStateForTests } from '../../../lib/persistedState'
 import { useResourceListState } from '../resourceListState'
+import { cardNameIn } from '../../../test/cardNameIn'
 import { matchingFacts, namedByFacts } from '../../../test/matchingFacts'
 
 const capturedGroups = apiFixture(capturedGroupsResponse)
@@ -580,7 +581,7 @@ describe('ItemPicker server-backed filters', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Socket' }))
     const option = (await screen.findByText(socket.label)).closest('[role="option"]')!
-    fireEvent.mouseEnter(option)
+    fireEvent.pointerMove(cardNameIn(option), { pointerType: 'mouse' })
     const card = await screen.findByRole('dialog')
     expect(within(card).getByText(slotName(socket))).toBeVisible()
     expect(within(card).getByText(socket.crafting_system!.name)).toBeVisible()

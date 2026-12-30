@@ -680,20 +680,12 @@
 }
 
 .resources-hover-anchor {
-  --card-name-underline: rgb(from var(--text-link) r g b / 0.35);
-
-  color: var(--text-link);
   border-radius: var(--radius-xs);
 }
 
-.resources-hover-anchor,
 .resources-hover-anchor .resources-noted-label__last-word > :first-child {
   text-decoration: underline solid var(--card-name-underline);
-  text-underline-offset: 0.2em;
-}
-
-.resources-hover-anchor:is(:hover:not(:has([data-toggles-card]:hover)), [data-hover-card-pinned]) {
-  --card-name-underline: var(--text-link);
+  text-underline-offset: inherit;
 }
 
 button.resources-hover-anchor {
