@@ -809,7 +809,7 @@ function toLootQuests(item: ApiItemDetail, path: string): LootQuest[] {
   const lootQuestsBySlug = new Map<Slug, LootQuest>()
   for (const [index, apiLootQuest] of item.quests.entries()) {
     const pack = nullableApiName(apiLootQuest.pack, path, `quests[${index}].pack`)
-    const patron = nullableApiName(apiLootQuest.patron, path, `quests[${index}].patron`)
+    const patron = nullableApiName(apiLootQuest.patron ?? null, path, `quests[${index}].patron`)
     const lootQuest = lootQuestsBySlug.get(apiLootQuest.slug) ?? {
       slug: apiLootQuest.slug,
       name: apiLootQuest.name,

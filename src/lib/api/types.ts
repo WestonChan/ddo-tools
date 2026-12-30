@@ -244,7 +244,7 @@ export interface ApiLootQuest {
   epic_level: number | null
   is_raid: boolean
   pack: ApiName | null
-  patron: ApiName | null
+  patron?: ApiName | null
   loot_type: string | null
   is_rare: boolean
   is_free_to_play: boolean
@@ -509,7 +509,7 @@ export interface ApiAdventurePackDetail {
 export interface ApiQuestSeriesDetail {
   slug: Slug
   name: string
-  pack: ApiName | null
+  pack?: ApiName | null
   quests: ApiSourceQuest[]
   rewards: ApiSourceItem[]
 }
@@ -531,7 +531,7 @@ export interface ApiItemRuleDefinition {
 export interface ApiCraftingSystemDetail {
   slug: Slug
   name: string
-  pack: ApiName | null
+  pack?: ApiName | null
   npc: string | null
   ingredient_count: number
   item_lists: ApiItemListDefinition[]
@@ -561,7 +561,7 @@ export interface ApiCraftingSystemRecipe {
 export interface ApiVendorDetail {
   slug: Slug
   name: string
-  pack: ApiName | null
+  pack?: ApiName | null
   location: string | null
   item_lists: ApiItemListDefinition[]
   item_rules: ApiItemRuleDefinition[]
@@ -767,7 +767,7 @@ export interface ApiQuestDetail {
   slug: Slug
   name: string
   pack: ApiName | null
-  patron: ApiName | null
+  patron?: ApiName | null
   level: number | null
   epic_level: number | null
   is_raid: boolean

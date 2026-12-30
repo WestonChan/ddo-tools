@@ -17,6 +17,10 @@ import {
 import { itemMatchReasons } from '../components/itemMatchReasons'
 import packs from './fixtures/data-build-search-packs.json'
 import chime from './fixtures/item-epic-blasting-chime.json'
+import chain from './fixtures/quest-chain-the-lost-seekers.json'
+import saga from './fixtures/saga-the-haunting-of-saltmarsh.json'
+import system from './fixtures/crafting-system-stone-of-change.json'
+import vendor from './fixtures/vendor-steps-obliss.json'
 import quest from './fixtures/quest-death-house.json'
 import packPage from './fixtures/data-build-search-pack.json'
 import { fetchQuest } from './quests'
@@ -384,6 +388,31 @@ it.each([
 ] as const)('rejects malformed item packs %j', async (fields, field) => {
   serve({ ...packPage, items: [{ ...packPage.items[0], pack: undefined, ...fields }] })
   await expect(fetchItemSummaries({})).rejects.toThrow(`/v1/items: items[0].${field}`)
+})
+
+it.each([
+  ['quest', quest, fetchQuest, 'patron'],
+  ['quest chain', chain, fetchQuestChain, 'pack'],
+  ['saga', saga, fetchSaga, 'pack'],
+  ['crafting system', system, fetchCraftingSystem, 'pack'],
+  ['vendor', vendor, fetchVendor, 'pack'],
+] as const)(
+  'reads a missing optional name on a %s as null',
+  async (_, capture, fetchDetail, field) => {
+    const answer = structuredClone(capture)
+    Reflect.deleteProperty(answer, field)
+    serve(answer)
+    expect(await fetchDetail(slugFromPathSegment(capture.slug)!)).toHaveProperty(field, null)
+    expect(fetch).toHaveBeenCalledOnce()
+  },
+)
+
+it('reads a missing optional patron on an item loot quest as null', async () => {
+  const answer = structuredClone(item)
+  Reflect.deleteProperty(answer.quests[0], 'patron')
+  serve(answer)
+  expect((await fetchItem(slugFromPathSegment(item.slug)!)).quests[0].patron).toBeNull()
+  expect(fetch).toHaveBeenCalledOnce()
 })
 
 it('reads the patron independently of the pack', async () => {
