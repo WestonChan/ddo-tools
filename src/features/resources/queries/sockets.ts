@@ -31,7 +31,11 @@ export function socketType(
   path: string,
   prefix: string,
 ): Pick<Socket, 'slotTypeSlug' | 'label'> {
-  if ('slot_type' in response || 'slug' in response || ('name' in response && 'kind' in response)) {
+  if (
+    'slot_type' in response ||
+    'slug' in response ||
+    (!('label' in response) && !('slot_type_slug' in response))
+  ) {
     const reference = 'slot_type' in response ? response.slot_type : response
     assertApiResponseFields(
       reference,
