@@ -14,7 +14,6 @@ import {
   toApiEffect,
   toApiEffectDetail,
   type ServedEffect,
-  type ServedEffectDetail,
   responseErrorMessage,
   isApiEffectDetail,
   isApiEffectVocabularyRow,
@@ -553,44 +552,50 @@ export async function fetchItemMatch(
 export function toItem(
   apiItemDetail: ApiItemDetail,
   path = apiResponseDiagnosticPath('items', apiItemDetail?.slug),
+  prefix = '',
 ): Item {
-  assertApiResponseFields(apiItemDetail, path, {
-    augment_sockets: 'array',
-    crafting_slots: 'array',
-    random_effects: 'array',
-    modifiers: 'array',
-    effects: 'array',
-    clickies: 'array',
-    quests: 'array',
-    quest_chains: 'array',
-    sagas: 'array',
-    adventure_packs: 'array',
-    crafting_systems: 'array',
-    sources: 'array',
-    challenge_packs: 'array',
-    vendors: 'array',
-    events: 'array',
-    starter_rewards: 'array',
-    slug: 'string',
-    name: 'string',
-    slot: 'string',
-    category: 'string',
-    item_type: 'nullable-string',
-    minimum_level: 'nullable-number',
-    enhancement_bonus: 'nullable-number',
-    material: 'nullable-string',
-    race_required: 'nullable-string',
-    description: 'nullable-string',
-    drop_location: 'nullable-string',
-    accepts_sentience: 'boolean',
-    is_minor_artifact: 'boolean',
-    wiki_url: 'nullable-string',
-    is_legacy: 'boolean',
-    weapon: 'nullable-object',
-    armor: 'nullable-object',
-    sets: 'array',
-  })
-  const sourcesBeyondQuests = toSourcesBeyondQuests(apiItemDetail, path)
+  assertApiResponseFields(
+    apiItemDetail,
+    path,
+    {
+      augment_sockets: 'array',
+      crafting_slots: 'array',
+      random_effects: 'array',
+      modifiers: 'array',
+      effects: 'array',
+      clickies: 'array',
+      quests: 'array',
+      quest_chains: 'array',
+      sagas: 'array',
+      adventure_packs: 'array',
+      crafting_systems: 'array',
+      sources: 'array',
+      challenge_packs: 'array',
+      vendors: 'array',
+      events: 'array',
+      starter_rewards: 'array',
+      slug: 'string',
+      name: 'string',
+      slot: 'string',
+      category: 'string',
+      item_type: 'nullable-string',
+      minimum_level: 'nullable-number',
+      enhancement_bonus: 'nullable-number',
+      material: 'nullable-string',
+      race_required: 'nullable-string',
+      description: 'nullable-string',
+      drop_location: 'nullable-string',
+      accepts_sentience: 'boolean',
+      is_minor_artifact: 'boolean',
+      wiki_url: 'nullable-string',
+      is_legacy: 'boolean',
+      weapon: 'nullable-object',
+      armor: 'nullable-object',
+      sets: 'array',
+    },
+    prefix,
+  )
+  const sourcesBeyondQuests = toSourcesBeyondQuests(apiItemDetail, path, prefix)
   if (apiItemDetail.weapon)
     assertApiResponseFields(
       apiItemDetail.weapon,
@@ -600,7 +605,7 @@ export function toItem(
         attack_abilities: 'array',
         damage_abilities: 'array',
       },
-      'weapon.',
+      prefix + 'weapon.',
     )
   return {
     slug: apiItemDetail.slug,
@@ -651,24 +656,24 @@ export function toItem(
         }
       : null,
     augmentSockets: apiItemDetail.augment_sockets.map((slot, index) =>
-      toItemSlot(slot, 'augment_socket', path, `augment_sockets[${index}].`),
+      toItemSlot(slot, 'augment_socket', path, `${prefix}augment_sockets[${index}].`),
     ),
     craftingSlots: apiItemDetail.crafting_slots.map((slot, index) =>
-      toItemSlot(slot, 'crafting_slot', path, `crafting_slots[${index}].`),
+      toItemSlot(slot, 'crafting_slot', path, `${prefix}crafting_slots[${index}].`),
     ),
     randomEffects: apiItemDetail.random_effects.map((slot, index) =>
-      toItemSlot(slot, 'random_effect', path, `random_effects[${index}].`),
+      toItemSlot(slot, 'random_effect', path, `${prefix}random_effects[${index}].`),
     ),
     modifiers: apiItemDetail.modifiers.map(toResourceModifier),
-    notes: toNotes(apiItemDetail, path),
+    notes: toNotes(apiItemDetail, path, prefix),
     effects: apiItemDetail.effects.map((effect, index) =>
-      toEffect(effect, index, path, `effects[${index}].`),
+      toEffect(effect, index, path, `${prefix}effects[${index}].`),
     ),
     clickies: apiItemDetail.clickies.map((clickie, index) => {
-      assertApiResponseFields(clickie, path, { name: 'string' }, `clickies[${index}].`)
+      assertApiResponseFields(clickie, path, { name: 'string' }, `${prefix}clickies[${index}].`)
       return { name: clickie.name, description: clickie.description }
     }),
-    quests: toLootQuests(apiItemDetail, path),
+    quests: toLootQuests(apiItemDetail, path, prefix),
     questChains: apiItemDetail.quest_chains.map((c) => ({
       lootLabel: lootLabel(apiItemDetail, 'quest_chain', c),
       slug: c.slug,
@@ -733,10 +738,14 @@ function namedSource(
   }
 }
 
-function toSourcesBeyondQuests(apiItemDetail: ApiItemDetail, path: string): ItemSource[] {
+function toSourcesBeyondQuests(
+  apiItemDetail: ApiItemDetail,
+  path: string,
+  itemPrefix: string,
+): ItemSource[] {
   return [
     ...apiItemDetail.sources.flatMap((source, index) => {
-      const prefix = `sources[${index}].`
+      const prefix = `${itemPrefix}sources[${index}].`
       assertApiResponseFields(
         source,
         path,
@@ -774,7 +783,7 @@ function toSourcesBeyondQuests(apiItemDetail: ApiItemDetail, path: string): Item
       ...namedSource('vendor', vendor, lootLabel(apiItemDetail, 'vendor', vendor)),
       vendorLocation: vendor.location,
       price: vendor.price.map((line, lineIndex) =>
-        toCostLine(line, path, `vendors[${vendorIndex}].price[${lineIndex}].`),
+        toCostLine(line, path, `${itemPrefix}vendors[${vendorIndex}].price[${lineIndex}].`),
       ),
     })),
     ...apiItemDetail.events.map((e) =>
@@ -791,7 +800,7 @@ function toSourcesBeyondQuests(apiItemDetail: ApiItemDetail, path: string): Item
           is_rare: 'boolean',
           wiki_url: 'nullable-string',
         },
-        `sources[${index}].`,
+        `${itemPrefix}sources[${index}].`,
       )
       return [
         {
@@ -804,11 +813,15 @@ function toSourcesBeyondQuests(apiItemDetail: ApiItemDetail, path: string): Item
   ]
 }
 
-function toLootQuests(item: ApiItemDetail, path: string): LootQuest[] {
+function toLootQuests(item: ApiItemDetail, path: string, prefix: string): LootQuest[] {
   const lootQuestsBySlug = new Map<Slug, LootQuest>()
   for (const [index, apiLootQuest] of item.quests.entries()) {
-    const pack = nullableApiName(apiLootQuest.pack, path, `quests[${index}].pack`)
-    const patron = nullableApiName(apiLootQuest.patron ?? null, path, `quests[${index}].patron`)
+    const pack = nullableApiName(apiLootQuest.pack, path, `${prefix}quests[${index}].pack`)
+    const patron = nullableApiName(
+      apiLootQuest.patron ?? null,
+      path,
+      `${prefix}quests[${index}].patron`,
+    )
     const lootQuest = lootQuestsBySlug.get(apiLootQuest.slug) ?? {
       slug: apiLootQuest.slug,
       name: apiLootQuest.name,
@@ -968,7 +981,7 @@ function ownerEffectsError(value: unknown, path: string, prefix = ''): string | 
 function itemResponseError(value: unknown, path: string, prefix = ''): string | null {
   return (
     ownerEffectsError(value, path, prefix) ??
-    responseErrorMessage(() => toItem(value as ApiItemDetail, path))
+    responseErrorMessage(() => toItem(value as ApiItemDetail, path, prefix))
   )
 }
 
@@ -1176,7 +1189,7 @@ export const fetchEffectBatch = detailBatchFetcher({
   rowsKey: 'effects',
   parameters: effectCarrierLimits,
   rowError: effectDetailResponseError,
-  toDetail: (effect: ServedEffectDetail) => toApiEffectDetail(effect, '/v1/effects'),
+  toDetail: toApiEffectDetail,
 })
 
 export async function fetchEffectDetail(slug: Slug): Promise<ApiEffectDetail> {

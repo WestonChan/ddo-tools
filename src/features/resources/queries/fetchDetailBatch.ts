@@ -12,8 +12,9 @@ export function detailBatchFetcher<Row, Detail>(declaration: {
   rowsKey: string
   parameters?: ApiQueryParameters
   rowError: (row: unknown, path: string, prefix: string) => string | null
-  toDetail: (row: Row) => Detail
+  toDetail: (row: Row, path: string, prefix: string) => Detail
 }): (slugs: readonly Slug[]) => Promise<Detail[]> {
+  const prefix = (index: number): string => `${declaration.rowsKey}[${index}].`
   return async (slugs) => {
     let error: string | null = null
     const page = await fetchApiPage<Row, string>(
@@ -28,7 +29,7 @@ export function detailBatchFetcher<Row, Detail>(declaration: {
       {
         isValidPage: (page) =>
           page.rows.every((row, index) => {
-            error = declaration.rowError(row, declaration.path, `${declaration.rowsKey}[${index}].`)
+            error = declaration.rowError(row, declaration.path, prefix(index))
             return error === null
           }),
         get responseErrorMessage() {
@@ -36,6 +37,6 @@ export function detailBatchFetcher<Row, Detail>(declaration: {
         },
       },
     )
-    return page.rows.map((row) => declaration.toDetail(row))
+    return page.rows.map((row, index) => declaration.toDetail(row, declaration.path, prefix(index)))
   }
 }
