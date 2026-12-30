@@ -42,9 +42,14 @@ test('crafting matches highlight the open item sockets and change the list resul
   await expect(pane.getByRole('heading', { name: captured.name, exact: true })).toBeVisible()
   await page.getByRole('searchbox', { name: 'Search items', exact: true }).fill(captured.name)
   await page.getByRole('button', { name: 'Bonuses', exact: true }).click()
+  const filteredOptions = page.waitForResponse((response) => {
+    const url = new URL(response.url())
+    return url.pathname === '/v1/effects' && url.searchParams.get('q') === 'Constitution'
+  })
   await page.getByRole('combobox', { name: 'Bonuses', exact: true }).fill('Constitution')
+  await filteredOptions
   const constitution = page.getByRole('option', { name: /^Constitution\s+Stat/ })
-  await constitution.locator('.combobox-option-label').hover()
+  await constitution.locator('[data-card-name]').hover()
   await expect(page.getByRole('dialog')).toContainText('Constitution')
   await constitution.click()
   await expect(
