@@ -407,6 +407,10 @@ export const manifest = {
     '/v1/effects/charisma?items_limit=1&augments_limit=1&set_tiers_limit=1',
   'src/features/resources/queries/fixtures/augment-2-festive-wisdom.json':
     '/v1/augments/2-festive-wisdom',
+  'src/features/resources/queries/fixtures/augment-2-will-save-quality.json':
+    '/v1/augments/2-will-save-quality',
+  'src/features/resources/queries/fixtures/augment-22-charisma-skills-6-umd-151-spell-points.json':
+    '/v1/augments/22-charisma-skills-6-umd-151-spell-points',
   'src/features/resources/queries/fixtures/augment-acid-damage-on-being-hit-10d6.json':
     '/v1/augments/acid-damage-on-being-hit-10d6',
   'src/features/resources/queries/fixtures/augment-eldritch-rune-of-skill--charisma.json':
