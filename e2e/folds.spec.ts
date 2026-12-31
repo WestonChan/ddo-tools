@@ -1101,19 +1101,21 @@ test('an augment symbol has the hand where its row opens a list, and the arrow e
   page,
 }) => {
   await openGallery(page)
-  const symbolIn = (variant: 'pane' | 'hover'): Locator =>
-    specimenCard(page, 'Augment notes', variant).locator('.augment-slot-symbol > span')
-  await symbolIn('hover').hover()
-  await expect(symbolIn('hover')).toHaveCSS('cursor', 'default')
-  await symbolIn('pane').hover()
-  await expect(symbolIn('pane')).toHaveCSS('cursor', 'pointer')
+  async function expectSymbolCursors(card: Locator, cursor: 'default' | 'pointer'): Promise<void> {
+    const symbols = card.locator('.augment-slot-symbol > span')
+    await expect(symbols).not.toHaveCount(0)
+    for (const symbol of await symbols.all()) {
+      await symbol.hover()
+      await expect(symbol).toHaveCSS('cursor', cursor)
+    }
+  }
+  await expectSymbolCursors(specimenCard(page, 'Augment notes', 'hover'), 'default')
+  await expectSymbolCursors(specimenCard(page, 'Augment notes', 'pane'), 'pointer')
   const augmentCard = page.locator('.hover-card[data-kind="augment"]')
   await expect(augmentCard).toBeVisible()
   await page.keyboard.press('Alt')
   await expect(augmentCard).toHaveClass(/hover-card--pinned/)
-  const slotFact = augmentCard.locator('.augment-slot-symbol > span')
-  await slotFact.hover()
-  await expect(slotFact).toHaveCSS('cursor', 'default')
+  await expectSymbolCursors(augmentCard, 'default')
 })
 
 async function dragBetween(page: Page, from: Locator, to: Locator): Promise<void> {

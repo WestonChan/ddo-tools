@@ -28,6 +28,7 @@ Give both views the same `ResourceDefinition` with data keyed by fact and sectio
 - **A new kind** needs its identity in `cardReferences.ts`, a label in `CARD_KIND_LABELS`, an entry in `REFERENCE_CARDS` and a reference in `dev/galleryReferences.ts`. Seed its detail and the cards its names open. Check both views in the gallery.
 - **A new fact** belongs in `CARD_FACTS` in `cardFacts.tsx` at its reading position. Reuse a value type, or add the type to `FactValues` and its formatter together. Use `CardNumber` for single numbers. Omit absent values and keep zero. Type means bonus type.
 - **A new section** belongs in `CARD_SECTIONS` in `cardSections.tsx`. Choose a `SHARED_VIEWS` key and supply typed entries. Use `enchantmentRows.ts` for effects, tiers and granted stats. Place it beside related sections and before content it explains. If no shared view fits the layout, add the section key to `OWN_LAYOUT_SECTIONS` in `ownLayoutSections.ts` and declare its component in the table. Reuse shared names, levels and prices there too.
+- Update the reading order in `cardTables.test.tsx` with either table. Cover the new data in the gallery, `galleryCardSearch.test.tsx` and `e2e/card-looks.spec.ts`. Follow Component recipes in `docs/styling.md` for shared pieces.
 
 ## Names and their cards
 

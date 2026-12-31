@@ -1,0 +1,42 @@
+export type CardPiece =
+  | 'bonus-type'
+  | 'calculation'
+  | 'chip'
+  | 'column-heading'
+  | 'control-count'
+  | 'count'
+  | 'count-label'
+  | 'damage'
+  | 'description'
+  | 'empty'
+  | 'enchantment-name'
+  | 'enchantment-value'
+  | 'fact-label'
+  | 'fact-value'
+  | 'fold-action'
+  | 'ingredient-name'
+  | 'kind'
+  | 'level'
+  | 'list-facts'
+  | 'list-name'
+  | 'name'
+  | 'note'
+  | 'origin'
+  | 'other-name'
+  | 'pane-actions'
+  | 'price-separator'
+  | 'quantity'
+  | 'row-count'
+  | 'section-heading'
+  | 'set-heading'
+  | 'set-label'
+  | 'set-toggle'
+  | 'slot-mark'
+  | 'socket-name'
+  | 'tier-heading'
+
+declare module 'react' {
+  interface HTMLAttributes<T> extends DOMAttributes<T> {
+    'data-card-piece'?: CardPiece
+  }
+}
