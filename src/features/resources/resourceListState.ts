@@ -109,7 +109,7 @@ function validatedFilters(
     if (!isItemListFilters(filters)) return undefined
     const keys = Object.keys(EMPTY_ITEM_FILTERS) as (keyof ItemListFilters)[]
     keys.forEach(<Key extends keyof ItemListFilters>(key: Key) => {
-      filters[key] = itemListAddress.corrected(key, filters[key])
+      filters[key] = itemListAddress.corrected(key, filters)
     })
     return filters
   }
