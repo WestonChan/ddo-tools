@@ -66,7 +66,7 @@ function resourceRouteParams(params: { category?: string; slug?: string }): {
 
 function itemListPage(router: RegisteredRouter, pathname: string): string | null | undefined {
   const [, params, route] = router.getMatchedRoutes(pathname)
-  if (!route?.options.staticData?.showsResources) return
+  if (!route?.options.staticData?.shouldShowResources) return
   const { category, selectedResourceSlug, invalidSegment } = resourceRouteParams(params)
   if (category === 'items') return selectedResourceSlug ?? invalidSegment
 }

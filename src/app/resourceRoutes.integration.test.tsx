@@ -16,7 +16,7 @@ const pages = routes.filter((route) => route.options.component === ResourcesView
 it('marks exactly the routes that render ResourcesView', () => {
   expect(pages.length).toBeGreaterThan(0)
   for (const route of routes) {
-    expect(!!route.options.staticData?.showsResources, route.fullPath).toBe(
+    expect(!!route.options.staticData?.shouldShowResources, route.fullPath).toBe(
       route.options.component === ResourcesView,
     )
   }
@@ -27,7 +27,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function openPage(path: string) {
+async function openPage(path: string): Promise<typeof router.history> {
   vi.stubGlobal('innerWidth', 1440)
   const captures: Record<string, unknown> = {
     '/v1/items': rings,

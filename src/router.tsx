@@ -83,7 +83,7 @@ const farmChecklistRoute = createRoute({
 
 const resourceOptions = {
   component: ResourcesView,
-  staticData: { showsResources: true },
+  staticData: { shouldShowResources: true },
 }
 
 const resourcesRoute = createRoute({
@@ -155,7 +155,7 @@ declare module '@tanstack/react-router' {
     router: typeof router
   }
   interface StaticDataRouteOption {
-    showsResources?: boolean
+    shouldShowResources?: boolean
     shouldShowStatsPanel?: boolean
     shouldStartWithNavBarCollapsed?: boolean
   }
