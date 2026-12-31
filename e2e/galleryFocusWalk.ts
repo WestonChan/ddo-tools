@@ -6,7 +6,7 @@ import {
 
 const galleryWalkPartitionCounts: Partial<Record<ComponentGallerySectionId, number>> = {
   facts: 1,
-  cards: 96,
+  cards: 12,
   enchantments: 8,
   augments: 16,
   sources: 12,

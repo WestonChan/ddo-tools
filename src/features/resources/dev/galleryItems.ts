@@ -1625,7 +1625,10 @@ const GALLERY_ITEM_BY_SLUG: ReadonlyMap<Slug, Item> = new Map(
 const GALLERY_ITEM_LIST: ItemListDefinition = {
   slug: gallerySlug('heroic-shining-reliquary-weapons'),
   name: 'Heroic Shining Reliquary Weapons',
-  items: GALLERY_ITEMS.map(({ slug, name }) => ({ slug, name })),
+  items: [
+    GALLERY_LONG_COST_ITEM,
+    ...GALLERY_ITEMS.filter((item) => item.weaponStats || item.armorStats),
+  ].map(({ slug, name }) => ({ slug, name })),
 }
 const GALLERY_ITEM_RULES: ItemRuleDefinition[] = [
   {
@@ -1877,7 +1880,13 @@ export function gallerySourceDetail(
       kind === 'craftingSystem' && slug === gallerySlug('gallery-forge') ? GALLERY_RECIPES : [],
     itemLists:
       kind === 'vendor' && slug === gallerySlug('gallery-merchant')
-        ? [GALLERY_ITEM_LIST, { ...GALLERY_LONG_ITEM_LIST, items: GALLERY_ITEM_LIST.items }]
+        ? [
+            GALLERY_ITEM_LIST,
+            {
+              ...GALLERY_LONG_ITEM_LIST,
+              items: GALLERY_ITEMS.map(({ slug, name }) => ({ slug, name })),
+            },
+          ]
         : kind === 'craftingSystem' && slug === gallerySlug('gallery-forge')
           ? [GALLERY_ITEM_LIST]
           : [],
