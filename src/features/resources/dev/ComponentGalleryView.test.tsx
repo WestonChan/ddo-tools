@@ -22,7 +22,7 @@ import {
   itemDefinitionStatus,
 } from '../components/detail/itemDefinitionStatus'
 import { itemCountLabel } from '../components/detail/itemCountLabel'
-import { ITEM_DETAIL_SECTION_KEYS } from '../components/detail/itemDetailSections'
+import { CARD_SECTIONS } from '../components/detail/cardSections'
 
 import type { SourceDetail } from '../queries/sources'
 import type { NoteKind } from '../queries/notes'
@@ -1196,7 +1196,7 @@ describe('ComponentGalleryView', () => {
     )
     await waitFor(() =>
       expect(
-        container.querySelector('.detail-card--pane [data-section-key="set-status"]'),
+        container.querySelector('.detail-card--pane [data-section-key="status"]'),
       ).not.toBeNull(),
     )
     const shownSectionKeys = new Set(
@@ -1204,7 +1204,7 @@ describe('ComponentGalleryView', () => {
         section.getAttribute('data-section-key'),
       ),
     )
-    expect([...ITEM_DETAIL_SECTION_KEYS].filter((key) => !shownSectionKeys.has(key))).toEqual([])
+    expect(Object.keys(CARD_SECTIONS).filter((key) => !shownSectionKeys.has(key))).toEqual([])
     const keys = within(within(container).getByText('Hover card keys').closest('article')!)
     expect(keys.getByText('Alt to pin')).toBeVisible()
     expect(keys.getByText(matchingFacts('Alt unpin', 'Esc close'))).toBeVisible()

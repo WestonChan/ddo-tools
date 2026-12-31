@@ -131,7 +131,9 @@ it('lists each stat of a group with its bonus type in the pane and in the hover 
         <Card detailSlug={typedDetail.slug} />
       </QueryClientProvider>,
     )
-    const rows = [...container.querySelectorAll('[data-section-key="stats"] .resources-hover-row')]
+    const rows = [
+      ...container.querySelectorAll('[data-section-key="granted-stats"] .resources-hover-row'),
+    ]
     expect(rows.map((row) => row.textContent)).toEqual([
       `${firstBonus.target}, Insight`,
       ...groupDetail.bonuses.slice(1).map((bonus) => bonus.target),

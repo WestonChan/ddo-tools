@@ -25,6 +25,12 @@ const hoverCardControlRestriction = {
   message:
     'Use useHoverCard for pointer and keyboard. Reserve useHoverCardControl for a list with one card for many options.',
 }
+const cardShellRestriction = {
+  regex:
+    '(^|/)(components(/index)?|DetailCard(/(index|DetailCard|DetailCardSections))?|DetailCardSections)(\\.[cm]?[jt]sx?)?/?$',
+  importNames: ['StructuredDetailCard', 'detailCardSection'],
+  message: 'Supply facts and sections to ResourceCard. Only the renderer builds the detail card.',
+}
 const cardConstructorRestriction = {
   regex: hoverCardPath,
   importNames: ['createHoverCard'],
@@ -58,16 +64,28 @@ const featureImportRestrictions = FEATURE_NAMES.flatMap((featureName) => {
   const root = `src/features/${featureName}`
   if (featureName !== 'resources') return [importRestrictions([`${root}/**`], feature)]
   return [
-    importRestrictions([`${root}/**`], [...feature, cardConstructorRestriction]),
     importRestrictions(
-      [`${root}/**/*.test.tsx`, `${root}/components/detail/referenceCards.tsx`],
-      feature,
+      [`${root}/**`],
+      [...feature, cardConstructorRestriction, cardShellRestriction],
     ),
+    importRestrictions(
+      [`${root}/components/detail/ResourceCard.tsx`, `${root}/**/*.test.ts`],
+      [...feature, cardConstructorRestriction],
+    ),
+    importRestrictions(
+      [`${root}/components/detail/referenceCards.tsx`],
+      [...feature, cardShellRestriction],
+    ),
+    importRestrictions([`${root}/**/*.test.tsx`], feature),
     importRestrictions(
       [`${root}/components/detail/SocketPicker.tsx`],
-      [...boundaries, filterChipRowRestriction, cardConstructorRestriction],
+      [...boundaries, filterChipRowRestriction, cardConstructorRestriction, cardShellRestriction],
     ),
-    importRestrictions([`${root}/filters/**`], [...imports, cardConstructorRestriction]),
+    importRestrictions(
+      [`${root}/filters/**`],
+      [...imports, cardConstructorRestriction, cardShellRestriction],
+    ),
+    importRestrictions([`${root}/filters/**/*.test.ts`], [...imports, cardConstructorRestriction]),
     importRestrictions([`${root}/filters/**/*.test.tsx`], imports),
   ]
 })

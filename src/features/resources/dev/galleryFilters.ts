@@ -83,6 +83,49 @@ export const GALLERY_CRAFTING_SYSTEMS = [
   { slug: gallerySlug('dinosaur-bone'), name: 'Dinosaur Bone', item_count: 8 },
 ]
 
+export const GALLERY_FILTER_EFFECTS: EffectVocabularyRow[] = [
+  {
+    slug: gallerySlug('strength'),
+    name: 'Strength',
+    kind: 'stat',
+    matchedAlias: null,
+    item_count: 12,
+    augment_count: 1,
+    set_count: 1,
+    bonus_types: [{ name: 'Insightful', item_count: 3 }],
+  },
+  {
+    slug: gallerySlug('dexterity'),
+    name: 'Dexterity',
+    kind: 'stat',
+    matchedAlias: 'Nimbleness of the Practised Gallery Acrobat',
+    item_count: 8,
+    augment_count: 1,
+    set_count: 0,
+    bonus_types: [],
+  },
+  {
+    slug: gallerySlug('hireling-physical-resistance-rating'),
+    name: 'Hireling Physical Resistance Rating',
+    kind: 'stat',
+    matchedAlias: null,
+    item_count: 4,
+    augment_count: 0,
+    set_count: 0,
+    bonus_types: [{ name: 'Stacking', item_count: 4 }],
+  },
+  {
+    slug: gallerySlug('vorpal'),
+    name: 'Vorpal',
+    kind: 'effect',
+    matchedAlias: null,
+    item_count: 6,
+    augment_count: 0,
+    set_count: 0,
+    bonus_types: [],
+  },
+]
+
 export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
   queryClient.setQueryData(equipmentSlotNamesQueryOptions().queryKey, ['Weapon', 'Ring', 'Trinket'])
   queryClient.setQueryData(adventurePackNamesQueryOptions().queryKey, ['Ravenloft', 'Sharn'])
@@ -119,48 +162,7 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
     rows: GALLERY_SETS.map((set) => set.name),
     total: GALLERY_SETS.length,
   })
-  const effects: EffectVocabularyRow[] = [
-    {
-      slug: gallerySlug('strength'),
-      name: 'Strength',
-      kind: 'stat',
-      matchedAlias: null,
-      item_count: 12,
-      augment_count: 1,
-      set_count: 1,
-      bonus_types: [{ name: 'Insightful', item_count: 3 }],
-    },
-    {
-      slug: gallerySlug('dexterity'),
-      name: 'Dexterity',
-      kind: 'stat',
-      matchedAlias: 'Nimbleness of the Practised Gallery Acrobat',
-      item_count: 8,
-      augment_count: 1,
-      set_count: 0,
-      bonus_types: [],
-    },
-    {
-      slug: gallerySlug('hireling-physical-resistance-rating'),
-      name: 'Hireling Physical Resistance Rating',
-      kind: 'stat',
-      matchedAlias: null,
-      item_count: 4,
-      augment_count: 0,
-      set_count: 0,
-      bonus_types: [{ name: 'Stacking', item_count: 4 }],
-    },
-    {
-      slug: gallerySlug('vorpal'),
-      name: 'Vorpal',
-      kind: 'effect',
-      matchedAlias: null,
-      item_count: 6,
-      augment_count: 0,
-      set_count: 0,
-      bonus_types: [],
-    },
-  ]
+  const effects = GALLERY_FILTER_EFFECTS
   queryClient.setQueryData(effectVocabularyQueryOptions('').queryKey, {
     rows: effects,
     total: effects.length,

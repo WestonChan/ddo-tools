@@ -1,15 +1,8 @@
-import { CardDescription, BriefCardDescription } from './CardDescription'
 import { apiDetailPath, type Slug } from '../../../../lib/api'
-import {
-  ApiErrorNotice,
-  detailCardSection,
-  type DetailCardDefinition,
-  type DetailCardFact,
-  SeparatedFacts,
-} from '../../../../components'
+import { ApiErrorNotice } from '../../../../components'
 import { type Effect, type ResourceModifier, toEffectDamage } from '../../queries/items'
 import { useEffectDetail } from '../../queries/useItems'
-import { effectKindLabel } from '../../queries/effectKindLabel'
+import type { ResourceDefinition } from './ResourceCard'
 import {
   damageExpression,
   effectDamageText,
@@ -18,15 +11,6 @@ import {
   type ItemEnhancementRow,
 } from './structuredRows'
 import { numberWithPlusSign } from './numberWithPlusSign'
-import { ResourceStatusView } from './ResourceStatusView'
-import {
-  BonusStatsView,
-  OriginView,
-  CountsView,
-  DamageView,
-  OtherNameView,
-} from './ResourceCardViews'
-import { NoteBadges } from './NoteMarker'
 import { toNotes } from '../../queries/notes'
 
 function matchingDamageExpressions(effect: Effect, modifiers: ResourceModifier[]): string[] {
@@ -63,7 +47,7 @@ export function useBonusDetailDefinition({
   originName,
   modifiers = [],
   verboseName,
-}: BonusDetailCardProps): DetailCardDefinition {
+}: BonusDetailCardProps): ResourceDefinition {
   const resolvedDetailSlug = detailSlug ?? effect?.slug ?? null
   const detailQuery = useEffectDetail(resolvedDetailSlug, Boolean(resolvedDetailSlug))
   const detail = detailQuery.data
@@ -84,93 +68,50 @@ export function useBonusDetailDefinition({
       : []),
     ...(effect ? matchingDamageExpressions(effect, modifiers) : []),
   ]
-  const facts: DetailCardFact[] = [
-    { label: 'Type', value: effect?.bonusType ?? enhancement?.type ?? detail?.category },
-    { label: 'Value', value: displayedValue },
-    {
-      label: 'Tier',
-      value: tier && <SeparatedFacts facts={[tier.group, `Step ${tier.rank}${stepCountLabel}`]} />,
-    },
-  ]
-  const sections = [
-    detailCardSection({
-      key: 'description',
-      entries: description ? [description] : [],
-      FullView: CardDescription,
-      BriefView: BriefCardDescription,
-    }),
-    detailCardSection({
-      key: 'matched-alias',
-      heading: 'Also called',
-      entries: matchedAlias ? [matchedAlias] : [],
-      FullView: OtherNameView,
-    }),
-    detailCardSection({
-      key: 'verbose-name',
-      heading: 'Verbose name',
-      entries:
-        verboseName || hoverCopy?.verboseName ? [verboseName ?? hoverCopy?.verboseName ?? ''] : [],
-      FullView: OtherNameView,
-    }),
-    detailCardSection({
-      key: 'origin',
-      entries: originName ? [originName] : [],
-      FullView: OriginView,
-    }),
-    detailCardSection({
-      key: 'stats',
-      heading: 'Stats',
-      entries: effect?.bonuses.length || detail?.bonuses.length ? [{ effect, detail }] : [],
-      FullView: BonusStatsView,
-    }),
-    detailCardSection({
-      key: 'damage',
-      heading: 'Damage',
-      entries: damageRows,
-      FullView: DamageView,
-    }),
-    detailCardSection({
-      key: 'found-on',
-      heading: 'Found on',
-      entries: detail
-        ? [
-            { label: 'Items', value: detail.items.total },
-            ...(bonusType
-              ? [{ label: `Items with ${bonusType.name}`, value: bonusType.itemCount }]
-              : []),
-            { label: 'Augments', value: detail.augments.total },
-            { label: 'Set tiers', value: detail.set_tiers.total },
-          ]
+  const facts = {
+    type: effect?.bonusType ?? enhancement?.type ?? detail?.category,
+    value: displayedValue,
+    tier: tier && [tier.group, `Step ${tier.rank}${stepCountLabel}`],
+  }
+  const sections = {
+    description: description ? [description] : [],
+    'matched-alias': matchedAlias ? [matchedAlias] : [],
+    'verbose-name':
+      verboseName || hoverCopy?.verboseName ? [verboseName ?? hoverCopy?.verboseName ?? ''] : [],
+    origin: originName ? [originName] : [],
+    'granted-stats': effect?.bonuses.length || detail?.bonuses.length ? [{ effect, detail }] : [],
+    damage: damageRows,
+    'found-on': detail
+      ? [
+          { label: 'Items', value: detail.items.total },
+          ...(bonusType
+            ? [{ label: `Items with ${bonusType.name}`, value: bonusType.itemCount }]
+            : []),
+          { label: 'Augments', value: detail.augments.total },
+          { label: 'Set tiers', value: detail.set_tiers.total },
+        ]
+      : [],
+    status: detailQuery.error
+      ? [
+          <ApiErrorNotice
+            error={detailQuery.error}
+            path={resolvedDetailSlug ? apiDetailPath('effects', resolvedDetailSlug) : '/v1/effects'}
+            missingResourceName="bonus"
+            onRetry={() => void detailQuery.refetch()}
+          />,
+        ]
+      : detailQuery.isPending && resolvedDetailSlug
+        ? ['Loading bonus…']
         : [],
-      FullView: CountsView,
-    }),
-    detailCardSection({
-      key: 'status',
-      entries: detailQuery.error
-        ? [
-            <ApiErrorNotice
-              error={detailQuery.error}
-              path={
-                resolvedDetailSlug ? apiDetailPath('effects', resolvedDetailSlug) : '/v1/effects'
-              }
-              missingResourceName="bonus"
-              onRetry={() => void detailQuery.refetch()}
-            />,
-          ]
-        : detailQuery.isPending && resolvedDetailSlug
-          ? ['Loading bonus…']
-          : [],
-      FullView: ResourceStatusView,
-    }),
-  ]
+  }
   return {
-    kicker: knownKind ? effectKindLabel(knownKind) : enhancement ? 'Enchantment' : '',
+    kind: 'enchantment',
+    effectKind: knownKind,
+    isEnhancement: !!enhancement,
     name,
     wikiLink: detail?.wiki_url ? { href: detail.wiki_url, pageName: name } : undefined,
     facts,
     sections,
-    badges: (
-      <NoteBadges notes={detail ? toNotes(detail, apiDetailPath('effects', detail.slug)) : []} />
-    ),
+    notes: detail ? toNotes(detail, apiDetailPath('effects', detail.slug)) : [],
   }
 }

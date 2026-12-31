@@ -1,4 +1,3 @@
-import { CardDescription, BriefCardDescription } from './CardDescription'
 import { useOpenItemFromCard, type OpenItem } from './useOpenItemFromCard'
 import { itemCountLabel } from './itemCountLabel'
 
@@ -6,35 +5,17 @@ import type { CardReference } from './cardReferences'
 import type { ReactNode } from 'react'
 
 import { apiDetailPath, type Slug } from '../../../../lib/api'
-import {
-  SearchText,
-  ApiErrorNotice,
-  AugmentSlotDisplay,
-  detailCardSection,
-  type DetailCardDefinition,
-  type DetailCardFact,
-} from '../../../../components'
+import { ApiErrorNotice } from '../../../../components'
 import { useQuest, useSet, useAugment, useSourceDetail } from '../../queries/useItems'
 import type { SourceDetail, SourceDetailKind } from '../../queries/sources'
 
 import { damageExpression } from './structuredRows'
 import { useItemDetailDefinition } from './ItemDetailCard'
 import { useItemCardContent } from './useItemCardContent'
-import { slotName } from './slotName'
 
-import { NoteBadges } from './NoteMarker'
+import type { ResourceDefinition } from './ResourceCard'
+import type { CardFacts } from './cardFacts'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
-import {
-  LinkedAugmentsView,
-  AugmentEffectsView,
-  SetTiersView,
-  SourceQuestsView,
-  AcceptedItemsView,
-  SourceRecipesView,
-  LinkedItemsView,
-  DamageView,
-} from './ResourceCardViews'
-import { augmentSlotSymbol } from '../../../../lib/augmentSlotSymbol'
 import { resourceCostLines } from './resourceCostLines'
 
 export function useItemCard({
@@ -42,17 +23,17 @@ export function useItemCard({
   itemMatch,
   matchParameters,
   onOpenItem,
-}: CardReference<'item'>): DetailCardDefinition {
+}: CardReference<'item'>): ResourceDefinition {
   const openItem = useOpenItemFromCard(onOpenItem)
   const { item, status } = useItemCardContent(slug)
   return useItemDetailDefinition({ item, itemMatch, matchParameters, onOpenItem: openItem, status })
 }
 
-export function useAugmentDetailDefinition(augmentSlug: Slug): DetailCardDefinition {
+export function useAugmentDetailDefinition(augmentSlug: Slug): ResourceDefinition {
   const augmentQuery = useAugment(augmentSlug)
   if (augmentQuery.error || !augmentQuery.data)
     return resourceStatusDefinition({
-      kicker: 'Augment',
+      kind: 'augment',
       name: 'Augment',
       facts: augmentFacts(),
       status: augmentQuery.error ? (
@@ -75,62 +56,22 @@ export function useAugmentDetailDefinition(augmentSlug: Slug): DetailCardDefinit
     return expression ? [expression] : []
   })
   const description = augment.effectDescription || augment.description
-  const sections = [
-    detailCardSection({
-      key: 'description',
-      entries: description ? [description] : [],
-      FullView: CardDescription,
-      BriefView: BriefCardDescription,
-    }),
-    detailCardSection({
-      key: 'enchantments',
-      heading: 'Enchantments',
-      entries: augment.effects.map((effect) => ({ effect, originName: augment.name })),
-      FullView: AugmentEffectsView,
-    }),
-    detailCardSection({ key: 'damage', heading: 'Damage', entries: damage, FullView: DamageView }),
-  ]
+  const sections = {
+    description: description ? [description] : [],
+    'enchantment-lines': augment.effects.map((effect) => ({ effect, originName: augment.name })),
+    damage,
+  }
   return {
-    kicker: 'Augment',
+    kind: 'augment',
     name: augment.name,
     facts,
     sections,
-    badges: <NoteBadges notes={augment.notes} />,
+    notes: augment.notes,
   }
 }
 
-function augmentFacts(
-  augment?: NonNullable<ReturnType<typeof useAugment>['data']>,
-): DetailCardFact[] {
-  return [
-    {
-      label: 'ML',
-      value:
-        augment?.minimumLevel == null ? null : (
-          <span className="num">
-            <SearchText text={augment.minimumLevel} />
-          </span>
-        ),
-    },
-    {
-      label: 'Slots',
-      value: augment?.slots.length ? (
-        <span className="resources-augment-slot-display">
-          {augment.slots.map((slot, index) => (
-            <AugmentSlotDisplay
-              key={`${slot}-${index}`}
-              family={slot.toLowerCase().startsWith('isle of dread:') ? 'dino' : 'standard'}
-              label={slot}
-              name={slotName({
-                kind: augmentSlotSymbol('standard', slot) ? 'augment_socket' : 'crafting_slot',
-                label: slot,
-              })}
-            />
-          ))}
-        </span>
-      ) : null,
-    },
-  ]
+function augmentFacts(augment?: NonNullable<ReturnType<typeof useAugment>['data']>): CardFacts {
+  return { minimumLevel: augment?.minimumLevel, slots: augment?.slots }
 }
 
 export function useQuestDetailDefinition({
@@ -139,12 +80,12 @@ export function useQuestDetailDefinition({
 }: {
   questSlug: Slug
   onOpenItem?: OpenItem
-}): DetailCardDefinition {
+}): ResourceDefinition {
   const openItem = useOpenItemFromCard(onOpenItem)
   const questQuery = useQuest(questSlug)
   if (questQuery.error || !questQuery.data)
     return resourceStatusDefinition({
-      kicker: 'Quest',
+      kind: 'quest',
       name: 'Quest',
       facts: questFacts(),
       status: questQuery.error ? (
@@ -163,35 +104,22 @@ export function useQuestDetailDefinition({
   const quest = questQuery.data
   const uniqueItems = [...new Map(quest.items.map((item) => [item.slug, item])).values()]
   const facts = questFacts(quest)
-  const sections = [
-    detailCardSection({
-      key: 'drops',
-      heading: 'Drops here',
-      entries: uniqueItems.map((item) => ({ ...item, onOpenItem: openItem })),
-      FullView: LinkedItemsView,
-      briefEntryLimit: 5,
-    }),
-  ]
-  return { kicker: quest.isRaid ? 'Raid' : 'Quest', name: quest.name, facts, sections }
+  const sections = {
+    items: uniqueItems.map((item) => ({ ...item, onOpenItem: openItem })),
+  }
+  return {
+    kind: 'quest',
+    isRaid: quest.isRaid,
+    itemsHeading: 'Drops here',
+    name: quest.name,
+    facts,
+    sections,
+  }
 }
 
-function questFacts(quest?: NonNullable<ReturnType<typeof useQuest>['data']>): DetailCardFact[] {
+function questFacts(quest?: NonNullable<ReturnType<typeof useQuest>['data']>): CardFacts {
   const levels = [quest?.level, quest?.epicLevel].filter((level): level is number => level != null)
-  return [
-    { label: 'Level', value: levels.length > 0 ? levels.join(' / ') : null },
-    { label: 'Pack', value: quest?.pack },
-    { label: 'Patron', value: quest?.patron },
-    { label: 'Raid', value: quest?.isRaid ? 'Yes' : null },
-  ]
-}
-
-const SOURCE_CARD_LABELS: Record<SourceDetailKind, string> = {
-  adventurePack: 'Adventure pack',
-  questChain: 'Quest chain',
-  saga: 'Saga',
-  craftingSystem: 'Crafting system',
-  vendor: 'Vendor',
-  event: 'Event',
+  return { level: levels, pack: quest?.pack, patron: quest?.patron, raid: quest?.isRaid }
 }
 
 const SOURCE_PATHS = {
@@ -208,7 +136,7 @@ export function useSourceCard({
   slug,
   name,
   onOpenItem,
-}: CardReference<SourceDetailKind>): DetailCardDefinition {
+}: CardReference<SourceDetailKind>): ResourceDefinition {
   const query = useSourceDetail(kind, slug)
   return useSourceDetailDefinition(
     query.data && !query.error
@@ -243,11 +171,11 @@ export type SourceDetailCardProps =
       onOpenItem?: OpenItem
     }
 
-export function useSourceDetailDefinition(props: SourceDetailCardProps): DetailCardDefinition {
+export function useSourceDetailDefinition(props: SourceDetailCardProps): ResourceDefinition {
   const openItem = useOpenItemFromCard(props.onOpenItem)
   if (props.source === null)
     return resourceStatusDefinition({
-      kicker: SOURCE_CARD_LABELS[props.kind],
+      kind: props.kind,
       name: props.name,
       facts: sourceFacts(props.kind),
       status: props.status,
@@ -257,96 +185,64 @@ export function useSourceDetailDefinition(props: SourceDetailCardProps): DetailC
     source.kind === 'vendor' || source.kind === 'craftingSystem'
       ? { kind: source.kind, slug: source.slug }
       : null
-  const sections = [
-    detailCardSection({
-      key: 'quests',
-      heading: 'Quests',
-      entries: source.quests.map((quest) => ({ ...quest, onOpenItem: props.onOpenItem })),
-      FullView: SourceQuestsView,
-      briefEntryLimit: 5,
-    }),
-    detailCardSection({
-      key: 'accepted-items',
-      heading: 'Accepted items',
-      entries:
-        owner?.kind === 'vendor'
-          ? [
-              ...source.itemLists.map((list) => ({
-                kind: 'itemList' as const,
-                slug: list.slug,
-                name: list.name,
-                count: itemCountLabel(list.items.length),
-              })),
-              ...source.itemRules.map((rule) => ({
-                kind: 'itemRule' as const,
-                slug: rule.slug,
-                name: rule.name,
-                count: `matches ${itemCountLabel(rule.itemCount)}`,
-              })),
-            ].map((definition) => ({
-              ...definition,
-              owner,
-              onOpenItem: openItem,
-            }))
-          : [],
-      FullView: AcceptedItemsView,
-    }),
-    detailCardSection({
-      key: 'items',
-      heading: source.kind === 'questChain' || source.kind === 'saga' ? 'Rewards' : 'Items',
-      entries: source.items.map((item) => ({
-        ...item,
-        price: resourceCostLines(item.price, owner, openItem),
-        onOpenItem: openItem,
-      })),
-      FullView: LinkedItemsView,
-      briefEntryLimit: 5,
-    }),
-    detailCardSection({
-      key: 'recipes',
-      heading: 'Recipes',
-      entries: source.recipes.map((recipe) => ({
-        recipe,
-        owner,
-        onOpenItem: openItem,
-      })),
-      FullView: SourceRecipesView,
-      briefEntryLimit: 5,
-    }),
-  ]
+  const sections = {
+    quests: source.quests.map((quest) => ({ ...quest, onOpenItem: props.onOpenItem })),
+    'accepted-items':
+      owner?.kind === 'vendor'
+        ? [
+            ...source.itemLists.map((list) => ({
+              kind: 'itemList' as const,
+              slug: list.slug,
+              name: list.name,
+              count: itemCountLabel(list.items.length),
+            })),
+            ...source.itemRules.map((rule) => ({
+              kind: 'itemRule' as const,
+              slug: rule.slug,
+              name: rule.name,
+              count: `matches ${itemCountLabel(rule.itemCount)}`,
+            })),
+          ].map((definition) => ({
+            ...definition,
+            owner,
+            onOpenItem: openItem,
+          }))
+        : [],
+    items: source.items.map((item) => ({
+      ...item,
+      price: resourceCostLines(item.price, owner, openItem),
+      onOpenItem: openItem,
+    })),
+    recipes: source.recipes.map((recipe) => ({
+      recipe,
+      owner,
+      onOpenItem: openItem,
+    })),
+  }
   return {
-    kicker: SOURCE_CARD_LABELS[source.kind],
+    kind: source.kind,
+    itemsHeading: source.kind === 'questChain' || source.kind === 'saga' ? 'Rewards' : 'Items',
     name: source.name,
     facts: sourceFacts(source.kind, source),
     sections,
   }
 }
 
-function sourceFacts(kind: SourceDetailKind, source?: SourceDetail): DetailCardFact[] {
+function sourceFacts(kind: SourceDetailKind, source?: SourceDetail): CardFacts {
   switch (kind) {
     case 'adventurePack':
-      return [
-        {
-          label: 'Free to play',
-          value: source?.isFreeToPlay == null ? null : source.isFreeToPlay ? 'Yes' : 'No',
-        },
-      ]
+      return {
+        freeToPlay: source?.isFreeToPlay == null ? null : source.isFreeToPlay ? 'Yes' : 'No',
+      }
     case 'questChain':
     case 'saga':
-      return [{ label: 'Pack', value: source?.pack }]
+      return { pack: source?.pack }
     case 'craftingSystem':
-      return [
-        { label: 'Pack', value: source?.pack },
-        { label: 'NPC', value: source?.npc },
-        { label: 'Ingredients', value: source?.ingredientCount },
-      ]
+      return { pack: source?.pack, npc: source?.npc, ingredients: source?.ingredientCount }
     case 'vendor':
-      return [
-        { label: 'Pack', value: source?.pack },
-        { label: 'Location', value: source?.location },
-      ]
+      return { pack: source?.pack, location: source?.location }
     case 'event':
-      return [{ label: 'Items', value: source?.items.length }]
+      return { items: source?.items.length }
   }
 }
 
@@ -356,12 +252,12 @@ export function useSetDetailDefinition({
 }: {
   setSlug: Slug
   onOpenItem?: OpenItem
-}): DetailCardDefinition {
+}): ResourceDefinition {
   const openItem = useOpenItemFromCard(onOpenItem)
   const setQuery = useSet(setSlug)
   if (setQuery.error || !setQuery.data)
     return resourceStatusDefinition({
-      kicker: 'Set',
+      kind: 'set',
       name: 'Set',
       facts: setFacts(),
       status: setQuery.error ? (
@@ -379,40 +275,20 @@ export function useSetDetailDefinition({
     })
   const set = setQuery.data
   const facts = setFacts(set.items.length + set.augments.length, set.tiers.length)
-  const sections = [
-    detailCardSection({
-      key: 'set-bonuses',
-      heading: 'Set bonuses',
-      entries: set.tiers.map((tier) => ({ ...tier, originName: set.name })),
-      FullView: SetTiersView,
-    }),
-    detailCardSection({
-      key: 'items',
-      heading: 'Items',
-      entries: set.items.map((item) => ({ ...item, onOpenItem: openItem })),
-      FullView: LinkedItemsView,
-      briefEntryLimit: 5,
-    }),
-    detailCardSection({
-      key: 'augments',
-      heading: 'Augments',
-      entries: set.augments,
-      FullView: LinkedAugmentsView,
-      briefEntryLimit: 5,
-    }),
-  ]
+  const sections = {
+    'set-bonuses': set.tiers.map((tier) => ({ ...tier, originName: set.name })),
+    items: set.items.map((item) => ({ ...item, onOpenItem: openItem })),
+    augments: set.augments,
+  }
   return {
-    kicker: 'Set',
+    kind: 'set',
     name: set.name,
     facts,
     sections,
-    badges: <NoteBadges notes={set.notes} />,
+    notes: set.notes,
   }
 }
 
-function setFacts(pieceCount?: number, tierCount?: number): DetailCardFact[] {
-  return [
-    { label: 'Pieces', value: pieceCount || null },
-    { label: 'Bonus tiers', value: tierCount },
-  ]
+function setFacts(pieceCount?: number, tierCount?: number): CardFacts {
+  return { pieces: pieceCount || null, bonusTiers: tierCount }
 }

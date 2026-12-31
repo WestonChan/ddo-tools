@@ -5,7 +5,6 @@ import {
   NESTED_CARD_OPEN_DELAY_MS,
   WikiLinkIcon,
   type HoverCard,
-  type DetailCardDefinition,
 } from '../../../../components'
 import type { Slug } from '../../../../lib/api'
 import type { ItemSource } from '../../queries/items'
@@ -24,7 +23,7 @@ import {
 } from '../../queries/useItems'
 import { socketTypesQueryOptions } from '../../queries/itemFilterVocabularies'
 import type { CardReference, CardKind, CardIdentity, NameCard } from './cardReferences'
-import { ReferenceHoverCard } from './ResourceCard'
+import { ReferenceHoverCard, type ResourceDefinition } from './ResourceCard'
 import { useOwnedItemDefinition } from './ItemAcceptanceCards'
 import {
   useItemCard,
@@ -45,7 +44,7 @@ interface ReferenceCard<Kind extends CardKind> {
   request: (identity: CardIdentity<Kind>) => CardRequest | null
 }
 interface ResourceDeclaration<Kind extends ResourceKind> extends ReferenceCard<Kind> {
-  useCard: (reference: CardReference<Kind>) => DetailCardDefinition | null
+  useCard: (reference: CardReference<Kind>) => ResourceDefinition | null
 }
 function detailRequest<Detail, Key extends QueryKey>(
   query: () => FetchQueryOptions<Detail, Error, Detail, Key>,
@@ -142,7 +141,7 @@ export const REFERENCE_CARDS: { [Kind in ResourceKind]: ResourceDeclaration<Kind
 
 export function useReferenceDefinition<Kind extends ResourceKind>(
   reference: CardReference<Kind>,
-): DetailCardDefinition | null {
+): ResourceDefinition | null {
   const kind: Kind = reference.kind
   const resources: { [Key in ResourceKind]: ResourceDeclaration<Key> } = REFERENCE_CARDS
   const { useCard } = resources[kind]

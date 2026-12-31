@@ -475,10 +475,10 @@ for (const [variant, AugmentCard, BonusCard] of [
       </>,
     )
     const augmentRows = container.querySelectorAll<HTMLElement>(
-      '[data-section-key="enchantments"] .detail-value-row',
+      '[data-section-key="enchantment-lines"] .detail-value-row',
     )
     const statRows = container.querySelectorAll<HTMLElement>(
-      '[data-section-key="stats"] .detail-value-row',
+      '[data-section-key="granted-stats"] .detail-value-row',
     )
     expect(augmentRows).toHaveLength(1)
     expect(statRows.length).toBeGreaterThan(0)
@@ -543,9 +543,9 @@ it('shows a captured set effect verbose name before its stat rows on nested hove
 
 const sectionKeysByKind: Record<string, string[]> = {
   item: ['description', 'stats', 'enchantments', 'sources'],
-  augment: ['description', 'enchantments', 'damage'],
-  bonus: ['stats', 'found-on'],
-  quest: ['drops'],
+  augment: ['description', 'enchantment-lines', 'damage'],
+  bonus: ['granted-stats', 'found-on'],
+  quest: ['items'],
   set: ['set-bonuses', 'items'],
   adventurePack: ['items'],
   questChain: ['quests', 'items'],
@@ -1194,15 +1194,15 @@ const sectionEntryFields: Record<string, Record<string, string[]>> = {
     ],
   },
   augment: {
-    enchantments: ['Physical Resistance Rating', 'Artifact', '+10'],
+    'enchantment-lines': ['Physical Resistance Rating', 'Artifact', '+10'],
     damage: ['Electric'],
     description: [capturedAugment.description],
   },
   bonus: {
-    stats: ['Armor Class', 'Saving Throws'],
+    'granted-stats': ['Armor Class', 'Saving Throws'],
     'found-on': ['Items', String(riposteDetail.items.total), 'Augments', 'Set tiers'],
   },
-  quest: { drops: ['Storm Blade', 'Main Hand', 'ML 20'] },
+  quest: { items: ['Storm Blade', 'Main Hand', 'ML 20'] },
   set: {
     items: ['Devoted Goggles', 'Goggles', 'ML 1'],
     'set-bonuses': ['Positive Spell Power', 'Equipment', '+36'],

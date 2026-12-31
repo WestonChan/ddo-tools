@@ -1,47 +1,30 @@
 import { useQuery } from '@tanstack/react-query'
 import type { Slug } from '../../../../lib/api'
-import { type DetailCardDefinition, detailCardSection } from '../../../../components'
+import type { ResourceDefinition } from './ResourceCard'
 import { socketTypesQueryOptions } from '../../queries/itemFilterVocabularies'
-import { ReferenceName } from './ReferenceName'
-import { CountsView } from './ResourceCardViews'
 import { slotName } from './slotName'
 
-export function useSocketDefinition(detailSlug: Slug): DetailCardDefinition | null {
+export function useSocketDefinition(detailSlug: Slug): ResourceDefinition | null {
   const sockets = useQuery({ ...socketTypesQueryOptions(), enabled: false }).data
   const socket = sockets?.find((socket) => socket.slug === detailSlug)
   if (!socket) return null
   return {
-    kicker: 'Socket',
+    kind: 'socket',
     name: slotName(socket),
-    facts: [
-      { label: 'Family', value: socket.family },
+    facts: {
+      family: socket.family,
       ...(socket.crafting_system
-        ? [
-            {
-              label: 'Crafting system',
-              value: (
-                <ReferenceName
-                  card={{
-                    kind: 'craftingSystem',
-                    slug: socket.crafting_system.slug,
-                    name: socket.crafting_system.name,
-                  }}
-                  hasInlineText
-                >
-                  {socket.crafting_system.name}
-                </ReferenceName>
-              ),
-            },
-          ]
-        : []),
-    ],
-    sections: [
-      detailCardSection({
-        key: 'found-on',
-        heading: 'Found on',
-        entries: [{ label: 'Items', value: socket.item_count }],
-        FullView: CountsView,
-      }),
-    ],
+        ? {
+            craftingSystem: [
+              {
+                kind: 'craftingSystem' as const,
+                slug: socket.crafting_system.slug,
+                name: socket.crafting_system.name,
+              },
+            ],
+          }
+        : {}),
+    },
+    sections: { 'found-on': [{ label: 'Items', value: socket.item_count }] },
   }
 }

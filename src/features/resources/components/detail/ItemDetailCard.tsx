@@ -5,27 +5,16 @@ import { socketChoicesQueryOptions } from '../../queries/useSocketChoices'
 import { socketChoiceKey, socketMatchRequests } from '../../queries/socketChoices'
 import { useState, type ReactNode } from 'react'
 import { apiDetailPath, type Slug, type ApiQueryParameters } from '../../../../lib/api'
-import {
-  ApiErrorNotice,
-  SearchText,
-  type DetailCardDefinition,
-  type DetailCardFact,
-  SeparatedFacts,
-  type DetailStat,
-} from '../../../../components'
+import { ApiErrorNotice, SearchText, type DetailStat } from '../../../../components'
 import { ItemHeaderActions } from './ItemHeaderActions'
-import { itemDetailSection } from './itemDetailSections'
+import type { ResourceDefinition } from './ResourceCard'
+import { CARD_SECTIONS } from './cardSections'
 import { DETAIL_TITLE_ID } from '../../resourceCategories'
-import { EffectListBriefView, EffectListFullView } from './EffectList'
-import { NoteBadges } from './NoteMarker'
 import { itemEffectRows, itemSlotRows, setEffectRows, type EffectRow } from './effectRows'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
-import { ResourceStatusView } from './ResourceStatusView'
 import { useSets } from '../../queries/useItems'
 import { mergedMatchEvidence } from '../../queries/matchEvidence'
 import { sentenceCased } from './sentenceCased'
-import { ItemSourcesView, ItemStatsView, ItemClickiesView } from './ResourceCardViews'
-import { CardDescription, BriefCardDescription } from './CardDescription'
 import { sourceNameCard } from './referenceCards'
 
 import type {
@@ -38,7 +27,6 @@ import type {
 import { hasMatchingCost, resourceCostLines, type ResourceCostLine } from './resourceCostLines'
 import { recipeCostLines } from './recipeCostLines'
 
-import { CostToCraft } from './CostToCraft'
 import { craftingPickCosts, craftingCostTotals } from './craftingPickCosts'
 import { recipeAlternatives } from './recipeAlternatives'
 import type { CardReference, ItemDefinitionOwner } from './cardReferences'
@@ -420,7 +408,7 @@ export function useItemDetailDefinition({
   socketPicks = EMPTY_SOCKET_PICKS_INPUT,
   onOpenItem,
   status,
-}: ItemDetailCardProps): DetailCardDefinition {
+}: ItemDetailCardProps): ResourceDefinition {
   const words = itemMatch?.search?.words ?? []
   const totalExpansion = useState(false)
   const pickedRows = item
@@ -459,33 +447,20 @@ export function useItemDetailDefinition({
     : { slugs: [], hasSuppressor: false }
   const setMatch = hasSuppressor ? null : itemMatch
   const setQueries = useSets(setSlugs)
-  const facts: DetailCardFact[] = [
-    {
-      ...ITEM_FIELDS['/minimum_level'],
-      value:
-        item?.minimumLevel == null ? null : (
-          <span className="num">
-            <SearchText text={item.minimumLevel} />
-          </span>
-        ),
-    },
-    { ...ITEM_FIELDS['/slot'], value: item?.equipmentSlot.trim() ? item.equipmentSlot : null },
-    { label: 'Raid', value: item?.quests.some((quest) => quest.isRaid) ? 'Yes' : null },
-    {
-      label: 'Rare',
-      value:
-        item?.quests.some((quest) => quest.isRareLoot) ||
-        item?.adventurePackDrops.some((source) => source.isRareLoot) ||
-        item?.sourcesBeyondQuests.some((source) => source.isRareLoot) ||
-        item?.questChains.some((chain) => chain.isRareLoot) ||
-        item?.sagas.some((saga) => saga.isRareLoot)
-          ? 'Yes'
-          : null,
-    },
-  ]
+  const facts = {
+    minimumLevel: item?.minimumLevel,
+    gearSlot: item?.equipmentSlot.trim() ? item.equipmentSlot : null,
+    raid: item?.quests.some((quest) => quest.isRaid),
+    rare:
+      item?.quests.some((quest) => quest.isRareLoot) ||
+      item?.adventurePackDrops.some((source) => source.isRareLoot) ||
+      item?.sourcesBeyondQuests.some((source) => source.isRareLoot) ||
+      item?.questChains.some((chain) => chain.isRareLoot) ||
+      item?.sagas.some((saga) => saga.isRareLoot),
+  }
   if (!item)
     return resourceStatusDefinition({
-      kicker: '',
+      kind: 'item',
       name: 'Item',
       facts,
       status: status ?? 'Item unavailable',
@@ -523,7 +498,7 @@ export function useItemDetailDefinition({
   ]
   const sources = itemSourceEntries(item, onOpenItem)
   const hasHiddenSource = sources
-    .slice(3)
+    .slice(CARD_SECTIONS.sources.briefEntryLimit)
     .some(
       (entry) =>
         hasMatchingCost(entry.costLines, words) ||
@@ -536,99 +511,30 @@ export function useItemDetailDefinition({
           entry.raidLabel,
         ].some((text) => text && searchRanges(text, words).length),
     )
-  const sections = [
-    itemDetailSection({
-      key: 'description',
-      entries: item.description ? [item.description] : [],
-      FullView: CardDescription,
-      BriefView: BriefCardDescription,
-    }),
-    itemDetailSection({
-      key: 'stats',
-      entries:
-        statSection.primaryStats.length ||
-        statSection.extraStats.length ||
-        statSection.damageReductionBypasses.length
-          ? [statSection]
-          : [],
-      FullView: ItemStatsView,
-    }),
-    itemDetailSection({
-      key: 'enchantments',
-      entries: enchantments,
-      FullView: EffectListFullView,
-      BriefView: EffectListBriefView,
-    }),
-    itemDetailSection({
-      key: 'clickies',
-      heading: 'Clickies',
-      entries: item.clickies,
-      FullView: ItemClickiesView,
-    }),
-    itemDetailSection({
-      key: 'sources',
-      heading: 'Obtained from',
-      entries: sources,
-      FullView: ItemSourcesView,
-      briefEntryLimit: hasHiddenSource ? undefined : 3,
-    }),
-    itemDetailSection({
-      key: 'source-location',
-      heading: 'Obtained from',
-      entries: sources.length === 0 && item.dropLocation ? [item.dropLocation] : [],
-      FullView: CardDescription,
-    }),
-    itemDetailSection({
-      key: 'set-status',
-      entries: setStatus ? [setStatus] : [],
-      FullView: ResourceStatusView,
-    }),
-  ]
+  const sections = {
+    description: item.description ? [item.description] : [],
+    stats:
+      statSection.primaryStats.length ||
+      statSection.extraStats.length ||
+      statSection.damageReductionBypasses.length
+        ? [statSection]
+        : [],
+    enchantments,
+    clickies: item.clickies,
+    sources,
+    'source-location': sources.length === 0 && item.dropLocation ? [item.dropLocation] : [],
+    status: setStatus ? [setStatus] : [],
+  }
   const picks = craftingPickCosts(slotRows, socketPicks.picks)
   const lines = craftingCostTotals(
     picks.map((pick) => pick.alternatives[pick.index]?.recipes[0].costLines ?? []),
   )
   const craftEntry = { picks, lines, input: socketPicks, totalExpansion, onOpenItem }
-  const pickSummary = `${picks.length} ${picks.length === 1 ? 'pick' : 'picks'}`
-  sections.push(
-    itemDetailSection({
-      key: 'cost-to-craft',
-      heading: 'Cost to craft',
-      foldSummary: {
-        open: pickSummary,
-        closed: (
-          <SeparatedFacts
-            facts={[
-              pickSummary,
-              `${lines.length} ${lines.length === 1 ? 'ingredient' : 'ingredients'}`,
-            ]}
-          />
-        ),
-      },
-      entries: picks.length ? [craftEntry] : [],
-      FullView: CostToCraft,
-    }),
-  )
-  const badges = (
-    <>
-      <NoteBadges notes={item.notes} />
-      {item.isMinorArtifact && itemMatch?.search?.fields.includes('/is_minor_artifact') && (
-        <span className="resources-chip">
-          <SearchText text="Minor artifact" />
-        </span>
-      )}
-      {item.isLegacy && (
-        <span className="resources-chip" data-kind="legacy">
-          <SearchText text="Legacy" />
-        </span>
-      )}
-      {item.sourcesBeyondQuests.some((source) => source.kind === 'craftingSystem') && (
-        <span className="resources-chip" data-kind="craftable">
-          <SearchText text="Craftable" />
-        </span>
-      )}
-    </>
-  )
+  const chips = {
+    isMinorArtifact: item.isMinorArtifact && itemMatch?.search?.fields.includes('/is_minor_artifact'),
+    isLegacy: item.isLegacy,
+    isCraftable: item.sourcesBeyondQuests.some((source) => source.kind === 'craftingSystem'),
+  }
   const paneFooter = (
     <footer className="resources-detail-actions">
       {SOCKET_PICKS_NOTICES[socketPicks.kind] && (
@@ -664,13 +570,18 @@ export function useItemDetailDefinition({
   )
   return {
     search: itemMatch?.search,
-    kicker: item.type ? <SeparatedFacts facts={[item.equipmentSlot, item.type]} /> : item.category,
+    kind: 'item',
+    category: item.category,
+    slot: item.equipmentSlot,
+    itemType: item.type,
     name: item.name,
     wikiLink: { href: item.wikiUrl, pageName: item.name },
     titleId: DETAIL_TITLE_ID,
-    badges,
+    notes: item.notes,
+    chips,
     facts,
-    sections,
+    hasHiddenSource,
+    sections: { ...sections, 'cost-to-craft': picks.length ? [craftEntry] : [] },
     paneActions: <ItemHeaderActions name={item.name} />,
     paneFooter,
   }

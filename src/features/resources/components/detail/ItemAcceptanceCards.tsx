@@ -5,11 +5,10 @@ import { itemDefinitionStatus } from './itemDefinitionStatus'
 import type { ReactNode } from 'react'
 import type { ItemListDefinition, ItemRuleDefinition } from '../../queries/sources'
 import { apiDetailPath, type Slug } from '../../../../lib/api'
-import { detailCardSection, type DetailCardDefinition } from '../../../../components'
-import { RuleAlternativesView, LinkedItemsView } from './ResourceCardViews'
+import type { ResourceDefinition } from './ResourceCard'
 import { useOpenItemFromCard } from './useOpenItemFromCard'
 import { itemRuleConditionSection } from './itemRuleConditions'
-import { formattedItemCount, itemCountLabel } from './itemCountLabel'
+
 import { resourceStatusDefinition } from './resourceStatusDefinition'
 
 export type ItemListCardProps = (
@@ -27,7 +26,7 @@ export function useOwnedItemDefinition({
   slug,
   owner,
   onOpenItem,
-}: CardReference<'itemList' | 'itemRule'>): DetailCardDefinition {
+}: CardReference<'itemList' | 'itemRule'>): ResourceDefinition {
   const query = useQuery(sourceDetailQueryOptions(owner.kind, owner.slug))
   const status = itemDefinitionStatus(
     target,
@@ -51,54 +50,42 @@ export function useOwnedItemDefinition({
 export function itemListDefinition(
   props: ItemListCardProps,
   openItem: ReturnType<typeof useOpenItemFromCard>,
-): DetailCardDefinition {
+): ResourceDefinition {
   if (props.list === null)
     return resourceStatusDefinition({
-      kicker: 'Item list',
+      kind: 'itemList',
       name: props.name,
       status: props.status,
-      facts: [],
+      facts: {},
     })
   const list = props.list
   return {
-    kicker: 'Item list',
+    kind: 'itemList',
     name: list.name,
-    facts: [{ label: 'Items', value: formattedItemCount(list.items.length) }],
-    sections: [
-      detailCardSection({
-        key: 'items',
-        heading: 'Any of these items',
-        entries: list.items.map((item) => ({ ...item, onOpenItem: openItem })),
-        FullView: LinkedItemsView,
-        briefEntryLimit: 5,
-      }),
-    ],
+    facts: { items: list.items.length },
+    itemsHeading: 'Any of these items',
+    sections: { items: list.items.map((item) => ({ ...item, onOpenItem: openItem })) },
   }
 }
 
-export function itemRuleDefinition(props: ItemRuleCardProps): DetailCardDefinition {
+export function itemRuleDefinition(props: ItemRuleCardProps): ResourceDefinition {
   if (props.rule === null)
     return resourceStatusDefinition({
-      kicker: 'Item rule',
+      kind: 'itemRule',
       name: props.name,
       status: props.status,
-      facts: [],
+      facts: {},
     })
   const rule = props.rule
   const conditions = itemRuleConditionSection(rule.alternatives)
   return {
-    kicker: 'Item rule',
+    kind: 'itemRule',
     name: rule.name,
-    facts: [
-      ...(rule.requirement === null ? [] : [{ label: 'Requires', value: rule.requirement }]),
-      { label: 'Matches', value: itemCountLabel(rule.itemCount) },
-    ],
-    sections: [
-      detailCardSection({
-        key: 'alternatives',
-        ...conditions,
-        FullView: RuleAlternativesView,
-      }),
-    ],
+    facts: {
+      ...(rule.requirement === null ? {} : { requires: rule.requirement }),
+      matches: rule.itemCount,
+    },
+    ruleHeading: conditions.heading,
+    sections: { 'rule-conditions': conditions.entries },
   }
 }

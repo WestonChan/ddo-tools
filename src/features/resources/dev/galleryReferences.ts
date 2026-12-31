@@ -1,8 +1,10 @@
+import { GALLERY_FILTER_EFFECTS } from './galleryFilters'
 import type { CardKind, CardReference } from '../components/detail/cardReferences'
 import {
   GALLERY_ITEMS,
   GALLERY_SETS,
   GALLERY_AUGMENT_DETAILS,
+  galleryItemBySlug,
   gallerySourceDetail,
   gallerySlug,
 } from './galleryItems'
@@ -102,15 +104,34 @@ export const GALLERY_REFERENCES: GalleryReference[] = Object.values(references).
   (reference) => ({ ...reference, section: 'references', branch: 'Opens the card for this name.' }),
 )
 
-export const GALLERY_CARDS = Object.values(references).flatMap(({ title, card }) =>
-  card.kind === 'hint'
-    ? []
-    : [
-        {
-          section: 'cards' as const,
-          title: title + ' card',
-          card,
-          branch: 'Detail pane and tooltip for the same reference.',
-        },
-      ],
+const alias = GALLERY_FILTER_EFFECTS.find((effect) => effect.matchedAlias)!
+const ring = galleryItemBySlug(gallerySlug('enchanted-ring'))
+const enchantmentExamples = [
+  {
+    title: 'Matched alias',
+    card: { kind: 'enchantment', slug: alias.slug, matchedAlias: alias.matchedAlias },
+  },
+  ...ring.effects
+    .filter(
+      (effect) =>
+        effect.damage.length || effect.bonuses.length || effect.verboseName !== effect.name,
+    )
+    .map((effect) => ({
+      title: effect.name,
+      card: { kind: 'enchantment' as const, effect, originName: ring.name },
+    })),
+] satisfies { title: string; card: CardReference<'enchantment'> }[]
+
+export const GALLERY_CARDS = [...Object.values(references), ...enchantmentExamples].flatMap(
+  ({ title, card }) =>
+    card.kind === 'hint'
+      ? []
+      : [
+          {
+            section: 'cards' as const,
+            title: title + ' card',
+            card,
+            branch: 'Detail pane and tooltip for the same reference.',
+          },
+        ],
 )

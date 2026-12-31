@@ -102,7 +102,7 @@ import { toSetDetail, type SetDetail } from '../../queries/sets'
 import { ItemDetailCard, ItemHoverCard } from './ResourceCard'
 import type { SocketPick, SocketPicksInput } from './socketPicks'
 
-import * as itemDetailSections from './itemDetailSections'
+import { CARD_SECTIONS } from './cardSections'
 
 const fieldStats: Record<string, string> = {
   '/material': 'Material',
@@ -1276,12 +1276,8 @@ describe('ItemDetailCard details', () => {
 })
 describe('ItemDetailCard obtained-from layout', () => {
   it('declares one source view for both card variants', () => {
-    const sectionSpy = vi.spyOn(itemDetailSections, 'itemDetailSection')
-    renderItemDetailCard(toItem(capturedNecklace as ApiItemDetail))
-    const sourceSection = sectionSpy.mock.calls.find(([section]) => section.key === 'sources')![0]
-    expect(sourceSection.BriefView).toBeUndefined()
-    expect(sourceSection.briefEntryLimit).toBe(3)
-    sectionSpy.mockRestore()
+    expect(CARD_SECTIONS.sources).not.toHaveProperty('BriefView')
+    expect(CARD_SECTIONS.sources.briefEntryLimit).toBe(3)
   })
   it('uses only the served loot label, even when a raid has none', () => {
     const detail = apiFixture(capturedNecklace) as ApiItemDetail

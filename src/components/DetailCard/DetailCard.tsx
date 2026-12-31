@@ -17,19 +17,16 @@ import './DetailCard.css'
 
 function DetailCard({
   header,
-  afterHeader,
   children,
   variant = 'pane',
 }: {
   header: ReactNode
-  afterHeader?: ReactNode
   children: ReactNode
   variant?: 'pane' | 'hover'
 }): JSX.Element {
   return (
     <article className={`detail-card detail-card--${variant}`} style={DETAIL_LINE_PROPERTIES}>
       {header}
-      {afterHeader}
       <div className="detail-card__body">{children}</div>
     </article>
   )
@@ -48,7 +45,6 @@ export function StructuredDetailCard({
   paneActions,
   paneFooter,
   cardFooter,
-  afterHeader,
 }: DetailCardDefinition & { variant: DetailCardVariant }): JSX.Element {
   const inherited = useContext(CardSearch)
   const paneWikiLink = { pane: wikiLink, hover: undefined }[variant]
@@ -76,7 +72,6 @@ export function StructuredDetailCard({
               ))}
             />
           }
-          afterHeader={afterHeader}
         >
           {sections
             .filter((section) => section.entries.length > 0)

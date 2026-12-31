@@ -1,28 +1,18 @@
 import type { ReactNode } from 'react'
-import {
-  detailCardSection,
-  type DetailCardDefinition,
-  type DetailCardFact,
-} from '../../../../components/DetailCard'
-import { ResourceStatusView } from './ResourceStatusView'
+import type { ResourceDefinition } from './ResourceCard'
+import type { ResourceKind } from './referenceCards'
+import type { CardFacts } from './cardFacts'
 
 export function resourceStatusDefinition({
-  kicker,
+  kind,
   name,
   facts,
   status,
 }: {
-  kicker: string
+  kind: ResourceKind
   name: string
-  facts: readonly DetailCardFact[]
+  facts: CardFacts
   status: ReactNode
-}): DetailCardDefinition {
-  return {
-    kicker,
-    name,
-    facts,
-    sections: [
-      detailCardSection({ key: 'status', entries: [status], FullView: ResourceStatusView }),
-    ],
-  }
+}): ResourceDefinition {
+  return { kind, name, facts, sections: { status: [status] } }
 }
