@@ -27,6 +27,21 @@ const merchant = sources.find(
 const forge = sources.find(
   (source) => source.kind === 'craftingSystem' && source.slug === gallerySlug('gallery-forge'),
 )!
+const forgeDetail = gallerySourceDetail('craftingSystem', forge.slug!, forge.name)
+const workshop = {
+  kind: 'craftingSystem',
+  slug: gallerySlug('gallery-workshop'),
+  name: 'Gallery Workshop',
+} as const
+const [recipe] = forgeDetail.recipes
+export const GALLERY_WORKSHOP = {
+  ...forgeDetail,
+  ...workshop,
+  recipes: [recipe],
+  items: forgeDetail.items.filter((item) =>
+    recipe.outputs.some((output) => output.kind === 'item' && output.slug === item.slug),
+  ),
+}
 const vendor = gallerySourceDetail('vendor', merchant.slug!, merchant.name)
 const owner = { kind: 'vendor' as const, slug: vendor.slug }
 const [list] = vendor.itemLists
@@ -72,8 +87,8 @@ const references = {
   },
   craftingSystem: {
     title: 'Crafting system',
-    name: forge.name,
-    card: { kind: 'craftingSystem', slug: forge.slug!, name: forge.name },
+    name: workshop.name,
+    card: workshop,
   },
   vendor: {
     title: 'Vendor',

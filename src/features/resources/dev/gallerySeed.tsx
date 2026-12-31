@@ -18,6 +18,7 @@ import type { ReactNode } from 'react'
 import { itemSlots, type Effect, type Item, type ItemSource } from '../queries/items'
 import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { GALLERY_CRAFTING_SYSTEMS, GALLERY_SOCKET_TYPES } from './galleryFilters'
+import { GALLERY_WORKSHOP } from './galleryReferences'
 import { GALLERY_SPECIMENS } from './gallerySpecimens'
 import { itemSlotRows, SLOT_ROW_DECLARATIONS } from '../components/detail/effectRows'
 import { socketChoiceKey, type SocketChoice } from '../queries/socketChoices'
@@ -280,11 +281,12 @@ export function galleryCardEntries(): GalleryCardEntry[] {
       ...GALLERY_SPECIMENS.flatMap((specimen) =>
         specimen.section === 'source-cards' ? [specimen.source] : [],
       ),
-    ].map(({ kind, slug, name }) => {
-      const source = gallerySourceDetail(kind, slug, name)
-      return {
-        kind,
-        queryKey: sourceDetailQueryOptions(kind, slug).queryKey,
+    ]
+      .map(({ kind, slug, name }) => gallerySourceDetail(kind, slug, name))
+      .concat(GALLERY_WORKSHOP)
+      .map((source) => ({
+        kind: source.kind,
+        queryKey: sourceDetailQueryOptions(source.kind, source.slug).queryKey,
         data: source,
         renderPair: () => (
           <>
@@ -292,8 +294,7 @@ export function galleryCardEntries(): GalleryCardEntry[] {
             <SourceHoverCard source={source} />
           </>
         ),
-      }
-    }),
+      })),
     ...GALLERY_AUGMENT_DETAILS.map((augment) => ({
       kind: 'augment' as const,
       renderPair: () => (
