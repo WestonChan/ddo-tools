@@ -1,6 +1,6 @@
 import type { JSX } from 'react'
 import { ReferenceName } from '../components/detail/ReferenceName'
-import { LinkedPieceRow } from '../components/detail/ResourceHoverCards'
+import { LinkedPieceRow } from '../components/detail/ResourceCardViews'
 import type { GalleryReference } from './galleryReferences'
 
 export function GalleryReferenceSpecimen({

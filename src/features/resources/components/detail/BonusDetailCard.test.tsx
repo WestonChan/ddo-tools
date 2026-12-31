@@ -1,3 +1,4 @@
+import { ItemDetailCard, ItemHoverCard, BonusDetailCard, BonusHoverCard } from './ResourceCard'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -9,7 +10,7 @@ import {
   type FilterOption,
 } from '../../../../components'
 import { tapPinKey } from '../../../../test/tapPinKey'
-import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
+
 import { toItem } from '../../queries/items'
 import ringResponse from '../../queries/fixtures/item-adversion.json'
 import type { ApiEffectDetail, ApiItemDetail } from '../../../../lib/api'
@@ -21,7 +22,6 @@ import { effectVocabularyQueryOptions } from '../../queries/itemFilterVocabulari
 import { EMPTY_ITEM_FILTERS, ITEM_LIST_FILTERS } from '../../queries/itemList'
 import { effectDetailQueryOptions } from '../../queries/useItems'
 import { filterOptionCard } from '../filterOptionCards'
-import { BonusDetailCard, BonusHoverCard } from './BonusDetailCard'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 beforeEach(() => {

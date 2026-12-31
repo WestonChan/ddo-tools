@@ -27,12 +27,12 @@ import type { SourceDetailKind } from './sources'
 afterEach(() => vi.restoreAllMocks())
 
 const sourceCases = [
-  ['adventurePack', adventurePack, queries.useAdventurePack],
-  ['questChain', questChain, queries.useQuestChain],
-  ['saga', saga, queries.useSaga],
-  ['craftingSystem', craftingSystem, queries.useCraftingSystem],
-  ['vendor', vendor, queries.useVendor],
-  ['event', event, queries.useEvent],
+  ['adventurePack', adventurePack],
+  ['questChain', questChain],
+  ['saga', saga],
+  ['craftingSystem', craftingSystem],
+  ['vendor', vendor],
+  ['event', event],
 ] as const
 
 const detailCase = <Result, Key extends QueryKey>(
@@ -66,12 +66,12 @@ const detailCases = [
   detailCase('augment', augment, queries.augmentDetailQueryOptions, queries.useAugment),
   detailCase('effect', effect, queries.effectDetailQueryOptions, queries.useEffectDetail),
   detailCase('quest', quest, queries.questDetailQueryOptions, queries.useQuest),
-  ...sourceCases.map(([kind, capture, useDetail]) =>
+  ...sourceCases.map(([kind, capture]) =>
     detailCase(
       kind,
       capture,
       (slug: Slug) => queries.sourceDetailQueryOptions(kind satisfies SourceDetailKind, slug),
-      useDetail,
+      (slug: Slug) => queries.useSourceDetail(kind, slug),
     ),
   ),
 ]

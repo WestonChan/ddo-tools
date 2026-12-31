@@ -2,37 +2,32 @@ import { useQuery } from '@tanstack/react-query'
 import type { CardReference } from './cardReferences'
 import { sourceDetailQueryOptions } from '../../queries/useItems'
 import { itemDefinitionStatus } from './itemDefinitionStatus'
-import type { JSX, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type { ItemListDefinition, ItemRuleDefinition } from '../../queries/sources'
 import { apiDetailPath, type Slug } from '../../../../lib/api'
-import {
-  SearchText,
-  StructuredDetailCard,
-  detailCardSection,
-  type DetailCardDefinition,
-} from '../../../../components'
-import { LinkedItemsView } from './ResourceHoverCards'
+import { detailCardSection, type DetailCardDefinition } from '../../../../components'
+import { RuleAlternativesView, LinkedItemsView } from './ResourceCardViews'
 import { useOpenItemFromCard } from './useOpenItemFromCard'
 import { itemRuleConditionSection } from './itemRuleConditions'
 import { formattedItemCount, itemCountLabel } from './itemCountLabel'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
 
-type ItemListCardProps = (
+export type ItemListCardProps = (
   { list: ItemListDefinition } | { list: null; name: string; status: ReactNode }
 ) & {
   onOpenItem?: (slug: Slug, name: string) => void
 }
 
-type ItemRuleCardProps =
+export type ItemRuleCardProps =
   { rule: ItemRuleDefinition } | { rule: null; name: string; status: ReactNode }
 
-export function OwnedItemDefinitionCard({
+export function useOwnedItemDefinition({
   kind: target,
   name,
   slug,
   owner,
   onOpenItem,
-}: CardReference<'itemList' | 'itemRule'>): JSX.Element {
+}: CardReference<'itemList' | 'itemRule'>): DetailCardDefinition {
   const query = useQuery(sourceDetailQueryOptions(owner.kind, owner.slug))
   const status = itemDefinitionStatus(
     target,
@@ -45,24 +40,18 @@ export function OwnedItemDefinitionCard({
         }
       : { state: query.isPending ? 'loading' : 'unavailable' },
   )
+  const openItem = useOpenItemFromCard(onOpenItem)
   if (target === 'itemList') {
     const list = query.data?.itemLists.find((list) => list.slug === slug)
-    return list ? (
-      <ItemListHoverCard list={list} onOpenItem={onOpenItem} />
-    ) : (
-      <ItemListHoverCard list={null} name={name} status={status} />
-    )
+    return itemListDefinition(list ? { list } : { list: null, name, status }, openItem)
   }
   const rule = query.data?.itemRules.find((rule) => rule.slug === slug)
-  return rule ? (
-    <ItemRuleHoverCard rule={rule} />
-  ) : (
-    <ItemRuleHoverCard rule={null} name={name} status={status} />
-  )
+  return itemRuleDefinition(rule ? { rule } : { rule: null, name, status })
 }
-
-function useItemListDefinition(props: ItemListCardProps): DetailCardDefinition {
-  const openItem = useOpenItemFromCard(props.onOpenItem)
+export function itemListDefinition(
+  props: ItemListCardProps,
+  openItem: ReturnType<typeof useOpenItemFromCard>,
+): DetailCardDefinition {
   if (props.list === null)
     return resourceStatusDefinition({
       kicker: 'Item list',
@@ -87,17 +76,7 @@ function useItemListDefinition(props: ItemListCardProps): DetailCardDefinition {
   }
 }
 
-export function ItemListDetailCard(props: ItemListCardProps): JSX.Element {
-  const definition = useItemListDefinition(props)
-  return <StructuredDetailCard variant="pane" {...definition} />
-}
-
-export function ItemListHoverCard(props: ItemListCardProps): JSX.Element {
-  const definition = useItemListDefinition(props)
-  return <StructuredDetailCard variant="hover" {...definition} />
-}
-
-function itemRuleDefinition(props: ItemRuleCardProps): DetailCardDefinition {
+export function itemRuleDefinition(props: ItemRuleCardProps): DetailCardDefinition {
   if (props.rule === null)
     return resourceStatusDefinition({
       kicker: 'Item rule',
@@ -122,29 +101,4 @@ function itemRuleDefinition(props: ItemRuleCardProps): DetailCardDefinition {
       }),
     ],
   }
-}
-
-function RuleAlternativesView({ entries }: { entries: readonly string[] }): JSX.Element {
-  return (
-    <div className="resources-hover-rows">
-      {entries.map((alternative, index) => (
-        <div
-          key={index}
-          className="resources-hover-row hover-card-row resources-item-rule-alternative"
-        >
-          <SearchText text={alternative} />
-        </div>
-      ))}
-    </div>
-  )
-}
-
-export function ItemRuleDetailCard(props: ItemRuleCardProps): JSX.Element {
-  const definition = itemRuleDefinition(props)
-  return <StructuredDetailCard variant="pane" {...definition} />
-}
-
-export function ItemRuleHoverCard(props: ItemRuleCardProps): JSX.Element {
-  const definition = itemRuleDefinition(props)
-  return <StructuredDetailCard variant="hover" {...definition} />
 }

@@ -1,76 +1,54 @@
-import { RecipeRow } from './RecipeRow'
-import type { RecipeRowProps } from './RecipeRowViews'
 import { useOpenItemFromCard, type OpenItem } from './useOpenItemFromCard'
 import { itemCountLabel } from './itemCountLabel'
-import { ReferenceName } from './ReferenceName'
+
 import type { CardReference } from './cardReferences'
-import type { JSX, ReactNode } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { apiDetailPath, type Slug, type ApiQueryParameters } from '../../../../lib/api'
+import type { ReactNode } from 'react'
+
+import { apiDetailPath, type Slug } from '../../../../lib/api'
 import {
   SearchText,
   ApiErrorNotice,
   AugmentSlotDisplay,
-  StructuredDetailCard,
-  CostLineList,
   detailCardSection,
   type DetailCardDefinition,
   type DetailCardFact,
-  DetailValueRow,
-  SeparatedFacts,
-  useHoverCard,
 } from '../../../../components'
-import {
-  useQuest,
-  useSet,
-  useAugment,
-  useAdventurePack,
-  useQuestChain,
-  useSaga,
-  useCraftingSystem,
-  useVendor,
-  useEvent,
-} from '../../queries/useItems'
-import type { SourceDetail, SourceDetailKind, SourceQuest } from '../../queries/sources'
-import type { Effect, ItemMatch } from '../../queries/items'
-import type { SetDetail, SetTier } from '../../queries/sets'
-import { effectDamageText, effectValue, damageExpression } from './structuredRows'
-import { ItemHoverCard } from './ItemDetailCard'
+import { useQuest, useSet, useAugment, useSourceDetail } from '../../queries/useItems'
+import type { SourceDetail, SourceDetailKind } from '../../queries/sources'
+
+import { damageExpression } from './structuredRows'
+import { useItemDetailDefinition } from './ItemDetailCard'
 import { useItemCardContent } from './useItemCardContent'
 import { slotName } from './slotName'
-import { referenceHoverCard } from './referenceCards'
-import { EffectRowLabel } from './EffectRowLabel'
+
 import { NoteBadges } from './NoteMarker'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
-import { DamageView, DescriptionView } from './ResourceCardViews'
+import {
+  LinkedAugmentsView,
+  AugmentEffectsView,
+  SetTiersView,
+  SourceQuestsView,
+  AcceptedItemsView,
+  SourceRecipesView,
+  LinkedItemsView,
+  DamageView,
+  DescriptionView,
+} from './ResourceCardViews'
 import { augmentSlotSymbol } from '../../../../lib/augmentSlotSymbol'
-import { resourceCostLines, type ResourceCostLine } from './resourceCostLines'
+import { resourceCostLines } from './resourceCostLines'
 
-export function ItemHoverContent({
-  itemSlug,
+export function useItemCard({
+  slug,
   itemMatch,
   matchParameters,
   onOpenItem,
-}: {
-  itemSlug: Slug
-  itemMatch?: ItemMatch | null
-  matchParameters?: ApiQueryParameters
-  onOpenItem?: OpenItem
-}): JSX.Element {
+}: CardReference<'item'>): DetailCardDefinition {
   const openItem = useOpenItemFromCard(onOpenItem)
-  const { item, status } = useItemCardContent(itemSlug)
-  return (
-    <ItemHoverCard
-      item={item}
-      itemMatch={itemMatch}
-      matchParameters={matchParameters}
-      onOpenItem={openItem}
-      status={status}
-    />
-  )
+  const { item, status } = useItemCardContent(slug)
+  return useItemDetailDefinition({ item, itemMatch, matchParameters, onOpenItem: openItem, status })
 }
 
-function useAugmentDetailDefinition(augmentSlug: Slug): DetailCardDefinition {
+export function useAugmentDetailDefinition(augmentSlug: Slug): DetailCardDefinition {
   const augmentQuery = useAugment(augmentSlug)
   if (augmentQuery.error || !augmentQuery.data)
     return resourceStatusDefinition({
@@ -155,73 +133,7 @@ function augmentFacts(
   ]
 }
 
-export function AugmentDetailCard({ augmentSlug }: { augmentSlug: Slug }): JSX.Element {
-  const definition = useAugmentDetailDefinition(augmentSlug)
-  return <StructuredDetailCard variant="pane" {...definition} />
-}
-
-export function AugmentHoverCard({ augmentSlug }: { augmentSlug: Slug }): JSX.Element {
-  const definition = useAugmentDetailDefinition(augmentSlug)
-  return <StructuredDetailCard variant="hover" {...definition} />
-}
-
-function AugmentEffectsView({
-  entries,
-}: {
-  entries: readonly { effect: Effect; originName: string }[]
-}): JSX.Element {
-  return (
-    <>
-      {entries.map(({ effect, originName }) => (
-        <EffectCardRow
-          key={`${effect.slug}-${effect.sortOrder}`}
-          effect={effect}
-          originName={originName}
-        />
-      ))}
-    </>
-  )
-}
-
-function EffectCardRow({
-  effect,
-  originName,
-  emptyCell,
-}: {
-  effect: Effect
-  originName: string
-  emptyCell?: string
-}): JSX.Element {
-  const queryClient = useQueryClient()
-  const { nameProps, keyboardProps } = useHoverCard(
-    referenceHoverCard(queryClient, { kind: 'enchantment', effect, originName }),
-    {
-      isRow: true,
-      getFocusElement: (name) => name.closest<HTMLElement>('.resources-hover-effect-row'),
-    },
-  )
-  return (
-    <div
-      className="resources-hover-effect-row focus-ring-row focus-ring-row--inert focus-ring-proxy"
-      tabIndex={0}
-      {...keyboardProps}
-    >
-      <DetailValueRow
-        label={<EffectRowLabel name={effect.name} notes={effect.notes} nameProps={nameProps} />}
-        value={effectValue(effect) ?? emptyCell ?? ''}
-        type={effect.bonusType ?? emptyCell}
-        className="hover-card-row"
-      />
-      {effect.damage.map((damage, index) => (
-        <span key={index} className="resources-effect-damage">
-          <SearchText text={effectDamageText(damage)} />
-        </span>
-      ))}
-    </div>
-  )
-}
-
-function useQuestDetailDefinition({
+export function useQuestDetailDefinition({
   questSlug,
   onOpenItem,
 }: {
@@ -273,100 +185,6 @@ function questFacts(quest?: NonNullable<ReturnType<typeof useQuest>['data']>): D
   ]
 }
 
-export function QuestDetailCard(props: { questSlug: Slug; onOpenItem?: OpenItem }): JSX.Element {
-  const definition = useQuestDetailDefinition(props)
-  return <StructuredDetailCard variant="pane" {...definition} />
-}
-
-export function QuestHoverCard(props: { questSlug: Slug; onOpenItem?: OpenItem }): JSX.Element {
-  const definition = useQuestDetailDefinition(props)
-  return <StructuredDetailCard variant="hover" {...definition} />
-}
-
-type LinkedItem = {
-  slug: Slug
-  name: string
-  slot?: string
-  minimumLevel?: number | null
-  isRareLoot?: boolean
-  chest?: string | null
-  price?: ResourceCostLine[]
-  tier?: string | null
-  pack?: string | null
-  onOpenItem: OpenItem
-}
-
-export function LinkedItemsView({ entries }: { entries: readonly LinkedItem[] }): JSX.Element {
-  return (
-    <div className="resources-hover-rows resources-linked-items">
-      {entries.map(({ slug, name, onOpenItem, ...facts }) => (
-        <LinkedPieceRow key={slug} {...facts}>
-          <ReferenceName
-            card={{ kind: 'item', slug, onOpenItem }}
-            hasInlineText
-            onOpen={() => onOpenItem(slug, name)}
-          >
-            {name}
-          </ReferenceName>
-        </LinkedPieceRow>
-      ))}
-    </div>
-  )
-}
-
-function LinkedAugmentsView({
-  entries,
-}: {
-  entries: Readonly<SetDetail['augments']>
-}): JSX.Element {
-  return (
-    <div className="resources-hover-rows resources-linked-items">
-      {entries.map(({ slug, name, minimumLevel }) => (
-        <LinkedPieceRow key={slug} minimumLevel={minimumLevel}>
-          <ReferenceName card={{ kind: 'augment', slug }} hasInlineText>
-            {name}
-          </ReferenceName>
-        </LinkedPieceRow>
-      ))}
-    </div>
-  )
-}
-
-export function LinkedPieceRow({
-  children,
-  slot,
-  minimumLevel,
-  isRareLoot,
-  chest,
-  price = [],
-  tier,
-  pack,
-}: Omit<LinkedItem, 'slug' | 'name' | 'onOpenItem'> & { children: ReactNode }): JSX.Element {
-  const facts = [
-    minimumLevel != null && `ML ${minimumLevel}`,
-    chest,
-    isRareLoot && 'Rare',
-    tier,
-    pack,
-  ]
-  return (
-    <div className="resources-hover-row resources-source-item-row hover-card-row">
-      <span>{children}</span>
-      {slot && (
-        <span>
-          <SearchText text={slot} />
-        </span>
-      )}
-      {facts.some(Boolean) && (
-        <span className="resources-source-item-details">
-          <SeparatedFacts facts={facts} />
-        </span>
-      )}
-      <CostLineList lines={price} />
-    </div>
-  )
-}
-
 const SOURCE_CARD_LABELS: Record<SourceDetailKind, string> = {
   adventurePack: 'Adventure pack',
   questChain: 'Quest chain',
@@ -376,62 +194,33 @@ const SOURCE_CARD_LABELS: Record<SourceDetailKind, string> = {
   event: 'Event',
 }
 
-export function SourceHoverContent({
+const SOURCE_PATHS = {
+  adventurePack: 'adventure-packs',
+  questChain: 'quest-chains',
+  saga: 'sagas',
+  craftingSystem: 'crafting-systems',
+  vendor: 'vendors',
+  event: 'events',
+} as const
+
+export function useSourceCard({
   kind,
   slug,
   name,
   onOpenItem,
-}: {
-  kind: SourceDetailKind
-  slug: Slug
-  name: string
-  onOpenItem?: OpenItem
-}): JSX.Element {
-  switch (kind) {
-    case 'adventurePack':
-      return <AdventurePackHoverContent slug={slug} name={name} onOpenItem={onOpenItem} />
-    case 'questChain':
-      return <QuestChainHoverContent slug={slug} name={name} onOpenItem={onOpenItem} />
-    case 'saga':
-      return <SagaHoverContent slug={slug} name={name} onOpenItem={onOpenItem} />
-    case 'craftingSystem':
-      return <CraftingSystemHoverContent slug={slug} name={name} onOpenItem={onOpenItem} />
-    case 'vendor':
-      return <VendorHoverContent slug={slug} name={name} onOpenItem={onOpenItem} />
-    case 'event':
-      return <EventHoverContent slug={slug} name={name} onOpenItem={onOpenItem} />
-  }
-}
-
-function LoadedSourceCard({
-  query,
-  path,
-  kind,
-  name,
-  onOpenItem,
-}: {
-  query: {
-    data: SourceDetail | undefined
-    isPending: boolean
-    error: unknown
-    refetch: () => unknown
-  }
-  path: string
-  kind: SourceDetailKind
-  name: string
-  onOpenItem?: OpenItem
-}): JSX.Element {
-  if (query.error || !query.data)
-    return (
-      <SourceHoverCard
-        source={null}
-        kind={kind}
-        name={name}
-        status={
-          query.error ? (
+}: CardReference<SourceDetailKind>): DetailCardDefinition {
+  const query = useSourceDetail(kind, slug)
+  return useSourceDetailDefinition(
+    query.data && !query.error
+      ? { source: query.data, onOpenItem }
+      : {
+          source: null,
+          kind,
+          name,
+          status: query.error ? (
             <ApiErrorNotice
               error={query.error}
-              path={path}
+              path={apiDetailPath(SOURCE_PATHS[kind], slug)}
               missingResourceName="source"
               onRetry={() => void query.refetch()}
             />
@@ -439,15 +228,12 @@ function LoadedSourceCard({
             'Loading source…'
           ) : (
             'Source unavailable'
-          )
-        }
-      />
-    )
-  const source = query.data
-  return <SourceHoverCard source={source} onOpenItem={onOpenItem} />
+          ),
+        },
+  )
 }
 
-type SourceDetailCardProps =
+export type SourceDetailCardProps =
   | { source: SourceDetail; onOpenItem?: OpenItem }
   | {
       source: null
@@ -457,7 +243,7 @@ type SourceDetailCardProps =
       onOpenItem?: OpenItem
     }
 
-function useSourceDetailDefinition(props: SourceDetailCardProps): DetailCardDefinition {
+export function useSourceDetailDefinition(props: SourceDetailCardProps): DetailCardDefinition {
   const openItem = useOpenItemFromCard(props.onOpenItem)
   if (props.source === null)
     return resourceStatusDefinition({
@@ -536,16 +322,6 @@ function useSourceDetailDefinition(props: SourceDetailCardProps): DetailCardDefi
   }
 }
 
-export function SourceDetailCard(props: SourceDetailCardProps): JSX.Element {
-  const definition = useSourceDetailDefinition(props)
-  return <StructuredDetailCard variant="pane" {...definition} />
-}
-
-export function SourceHoverCard(props: SourceDetailCardProps): JSX.Element {
-  const definition = useSourceDetailDefinition(props)
-  return <StructuredDetailCard variant="hover" {...definition} />
-}
-
 function sourceFacts(kind: SourceDetailKind, source?: SourceDetail): DetailCardFact[] {
   switch (kind) {
     case 'adventurePack':
@@ -574,191 +350,7 @@ function sourceFacts(kind: SourceDetailKind, source?: SourceDetail): DetailCardF
   }
 }
 
-function SourceQuestsView({
-  entries,
-}: {
-  entries: readonly (SourceQuest & { onOpenItem?: OpenItem })[]
-}): JSX.Element {
-  return (
-    <div className="resources-hover-rows">
-      {entries.map((quest) => (
-        <div key={quest.slug} className="resources-hover-row hover-card-row">
-          <ReferenceName
-            card={{ kind: 'quest', slug: quest.slug, onOpenItem: quest.onOpenItem }}
-            hasInlineText={false}
-          >
-            {quest.name}
-          </ReferenceName>
-          <span>
-            <SearchText text={quest.level === null ? '' : `Level ${quest.level}`} />
-          </span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function AcceptedItemsView({
-  entries,
-}: {
-  entries: readonly (CardReference<'itemList' | 'itemRule'> & { count: string })[]
-}): JSX.Element {
-  return (
-    <div className="resources-hover-rows resources-accepted-items">
-      {entries.map(({ count, ...definition }) => (
-        <div
-          key={`${definition.kind}-${definition.slug}`}
-          className="resources-hover-row hover-card-row"
-        >
-          <ReferenceName card={definition} hasInlineText>
-            {definition.name}
-          </ReferenceName>
-          <span>
-            <SearchText text={count} />
-          </span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function SourceRecipesView({ entries }: { entries: readonly RecipeRowProps[] }): JSX.Element {
-  return (
-    <div className="resources-hover-rows">
-      {entries.map((entry, index) => (
-        <RecipeRow key={index} {...entry} />
-      ))}
-    </div>
-  )
-}
-
-function AdventurePackHoverContent({
-  slug,
-  name,
-  onOpenItem,
-}: {
-  slug: Slug
-  name: string
-  onOpenItem?: OpenItem
-}): JSX.Element {
-  const query = useAdventurePack(slug)
-  return (
-    <LoadedSourceCard
-      query={query}
-      path={apiDetailPath('adventure-packs', slug)}
-      kind="adventurePack"
-      name={name}
-      onOpenItem={onOpenItem}
-    />
-  )
-}
-
-function QuestChainHoverContent({
-  slug,
-  name,
-  onOpenItem,
-}: {
-  slug: Slug
-  name: string
-  onOpenItem?: OpenItem
-}): JSX.Element {
-  const query = useQuestChain(slug)
-  return (
-    <LoadedSourceCard
-      query={query}
-      path={apiDetailPath('quest-chains', slug)}
-      kind="questChain"
-      name={name}
-      onOpenItem={onOpenItem}
-    />
-  )
-}
-
-function SagaHoverContent({
-  slug,
-  name,
-  onOpenItem,
-}: {
-  slug: Slug
-  name: string
-  onOpenItem?: OpenItem
-}): JSX.Element {
-  const query = useSaga(slug)
-  return (
-    <LoadedSourceCard
-      query={query}
-      path={apiDetailPath('sagas', slug)}
-      kind="saga"
-      name={name}
-      onOpenItem={onOpenItem}
-    />
-  )
-}
-
-function CraftingSystemHoverContent({
-  slug,
-  name,
-  onOpenItem,
-}: {
-  slug: Slug
-  name: string
-  onOpenItem?: OpenItem
-}): JSX.Element {
-  const query = useCraftingSystem(slug)
-  return (
-    <LoadedSourceCard
-      query={query}
-      path={apiDetailPath('crafting-systems', slug)}
-      kind="craftingSystem"
-      name={name}
-      onOpenItem={onOpenItem}
-    />
-  )
-}
-
-function VendorHoverContent({
-  slug,
-  name,
-  onOpenItem,
-}: {
-  slug: Slug
-  name: string
-  onOpenItem?: OpenItem
-}): JSX.Element {
-  const query = useVendor(slug)
-  return (
-    <LoadedSourceCard
-      query={query}
-      path={apiDetailPath('vendors', slug)}
-      kind="vendor"
-      name={name}
-      onOpenItem={onOpenItem}
-    />
-  )
-}
-
-function EventHoverContent({
-  slug,
-  name,
-  onOpenItem,
-}: {
-  slug: Slug
-  name: string
-  onOpenItem?: OpenItem
-}): JSX.Element {
-  const query = useEvent(slug)
-  return (
-    <LoadedSourceCard
-      query={query}
-      path={apiDetailPath('events', slug)}
-      kind="event"
-      name={name}
-      onOpenItem={onOpenItem}
-    />
-  )
-}
-
-function useSetDetailDefinition({
+export function useSetDetailDefinition({
   setSlug,
   onOpenItem,
 }: {
@@ -823,42 +415,4 @@ function setFacts(pieceCount?: number, tierCount?: number): DetailCardFact[] {
     { label: 'Pieces', value: pieceCount || null },
     { label: 'Bonus tiers', value: tierCount },
   ]
-}
-
-export function SetDetailCard(props: { setSlug: Slug; onOpenItem?: OpenItem }): JSX.Element {
-  const definition = useSetDetailDefinition(props)
-  return <StructuredDetailCard variant="pane" {...definition} />
-}
-
-export function SetHoverCard(props: { setSlug: Slug; onOpenItem?: OpenItem }): JSX.Element {
-  const definition = useSetDetailDefinition(props)
-  return <StructuredDetailCard variant="hover" {...definition} />
-}
-
-function SetTiersView({
-  entries,
-}: {
-  entries: readonly (SetTier & { originName: string })[]
-}): JSX.Element {
-  return (
-    <>
-      {entries.map((tier) => (
-        <div key={tier.equippedCount}>
-          <div className="resources-set-tier hover-card-row">
-            <span>
-              <SearchText text={`${tier.equippedCount} pieces`} />
-            </span>
-          </div>
-          {tier.effects.map((effect) => (
-            <EffectCardRow
-              key={`${effect.slug}-${effect.sortOrder}`}
-              effect={effect}
-              originName={tier.originName}
-              emptyCell="—"
-            />
-          ))}
-        </div>
-      ))}
-    </>
-  )
 }

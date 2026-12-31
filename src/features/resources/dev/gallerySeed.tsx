@@ -1,7 +1,3 @@
-import type { CardKind } from '../components/detail/cardReferences'
-import type { ReactNode } from 'react'
-import { ItemDetailCard, ItemHoverCard } from '../components/detail/ItemDetailCard'
-import { BonusDetailCard, BonusHoverCard } from '../components/detail/BonusDetailCard'
 import {
   AugmentDetailCard,
   AugmentHoverCard,
@@ -11,7 +7,14 @@ import {
   SetHoverCard,
   SourceDetailCard,
   SourceHoverCard,
-} from '../components/detail/ResourceHoverCards'
+  ItemDetailCard,
+  ItemHoverCard,
+  BonusDetailCard,
+  BonusHoverCard,
+} from '../components/detail/ResourceCard'
+import type { CardKind } from '../components/detail/cardReferences'
+import type { ReactNode } from 'react'
+
 import { itemSlots, type Effect, type Item, type ItemSource } from '../queries/items'
 import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { GALLERY_CRAFTING_SYSTEMS, GALLERY_SOCKET_TYPES } from './galleryFilters'

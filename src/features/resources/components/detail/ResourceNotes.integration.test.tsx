@@ -1,3 +1,11 @@
+import {
+  AugmentDetailCard,
+  AugmentHoverCard,
+  SetDetailCard,
+  SetHoverCard,
+  BonusDetailCard,
+  BonusHoverCard,
+} from './ResourceCard'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -17,15 +25,9 @@ import {
   setDetailQueryOptions,
   effectDetailQueryOptions,
 } from '../../queries/useItems'
-import {
-  AugmentDetailCard,
-  AugmentHoverCard,
-  SetDetailCard,
-  SetHoverCard,
-} from './ResourceHoverCards'
+
 import { EffectListBriefView, EffectListFullView } from './EffectList'
 import { setEffectRows } from './effectRows'
-import { BonusDetailCard, BonusHoverCard } from './BonusDetailCard'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 afterEach(cleanup)

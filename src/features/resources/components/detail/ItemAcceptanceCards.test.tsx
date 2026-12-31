@@ -21,7 +21,7 @@ import {
   ItemListHoverCard,
   ItemRuleDetailCard,
   ItemRuleHoverCard,
-} from './ItemAcceptanceCards'
+} from './ResourceCard'
 import { ITEM_RULE_FACT_LABELS } from './itemRuleConditions'
 
 const vendor = apiFixture(vendorResponse)

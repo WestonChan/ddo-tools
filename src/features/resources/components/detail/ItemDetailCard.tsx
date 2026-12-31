@@ -3,17 +3,13 @@ import { searchRanges } from '../../../../lib/searchWords'
 import { useQueries } from '@tanstack/react-query'
 import { socketChoicesQueryOptions } from '../../queries/useSocketChoices'
 import { socketChoiceKey, socketMatchRequests } from '../../queries/socketChoices'
-import { useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { apiDetailPath, type Slug, type ApiQueryParameters } from '../../../../lib/api'
 import {
   ApiErrorNotice,
-  StructuredDetailCard,
   SearchText,
-  useSearchWords,
   type DetailCardDefinition,
   type DetailCardFact,
-  DetailStats,
-  Fold,
   SeparatedFacts,
   type DetailStat,
 } from '../../../../components'
@@ -28,26 +24,25 @@ import { ResourceStatusView } from './ResourceStatusView'
 import { useSets } from '../../queries/useItems'
 import { mergedMatchEvidence } from '../../queries/matchEvidence'
 import { sentenceCased } from './sentenceCased'
-import { SourceRow } from './SourceRow'
+import { ItemSourcesView, ItemStatsView, ItemClickiesView } from './ResourceCardViews'
+import { ItemDescriptionView, ItemDescriptionBriefView } from './CardDescription'
 import { sourceNameCard } from './referenceCards'
-import { ReferenceName } from './ReferenceName'
+
 import type {
   Item,
   ItemMatch,
   ItemSource,
   ItemSourceKind,
-  ItemClickie,
   ItemWeaponStats,
 } from '../../queries/items'
 import { hasMatchingCost, resourceCostLines, type ResourceCostLine } from './resourceCostLines'
 import { recipeCostLines } from './recipeCostLines'
-import { DetailHintMark } from './DetailHintMark'
+
 import { CostToCraft } from './CostToCraft'
 import { craftingPickCosts, craftingCostTotals } from './craftingPickCosts'
 import { recipeAlternatives } from './recipeAlternatives'
 import type { CardReference, ItemDefinitionOwner } from './cardReferences'
 import type { SourceDetailKind } from '../../queries/sources'
-import { SocketPicksContext } from '../../contexts/SocketPicksContext'
 
 import {
   EMPTY_SOCKET_PICKS_INPUT,
@@ -70,7 +65,7 @@ const SOURCE_KINDS_WITH_WIKI_PAGE_NAMED_AFTER_SOURCE: ReadonlySet<ItemSourceKind
 
 type ItemDetailKind = 'shield' | 'weapon' | 'armor' | 'other'
 
-function itemDetailKind(item: Item): ItemDetailKind {
+export function itemDetailKind(item: Item): ItemDetailKind {
   if (item.armorStats && (item.category === 'Shield' || item.armorStats.shieldBonus !== null))
     return 'shield'
   if (item.weaponStats) return 'weapon'
@@ -196,7 +191,7 @@ function toExtraWeaponStats(weaponStats: ItemWeaponStats): DetailStat[] {
   return rows
 }
 
-interface ItemStatSection {
+export interface ItemStatSection {
   itemSlug: Slug
   primaryStats: DetailStat[]
   extraStats: DetailStat[]
@@ -267,7 +262,7 @@ function armorStat(path: keyof typeof ITEM_FIELDS, value: number | null): Detail
   ]
 }
 
-interface ItemSourceEntry {
+export interface ItemSourceEntry {
   key: string
   name: string
   descriptorParts: string[]
@@ -390,179 +385,6 @@ function itemSourceEntries(
   ]
 }
 
-function SourceLevel({
-  level,
-  epicLevel,
-}: Pick<ItemSourceEntry, 'level' | 'epicLevel'>): JSX.Element {
-  const className = 'resources-item-source-level'
-  const levels = [level, epicLevel].filter((level) => level !== null).join(' / ')
-  const label = <SearchText text={`Level ${levels}`} />
-  return level !== null && epicLevel !== null ? (
-    <DetailHintMark className={className} text={`Heroic ${level}, epic ${epicLevel}`}>
-      {label}
-    </DetailHintMark>
-  ) : (
-    <span className={className}>{label}</span>
-  )
-}
-
-function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): JSX.Element {
-  return (
-    <ul className="resources-item-source-list">
-      {entries.map((entry) => {
-        const hasLevel = entry.level !== null || entry.epicLevel !== null
-        const breadcrumb = [entry.pack, entry.patron].filter(Boolean).join(' › ')
-        const descriptors: ReactNode[] = entry.descriptorParts.map((part) => (
-          <span className="resources-item-source-descriptor">
-            {entry.chests.includes(part) ? (
-              <span className="resources-item-source-chest">
-                <SearchText text={part} />
-              </span>
-            ) : (
-              <SearchText text={part} />
-            )}
-          </span>
-        ))
-        if (entry.raidLabel)
-          descriptors.push(
-            <span className="resources-item-source-raid">
-              {' '}
-              <SearchText text={entry.raidLabel} />
-            </span>,
-          )
-        if (entry.isRareLoot)
-          descriptors.push(
-            <span className="resources-item-source-rare">
-              <SearchText text="Rare" />
-            </span>,
-          )
-        return (
-          <SourceRow
-            key={entry.key}
-            sourceKey={entry.key}
-            title={
-              <ReferenceName card={entry.card} hasInlineText={false}>
-                {entry.name}
-              </ReferenceName>
-            }
-            wikiPageName={entry.hasWikiPage ? entry.name : undefined}
-            wikiUrl={entry.wikiUrl}
-            fact={hasLevel ? <SourceLevel level={entry.level} epicLevel={entry.epicLevel} /> : null}
-            breadcrumb={breadcrumb ? <SearchText text={breadcrumb} /> : null}
-            details={descriptors.length > 0 ? <SeparatedFacts facts={descriptors} /> : null}
-            costLines={entry.costLines}
-            noRecipeReason={entry.noRecipeReason}
-          />
-        )
-      })}
-    </ul>
-  )
-}
-
-function ItemDescriptionView({ entries }: { entries: readonly string[] }): JSX.Element {
-  return (
-    <>
-      {entries.map((description, index) => (
-        <p key={index} className="resources-detail-description">
-          <SearchText text={description} />
-        </p>
-      ))}
-    </>
-  )
-}
-
-const DESCRIPTION_OVERFLOW_TOLERANCE_PX = 1
-
-function ItemDescriptionBriefView({ entries }: { entries: readonly string[] }): JSX.Element {
-  const [descriptionText] = entries
-  const words = useSearchWords()
-  const descriptionRef = useRef<HTMLParagraphElement | null>(null)
-  const expansion = useState(false)
-  const [isExpanded] = expansion
-  const [hasOverflow, setHasOverflow] = useState(false)
-  useLayoutEffect(() => {
-    const description = descriptionRef.current
-    if (!description) return
-    let isActive = true
-    const measureOverflow = (): void => {
-      if (isActive && !isExpanded)
-        setHasOverflow(
-          description.scrollHeight - description.clientHeight > DESCRIPTION_OVERFLOW_TOLERANCE_PX,
-        )
-    }
-    measureOverflow()
-    const observer =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measureOverflow)
-    observer?.observe(description)
-    const fonts = document.fonts
-    fonts?.addEventListener('loadingdone', measureOverflow)
-    fonts?.addEventListener('loadingerror', measureOverflow)
-    void fonts?.ready?.then(measureOverflow)
-    return () => {
-      isActive = false
-      observer?.disconnect()
-      fonts?.removeEventListener('loadingdone', measureOverflow)
-      fonts?.removeEventListener('loadingerror', measureOverflow)
-    }
-  }, [descriptionText, isExpanded])
-  return (
-    <Fold
-      className="resources-brief-description"
-      expansion={expansion}
-      closedLabel={
-        hasOverflow || isExpanded
-          ? searchRanges(descriptionText, words).length
-            ? `Show more, Matches your search`
-            : 'Show more'
-          : null
-      }
-      first={
-        <p
-          ref={descriptionRef}
-          className={`resources-detail-description resources-detail-description--brief${isExpanded ? ' resources-detail-description--expanded' : ''}`}
-        >
-          <SearchText text={descriptionText} />
-        </p>
-      }
-      rest={null}
-    />
-  )
-}
-
-function ItemStatsView({ entries }: { entries: readonly ItemStatSection[] }): JSX.Element {
-  return (
-    <>
-      {entries.map(({ itemSlug, primaryStats, extraStats, damageReductionBypasses }) => (
-        <DetailStats
-          key={itemSlug}
-          primaryStats={primaryStats}
-          extraStats={extraStats}
-          damageReductionBypasses={damageReductionBypasses}
-        />
-      ))}
-    </>
-  )
-}
-
-function ItemClickiesView({ entries }: { entries: readonly ItemClickie[] }): JSX.Element {
-  return (
-    <ul className="resources-clicky-list">
-      {entries.map((clickie) => (
-        <li key={clickie.name} className="resources-clicky-row">
-          <span className="resources-clicky-name">
-            <SearchText text={clickie.name} />
-          </span>
-          {clickie.description && (
-            <p className="resources-bonus-description">
-              <SearchText text={clickie.description} />
-            </p>
-          )}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 export interface ItemDetailCardProps {
   item: Item | null
   itemMatch?: ItemMatch | null
@@ -591,7 +413,7 @@ function itemCardSets(
   return { slugs: [...slugs], hasSuppressor }
 }
 
-function useItemDetailDefinition({
+export function useItemDetailDefinition({
   item,
   itemMatch = null,
   matchParameters = {},
@@ -852,26 +674,4 @@ function useItemDetailDefinition({
     paneActions: <ItemHeaderActions name={item.name} />,
     paneFooter,
   }
-}
-
-export function ItemDetailCard(props: ItemDetailCardProps): JSX.Element {
-  const definition = useItemDetailDefinition(props)
-  return (
-    <div
-      className={`resources-detail-body${props.item && itemDetailKind(props.item) === 'weapon' ? ' resources-detail-body--weapon' : ''}`}
-    >
-      <SocketPicksContext value={props.socketPicks ?? EMPTY_SOCKET_PICKS_INPUT}>
-        <StructuredDetailCard variant="pane" {...definition} />
-      </SocketPicksContext>
-    </div>
-  )
-}
-
-export function ItemHoverCard(
-  props: Omit<ItemDetailCardProps, 'socketPicks'> & {
-    socketPicks?: Extract<SocketPicksInput, { kind: 'readonly' }>
-  },
-): JSX.Element {
-  const definition = useItemDetailDefinition(props)
-  return <StructuredDetailCard variant="hover" {...definition} />
 }

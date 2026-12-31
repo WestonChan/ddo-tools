@@ -1,3 +1,9 @@
+import {
+  SourceDetailCard,
+  SourceHoverCard,
+  ItemDetailCard,
+  ItemHoverCard,
+} from '../components/detail/ResourceCard'
 import { itemSlots, type AugmentDetail, type Item, type ItemSourceKind } from '../queries/items'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -17,8 +23,6 @@ import {
 } from '../components/detail/itemDefinitionStatus'
 import { itemCountLabel } from '../components/detail/itemCountLabel'
 import { ITEM_DETAIL_SECTION_KEYS } from '../components/detail/itemDetailSections'
-import { ItemDetailCard, ItemHoverCard } from '../components/detail/ItemDetailCard'
-import { SourceDetailCard, SourceHoverCard } from '../components/detail/ResourceHoverCards'
 
 import type { SourceDetail } from '../queries/sources'
 import type { NoteKind } from '../queries/notes'

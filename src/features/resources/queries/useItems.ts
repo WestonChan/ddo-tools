@@ -361,30 +361,9 @@ export function useAugment(slug: Slug | null): UseQueryResult<AugmentDetail> {
   })
 }
 
-function useSourceDetail(kind: SourceDetail['kind'], slug: Slug): UseQueryResult<SourceDetail> {
+export function useSourceDetail(
+  kind: SourceDetail['kind'],
+  slug: Slug,
+): UseQueryResult<SourceDetail> {
   return useQuery(sourceDetailQueryOptions(kind, slug))
-}
-
-export function useAdventurePack(slug: Slug): UseQueryResult<SourceDetail> {
-  return useSourceDetail('adventurePack', slug)
-}
-
-export function useQuestChain(slug: Slug): UseQueryResult<SourceDetail> {
-  return useSourceDetail('questChain', slug)
-}
-
-export function useSaga(slug: Slug): UseQueryResult<SourceDetail> {
-  return useSourceDetail('saga', slug)
-}
-
-export function useCraftingSystem(slug: Slug): UseQueryResult<SourceDetail> {
-  return useSourceDetail('craftingSystem', slug)
-}
-
-export function useVendor(slug: Slug): UseQueryResult<SourceDetail> {
-  return useSourceDetail('vendor', slug)
-}
-
-export function useEvent(slug: Slug): UseQueryResult<SourceDetail> {
-  return useSourceDetail('event', slug)
 }

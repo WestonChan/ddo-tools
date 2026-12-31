@@ -1,3 +1,20 @@
+import {
+  AugmentDetailCard,
+  AugmentHoverCard,
+  ItemHoverContent,
+  SetDetailCard,
+  SetHoverCard,
+  QuestDetailCard,
+  QuestHoverCard,
+  SourceDetailCard,
+  SourceHoverCard,
+  ItemDetailCard,
+  ItemHoverCard,
+  BonusDetailCard,
+  BonusHoverCard,
+  ItemListDetailCard,
+  ItemListHoverCard,
+} from './ResourceCard'
 import { sourceNameCard } from './referenceCards'
 import { ReferenceName } from './ReferenceName'
 import type { ApiCraftingSystemDetail, ApiVendorDetail } from '../../../../lib/api'
@@ -22,19 +39,7 @@ import { cardNameIn } from '../../../../test/cardNameIn'
 import capturedNullIconSetResponse from '../../queries/fixtures/set-conduit-of-the-titans.json'
 import { render } from '../../../../test/renderWithQueryClient'
 import { HoverCardProvider } from '../../../../components'
-import {
-  AugmentDetailCard,
-  AugmentHoverCard,
-  ItemHoverContent,
-  SetDetailCard,
-  SetHoverCard,
-  QuestDetailCard,
-  QuestHoverCard,
-  SourceDetailCard,
-  SourceHoverCard,
-} from './ResourceHoverCards'
-import { BonusDetailCard, BonusHoverCard } from './BonusDetailCard'
-import { ItemListDetailCard, ItemListHoverCard } from './ItemAcceptanceCards'
+
 import type { OpenItem } from './useOpenItemFromCard'
 import { EffectListFullView } from './EffectList'
 import { setEffectRows } from './effectRows'
@@ -61,7 +66,7 @@ import riposteDetailResponse from '../../queries/fixtures/effect-riposte.json'
 import groupDetailResponse from '../../queries/fixtures/effect-charisma-skills.json'
 import charismaDetailResponse from '../../queries/fixtures/effect-charisma.json'
 import { toAugmentDetail, toAugmentSummary, toItem } from '../../queries/items'
-import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
+
 import { toSetDetail } from '../../queries/sets'
 import {
   toAdventurePack,
@@ -189,41 +194,44 @@ vi.mock('../../queries/useItems', () => ({
             modifiers: augment.modifiers,
           })),
   }),
-  useAdventurePack: () => ({
-    isPending: pendingHoverKind === 'source',
-    data:
-      failedHoverKind === 'source' || pendingHoverKind === 'source'
-        ? undefined
-        : toAdventurePack(adventurePack),
-    error:
-      failedHoverKind === 'source'
-        ? new ApiError(API_RESPONSE_ERROR, 0, 'Invalid /v1/adventure-packs/test-3: items')
-        : null,
-    refetch: vi.fn(),
-  }),
-  useQuestChain: () => ({
-    isPending: pendingHoverKind === 'source',
-    data: pendingHoverKind === 'source' ? undefined : toQuestChain(questChain),
-  }),
-  useSaga: () => ({
-    isPending: pendingHoverKind === 'source',
-    data: pendingHoverKind === 'source' ? undefined : toSaga(saga),
-  }),
-  useCraftingSystem: () => ({
-    isPending: pendingHoverKind === 'source',
-    data:
-      pendingHoverKind === 'source'
-        ? undefined
-        : toCraftingSystem(craftingSystem as ApiCraftingSystemDetail),
-  }),
-  useVendor: () => ({
-    isPending: pendingHoverKind === 'source',
-    data: pendingHoverKind === 'source' ? undefined : toVendor(vendor as ApiVendorDetail),
-  }),
-  useEvent: () => ({
-    isPending: pendingHoverKind === 'source',
-    data: pendingHoverKind === 'source' ? undefined : toEvent(event),
-  }),
+  useSourceDetail: (kind: import('../../queries/sources').SourceDetailKind) =>
+    ({
+      adventurePack: () => ({
+        isPending: pendingHoverKind === 'source',
+        data:
+          failedHoverKind === 'source' || pendingHoverKind === 'source'
+            ? undefined
+            : toAdventurePack(adventurePack),
+        error:
+          failedHoverKind === 'source'
+            ? new ApiError(API_RESPONSE_ERROR, 0, 'Invalid /v1/adventure-packs/test-3: items')
+            : null,
+        refetch: vi.fn(),
+      }),
+      questChain: () => ({
+        isPending: pendingHoverKind === 'source',
+        data: pendingHoverKind === 'source' ? undefined : toQuestChain(questChain),
+      }),
+      saga: () => ({
+        isPending: pendingHoverKind === 'source',
+        data: pendingHoverKind === 'source' ? undefined : toSaga(saga),
+      }),
+      craftingSystem: () => ({
+        isPending: pendingHoverKind === 'source',
+        data:
+          pendingHoverKind === 'source'
+            ? undefined
+            : toCraftingSystem(craftingSystem as ApiCraftingSystemDetail),
+      }),
+      vendor: () => ({
+        isPending: pendingHoverKind === 'source',
+        data: pendingHoverKind === 'source' ? undefined : toVendor(vendor as ApiVendorDetail),
+      }),
+      event: () => ({
+        isPending: pendingHoverKind === 'source',
+        data: pendingHoverKind === 'source' ? undefined : toEvent(event),
+      }),
+    })[kind](),
   useQuest: () => ({
     isPending: pendingHoverKind === 'quest',
     error:

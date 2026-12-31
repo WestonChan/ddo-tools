@@ -9,7 +9,7 @@ import capturedTwoSetItemResponse from './fixtures/item-barbettes-bracers.json'
 import capturedNoSetItemResponse from './fixtures/item-stolen-necklace-level-25.json'
 import {
   useItemPage,
-  useAdventurePack,
+  useSourceDetail,
   useItem,
   useSet,
   prefetchItemCard,
@@ -136,14 +136,17 @@ it('reopens a cached source card without a second request', async () => {
   function CachedWrapper({ children }: { children: ReactNode }): ReactNode {
     return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   }
-  const first = renderHook(() => useAdventurePack(slugFromPathSegment('test-2')!), {
+  const first = renderHook(() => useSourceDetail('adventurePack', slugFromPathSegment('test-2')!), {
     wrapper: CachedWrapper,
   })
   await waitFor(() => expect(first.result.current.data?.name).toBe('Magic of Myth Drannor'))
   first.unmount()
-  const second = renderHook(() => useAdventurePack(slugFromPathSegment('test-2')!), {
-    wrapper: CachedWrapper,
-  })
+  const second = renderHook(
+    () => useSourceDetail('adventurePack', slugFromPathSegment('test-2')!),
+    {
+      wrapper: CachedWrapper,
+    },
+  )
   expect(second.result.current.data?.name).toBe('Magic of Myth Drannor')
   expect(fetchMock).toHaveBeenCalledOnce()
 })

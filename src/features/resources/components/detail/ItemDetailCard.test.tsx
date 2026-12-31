@@ -99,7 +99,7 @@ import blue from '../../queries/fixtures/augments-picker-blue.json'
 import escalation from '../../queries/fixtures/set-escalation.json'
 import ethereal from '../../queries/fixtures/set-ethereal.json'
 import { toSetDetail, type SetDetail } from '../../queries/sets'
-import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
+import { ItemDetailCard, ItemHoverCard } from './ResourceCard'
 import type { SocketPick, SocketPicksInput } from './socketPicks'
 
 import * as itemDetailSections from './itemDetailSections'

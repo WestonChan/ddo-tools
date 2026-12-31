@@ -21,7 +21,7 @@ import augmentResponse from '../../queries/fixtures/augment-alluring-elocution.j
 import { toCraftingSystem } from '../../queries/sources'
 import { toAugmentSummary } from '../../queries/items'
 import { sourceDetailQueryOptions } from '../../queries/useItems'
-import { SourceDetailCard, SourceHoverCard } from './ResourceHoverCards'
+import { SourceDetailCard, SourceHoverCard } from './ResourceCard'
 import { RecipeRow } from './RecipeRow'
 import type { Socket } from '../../queries/sockets'
 import { slotName } from './slotName'

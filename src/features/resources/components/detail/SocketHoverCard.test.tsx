@@ -6,7 +6,7 @@ import type { ServedAugmentSlotType } from '../../../../lib/api'
 import { apiFixture } from '../../../../test/apiFixture'
 import capturedSockets from '../../queries/fixtures/augment-slot-types-filter-families.json'
 import { socketTypesQueryOptions } from '../../queries/itemFilterVocabularies'
-import { SocketHoverCard } from './SocketHoverCard'
+import { SocketHoverCard } from './ResourceCard'
 import { slotName } from './slotName'
 
 import { HoverCardProvider } from '../../../../components'

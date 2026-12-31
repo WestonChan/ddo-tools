@@ -1,3 +1,4 @@
+import { SourceDetailCard, SetDetailCard, AugmentDetailCard, ItemDetailCard } from './ResourceCard'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -28,8 +29,6 @@ import { toSetDetail } from '../../queries/sets'
 import { setDetailQueryOptions, augmentDetailQueryOptions } from '../../queries/useItems'
 import { GALLERY_FILLED_SOCKET_PICKS, galleryItemBySlug, gallerySlug } from '../../dev/galleryItems'
 import { seedGalleryQueries } from '../../dev/gallerySeed'
-import { ItemDetailCard } from './ItemDetailCard'
-import { SourceDetailCard, SetDetailCard, AugmentDetailCard } from './ResourceHoverCards'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 

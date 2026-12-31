@@ -5,6 +5,7 @@ import {
   NESTED_CARD_OPEN_DELAY_MS,
   WikiLinkIcon,
   type HoverCard,
+  type DetailCardDefinition,
 } from '../../../../components'
 import type { Slug } from '../../../../lib/api'
 import type { ItemSource } from '../../queries/items'
@@ -23,24 +24,28 @@ import {
 } from '../../queries/useItems'
 import { socketTypesQueryOptions } from '../../queries/itemFilterVocabularies'
 import type { CardReference, CardKind, CardIdentity, NameCard } from './cardReferences'
-import { OwnedItemDefinitionCard } from './ItemAcceptanceCards'
+import { ReferenceHoverCard } from './ResourceCard'
+import { useOwnedItemDefinition } from './ItemAcceptanceCards'
 import {
-  ItemHoverContent,
-  QuestHoverCard,
-  AugmentHoverCard,
-  SetHoverCard,
-  SourceHoverContent,
+  useItemCard,
+  useSourceCard,
+  useQuestDetailDefinition,
+  useAugmentDetailDefinition,
+  useSetDetailDefinition,
 } from './ResourceHoverCards'
-import { BonusHoverCard } from './BonusDetailCard'
-import { SocketHoverCard } from './SocketHoverCard'
+import { useBonusDetailDefinition } from './BonusDetailCard'
+import { useSocketDefinition } from './SocketHoverCard'
 
+export type ResourceKind = Exclude<CardKind, 'hint'>
 interface CardRequest {
   prefetch: (client: QueryClient, nearbySlugs?: () => Slug[]) => Promise<unknown>
   isReady: (client: QueryClient) => boolean
 }
 interface ReferenceCard<Kind extends CardKind> {
   request: (identity: CardIdentity<Kind>) => CardRequest | null
-  render: (reference: CardReference<Kind>) => ReactNode
+}
+interface ResourceDeclaration<Kind extends ResourceKind> extends ReferenceCard<Kind> {
+  useCard: (reference: CardReference<Kind>) => DetailCardDefinition | null
 }
 function detailRequest<Detail, Key extends QueryKey>(
   query: () => FetchQueryOptions<Detail, Error, Detail, Key>,
@@ -51,36 +56,31 @@ function detailRequest<Detail, Key extends QueryKey>(
   }
 }
 
-const sourceCard: ReferenceCard<SourceDetailKind> = {
+const sourceCard: ResourceDeclaration<SourceDetailKind> = {
   request: ({ kind, slug }) => detailRequest(() => sourceDetailQueryOptions(kind, slug)),
-  render: (reference) => <SourceHoverContent {...reference} />,
+  useCard: (reference) => useSourceCard(reference),
 }
-const definitionCard: ReferenceCard<'itemList' | 'itemRule'> = {
+const definitionCard: ResourceDeclaration<'itemList' | 'itemRule'> = {
   request: ({ owner }) => detailRequest(() => sourceDetailQueryOptions(owner.kind, owner.slug)),
-  render: (reference) => <OwnedItemDefinitionCard {...reference} />,
+  useCard: (reference) => useOwnedItemDefinition(reference),
 }
 
-export const REFERENCE_CARDS: { [Kind in CardKind]: ReferenceCard<Kind> } = {
+export const REFERENCE_CARDS: { [Kind in ResourceKind]: ResourceDeclaration<Kind> } & {
+  hint: ReferenceCard<'hint'> & { render: (reference: CardReference<'hint'>) => ReactNode }
+} = {
   item: {
     request: ({ slug }) => ({
       prefetch: (client, nearby) =>
         nearby ? prefetchItemCard(client, slug, nearby()) : prefetchItemCard(client, slug),
       isReady: (client) => isItemCardReady(client, slug),
     }),
-    render: ({ slug, itemMatch, matchParameters, onOpenItem }) => (
-      <ItemHoverContent
-        itemSlug={slug}
-        itemMatch={itemMatch}
-        matchParameters={matchParameters}
-        onOpenItem={onOpenItem}
-      />
-    ),
+    useCard: (reference) => useItemCard(reference),
   },
   itemList: definitionCard,
   itemRule: definitionCard,
   augment: {
     request: ({ slug }) => detailRequest(() => augmentDetailQueryOptions(slug)),
-    render: ({ slug }) => <AugmentHoverCard augmentSlug={slug} />,
+    useCard: ({ slug }) => useAugmentDetailDefinition(slug),
   },
   enchantment: {
     request: (identity) => {
@@ -92,24 +92,24 @@ export const REFERENCE_CARDS: { [Kind in CardKind]: ReferenceCard<Kind> } = {
         isReady: (client) => isEffectReady(client, slug),
       }
     },
-    render: (reference) =>
-      reference.slug !== undefined ? (
-        <BonusHoverCard
-          detailSlug={reference.slug}
-          matchedAlias={reference.matchedAlias}
-          bonusType={reference.bonusType}
-        />
-      ) : (
-        <BonusHoverCard {...reference} />
+    useCard: (reference) =>
+      useBonusDetailDefinition(
+        reference.slug !== undefined
+          ? {
+              detailSlug: reference.slug,
+              matchedAlias: reference.matchedAlias,
+              bonusType: reference.bonusType,
+            }
+          : reference,
       ),
   },
   set: {
     request: ({ slug }) => detailRequest(() => setDetailQueryOptions(slug)),
-    render: ({ slug, onOpenItem }) => <SetHoverCard setSlug={slug} onOpenItem={onOpenItem} />,
+    useCard: ({ slug, onOpenItem }) => useSetDetailDefinition({ setSlug: slug, onOpenItem }),
   },
   quest: {
     request: ({ slug }) => detailRequest(() => questDetailQueryOptions(slug)),
-    render: ({ slug, onOpenItem }) => <QuestHoverCard questSlug={slug} onOpenItem={onOpenItem} />,
+    useCard: ({ slug, onOpenItem }) => useQuestDetailDefinition({ questSlug: slug, onOpenItem }),
   },
   adventurePack: sourceCard,
   questChain: sourceCard,
@@ -127,7 +127,7 @@ export const REFERENCE_CARDS: { [Kind in CardKind]: ReferenceCard<Kind> } = {
             ?.some((socket) => socket.slug === slug),
         ),
     }),
-    render: ({ slug }) => <SocketHoverCard detailSlug={slug} />,
+    useCard: ({ slug }) => useSocketDefinition(slug),
   },
   hint: {
     request: () => null,
@@ -140,21 +140,40 @@ export const REFERENCE_CARDS: { [Kind in CardKind]: ReferenceCard<Kind> } = {
   },
 }
 
-export function referenceHoverCard<Kind extends CardKind>(
-  client: QueryClient,
+export function useReferenceDefinition<Kind extends ResourceKind>(
   reference: CardReference<Kind>,
+): DetailCardDefinition | null {
+  const kind: Kind = reference.kind
+  const resources: { [Key in ResourceKind]: ResourceDeclaration<Key> } = REFERENCE_CARDS
+  const { useCard } = resources[kind]
+  return useCard(reference)
+}
+
+function cardRequest<Kind extends CardKind>(reference: CardReference<Kind>): CardRequest | null {
+  const requests: { [Key in CardKind]: ReferenceCard<Key> } = REFERENCE_CARDS
+  const kind: Kind = reference.kind
+  return requests[kind].request(reference)
+}
+
+export function referenceHoverCard(
+  client: QueryClient,
+  reference: CardReference,
   {
     delayMs = NESTED_CARD_OPEN_DELAY_MS,
     nearbySlugs,
   }: { delayMs?: number; nearbySlugs?: () => Slug[] } = {},
 ): HoverCard {
-  const kind: Kind = reference.kind
-  const declaration = REFERENCE_CARDS[kind]
-  const request = declaration.request(reference)
+  const { kind } = reference
+  const request = cardRequest(reference)
   return createHoverCard({
     kind,
     delayMs,
-    render: () => declaration.render(reference),
+    render: () =>
+      reference.kind === 'hint' ? (
+        REFERENCE_CARDS.hint.render(reference)
+      ) : (
+        <ReferenceHoverCard key={kind} reference={reference} />
+      ),
     prefetch: request ? () => request.prefetch(client, nearbySlugs) : undefined,
     isReady: request ? () => request.isReady(client) : undefined,
   })
