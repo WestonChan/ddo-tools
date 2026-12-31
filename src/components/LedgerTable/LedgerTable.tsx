@@ -527,7 +527,7 @@ function HeaderCell<Row>({
         </span>
       )}
       <span className="ledger-header-label">
-        <span className="ledger-header-label__text">
+        <span data-card-piece="column-heading" className="ledger-header-label__text">
           <SearchText text={column.label} />
         </span>
         {isSorted &&

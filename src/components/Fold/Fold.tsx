@@ -69,6 +69,7 @@ export function Fold({
       <div className="fold__track">
         <button
           ref={controlRef}
+          data-card-piece="fold-action"
           type="button"
           className="fold__control focus-ring-row focus-ring-proxy"
           aria-expanded={isExpanded}
@@ -76,7 +77,7 @@ export function Fold({
         >
           {besideControl !== undefined && (
             <>
-              <span className="fold__beside-action">
+              <span data-card-piece="control-count" className="fold__beside-action">
                 <SearchText text={besideControl} />
               </span>{' '}
             </>

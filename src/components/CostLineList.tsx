@@ -20,13 +20,16 @@ export function CostLineList({
     <span className={`cost-line-list${hasDetailLines ? ' cost-line-list--detail-lines' : ''}`}>
       {lines.map((line) => (
         <span key={line.key} className="cost-line">
-          <span className="cost-line__quantity">
+          <span data-card-piece="quantity" className="cost-line__quantity">
             <span className="cost-line__digits">
               <SearchText text={line.quantity} />
             </span>
           </span>
-          <span className="cost-line__separator"> × </span>
-          <span className="cost-line__name">
+          <span data-card-piece="price-separator" className="cost-line__separator">
+            {' '}
+            ×{' '}
+          </span>
+          <span data-card-piece="ingredient-name" className="cost-line__name">
             <SearchText text={line.name} />
           </span>
         </span>
