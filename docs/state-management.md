@@ -33,7 +33,15 @@ each fitting a different shape of "state":
 
 ---
 
-Example of #2 across two storage areas: `features/resources/resourceListState.ts` keeps each resource category's list state in one record family keyed by category. Filters, sort, the set-bonus option and the column widths and order live in `localStorage`, so a new tab or the next visit restores them; search and scroll live in `sessionStorage`, so they survive a reload but a new tab starts with an empty search at the top. Each field carries its own version and validator, so one bad field never resets the others, and a scroll write never touches `localStorage`. Two tabs on the same list can still revert each other's changes to different fields (ddo-tools#139). Filters in the URL are a separate, later item.
+Example of #2 across two storage areas: `features/resources/resourceListState.ts` keeps each resource category's list state in one record family keyed by category. Filters, sort, the set-bonus option and the column widths and order live in `localStorage`, so a new tab or the next visit restores them; search and scroll live in `sessionStorage`, so they survive a reload but a new tab starts with an empty search at the top. Each field carries its own version and validator, so one bad field never resets the others, and a scroll write never touches `localStorage`. Two tabs on the same list can still revert each other's changes to different fields (ddo-tools#139). The item list's filters, search text and include settings are also in the page's address, below.
+
+Example of #2 written to the address: the item list. While a page is open the saved list is the truth and the address is its written copy, so a component changes the list and never the address.
+
+- **`features/resources/itemListAddress.ts` declares every part once**, over the generic form in `filters/listAddress.ts`. A part has one correction, used in both directions, and is written exactly when it is not the default. A filter without an address form does not compile.
+- **`features/resources/listVisits.ts` decides on every arrival whether the address or the saved list wins.** Each history entry carries a hidden visit id. An address that names a list replaces the reader's list and starts a new visit; a plain address shows the list as they left it; Back and Forward restore the list and the scroll of the visit they return to.
+- **Changing a filter replaces the address and adds no Back step.** Typing writes at most twice a second, and all writes together stay under 60 in 30 seconds, because Safari refuses more than about 100.
+- **While the resource browser is open, `lib/listVisitHistory.ts` puts every link through one rule, `useListLanding` in `listVisits.ts`.** A link adds a Back step exactly when the item, the list or the hash would change. A link to the list already shown moves that list to its top instead, and an item open beside the list stays open.
+- **To link to a filtered list, use `itemListLink({ … })`.** Name only the filters that matter; everything else is the default.
 
 ## Pattern: `useSyncExternalStore` for shared/async state
 

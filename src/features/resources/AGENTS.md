@@ -4,7 +4,7 @@ The game-data browser at `/resources`, the only feature that reads the API today
 
 ## Layout
 
-- `ResourcesView` — category tabs, the item list and the detail pane in a two-column layout (no drawer, nothing modal). `resourceListState.ts` holds the list's URL state and `resourceCategories.ts` the tabs.
+- `ResourcesView` — category tabs, the item list and the detail pane in a two-column layout (no drawer, nothing modal). `resourceListState.ts` holds the saved list state, `listVisits.ts` keeps it and the page's address together, and `resourceCategories.ts` holds the tabs.
 - `components/ItemPicker` — the search well, `filters/DeclaredFilterChipRow` over `declaredItemFilters`, and the `LedgerTable` list.
 - `components/ResourceDetailPane` — the pane beside the list, with `hooks/useDetailStack` and `contexts/DetailNavigationContext` for the hybrid URL and in-memory detail stack, and the wiki compare window.
 - `components/detail/` — one card definition per kind (`ItemDetailCard`, `BonusDetailCard`, and the augment, quest, set and source cards in `ResourceHoverCards`). Each is mounted in the pane and in the hover card through `StructuredDetailCard` from `src/components/DetailCard/`. `SocketHoverCard` is the exception: a socket has no pane, so it is a hover card only, drawn from the cached socket vocabulary without a request.
@@ -18,6 +18,7 @@ The game-data browser at `/resources`, the only feature that reads the API today
 - **Every filter is a `/v1/items` query parameter, never client-side matching.** A filter the API lacks is a `ddo-data` parameter, landed there first.
 - `queries/itemList.ts` holds `ITEM_LIST_FILTERS`, the one table every option-list item filter is declared in: its chip, its `/v1/items` parameter, its Any/All mode and its option source. `itemList.test.ts` holds each request to the values the API accepts for that parameter. The ML range, flags and include settings are declared beside the table in `declaredItemFilters` and `itemListParameters`. `ITEM_MATCH_SOURCES` includes set bonuses, crafting options, colour augments and random effects; random effects are included by default. `itemMatchParameters` writes the match parameters used by list and detail fallback requests.
 - `queries/itemFilterVocabularies.ts` holds the option lists the chips load. A restored value whose label is not the saved text needs its list on load: Raid and Crafting system always (`restoredLabelSource: 'vocabulary'`), and a bonus saved without a type, because only the list knows whether that stat has types (`isVocabularyNeededToLabel`).
+- **The address carries the filters, the search text and the include settings.** `itemListAddress.ts` declares how each is written, under its `/v1/items` parameter name, and a filter missing there does not compile. Link to a filtered list with `itemListLink`, never with an address typed by hand. How the address and the saved list stay together is in [`docs/state-management.md`](../../../docs/state-management.md).
 - A new chip, or one whose option source changes, needs a specimen in the component gallery (see `src/AGENTS.md`).
 
 ## Detail cards
