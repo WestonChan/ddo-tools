@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import type { ApiAugment, ApiCraftingSystemDetail } from '../../../lib/api'
 
+import { legacyApiAnswer } from '../../../test/legacyApiAnswer'
 import { apiFixture } from '../../../test/apiFixture'
 import slaveLordsResponse from './fixtures/crafting-system-slave-lords-crafting.json'
 import stoneResponse from './fixtures/crafting-system-stone-of-change.json'
@@ -83,8 +84,8 @@ it.each(systems)('maps every $name recipe with its complete cost in served order
         ...recipe.grants_sockets.map((socket) => ({
           kind: 'socket',
           socket: {
-            slotTypeSlug: socket.slot_type_slug,
-            label: socket.label,
+            slotTypeSlug: socket.slug,
+            label: socket.name,
             kind: socket.kind,
             craftingSystem: socket.crafting_system && {
               slug: socket.crafting_system.slug,
@@ -94,7 +95,7 @@ it.each(systems)('maps every $name recipe with its complete cost in served order
         })),
         ...(recipe.yields_ingredient === null
           ? []
-          : [{ kind: 'ingredient', name: recipe.yields_ingredient }]),
+          : [{ kind: 'ingredient', name: recipe.yields_ingredient.name }]),
       ],
       costLines: recipe.cost.map(costLineFields),
       consumedOutputs: recipe.consumed_outputs,
@@ -110,7 +111,7 @@ it('maps every captured augment entry to the same recipe contract without inferr
       name: recipe.option,
       tier: recipe.tier,
       recipeGroup: recipe.recipe_group,
-      systemName: recipe.system,
+      systemName: recipe.system.name,
       outputs: [],
       costLines: recipe.cost.map(costLineFields),
       consumedOutputs: recipe.consumed_outputs,
@@ -157,15 +158,19 @@ for (const [collection, field] of [
   ['set_options', 'set'],
   ['upgrades_items', 'name'],
   ['set_options', 'name'],
+  ['grants_sockets', 'name'],
   ['grants_sockets', 'label'],
 ] as const) {
   it(`rejects a missing ${collection} ${field} instead of making an undefined label`, () => {
-    const system = structuredClone(
-      systems.find((system) => system.recipes.some((recipe) => recipe[collection].length > 0))!,
-    )
+    const capture = systems.find((system) =>
+      system.recipes.some((recipe) => recipe[collection].length > 0),
+    )!
+    const system = (
+      field === 'label' ? legacyApiAnswer(capture) : structuredClone(capture)
+    ) as ApiCraftingSystemDetail
     const recipeIndex = system.recipes.findIndex((recipe) => recipe[collection].length > 0)
     Reflect.deleteProperty(system.recipes[recipeIndex][collection][0], field)
-    expect(() => toCraftingSystem(system as ApiCraftingSystemDetail)).toThrow(
+    expect(() => toCraftingSystem(system)).toThrow(
       `Invalid response for /v1/crafting-systems/${system.slug}: recipes[${recipeIndex}].${collection}[0].${field}`,
     )
   })

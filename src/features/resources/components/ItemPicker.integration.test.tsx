@@ -285,7 +285,7 @@ describe('ItemPicker Raid hover cards', () => {
         await user.hover(cardNameIn(option))
         const card = await screen.findByRole('dialog')
         expect(within(card).getByRole('heading', { name: raid.name })).toBeVisible()
-        if (pack !== null) expect(within(card).getByText(pack, { exact: true })).toBeVisible()
+        if (pack !== null) expect(within(card).getByText(pack.name, { exact: true })).toBeVisible()
         expect(detailRequests).toEqual([detailPath])
         await user.unhover(cardNameIn(option))
         await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -909,7 +909,7 @@ const declaredVocabularyResponses: Record<
   },
   '/v1/augment-slot-types': {
     response: socketsResponse,
-    firstLabel: socketsResponse.augment_slot_types[0].label,
+    firstLabel: socketsResponse.augment_slot_types[0].name,
   },
   '/v1/crafting-systems': {
     response: craftingResponse,

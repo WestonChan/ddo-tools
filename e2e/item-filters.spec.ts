@@ -1,6 +1,6 @@
 import { browserAccessibleNames } from './accessibleNames'
 import { expect, test, type Page } from '@playwright/test'
-import type { ApiEffectDetail, ApiQuestDetail } from '../src/lib/api'
+import type { ApiEffectDetail, ApiQuestDetail, ServedEffectDetail } from '../src/lib/api'
 import { slugFromPathSegment } from '../src/lib/api/entityPaths'
 import capturedGroupPage from '../src/features/resources/queries/fixtures/effects-page-groups.json' with { type: 'json' }
 import effectPage from '../src/features/resources/queries/fixtures/effects-page.json' with { type: 'json' }
@@ -197,13 +197,14 @@ for (const width of [1440, 375]) {
         await page.addInitScript(() => localStorage.clear())
         await page.setViewportSize({ width, height: 900 })
         const { bonus } = captionCase
-        const bonusDetail: ApiEffectDetail = {
+        const bonusDetail: ServedEffectDetail = {
           ...capturedGroupDetail,
           ...bonus,
           kind: bonus.kind as ApiEffectDetail['kind'],
           slug: slugFromPathSegment(bonus.slug)!,
           bonuses: capturedGroupDetail.bonuses.map((groupBonus) => ({
             ...groupBonus,
+            target: { ...groupBonus.target, slug: slugFromPathSegment(groupBonus.target.slug)! },
             target_kind:
               groupBonus.target_kind as ApiEffectDetail['bonuses'][number]['target_kind'],
           })),
@@ -480,11 +481,18 @@ for (const width of [1440, 375])
     }
   })
 
+const raid = capturedRaidPage.quests.find((quest) => quest.is_raid)!
+const questDetail: ApiQuestDetail = {
+  ...raid,
+  slug: slugFromPathSegment(raid.slug)!,
+  pack: { ...raid.pack, slug: slugFromPathSegment(raid.pack.slug)! },
+  patron: { ...raid.patron, slug: slugFromPathSegment(raid.patron.slug)! },
+  items: [],
+}
+
 test('Raid rows show only the name and cache the quest card after two hovers at 1440px', async ({
   page,
 }) => {
-  const raid = capturedRaidPage.quests.find((quest) => quest.is_raid)!
-  const questDetail: ApiQuestDetail = { ...raid, slug: slugFromPathSegment(raid.slug)!, items: [] }
   const detailPath = `/v1/quests/${raid.slug}`
   const detailRequests: string[] = []
   page.on('request', (request) => {
@@ -511,7 +519,7 @@ test('Raid rows show only the name and cache the quest card after two hovers at 
     await option.locator('.combobox-option-label').hover()
     const card = page.getByRole('dialog')
     await expect(card.getByRole('heading', { name: raid.name, exact: true })).toBeVisible()
-    await expect(card.getByText(raid.pack!, { exact: true })).toBeVisible()
+    await expect(card.getByText(raid.pack.name, { exact: true })).toBeVisible()
     expect(detailRequests).toEqual([detailPath])
     await page.mouse.move(0, 0)
     await expect(card).toHaveCount(0)
@@ -522,12 +530,6 @@ for (const width of [1440, 1024, 768, 375]) {
   test(`pointer and arrow keys open the Raid quest card clear of the option at ${width}px`, async ({
     page,
   }) => {
-    const raid = capturedRaidPage.quests.find((quest) => quest.is_raid)!
-    const questDetail: ApiQuestDetail = {
-      ...raid,
-      slug: slugFromPathSegment(raid.slug)!,
-      items: [],
-    }
     const detailPath = `/v1/quests/${raid.slug}`
     const detailRequests: string[] = []
     page.on('request', (request) => {
@@ -564,7 +566,7 @@ for (const width of [1440, 1024, 768, 375]) {
       await page.clock.runFor(1000)
       const card = page.getByRole('dialog')
       await expect(card.getByRole('heading', { name: raid.name, exact: true })).toBeVisible()
-      await expect(card.getByText(raid.pack!, { exact: true })).toBeVisible()
+      await expect(card.getByText(raid.pack.name, { exact: true })).toBeVisible()
       expect(detailRequests).toEqual([detailPath])
       const menu = (await page.locator('.combobox-menu').boundingBox())!
       const row = (await option.boundingBox())!

@@ -11,12 +11,12 @@ import { afterEach, expect, it, vi } from 'vitest'
 import {
   slugFromPathSegment,
   type Slug,
-  type ApiEffect,
-  type ApiEffectDetail,
+  type ServedEffect,
+  type ServedEffectDetail,
   type ApiItemDetail,
   type ApiSetDetail,
 } from '../../../../lib/api'
-import { apiFixture } from '../../../../test/apiFixture'
+import { apiFixture, effectDetailFixture } from '../../../../test/apiFixture'
 import { cardNameIn } from '../../../../test/cardNameIn'
 import { render } from '../../../../test/renderWithQueryClient'
 import { HoverCardProvider, StructuredDetailCard, detailCardSection } from '../../../../components'
@@ -112,7 +112,7 @@ function EffectList({
 }
 
 let effectWikiUrl: string | null = null
-let effectDetail: ApiEffectDetail | null = null
+let effectDetail: ServedEffectDetail | null = null
 vi.mock('../../queries/useItems', () => ({
   isEffectReady: () => true,
   isDetailQueryReady: () => false,
@@ -122,13 +122,15 @@ vi.mock('../../queries/useItems', () => ({
   }),
   useEffectDetail: (_path: string, isEnabled = true) => ({
     data: isEnabled
-      ? (effectDetail ?? {
-          ...capturedCharismaDetail,
-          kind: 'effect',
-          wiki_url: effectWikiUrl,
-          bonuses: [],
-          damage: [],
-        })
+      ? effectDetailFixture(
+          effectDetail ?? {
+            ...capturedCharismaDetail,
+            kind: 'effect',
+            wiki_url: effectWikiUrl,
+            bonuses: [],
+            damage: [],
+          },
+        )
       : undefined,
   }),
   useSet: () => ({ isPending: true }),
@@ -142,7 +144,7 @@ afterEach(() => {
 })
 
 function itemEffect(): Effect {
-  return toEffect(capturedItem.effects[0] as ApiEffect, 0)
+  return toEffect(capturedItem.effects[0] as ServedEffect, 0)
 }
 
 function renderEffects(effects: Effect[], matchedEffects: number[] = []): void {
@@ -216,7 +218,7 @@ it.each(['pane', 'hover'] as const)(
 
 it('shows a captured text-only effect name and keeps its prose on hover', () => {
   vi.useFakeTimers()
-  const effect = toEffect(capturedTextOnlyItem.effects[0] as ApiEffect, 0)
+  const effect = toEffect(capturedTextOnlyItem.effects[0] as ServedEffect, 0)
   renderEffects([effect])
   const row = screen.getByRole('row', { name: /Anarchic Blast 3/ })
   expect(within(row).getByText('Anarchic Blast 3')).toBeInTheDocument()
@@ -228,7 +230,7 @@ it('shows a captured text-only effect name and keeps its prose on hover', () => 
 })
 
 it('shows dashes in the type and value columns of a text-only effect', () => {
-  const effect = toEffect(capturedTextOnlyItem.effects[0] as ApiEffect, 0)
+  const effect = toEffect(capturedTextOnlyItem.effects[0] as ServedEffect, 0)
   const view = render(
     <HoverCardProvider>
       <EffectList effects={[effect]} />
@@ -489,7 +491,7 @@ it('keeps the family name plain when its detail has a wiki URL', () => {
 
 it('uses the detail kind for the hover card kicker', () => {
   vi.useFakeTimers()
-  effectDetail = capturedCharismaDetail as ApiEffectDetail
+  effectDetail = capturedCharismaDetail as ServedEffectDetail
   renderEffects([itemEffect()])
   fireEvent.mouseEnter(cardNameIn(screen.getByRole('row', { name: /Charisma Enhancement \+8/ })))
   act(() => vi.advanceTimersByTime(120))
@@ -536,7 +538,7 @@ it('keeps a captured group bonus on one line and reveals its member stats on hov
     (effect) => effect.name === 'Charisma Skills',
   )
   expect(groupEffect).toBeDefined()
-  renderEffects([toEffect(groupEffect as ApiEffect, 0)], [0])
+  renderEffects([toEffect(groupEffect as ServedEffect, 0)], [0])
   const row = screen.getByRole('row', { name: /Charisma Skills Exceptional \+6/ })
   expect(screen.getAllByRole('row', { name: /Charisma Skills Exceptional \+6/ })).toHaveLength(1)
   expect(row?.querySelector('mark')).not.toBeNull()
@@ -560,7 +562,7 @@ it('separates a captured grouped skill bonus from an ungrouped Hide penalty', ()
   vi.useFakeTimers()
   const command = capturedMixedGroupItem.effects.find((effect) => effect.name === 'Command')
   expect(command).toBeDefined()
-  renderEffects([toEffect(command as ApiEffect, 0)])
+  renderEffects([toEffect(command as ServedEffect, 0)])
   fireEvent.mouseEnter(cardNameIn(screen.getByRole('row', { name: /Command/ })))
   act(() => vi.advanceTimersByTime(120))
   const card = screen.getByRole('dialog')
@@ -616,7 +618,7 @@ it('explains rounded up and rounded down bonuses from explicit arithmetic inputs
       scale: 0.5,
       rounding: index === 0 ? 'up' : 'down',
     })),
-  } as ApiEffectDetail
+  } as ServedEffectDetail
   const effect = toEffect(
     {
       ...capturedRiposteDetail.items.items[0].line,
@@ -629,7 +631,7 @@ it('explains rounded up and rounded down bonuses from explicit arithmetic inputs
         amount_source: 'owner',
         value: index === 0 ? 3 : 2,
       })),
-    } as ApiEffect,
+    } as ServedEffect,
     0,
   )
   renderEffects([effect])
@@ -652,12 +654,12 @@ it('explains rounded up and rounded down bonuses from explicit arithmetic inputs
 
 it('explains a default amount and a fixed amount from captured effect lines', () => {
   vi.useFakeTimers()
-  effectDetail = capturedDefaultDetail as ApiEffectDetail
+  effectDetail = capturedDefaultDetail as ServedEffectDetail
   const defaultLine = capturedDefaultItem.effects.find(
-    (entry) => entry.effect_slug === capturedDefaultDetail.slug,
+    (entry) => entry.effect.slug === capturedDefaultDetail.slug,
   )
   expect(defaultLine).toBeDefined()
-  renderEffects([toEffect(defaultLine as ApiEffect, 0)])
+  renderEffects([toEffect(defaultLine as ServedEffect, 0)])
   fireEvent.mouseEnter(
     cardNameIn(screen.getByRole('row', { name: new RegExp(capturedDefaultDetail.name) })),
   )
@@ -666,10 +668,10 @@ it('explains a default amount and a fixed amount from captured effect lines', ()
     `Uses the effect default (${capturedDefaultDetail.default_value})`,
   )
   cleanup()
-  effectDetail = capturedConstantDetail as ApiEffectDetail
+  effectDetail = capturedConstantDetail as ServedEffectDetail
   const fixedLine = capturedConstantItem.effects.find((entry) => entry.name === 'Curse of Weakness')
   expect(fixedLine).toBeDefined()
-  renderEffects([toEffect(fixedLine as ApiEffect, 0)])
+  renderEffects([toEffect(fixedLine as ServedEffect, 0)])
   fireEvent.mouseEnter(cardNameIn(screen.getByRole('row', { name: /Curse of Weakness/ })))
   act(() => vi.advanceTimersByTime(120))
   expect(screen.getByRole('dialog')).toHaveTextContent('Fixed at -1 by the effect')
@@ -681,7 +683,7 @@ it('explains a scaled effect default from explicit arithmetic inputs', () => {
     ...capturedRiposteDetail,
     default_value: 2,
     bonuses: capturedRiposteDetail.bonuses.map((bonus) => ({ ...bonus, scale: 0.5 })),
-  } as ApiEffectDetail
+  } as ServedEffectDetail
   const effect = toEffect(
     {
       ...capturedRiposteDetail.items.items[0].line,
@@ -694,7 +696,7 @@ it('explains a scaled effect default from explicit arithmetic inputs', () => {
         amount_source: 'default',
         value: 1,
       })),
-    } as ApiEffect,
+    } as ServedEffect,
     0,
   )
   renderEffects([effect])
@@ -721,7 +723,7 @@ it('renders effect damage underneath its line', () => {
           scale: 1,
         },
       ],
-    } as ApiEffect,
+    } as ServedEffect,
     0,
   )
   renderEffects([effect])

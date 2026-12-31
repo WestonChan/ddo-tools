@@ -191,7 +191,9 @@ async function openGreensteelWithTierOne(
   page: Page,
   choice: (typeof capturedTierOne.augments)[number],
 ): Promise<{ detail: Locator; slot: (typeof capturedGreensteel.crafting_slots)[number] }> {
-  const slot = capturedGreensteel.crafting_slots.find((slot) => choice.slots.includes(slot.label))!
+  const slot = capturedGreensteel.crafting_slots.find((slot) =>
+    choice.slots.some(({ slug }) => slug === slot.slot_type.slug),
+  )!
   const detail = await openItemWithPick(page, {
     item: capturedGreensteel,
     slotSortOrder: slot.sort_order,
@@ -2078,7 +2080,7 @@ test.describe('compact enchantment tables', () => {
         ...capturedRing.effects,
         ...capturedDocent.effects,
         ...capturedSet.tiers.flatMap((tier) => tier.effects),
-      ].map((effect) => effect.effect_slug),
+      ].map((effect) => effect.effect.slug),
     )
     const effectDetailsBySlug = new Map([
       [
@@ -2228,7 +2230,7 @@ test.describe('compact enchantment tables', () => {
     const uncapturedEffect = capturedShadowArmor.effects[0]
     const missingDetail = page.waitForResponse(
       (response) =>
-        new URL(response.url()).pathname === `/v1/effects/${uncapturedEffect.effect_slug}`,
+        new URL(response.url()).pathname === `/v1/effects/${uncapturedEffect.effect.slug}`,
     )
     await table
       .getByRole('row')
@@ -2389,7 +2391,7 @@ test.describe('compact enchantment tables', () => {
       const url = new URL(response.url())
       return (
         url.pathname === '/v1/effects' &&
-        url.searchParams.get('slug') === calculatedEffect.effect_slug
+        url.searchParams.get('slug') === calculatedEffect.effect.slug
       )
     })
     await calculatedRow.locator('.resources-hover-anchor').hover()
@@ -2427,7 +2429,7 @@ test.describe('compact enchantment tables', () => {
       }) => {
         const choice = capturedTierOne.augments.find((augment) => augment.crafting.length > 1)!
         const slot = capturedGreensteel.crafting_slots.find((slot) =>
-          choice.slots.includes(slot.label),
+          choice.slots.some(({ slug }) => slug === slot.slot_type.slug),
         )!
         for (const [path, response] of [
           [`/v1/items/${capturedGreensteel.slug}`, capturedGreensteel],
@@ -3029,7 +3031,7 @@ test('a loading bonus keeps its kicker line height until the kind arrives', asyn
   await expect(kicker).toHaveText('')
   await expect(card.locator('.detail-card__name')).toHaveText(charismaDetail.name)
   await expect(card.locator('.detail-card__facts')).toContainText(
-    `Value+${capturedNecklace.effects.find((effect) => effect.effect_slug === charismaDetail.slug)!.value}`,
+    `Value+${capturedNecklace.effects.find((effect) => effect.effect.slug === charismaDetail.slug)!.value}`,
   )
   const loadingHeight = (await kicker.boundingBox())?.height
   releaseEffectDetail()

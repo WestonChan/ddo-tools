@@ -48,7 +48,10 @@ it('keeps the second pack once when the first pack shows only one of its words',
   const row = packs.items[0]
   const item = toItemSummary(apiFixture(row) as ApiItemRow)
   const [reason] = row.matched.reasons
-  expect(reason.words.map((word) => row.pack.toLowerCase().includes(word))).toEqual([false, true])
+  expect(reason.words.map((word) => row.packs[0].name.toLowerCase().includes(word))).toEqual([
+    false,
+    true,
+  ])
   expect(
     itemMatchReasons(item, columns)
       .map((reason) => reason.text)

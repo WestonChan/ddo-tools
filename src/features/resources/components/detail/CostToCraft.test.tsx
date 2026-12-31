@@ -173,8 +173,9 @@ describe.each([
     const pricedAugments = blue.augments
       .filter(
         (augment) =>
-          sockets.every((socket) => augment.slots.includes(socket.label)) &&
-          augment.crafting.some((recipe) => recipe.cost.length > 0),
+          sockets.every((socket) =>
+            augment.slots.some(({ slug }) => slug === socket.slotTypeSlug),
+          ) && augment.crafting.some((recipe) => recipe.cost.length > 0),
       )
       .map((augment) => toAugmentSummary(apiFixture(augment) as ApiAugment))
     const pricedPicks = sockets.map((socket, index): readonly [string, SocketPick] => [
@@ -309,7 +310,9 @@ function renderSixRecipes(kind: 'preview' | 'readonly'): {
 } {
   const item = toItem(apiFixture(greensteel) as ApiItemDetail)
   const captured = tierOne.augments.find((augment) => augment.crafting.length === 6)!
-  const socket = item.craftingSlots.find((slot) => captured.slots.includes(slot.label))!
+  const socket = item.craftingSlots.find((slot) =>
+    captured.slots.some(({ slug }) => slug === slot.slotTypeSlug),
+  )!
   const augment = toAugmentSummary(apiFixture(captured) as ApiAugment)
   function Preview(): JSX.Element {
     const input = useSocketPreview(
@@ -402,10 +405,10 @@ describe('every place that names a picked slot', () => {
     )
   }
   const everyPickedSlot = ['underPick', 'clear', 'choices', 'search']
-  const blueSocket = titan.augment_sockets.find((socket) => socket.label === 'blue')!
+  const blueSocket = titan.augment_sockets.find((socket) => socket.slot_type.name === 'blue')!
   const sixRecipeAugment = tierOne.augments.find((augment) => augment.crafting.length === 6)!
   const tierOneSlot = greensteel.crafting_slots.find((slot) =>
-    sixRecipeAugment.slots.includes(slot.label),
+    sixRecipeAugment.slots.some(({ slug }) => slug === slot.slot_type.slug),
   )!
   it.each([
     {
@@ -527,7 +530,7 @@ it('says where a pick is made only when the heading above its slot does not', as
     />,
   )
   expect(container.querySelector('.resources-craft-recipe-place')).toHaveTextContent(
-    captured.crafting[0].system,
+    captured.crafting[0].system.name,
   )
 })
 

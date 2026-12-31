@@ -945,7 +945,7 @@ export const GALLERY_SOCKET_MATCHES: Record<'bonus' | 'set' | 'color', ItemMatch
 }
 const CHIME_SLOT = CHIME_ITEM.craftingSlots[0]
 const DINOSAUR_SLOT = toItem(dinosaurCapture as unknown as ApiItemDetail).craftingSlots.find(
-  (slot) => slot.label === clawCapture.slots[0],
+  (slot) => slot.slotTypeSlug === clawCapture.slots[0].slug,
 )!
 const CLOAK_SLOT = toItem(cloakCapture as unknown as ApiItemDetail).randomEffects[0]
 const LEGACY_SLOT = toItem(legacyCapture as unknown as ApiItemDetail).craftingSlots[0]

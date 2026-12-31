@@ -2404,7 +2404,7 @@ it('places hover quest metadata in the shared source row', () => {
     `Level ${quest.level} / ${quest.epic_level}`,
   )
   expect(row.querySelector('.resources-item-source-location')).toHaveTextContent(
-    `${quest.pack} › ${quest.patron}`,
+    `${quest.pack.name} › ${quest.patron.name}`,
   )
   expect(row.querySelector('span:empty')).toBeNull()
 })

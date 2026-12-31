@@ -16,7 +16,7 @@ import {
   slugFromPathSegment,
   ApiError,
   API_HTTP_ERROR,
-  type ApiAugmentSlotType,
+  type ServedAugmentSlotType,
 } from '../../../lib/api'
 import { apiFixture } from '../../../test/apiFixture'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -48,7 +48,12 @@ import ringPage from '../queries/fixtures/data-build-search-ring.json'
 import type { ApiItemRow } from '../../../lib/api'
 import { useItemSearchQuery } from '../queries/useItems'
 import { ItemPicker } from './ItemPicker'
-import { toItemSummary, type EffectVocabularyRow, type ItemSummary } from '../queries/items'
+import {
+  toAugmentSlotType,
+  toItemSummary,
+  type EffectVocabularyRow,
+  type ItemSummary,
+} from '../queries/items'
 import { resetPersistedStateForTests } from '../../../lib/persistedState'
 import { useResourceListState } from '../resourceListState'
 import { cardNameIn } from '../../../test/cardNameIn'
@@ -57,7 +62,9 @@ import { matchingFacts, namedByFacts } from '../../../test/matchingFacts'
 const capturedGroups = apiFixture(capturedGroupsResponse)
 const originalFetch = globalThis.fetch
 const capturedSetPage = apiFixture(capturedSetPageResponse)
-const capturedSocketTypes = apiFixture(socketsResponse).augment_slot_types as ApiAugmentSlotType[]
+const capturedSocketTypes = (
+  apiFixture(socketsResponse).augment_slot_types as ServedAugmentSlotType[]
+).map(toAugmentSlotType)
 
 const navigateMock = vi.fn()
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigateMock }))

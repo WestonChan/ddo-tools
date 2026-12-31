@@ -104,11 +104,11 @@ it('says which focus each captured recipe of one augment uses', () => {
 
 it('names the place first when a captured augment is made in two places', () => {
   const [captured] = ritualTable.augments
-  const places = captured.crafting.map((recipe) => recipe.system)
+  const places = captured.crafting.map((recipe) => recipe.system.name)
   expect(new Set(places).size).toBe(2)
   expect(differencesOf(...toAugmentSummary(apiFixture(captured) as ApiAugment).recipes)).toEqual(
     captured.crafting.map((recipe) => [
-      recipe.system,
+      recipe.system.name,
       `uses ${recipe.cost.map((line) => line.name).join(', ')}`,
     ]),
   )

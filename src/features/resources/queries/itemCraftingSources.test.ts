@@ -28,7 +28,7 @@ it.each(captures)('maps every crafting source recipe and reason on $name', (capt
         name: recipe.option,
         tier: recipe.tier,
         recipeGroup: recipe.recipe_group,
-        systemName: recipe.system,
+        systemName: recipe.system.name,
         outputs: [],
         consumedOutputs: recipe.consumed_outputs,
         costLines: recipe.cost.map(({ kind, slug, name, quantity }) => ({

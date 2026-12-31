@@ -62,7 +62,7 @@ export const RECIPE_ROW_PARTS = {
 } as const satisfies Record<string, RecipeRowPart>
 
 export const RECIPE_UNSHOWN_KEYS = {
-  system: ['grants_slot', 'note', 'slot', 'unlocks', 'yields_ingredient_slug'],
+  system: ['grants_slot', 'note', 'slot', 'unlocks'],
   augment: [],
   option: ['upgrades_items'],
 } as const satisfies {

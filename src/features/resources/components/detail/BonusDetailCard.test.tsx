@@ -13,7 +13,7 @@ import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
 import { toItem } from '../../queries/items'
 import ringResponse from '../../queries/fixtures/item-adversion.json'
 import type { ApiEffectDetail, ApiItemDetail } from '../../../../lib/api'
-import { apiFixture } from '../../../../test/apiFixture'
+import { apiFixture, effectDetailFixture } from '../../../../test/apiFixture'
 import { GalleryQueryClient } from '../../dev/GalleryQueryClient'
 import groupResponse from '../../queries/fixtures/effect-charisma-skills.json'
 import mightyResponse from '../../queries/fixtures/effects-page-mighty.json'
@@ -32,7 +32,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const groupDetail = apiFixture(groupResponse) as ApiEffectDetail
+const groupDetail = effectDetailFixture(apiFixture(groupResponse))
 const matchedAlias = mightyResponse.effects[0].matched_alias
 
 function renderWithGroupDetail(

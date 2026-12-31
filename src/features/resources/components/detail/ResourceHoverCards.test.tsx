@@ -13,11 +13,11 @@ import {
   API_RESPONSE_ERROR,
   type ApiAugment,
   type ApiAugmentDetail,
-  type ApiEffect,
+  type ServedEffect,
   type ApiItemDetail,
   type ApiSetDetail,
 } from '../../../../lib/api'
-import { apiFixture } from '../../../../test/apiFixture'
+import { apiFixture, effectDetailFixture } from '../../../../test/apiFixture'
 import { cardNameIn } from '../../../../test/cardNameIn'
 import capturedNullIconSetResponse from '../../queries/fixtures/set-conduit-of-the-titans.json'
 import { render } from '../../../../test/renderWithQueryClient'
@@ -97,7 +97,7 @@ const setsBySlug = new Map(
 )
 const riposteDetail = apiFixture(riposteDetailResponse)
 const riposteGem = apiFixture(blueChoices).augments.find((gem) =>
-  gem.effects.some((effect) => effect.effect_slug === riposteDetail.slug),
+  gem.effects.some((effect) => effect.effect.slug === riposteDetail.slug),
 )!
 const riposteAugment = {
   ...toAugmentSummary(riposteGem as ApiAugment),
@@ -185,7 +185,7 @@ vi.mock('../../queries/useItems', () => ({
             ...(capturedAugment as ApiAugmentDetail),
             effects: (hasItemEffectInAugment
               ? [capturedItem.effects[0]]
-              : capturedAugment.effects) as ApiEffect[],
+              : capturedAugment.effects) as ServedEffect[],
             modifiers: augment.modifiers,
           })),
   }),
@@ -268,7 +268,7 @@ vi.mock('../../queries/useItems', () => ({
     data:
       failedHoverKind === 'effect' || pendingHoverKind === 'effect'
         ? undefined
-        : effectVocabularyDetail,
+        : effectDetailFixture(effectVocabularyDetail),
   }),
   useSets: (ids: number[]) =>
     ids.map((slug) => ({

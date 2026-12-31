@@ -1128,7 +1128,9 @@ test('Green Steel bracers show five folded sets from three picks in slot order',
     tierThree.augments.find((augment) => augment.slug === '2-will-save-quality')!,
   ]
   for (const choice of [...choices].reverse()) {
-    const slot = bracers.crafting_slots.find((slot) => choice.slots.includes(slot.label))!
+    const slot = bracers.crafting_slots.find((slot) =>
+      choice.slots.some(({ slug }) => slug === slot.slot_type.slug),
+    )!
     const key = `socket-${slot.sort_order}`
     const row = detail.locator(`[data-row-key="${key}"]`)
     await row.press('Enter')

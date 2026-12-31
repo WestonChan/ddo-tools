@@ -23,11 +23,11 @@ import {
   slugFromPathSegment,
   type ApiAugment,
   type ApiCostLine,
+  type ApiEntityReference,
   type ApiItemDetail,
   type ApiItemRow,
-  type ApiItemCraftingSlot,
-  type ApiItemRandomEffect,
 } from '../../../lib/api'
+import { legacyApiAnswer } from '../../../test/legacyApiAnswer'
 import { apiFixture } from '../../../test/apiFixture'
 import starterItemResponse from './fixtures/item-aegis-of-the-deep.json'
 import twoSetItemResponse from './fixtures/item-barbettes-bracers.json'
@@ -61,17 +61,21 @@ const capturedRuneArm = apiFixture(capturedRuneArmResponse)
 const capturedShield = apiFixture(capturedShieldResponse)
 const capturedAugment = apiFixture(capturedAugmentResponse)
 const effectPage = apiFixture(effectPageResponse)
-const socketItems: ApiItemDetail[] = [
+const socketItems = [
   collectiveSightResponse,
   slaveLordsSymbolResponse,
   magistratesScepterResponse,
   untoldCrackResponse,
   gemOfManyFacetsResponse,
   titanControlMatrixResponse,
-].map((response) => apiFixture(response) as ApiItemDetail)
+].map(apiFixture)
 afterEach(() => {
   vi.restoreAllMocks()
 })
+function expectedCraftingSystem(system: ApiEntityReference | null): ApiEntityReference | null {
+  return system ? { slug: system.slug, name: system.name } : null
+}
+
 function createApiItemRow(overrides: Partial<ApiItemRow> = {}): ApiItemRow {
   return {
     slug: slugFromPathSegment('test-1')!,
@@ -334,22 +338,17 @@ describe('mappers', () => {
         const mapped = item[siteKey][index]
         expect(mapped).toMatchObject({
           kind,
-          label: slot.label,
+          label: slot.slot_type.name,
           sortOrder: slot.sort_order,
-          slotTypeSlug: slot.slot_type_slug,
+          slotTypeSlug: slot.slot_type.slug,
         })
-        if ('crafting_system' in slot)
-          expect(mapped.craftingSystem).toEqual(
-            slot.crafting_system
-              ? {
-                  slug: (slot as ApiItemCraftingSlot).crafting_system!.slug,
-                  name: (slot as ApiItemCraftingSlot).crafting_system!.name,
-                }
-              : null,
-          )
-        if (!('options' in slot)) return
-        const optionsSlot = slot as ApiItemCraftingSlot | ApiItemRandomEffect
-        expect(mapped.optionSetSlug).toBe(optionsSlot.option_set_slug)
+        if (wireKey === 'crafting_slots') {
+          const system = response.crafting_slots[index].crafting_system
+          expect(mapped.craftingSystem).toEqual(expectedCraftingSystem(system))
+        }
+        if (wireKey === 'augment_sockets') return
+        const optionsSlot = response[wireKey][index]
+        expect(mapped.optionSetSlug).toBe(optionsSlot.option_set?.slug ?? null)
         expect(mapped.options).toHaveLength(optionsSlot.options.length)
         optionsSlot.options.forEach((option, position) => {
           const choice = mapped.options[position]
@@ -360,12 +359,10 @@ describe('mappers', () => {
             sets: option.sets.map(({ slug, name }) => ({ slug, name })),
             noRecipeReason: option.no_recipe_reasons[0]?.no_recipe_reason ?? null,
             grantedSockets: option.grants_sockets.map((grant) => ({
-              slotTypeSlug: grant.slot_type_slug,
-              label: grant.label,
+              slotTypeSlug: grant.slug,
+              label: grant.name,
               kind: grant.kind,
-              craftingSystem: grant.crafting_system
-                ? { slug: grant.crafting_system.slug, name: grant.crafting_system.name }
-                : null,
+              craftingSystem: expectedCraftingSystem(grant.crafting_system),
             })),
           })
           expect(
@@ -377,7 +374,7 @@ describe('mappers', () => {
             })),
           ).toEqual(
             option.effects.map((effect, sortOrder) => ({
-              slug: effect.effect_slug,
+              slug: effect.effect.slug,
               name: effect.name,
               sortOrder,
               value: effect.value ?? null,
@@ -392,7 +389,7 @@ describe('mappers', () => {
           ).toEqual(
             option.crafting.map((recipe) => ({
               name: recipe.option,
-              system: recipe.system,
+              system: recipe.system.name,
               cost: recipe.cost.map(({ kind, slug, name, quantity }) => ({
                 kind,
                 slug,
@@ -414,10 +411,10 @@ describe('mappers', () => {
     'option_set_slug',
     'options',
     'not_crafting_reason',
-  ])('rejects a captured crafting slot without %s', (field) => {
-    const response = structuredClone(socketItems[0])
+  ])('rejects a legacy crafting slot without %s', (field) => {
+    const response = legacyApiAnswer(socketItems[0]) as ApiItemDetail
     Reflect.deleteProperty(response.crafting_slots[0], field)
-    expect(() => toItem(response as ApiItemDetail)).toThrow(`crafting_slots[0].${field}`)
+    expect(() => toItem(response)).toThrow(`crafting_slots[0].${field}`)
   })
   it.each(['effects', 'grants_sockets', 'sets', 'crafting', 'no_recipe_reasons'])(
     'rejects a captured option without %s',
@@ -799,17 +796,15 @@ describe('mappers', () => {
       sets: response.sets.map(({ slug, name }) => ({ slug, name })),
       doesSuppressItemSets: response.suppress_set_bonus,
       grantedSockets: response.grants_sockets.map((socket) => ({
-        slotTypeSlug: socket.slot_type_slug,
-        label: socket.label,
+        slotTypeSlug: socket.slug,
+        label: socket.name,
         kind: socket.kind,
-        craftingSystem: socket.crafting_system
-          ? { slug: socket.crafting_system.slug, name: socket.crafting_system.name }
-          : null,
+        craftingSystem: expectedCraftingSystem(socket.crafting_system),
       })),
     })
     expect(augment.effects.map(({ slug, name, value }) => ({ slug, name, value }))).toEqual(
       response.effects.map((effect) => ({
-        slug: effect.effect_slug,
+        slug: effect.effect.slug,
         name: effect.name,
         value: effect.value ?? null,
       })),
@@ -859,7 +854,7 @@ describe('mappers', () => {
     expect(toAugmentSummary(augment as ApiAugment).recipes).toEqual(
       augment.crafting.map((recipe) => ({
         name: recipe.option,
-        systemName: recipe.system,
+        systemName: recipe.system.name,
         tier: recipe.tier,
         recipeGroup: recipe.recipe_group,
         outputs: [],
@@ -916,7 +911,9 @@ describe('fetchers', () => {
   })
   it('maps the captured augment-slot-types vocabulary in served order', async () => {
     mockFetchResponse(socketPage)
-    await expect(fetchSocketTypes()).resolves.toEqual(socketPage.augment_slot_types)
+    await expect(fetchSocketTypes()).resolves.toEqual(
+      socketPage.augment_slot_types.map(({ name, ...facts }) => ({ ...facts, label: name })),
+    )
     const url = new URL(String(vi.mocked(fetch).mock.calls[0][0]))
     expect(url.pathname).toBe('/v1/augment-slot-types')
     expect(url.searchParams.getAll('family')).toEqual(['standard', 'dino', 'lamordia', 'upgrade'])

@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { ApiAugmentSlotType } from '../../../../lib/api'
+import { toAugmentSlotType } from '../../queries/items'
+import type { ServedAugmentSlotType } from '../../../../lib/api'
 import { apiFixture } from '../../../../test/apiFixture'
 import capturedSockets from '../../queries/fixtures/augment-slot-types-filter-families.json'
 import { socketTypesQueryOptions } from '../../queries/itemFilterVocabularies'
@@ -18,7 +19,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const sockets = apiFixture(capturedSockets).augment_slot_types as ApiAugmentSlotType[]
+const sockets = (apiFixture(capturedSockets).augment_slot_types as ServedAugmentSlotType[]).map(
+  toAugmentSlotType,
+)
 it.each([
   sockets.find((socket) => socket.crafting_system)!,
   sockets.find((socket) => socket.label === 'red')!,

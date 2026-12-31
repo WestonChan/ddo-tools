@@ -562,8 +562,8 @@ for (const width of [1440, 375])
       choiceName: capturedTierTwo.options[0].name,
       choiceListFor: ({ searchParams }) =>
         ({
-          [tierTwo.option_set_slug]: capturedTierTwo,
-          [tierThree.option_set_slug]: capturedTierThree,
+          [tierTwo.option_set.slug]: capturedTierTwo,
+          [tierThree.option_set.slug]: capturedTierThree,
         })[searchParams.get('option_set') ?? ''],
     })
     await detail.locator(`[data-row-key="socket-${tierThree.sort_order}"]`).press('Enter')

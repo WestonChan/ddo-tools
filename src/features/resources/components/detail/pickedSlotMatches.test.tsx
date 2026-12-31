@@ -41,7 +41,7 @@ it('keeps the picker Bonus and Set marks after choosing in both item cards', asy
   const matchingBonus = constitution.augments.find((augment) => augment.slug === captured.slug)!
   expect(matchingBonus.matched.set_tiers.length).toBeGreaterThan(0)
   expect(captured.matched.sets.length).toBeGreaterThan(0)
-  const slot = item.craftingSlots.find((socket) => socket.label === captured.slots[0])!
+  const slot = item.craftingSlots.find((socket) => socket.slotTypeSlug === captured.slots[0].slug)!
   function Preview(): JSX.Element {
     const socketPicks = useSocketPreview()
     const props = {

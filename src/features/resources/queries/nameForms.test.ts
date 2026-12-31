@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
 import { slugFromPathSegment, type ApiItemClickie, type Slug } from '../../../lib/api'
+import { legacyApiAnswer } from '../../../test/legacyApiAnswer'
 import { isRecord } from '../../../lib/isRecord'
 import { capturedAnswer, capturedRequest } from '../../../test/capturedAnswer'
 import {
@@ -46,149 +47,6 @@ import effect from './fixtures/effect-charisma.json'
 import socketPage from './fixtures/augment-slot-types-filter-families.json'
 
 type Row = Record<string, unknown>
-type Rewrite = (row: Row, collection: string) => void
-
-function reference(name: unknown, slug: unknown = 'test-reference', id: unknown = 1): Row | null {
-  return name === null ? null : { name, slug, id }
-}
-
-function namedField(field: string): Rewrite {
-  return (row) => {
-    if (typeof row[field] !== 'string') return
-    row[field] = reference(row[field])
-  }
-}
-
-function newFieldPath(path: string): string {
-  if (/^\/(quests\/\d+\/pack|packs\/\d+|sources\/\d+\/recipes\/\d+\/system)$/.test(path))
-    return path + '/name'
-  return path.replace(
-    /^\/(augment_sockets|crafting_slots|random_effects)\/(\d+)\/label$/,
-    '/$1/$2/slot_type/name',
-  )
-}
-
-const rewrites: Record<string, Rewrite> = {
-  searchFields(row, collection) {
-    if (collection !== 'search' || !Array.isArray(row.fields)) return
-    row.fields = row.fields.map(newFieldPath)
-  },
-  reasonPath(row, collection) {
-    if (collection !== 'source' || row.kind !== 'field' || typeof row.path !== 'string') return
-    row.path = newFieldPath(row.path)
-  },
-  effectLine(row) {
-    if (!('effect_slug' in row && 'verbose_name' in row)) return
-    row.effect = reference(row.name, row.effect_slug, row.effect_id)
-    delete row.effect_slug
-    delete row.effect_id
-  },
-  carrier(row) {
-    if (!('line' in row && 'effect' in row)) return
-    row.effect = reference(row.effect, row.effect_slug, row.effect_id)
-    delete row.effect_slug
-    delete row.effect_id
-  },
-  setTier(row) {
-    if (!('set_name' in row && 'line' in row)) return
-    row.set = reference(row.set_name, row.set_slug, row.set_id)
-    delete row.set_name
-    delete row.set_slug
-    delete row.set_id
-  },
-  itemPacks(row) {
-    if (!('pack' in row && 'sets' in row && 'matched' in row)) return
-    row.packs = row.pack === null ? [] : [reference(row.pack)]
-    delete row.pack
-  },
-  itemSets(row) {
-    if (!('set' in row && 'matched' in row && Array.isArray(row.sets)) || 'set_name' in row) return
-    const sets = row.sets.map((name) => reference(name))
-    delete row.set
-    row.sets = sets
-  },
-  itemDetail(row) {
-    if (!('set_name' in row && 'adventure_packs' in row)) return
-    delete row.set_name
-    delete row.set
-    row.packs = Array.isArray(row.adventure_packs)
-      ? row.adventure_packs.map(({ name, slug, id }) => reference(name, slug, id))
-      : []
-  },
-  pack: namedField('pack'),
-  patron: namedField('patron'),
-  system: namedField('system'),
-  ingredient(row) {
-    if (!('yields_ingredient' in row)) return
-    row.yields_ingredient = reference(
-      row.yields_ingredient,
-      row.yields_ingredient_slug,
-      row.yields_ingredient_id,
-    )
-    delete row.yields_ingredient_id
-    delete row.yields_ingredient_slug
-  },
-  itemSlot(row) {
-    if (!('slot_type_slug' in row && 'sort_order' in row)) return
-    row.slot_type = reference(row.label, row.slot_type_slug)
-    delete row.label
-    delete row.slot_type_slug
-  },
-  slotOptions(row) {
-    if (!('options' in row && 'option_set_slug' in row)) return
-    row.option_set = row.option_set_slug === null ? null : reference('Options', row.option_set_slug)
-    delete row.option_set_slug
-  },
-  socket(row) {
-    if (!('slot_type_id' in row)) return
-    row.id = row.slot_type_id
-    row.name = row.label
-    row.slug = row.slot_type_slug
-    delete row.slot_type_id
-    delete row.slot_type_slug
-    delete row.label
-  },
-  socketType(row, collection) {
-    if (collection !== 'augment_slot_types') return
-    row.name = row.label
-    delete row.label
-  },
-  augmentSlots(row) {
-    if (!Array.isArray(row.slots)) return
-    const slots = row.slots.map((label) => reference(label))
-    row.slots = slots
-  },
-  optionSet(row) {
-    if (!('position' in row && isRecord(row.option_set))) return
-    row.option_set.id = 1
-  },
-  slot(row, collection) {
-    if ('position' in row || 'grants_slot' in row) namedField('slot')(row, collection)
-  },
-  grantsSlot: namedField('grants_slot'),
-  clickie(row, collection) {
-    if (collection !== 'clickies') return
-    row.kind = row.clickie_slug ? 'clickie' : row.spell_slug ? 'spell' : null
-    row.slug = row.clickie_slug ?? row.spell_slug
-    row.id = row.clickie_id ?? row.spell_id
-    delete row.clickie_slug
-    delete row.clickie_id
-    delete row.spell_slug
-    delete row.spell_id
-  },
-  stat: namedField('stat'),
-  target: namedField('target'),
-}
-
-function rewrite(value: unknown, collection = ''): void {
-  if (Array.isArray(value)) {
-    for (const entry of value) rewrite(entry, collection)
-  } else if (isRecord(value)) {
-    for (const [key, child] of Object.entries(value)) rewrite(child, key)
-    for (const apply of Object.values(rewrites)) apply(value, collection)
-  }
-}
-
 function serve(answer: unknown): void {
   vi.stubGlobal(
     'fetch',
@@ -363,7 +221,7 @@ for (const file of readdirSync(directory)) {
   } else if (resource === 'augments' || choices === 'augments') {
     const rows = answer.augments
     if (!Array.isArray(rows)) throw new Error(file)
-    const slotLabel = searchParams.get('slot') ?? rows[0].slots[0]
+    const slotLabel = searchParams.get('slot') ?? rows[0].slots[0].name
     parity(kind, file, { ...answer, total: rows.length }, () =>
       fetchSocketChoices({ kind: 'augment', slotLabel, systemSlug: key }, ''),
     )
@@ -398,15 +256,14 @@ for (const kind of new Set([...Object.keys(requiredPlaces), ...cases.keys()])) {
   it('reads both forms of ' + kind, async () => {
     const paths = new Set<string>()
     for (const { title, answer, fetchAnswer } of cases.get(kind) ?? []) {
-      const changed = structuredClone(answer)
-      rewrite(changed)
+      const legacy = legacyApiAnswer(answer)
       serve(answer)
       const original = await fetchAnswer()
       expect(fetch, title).toHaveBeenCalledOnce()
-      serve(changed)
+      serve(legacy)
       expect(await fetchAnswer(), title).toStrictEqual(original)
       expect(fetch, title).toHaveBeenCalledOnce()
-      changedPaths(answer, changed, paths)
+      changedPaths(legacy, answer, paths)
     }
     expect(requiredPlaces[kind]?.filter((field) => !paths.has(field)) ?? [], kind).toEqual([])
   })
@@ -416,13 +273,23 @@ it('keeps the text and null identity of an unresolved clickie', async () => {
   const { name, icon, description } = verge.clickies[0]
   const unresolved = { name, icon, description, kind: null, slug: null } satisfies ApiItemClickie
   const answer = structuredClone(verge)
-  Object.assign(answer.clickies[0], { spell_id: null, spell_slug: null })
+  Object.assign(answer.clickies[0], { ...unresolved, id: null })
   const slug = slugFromPathSegment(answer.slug)!
   serve(answer)
   const original = await fetchItem(slug)
-  rewrite(answer)
-  expect(answer.clickies).toStrictEqual([{ ...unresolved, id: null }])
-  serve(answer)
+  const legacy = legacyApiAnswer(answer)
+  expect((legacy as Row).clickies).toStrictEqual([
+    {
+      name,
+      icon,
+      description,
+      clickie_id: null,
+      clickie_slug: null,
+      spell_id: null,
+      spell_slug: null,
+    },
+  ])
+  serve(legacy)
   const mapped = await fetchItem(slug)
   expect(mapped).toStrictEqual(original)
   expect(mapped.clickies).toEqual([{ name, description }])
@@ -436,7 +303,11 @@ it('uses the effect identity without replacing the line name or requiring a new 
   serve({
     ...item,
     effects: [
-      { ...line, effect_slug: undefined, effect: reference('Different', line.effect_slug) },
+      {
+        ...line,
+        effect: { ...line.effect, name: 'Different' },
+        bonuses: line.bonuses.map((bonus) => ({ ...bonus, stat: bonus.stat.name })),
+      },
       ...item.effects.slice(1),
     ],
   })
@@ -445,10 +316,10 @@ it('uses the effect identity without replacing the line name or requiring a new 
 
 it('projects only the carrier totals requested by the bonus card', async () => {
   const answer = structuredClone(effect)
-  Object.assign(answer.items.items[0].lines[0], { effect: reference('Effect', 'bad/slug') })
+  Object.assign(answer.items.items[0].lines[0], { effect: { name: 'Effect', slug: 'bad/slug' } })
   Object.assign(answer.items.items[0].line, { name: 1, verbose_name: 1 })
   Object.assign(answer.augments.augments[0], { effect: { name: 1 } })
-  Object.assign(answer.set_tiers.set_tiers[0], { set_name: { name: 'Nested' } })
+  Object.assign(answer.set_tiers.set_tiers[0], { set: { name: 1 } })
   const slug = slugFromPathSegment(effect.slug)!
   serve(answer)
   const detail = await fetchEffectDetail(slug)
@@ -501,9 +372,9 @@ it('discards unused packs on source items', async () => {
 it('reads only the slug of effect and option set references', async () => {
   const answer = structuredClone(chime)
   const slot = answer.crafting_slots[0]
-  Object.assign(slot, { option_set: { slug: slot.option_set_slug } })
+  Object.assign(slot, { option_set: { slug: slot.option_set.slug } })
   const line = answer.effects[0]
-  Object.assign(line, { effect: { slug: line.effect_slug } })
+  Object.assign(line, { effect: { slug: line.effect.slug } })
   const slug = slugFromPathSegment(chime.slug)!
   serve(chime)
   const original = await fetchItem(slug)
@@ -514,19 +385,18 @@ it('reads only the slug of effect and option set references', async () => {
 it('accepts opaque slot type strings in both forms', async () => {
   const answer = structuredClone(chime)
   const slot = answer.crafting_slots[0]
-  slot.slot_type_slug = 'bad/slug'
+  slot.slot_type.slug = 'bad/slug'
   const slug = slugFromPathSegment(chime.slug)!
   serve(answer)
   const detail = await fetchItem(slug)
-  expect(detail.craftingSlots[0].label).toBe(slot.label)
-  rewrite(answer)
-  serve(answer)
+  expect(detail.craftingSlots[0].label).toBe(slot.slot_type.name)
+  serve(legacyApiAnswer(answer))
   expect(await fetchItem(slug)).toStrictEqual(detail)
 })
 
 it('rejects malformed socket vocabulary slugs with either label key', async () => {
-  const { label, ...facts } = socketPage.augment_slot_types[0]
-  for (const field of [{ label }, { name: label }]) {
+  const { name, ...facts } = socketPage.augment_slot_types[0]
+  for (const field of [{ label: name }, { name }]) {
     serve({ ...socketPage, augment_slot_types: [{ ...facts, ...field, slug: 'bad/slug' }] })
     await expect(fetchSocketTypes()).rejects.toThrow(
       '/v1/augment-slot-types: augment_slot_types[0].slug',
@@ -581,20 +451,21 @@ it.each([
 
 it('uses only the first served pack and keeps the old sets independent', async () => {
   const first = packPage.items[0]
+  const sets = first.sets.map(({ name }) => name)
   serve({
     ...packPage,
-    items: [{ ...first, pack: undefined, packs: [reference(first.pack), reference('Second')] }],
+    items: [{ ...first, set: sets[0], sets, packs: [first.packs[0], packs.items[0].packs[1]] }],
   })
-  expect((await fetchItemSummaries({})).items[0].pack).toBe(first.pack)
+  expect((await fetchItemSummaries({})).items[0].pack).toBe(first.packs[0].name)
 })
 
 it.each([
   [{}, 'pack'],
   [{ packs: null }, 'packs'],
-  [{ packs: [reference('First'), { name: 2 }] }, 'packs[1].name'],
+  [{ packs: [packPage.items[0].packs[0], { name: 2 }] }, 'packs[1].name'],
   [{ pack: 1 }, 'pack'],
 ] as const)('rejects malformed item packs %j', async (fields, field) => {
-  serve({ ...packPage, items: [{ ...packPage.items[0], pack: undefined, ...fields }] })
+  serve({ ...packPage, items: [{ ...packPage.items[0], packs: undefined, ...fields }] })
   await expect(fetchItemSummaries({})).rejects.toThrow(`/v1/items: items[0].${field}`)
 })
 
@@ -624,10 +495,10 @@ it('reads a missing optional patron on an item loot quest as null', async () => 
 })
 
 it('reads the patron independently of the pack', async () => {
-  serve({ ...quest, patron: reference(quest.patron) })
+  serve({ ...quest, pack: quest.pack.name })
   expect(await fetchQuest(slugFromPathSegment(quest.slug)!)).toMatchObject({
-    pack: quest.pack,
-    patron: quest.patron,
+    pack: quest.pack.name,
+    patron: quest.patron.name,
   })
 })
 

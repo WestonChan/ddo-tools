@@ -1,4 +1,10 @@
-import { slugFromPathSegment, type Slug } from '../lib/api'
+import {
+  isApiEffectDetail,
+  toApiEffectDetail,
+  slugFromPathSegment,
+  type ApiEffectDetail,
+  type Slug,
+} from '../lib/api'
 
 type ApiFixture<Response> = Response extends readonly unknown[]
   ? { [Index in keyof Response]: ApiFixture<Response[Index]> }
@@ -38,4 +44,9 @@ export function apiFixture<Response>(response: Response): ApiFixture<Response> {
     }
   }
   return response as ApiFixture<Response>
+}
+
+export function effectDetailFixture(response: unknown): ApiEffectDetail {
+  if (!isApiEffectDetail(response)) throw new Error('Invalid captured effect detail')
+  return toApiEffectDetail(response, '/v1/effects')
 }

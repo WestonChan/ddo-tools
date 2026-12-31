@@ -157,7 +157,7 @@ const recipeCases = [
     variant: 'orange socket',
     system: alchemical,
     index: alchemical.recipes.findIndex((recipe) =>
-      recipe.grants_sockets.some((socket) => socket.label === 'orange'),
+      recipe.grants_sockets.some((socket) => socket.name === 'orange'),
     ),
   },
   {
@@ -229,7 +229,7 @@ for (const [variant, Card] of [
         ...recipe.items.map((item) => item.name),
         ...recipe.augments.map((augment) => augment.name),
         ...choices,
-        ...(recipe.yields_ingredient ? [recipe.yields_ingredient] : []),
+        ...(recipe.yields_ingredient ? [recipe.yields_ingredient.name] : []),
       ]
       const makes = row.querySelector<HTMLElement>('.resources-recipe-row__makes')
       if (makes) {
@@ -257,9 +257,9 @@ for (const [variant, Card] of [
         }
       } else expect(outputs).toEqual([])
       const sockets = recipe.grants_sockets.map((socket) => {
-        expect(socketArticles.has(socket.label), socket.label).toBe(true)
-        const name = slotName(socket as Pick<Socket, 'kind' | 'label'>)
-        return `${socketArticles.get(socket.label)} ${name}${socket.kind === 'augment_socket' ? '' : ' socket'}`
+        expect(socketArticles.has(socket.name), socket.name).toBe(true)
+        const name = slotName({ kind: socket.kind as Socket['kind'], label: socket.name })
+        return `${socketArticles.get(socket.name)} ${name}${socket.kind === 'augment_socket' ? '' : ' socket'}`
       })
       const adds = row.querySelector('.resources-recipe-row__adds')
       if (sockets.length) expect(adds?.textContent).toBe(`Adds ${sockets.join(', ')}`)
@@ -316,7 +316,9 @@ it('shows the augment entry name and system separately without inferred makes', 
     <RecipeRow recipe={toAugmentSummary(augment as ApiAugment).recipes[0]} owner={null} />,
   )
   expect(container.querySelector('.resources-recipe-row__name')).toHaveTextContent(entry.option)
-  expect(container.querySelector('.resources-recipe-row__system')).toHaveTextContent(entry.system)
+  expect(container.querySelector('.resources-recipe-row__system')).toHaveTextContent(
+    entry.system.name,
+  )
   expect(container.querySelector('.resources-recipe-row__makes')).toBeNull()
   expect([...container.querySelectorAll('.cost-line')].map((line) => line.textContent)).toEqual(
     entry.cost.map((line) => `${line.quantity} × ${line.name}`),
@@ -324,33 +326,23 @@ it('shows the augment entry name and system separately without inferred makes', 
 })
 
 it.each([
-  [
-    'system',
-    openapi.components.schemas.CraftingSystemsDetailResponseRecipesEntry.properties,
-    ['yields_ingredient_id'],
-  ],
-  ['augment', openapi.components.schemas.CraftingRecipe.properties, []],
+  ['system', openapi.components.schemas.CraftingSystemsDetailResponseRecipesEntry.properties],
+  ['augment', openapi.components.schemas.CraftingRecipe.properties],
   [
     'option',
     {
       ...openapi.components.schemas.CraftingRecipe.properties,
       ...openapi.components.schemas.OptionCraftingRecipe.allOf[1].properties,
     },
-    [],
   ],
-] as const)(
-  'accounts for every %s recipe key from the captured document',
-  (shape, properties, identityKeys) => {
-    const partKeys = Object.values(RECIPE_ROW_PARTS).flatMap((part) =>
-      shape === 'system' ? part.systemKeys : part.augmentKeys,
-    )
-    expect([...partKeys, ...RECIPE_UNSHOWN_KEYS[shape]].sort()).toEqual(
-      Object.keys(properties)
-        .filter((key) => !identityKeys.some((identityKey) => identityKey === key))
-        .sort(),
-    )
-  },
-)
+] as const)('accounts for every %s recipe key from the captured document', (shape, properties) => {
+  const partKeys = Object.values(RECIPE_ROW_PARTS).flatMap((part) =>
+    shape === 'system' ? part.systemKeys : part.augmentKeys,
+  )
+  expect([...partKeys, ...RECIPE_UNSHOWN_KEYS[shape]].sort()).toEqual(
+    Object.keys(properties).sort(),
+  )
+})
 
 it('opens a captured rule from the expanded crafting system without another request', () => {
   vi.useFakeTimers()

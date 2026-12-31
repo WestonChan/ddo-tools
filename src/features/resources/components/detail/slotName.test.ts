@@ -4,7 +4,10 @@ import capturedSlotTypes from '../../queries/fixtures/augment-slot-types-filter-
 import type { Socket } from '../../queries/sockets'
 import { slotName } from './slotName'
 
-const slotTypes = capturedSlotTypes.augment_slot_types as Pick<Socket, 'kind' | 'label'>[]
+const slotTypes = capturedSlotTypes.augment_slot_types.map(({ kind, name }) => ({
+  kind: kind as Socket['kind'],
+  label: name,
+}))
 
 describe('slotName', () => {
   it.each([

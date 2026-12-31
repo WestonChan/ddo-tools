@@ -8,10 +8,10 @@ import {
   singleValueFilterParameters,
   statBonusFilterValue,
 } from '../../../lib/api'
-import { apiFixture } from '../../../test/apiFixture'
+import { apiFixture, effectDetailFixture } from '../../../test/apiFixture'
 import type {
   ApiAugmentDetail,
-  ApiEffect,
+  ServedEffect,
   ApiItemDetail,
   ApiNote,
   ApiSetDetail,
@@ -54,7 +54,7 @@ it('maps captured owner effects with their provenance and damage', () => {
   const augment = toAugmentDetail(augmentResponse as ApiAugmentDetail)
   const set = toSetDetail(setResponse as ApiSetDetail)
   expect(item.effects[0]).toMatchObject({
-    slug: itemResponse.effects[0].effect_slug,
+    slug: itemResponse.effects[0].effect.slug,
     name: 'Charisma',
     verboseName: 'Charisma +8',
     tier: null,
@@ -178,7 +178,7 @@ it('preserves the captured Rampart note on its nested effect carrier line', () =
   expect(carrier).toBeDefined()
   const line = carrier.lines.find(({ line }) => line.notes.length > 0)!.line
   const item = toItem(apiFixture(rampartResponse) as ApiItemDetail)
-  expect(toEffect(line as ApiEffect, 0).notes).toEqual(
+  expect(toEffect(line as ServedEffect, 0).notes).toEqual(
     item.effects.find((effect) => effect.slug === detail.slug && effect.notes.length > 0)!.notes,
   )
   expect(
@@ -261,7 +261,7 @@ it('accepts captured group bonuses, group vocabulary and per-link carriers', () 
   expect(groupDetail.kind).toBe('group')
   expect(groupDetail.items.items[0].bonuses).toHaveLength(6)
   expect(groupDetail.items.items[0].bonuses?.[0].group?.name).toBe('Charisma Skills')
-  expect(toEffect(groupDetail.items.items[0].line as ApiEffect, 0).verboseName).toBe(
+  expect(toEffect(groupDetail.items.items[0].line as ServedEffect, 0).verboseName).toBe(
     groupDetail.items.items[0].line.verbose_name,
   )
   expect(isApiEffect(groupDetail.items.items[0].line)).toBe(true)
@@ -272,7 +272,10 @@ it('accepts captured group bonuses, group vocabulary and per-link carriers', () 
         bonus.bonus_type === groupDetail.items.items[0].bonus_type,
     ),
   ).toBe(true)
-  expect(groupDetail.bonuses[0]).toMatchObject({ target: 'Bluff', target_kind: 'stat' })
+  expect(effectDetailFixture(groupDetail).bonuses[0]).toMatchObject({
+    target: 'Bluff',
+    target_kind: 'stat',
+  })
   expect(
     isApiEffectDetail({
       ...groupDetail,

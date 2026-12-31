@@ -16,15 +16,16 @@ export interface Socket {
   craftingSystem: EntityReference | null
 }
 
+const socketReferenceFields = { slug: 'string', name: 'string' } as const
 const slotLabelFields = { slot_type_slug: 'string', label: 'string' } as const
 const socketFacts = {
   kind: 'string',
   crafting_system: 'nullable-object',
 } as const
 
-export const SOCKET_RESPONSE_FIELDS = { ...slotLabelFields, ...socketFacts }
+export const SOCKET_RESPONSE_FIELDS = { ...socketReferenceFields, ...socketFacts }
 
-export const SOCKET_UNSHOWN_KEYS = ['slot_type_id', 'variant', 'family', 'qualifier'] as const
+export const SOCKET_UNSHOWN_KEYS = ['id', 'variant', 'family', 'qualifier'] as const
 
 export function socketType(
   response: ApiSocket | ApiItemAugmentSocket,
@@ -40,7 +41,7 @@ export function socketType(
     assertApiResponseFields(
       reference,
       path,
-      { slug: 'string', name: 'string' },
+      socketReferenceFields,
       'slot_type' in response ? prefix + 'slot_type.' : prefix,
     )
     return { slotTypeSlug: reference.slug, label: reference.name }

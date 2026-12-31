@@ -1107,31 +1107,33 @@ export async function fetchSocketTypes(): Promise<ApiAugmentSlotType[]> {
     SOCKET_TYPE_VOCABULARY_REQUEST,
     'augment_slot_types',
   )
+  return page.rows.map(toAugmentSlotType)
+}
+
+export function toAugmentSlotType(row: ServedAugmentSlotType, index: number): ApiAugmentSlotType {
   const path = SOCKET_TYPE_VOCABULARY_REQUEST.path
-  return page.rows.map((row, index) => {
-    const prefix = `augment_slot_types[${index}].`
-    assertApiResponseFields(
-      row,
-      path,
-      {
-        kind: 'string',
-        family: 'string',
-        item_count: 'number',
-        crafting_system: 'nullable-object',
-      },
-      prefix,
-    )
-    if (row.crafting_system !== null)
-      toEntityReference(row.crafting_system, path, prefix + 'crafting_system.')
-    if ('name' in row) {
-      const { name, ...facts } = row
-      toEntityReference(row, path, prefix)
-      return { ...facts, label: name }
-    }
-    apiSlug(row.slug, path, prefix + 'slug')
-    assertApiResponseFields(row, path, { label: 'string' }, prefix)
-    return row
-  })
+  const prefix = `augment_slot_types[${index}].`
+  assertApiResponseFields(
+    row,
+    path,
+    {
+      kind: 'string',
+      family: 'string',
+      item_count: 'number',
+      crafting_system: 'nullable-object',
+    },
+    prefix,
+  )
+  if (row.crafting_system !== null)
+    toEntityReference(row.crafting_system, path, prefix + 'crafting_system.')
+  if ('name' in row) {
+    const { name, ...facts } = row
+    toEntityReference(row, path, prefix)
+    return { ...facts, label: name }
+  }
+  apiSlug(row.slug, path, prefix + 'slug')
+  assertApiResponseFields(row, path, { label: 'string' }, prefix)
+  return row
 }
 
 export const CRAFTING_SYSTEM_VOCABULARY_REQUEST = {
