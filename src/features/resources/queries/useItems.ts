@@ -232,9 +232,9 @@ export function isEffectReady(queryClient: QueryClient, slug: Slug): boolean {
   return isDetailQueryReady(queryClient, effectDetailQueryOptions(slug))
 }
 
-export function useItemSearchQuery(searchQuery: string): string {
+export function useItemSearchQuery(searchQuery: string, visit?: string): string {
   const trimmed = searchQuery.trim()
-  const debounced = useDebouncedValue(trimmed, 250)
+  const debounced = useDebouncedValue(trimmed, 250, visit)
   return trimmed ? debounced : ''
 }
 

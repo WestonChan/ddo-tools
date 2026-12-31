@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react'
 
-export function useDebouncedValue<T>(latestValue: T, delayMs: number): T {
-  const [debouncedValue, setDebouncedValue] = useState(latestValue)
+export function useDebouncedValue<T>(latestValue: T, delayMs: number, resetKey?: unknown): T {
+  const [applied, setApplied] = useState({ value: latestValue, resetKey })
+  const hasReset = !Object.is(applied.resetKey, resetKey)
+  if (hasReset) setApplied({ value: latestValue, resetKey })
 
   useEffect(() => {
-    const timeoutId = setTimeout(() => setDebouncedValue(latestValue), Math.max(delayMs, 0))
+    const timeoutId = setTimeout(
+      () => setApplied({ value: latestValue, resetKey }),
+      Math.max(delayMs, 0),
+    )
     return () => clearTimeout(timeoutId)
-  }, [latestValue, delayMs])
+  }, [latestValue, delayMs, resetKey])
 
-  return debouncedValue
+  return hasReset ? latestValue : applied.value
 }
