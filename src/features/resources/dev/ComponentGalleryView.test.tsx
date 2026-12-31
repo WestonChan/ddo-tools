@@ -11,7 +11,7 @@ import {
   type Item,
   type ItemSourceKind,
 } from '../queries/items'
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach, type MockInstance } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import { HoverCardProvider, ROW_CARD_OPEN_DELAY_MS } from '../../../components'
@@ -1298,8 +1298,13 @@ describe('gallery folds', () => {
       ).toEqual([...folds.map(() => 'false'), ...folds.map(() => 'true')])
       for (const { closedLabel } of folds)
         expect(within(article).getByText(closedLabel!), title).toBeInTheDocument()
-      for (const row of fold.restRows)
-        expect(within(article).getByText(row), title).toBeInTheDocument()
+      const rest = new Set(fold.restRows)
+      expect(
+        within(article)
+          .queryAllByText((text) => rest.has(text))
+          .map((row) => row.textContent),
+        title,
+      ).toEqual(fold.restRows)
     }
   })
 })
@@ -1384,36 +1389,41 @@ describe('gallery filters', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
-  it('shows a seeded rejected saved value without fetching', () => {
-    const specimen = GALLERY_SPECIMENS.find(
-      (specimen) => specimen.section === 'filters' && specimen.rejectedValue,
-    )
-    expect(specimen).toBeDefined()
-    if (!specimen || specimen.section !== 'filters' || !specimen.rejectedValue)
-      throw new Error('Missing rejected filter specimen')
-    const declaration = Object.values(ITEM_LIST_FILTERS).find(
-      ({ parameter }) => parameter === specimen.rejectedValue!.parameter,
-    )!
-    const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    renderWithQueryClient(
-      <StrictMode>
-        <HoverCardProvider>
-          <ComponentGalleryView />
-        </HoverCardProvider>
-      </StrictMode>,
-    )
-    const shownSpecimen = within(
-      screen.getByRole('heading', { name: specimen.title, level: 3 }).closest('article')!,
-    )
-    expect(
-      shownSpecimen.getByText(
-        `${declaration.label}: "${specimen.rejectedValue.value}" is no longer in the game data.`,
-      ),
-    ).toBeInTheDocument()
-    expect(
-      shownSpecimen.getByRole('button', { name: `Remove from ${declaration.label}` }),
-    ).toBeInTheDocument()
-    expect(fetchSpy).not.toHaveBeenCalled()
+  describe('the gallery in StrictMode', () => {
+    let fetchSpy: MockInstance<typeof fetch>
+    beforeEach(() => {
+      fetchSpy = vi.spyOn(globalThis, 'fetch')
+      renderWithQueryClient(
+        <StrictMode>
+          <HoverCardProvider>
+            <ComponentGalleryView />
+          </HoverCardProvider>
+        </StrictMode>,
+      )
+    })
+    it('shows a seeded rejected saved value without fetching', () => {
+      const specimen = GALLERY_SPECIMENS.find(
+        (specimen) => specimen.section === 'filters' && specimen.rejectedValue,
+      )
+      expect(specimen).toBeDefined()
+      if (!specimen || specimen.section !== 'filters' || !specimen.rejectedValue)
+        throw new Error('Missing rejected filter specimen')
+      const declaration = Object.values(ITEM_LIST_FILTERS).find(
+        ({ parameter }) => parameter === specimen.rejectedValue!.parameter,
+      )!
+      const shownSpecimen = within(
+        screen.getByRole('heading', { name: specimen.title, level: 3 }).closest('article')!,
+      )
+      expect(
+        shownSpecimen.getByText(
+          `${declaration.label}: "${specimen.rejectedValue.value}" is no longer in the game data.`,
+        ),
+      ).toBeInTheDocument()
+      expect(
+        shownSpecimen.getByRole('button', { name: `Remove from ${declaration.label}` }),
+      ).toBeInTheDocument()
+      expect(fetchSpy).not.toHaveBeenCalled()
+    })
   })
   it('seeds every option source and exhibits every restored-label source', () => {
     const client = new QueryClient()
