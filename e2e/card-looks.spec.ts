@@ -110,3 +110,55 @@ test('every kind shares the same card pieces in pane and hover', async ({ page }
       .toEqual([])
   }
 })
+
+test('slot words line up with Slots and only truncate in a narrow card', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/dev/components')
+  const cards = page.locator('.page-section:has(> #cards)')
+  await cards.waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [1440, 240]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const variant of ['pane', 'hover']) {
+      const words = cards.locator(
+        '.detail-card--' + variant + ' .resources-augment-slot-display .augment-slot-word-label',
+      )
+      const sizes = await words.evaluateAll((labels) =>
+        labels.map((label) => {
+          const fact = label.closest('.detail-card__fact')!
+          const heading = fact.querySelector('[data-card-piece="fact-label"]')!
+          const style = getComputedStyle(label)
+          return {
+            name: label.textContent,
+            client: label.clientWidth,
+            scroll: label.scrollWidth,
+            available: fact.parentElement!.clientWidth,
+            offset: label.getBoundingClientRect().left - heading.getBoundingClientRect().left,
+            overflow: style.overflowX,
+            textOverflow: style.textOverflow,
+            whiteSpace: style.whiteSpace,
+          }
+        }),
+      )
+      expect(sizes.length, variant).toBeGreaterThan(0)
+      if (width === 240)
+        expect(
+          sizes.some((size) => size.scroll > size.available),
+          variant,
+        ).toBe(true)
+      for (const size of sizes) {
+        const context = `${variant} ${width}px ${size.name}`
+        expect.soft(size.offset, context).toBeCloseTo(0, 0)
+        expect.soft(size.client, context).toBeLessThanOrEqual(size.available)
+        if (width === 1440 || size.scroll <= size.available)
+          expect.soft(size.scroll, context).toBeLessThanOrEqual(size.client)
+        else
+          expect.soft(size, context).toMatchObject({
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          })
+      }
+    }
+  }
+})

@@ -451,7 +451,7 @@ const greenSteelAugments = [...tierOne.augments, ...tierTwo.augments, ...tierThr
     modifiers: [],
     effectDescription: augment.effect_description,
   }))
-const GREEN_STEEL_AUGMENT = greenSteelAugments.find(
+export const GREEN_STEEL_AUGMENT = greenSteelAugments.find(
   (augment) => augment.slug === '22-charisma-skills-6-umd-151-spell-points',
 )!
 export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
