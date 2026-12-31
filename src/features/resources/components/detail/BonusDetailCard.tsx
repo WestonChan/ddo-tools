@@ -1,3 +1,4 @@
+import { CardDescription, BriefCardDescription } from './CardDescription'
 import { apiDetailPath, type Slug } from '../../../../lib/api'
 import {
   ApiErrorNotice,
@@ -23,7 +24,7 @@ import {
   OriginView,
   CountsView,
   DamageView,
-  DescriptionView,
+  OtherNameView,
 } from './ResourceCardViews'
 import { NoteBadges } from './NoteMarker'
 import { toNotes } from '../../queries/notes'
@@ -93,17 +94,23 @@ export function useBonusDetailDefinition({
   ]
   const sections = [
     detailCardSection({
+      key: 'description',
+      entries: description ? [description] : [],
+      FullView: CardDescription,
+      BriefView: BriefCardDescription,
+    }),
+    detailCardSection({
       key: 'matched-alias',
       heading: 'Also called',
       entries: matchedAlias ? [matchedAlias] : [],
-      FullView: DescriptionView,
+      FullView: OtherNameView,
     }),
     detailCardSection({
       key: 'verbose-name',
       heading: 'Verbose name',
       entries:
         verboseName || hoverCopy?.verboseName ? [verboseName ?? hoverCopy?.verboseName ?? ''] : [],
-      FullView: DescriptionView,
+      FullView: OtherNameView,
     }),
     detailCardSection({
       key: 'origin',
@@ -121,12 +128,6 @@ export function useBonusDetailDefinition({
       heading: 'Damage',
       entries: damageRows,
       FullView: DamageView,
-    }),
-    detailCardSection({
-      key: 'description',
-      heading: 'Description',
-      entries: description ? [description] : [],
-      FullView: DescriptionView,
     }),
     detailCardSection({
       key: 'found-on',

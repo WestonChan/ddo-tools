@@ -1523,7 +1523,7 @@ test('list selections share one history entry across a reload-free resize', asyn
   await expect(page).toHaveURL(/\/$/)
 })
 
-test('Tab wraps from the last set card control to its first piece', async ({ page }) => {
+test('Tab wraps from the last visible set piece to the first bonus', async ({ page }) => {
   await page.route('**/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     const response =
@@ -1553,16 +1553,16 @@ test('Tab wraps from the last set card control to its first piece', async ({ pag
   await expect(setCard).toHaveClass(/hover-card--pinned/)
   await expect(setCard).toBeFocused()
 
-  const firstPiece = setCard.getByRole('button', {
-    name: capturedSet.items[0].name,
-    exact: false,
-  })
-  await expect(firstPiece).toBeVisible()
-  const lastControl = setCard.locator('.resources-hover-effect-row[tabindex="0"]').last()
-  await expect(lastControl).toBeVisible()
-  await lastControl.focus()
+  const firstBonus = setCard.locator('.resources-hover-effect-row[tabindex="0"]').first()
+  await expect(firstBonus).toBeVisible()
+  const items = setCard.locator('[data-section-key="items"]')
+  await items.locator('.fold__control').click()
+  const lastPiece = items.getByRole('button', { name: capturedSet.items.at(-1)!.name, exact: true })
+  await expect(lastPiece).toBeVisible()
+  await lastPiece.focus()
+  await expect(lastPiece).toBeFocused()
   await page.keyboard.press('Tab')
-  await expect(firstPiece).toBeFocused()
+  await expect(firstBonus).toBeFocused()
 })
 
 test('the full pane breadcrumb survives a three-deep stack and a narrow resize', async ({

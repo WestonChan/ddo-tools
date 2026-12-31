@@ -25,7 +25,7 @@ import { useSets } from '../../queries/useItems'
 import { mergedMatchEvidence } from '../../queries/matchEvidence'
 import { sentenceCased } from './sentenceCased'
 import { ItemSourcesView, ItemStatsView, ItemClickiesView } from './ResourceCardViews'
-import { ItemDescriptionView, ItemDescriptionBriefView } from './CardDescription'
+import { CardDescription, BriefCardDescription } from './CardDescription'
 import { sourceNameCard } from './referenceCards'
 
 import type {
@@ -540,8 +540,8 @@ export function useItemDetailDefinition({
     itemDetailSection({
       key: 'description',
       entries: item.description ? [item.description] : [],
-      FullView: ItemDescriptionView,
-      BriefView: ItemDescriptionBriefView,
+      FullView: CardDescription,
+      BriefView: BriefCardDescription,
     }),
     itemDetailSection({
       key: 'stats',
@@ -576,7 +576,7 @@ export function useItemDetailDefinition({
       key: 'source-location',
       heading: 'Obtained from',
       entries: sources.length === 0 && item.dropLocation ? [item.dropLocation] : [],
-      FullView: ItemDescriptionView,
+      FullView: CardDescription,
     }),
     itemDetailSection({
       key: 'set-status',

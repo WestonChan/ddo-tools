@@ -43,7 +43,7 @@ export function DamageView({ entries }: { entries: readonly string[] }): JSX.Ele
   )
 }
 
-export function DescriptionView({ entries }: { entries: readonly string[] }): JSX.Element {
+export function OtherNameView({ entries }: { entries: readonly string[] }): JSX.Element {
   return (
     <>
       {entries.map((description, index) => (

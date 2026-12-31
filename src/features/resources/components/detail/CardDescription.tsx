@@ -2,7 +2,7 @@ import { useState, useLayoutEffect, useRef, type JSX } from 'react'
 import { SearchText, Fold, useSearchWords } from '../../../../components'
 import { searchRanges } from '../../../../lib/searchWords'
 
-export function ItemDescriptionView({ entries }: { entries: readonly string[] }): JSX.Element {
+export function CardDescription({ entries }: { entries: readonly string[] }): JSX.Element {
   return (
     <>
       {entries.map((description, index) => (
@@ -16,7 +16,7 @@ export function ItemDescriptionView({ entries }: { entries: readonly string[] })
 
 const DESCRIPTION_OVERFLOW_TOLERANCE_PX = 1
 
-export function ItemDescriptionBriefView({ entries }: { entries: readonly string[] }): JSX.Element {
+export function BriefCardDescription({ entries }: { entries: readonly string[] }): JSX.Element {
   const [descriptionText] = entries
   const words = useSearchWords()
   const descriptionRef = useRef<HTMLParagraphElement | null>(null)

@@ -1,3 +1,4 @@
+import { CardDescription, BriefCardDescription } from './CardDescription'
 import { useOpenItemFromCard, type OpenItem } from './useOpenItemFromCard'
 import { itemCountLabel } from './itemCountLabel'
 
@@ -32,7 +33,6 @@ import {
   SourceRecipesView,
   LinkedItemsView,
   DamageView,
-  DescriptionView,
 } from './ResourceCardViews'
 import { augmentSlotSymbol } from '../../../../lib/augmentSlotSymbol'
 import { resourceCostLines } from './resourceCostLines'
@@ -77,18 +77,18 @@ export function useAugmentDetailDefinition(augmentSlug: Slug): DetailCardDefinit
   const description = augment.effectDescription || augment.description
   const sections = [
     detailCardSection({
+      key: 'description',
+      entries: description ? [description] : [],
+      FullView: CardDescription,
+      BriefView: BriefCardDescription,
+    }),
+    detailCardSection({
       key: 'enchantments',
       heading: 'Enchantments',
       entries: augment.effects.map((effect) => ({ effect, originName: augment.name })),
       FullView: AugmentEffectsView,
     }),
     detailCardSection({ key: 'damage', heading: 'Damage', entries: damage, FullView: DamageView }),
-    detailCardSection({
-      key: 'description',
-      heading: 'Description',
-      entries: description ? [description] : [],
-      FullView: DescriptionView,
-    }),
   ]
   return {
     kicker: 'Augment',
@@ -381,6 +381,12 @@ export function useSetDetailDefinition({
   const facts = setFacts(set.items.length + set.augments.length, set.tiers.length)
   const sections = [
     detailCardSection({
+      key: 'set-bonuses',
+      heading: 'Set bonuses',
+      entries: set.tiers.map((tier) => ({ ...tier, originName: set.name })),
+      FullView: SetTiersView,
+    }),
+    detailCardSection({
       key: 'items',
       heading: 'Items',
       entries: set.items.map((item) => ({ ...item, onOpenItem: openItem })),
@@ -393,12 +399,6 @@ export function useSetDetailDefinition({
       entries: set.augments,
       FullView: LinkedAugmentsView,
       briefEntryLimit: 5,
-    }),
-    detailCardSection({
-      key: 'set-bonuses',
-      heading: 'Set bonuses',
-      entries: set.tiers.map((tier) => ({ ...tier, originName: set.name })),
-      FullView: SetTiersView,
     }),
   ]
   return {

@@ -38,7 +38,8 @@ import { apiFixture, effectDetailFixture } from '../../../../test/apiFixture'
 import { cardNameIn } from '../../../../test/cardNameIn'
 import capturedNullIconSetResponse from '../../queries/fixtures/set-conduit-of-the-titans.json'
 import { render } from '../../../../test/renderWithQueryClient'
-import { HoverCardProvider } from '../../../../components'
+import { searchText } from '../../../../lib/searchWords'
+import { CardSearch, HoverCardProvider } from '../../../../components'
 
 import type { OpenItem } from './useOpenItemFromCard'
 import { EffectListFullView } from './EffectList'
@@ -60,7 +61,7 @@ import dreadStalkerResponse from '../../queries/fixtures/set-dread-stalker.json'
 import dreadIslesCurseResponse from '../../queries/fixtures/set-the-legendary-dread-isles-curse.json'
 import etherealResponse from '../../queries/fixtures/set-ethereal.json'
 import emptySetResponse from '../../queries/fixtures/set-epic-elemental-evil-set.json'
-import { GALLERY_AUGMENT_DETAILS } from '../../dev/galleryItems'
+import { GALLERY_AUGMENT_DETAILS, galleryItemBySlug, gallerySlug } from '../../dev/galleryItems'
 import capturedSetResponse from '../../queries/fixtures/set-devoted-heart.json'
 import riposteDetailResponse from '../../queries/fixtures/effect-riposte.json'
 import groupDetailResponse from '../../queries/fixtures/effect-charisma-skills.json'
@@ -410,10 +411,61 @@ it('shows the captured augment effect and dice as separate rows', () => {
   )
 })
 
+it('announces a hidden description hit on all three hover cards', () => {
+  const item = galleryItemBySlug(gallerySlug('legacy-craftable-ring'))
+  const effect = toItem(capturedItem as ApiItemDetail).effects.find(
+    (effect) => effect.description && effect.description !== effect.verboseName,
+  )!
+  const height = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120)
+  try {
+    for (const card of [
+      <ItemHoverCard item={item} />,
+      <AugmentHoverCard augmentSlug={slugFromPathSegment('test-77')!} />,
+      <BonusHoverCard effect={effect} />,
+    ]) {
+      const view = (words: string[]): JSX.Element => <CardSearch value={words}>{card}</CardSearch>
+      const { container, rerender, unmount } = render(view([]))
+      const description = container.querySelector('.resources-detail-description')!
+      const last = searchText(description.textContent!).words.at(-1)!
+      expect(container.querySelector('.resources-brief-description')).not.toHaveTextContent(
+        'Matches your search',
+      )
+      rerender(view([last]))
+      expect(container.querySelector('.resources-brief-description')).toHaveTextContent(
+        'Matches your search',
+      )
+      expect(description.querySelector('mark')).not.toBeNull()
+      unmount()
+    }
+  } finally {
+    height.mockRestore()
+  }
+})
+
 for (const [variant, AugmentCard, BonusCard] of [
   ['pane', AugmentDetailCard, BonusDetailCard],
   ['hover', AugmentHoverCard, BonusHoverCard],
 ] as const) {
+  it(`leads with the same searchable description on the ${variant} augment and enchantment`, () => {
+    const effect = toItem(capturedItem as ApiItemDetail).effects.find(
+      (effect) => effect.description && effect.description !== effect.verboseName,
+    )!
+    const { container } = render(
+      <>
+        <AugmentCard augmentSlug={slugFromPathSegment('test-77')!} />
+        <BonusCard effect={effect} />
+      </>,
+    )
+    const descriptions = container.querySelectorAll(
+      '.detail-card__body > :first-child[data-section-key="description"] .resources-detail-description',
+    )
+    expect(descriptions).toHaveLength(2)
+    expect(descriptions[1]).toHaveTextContent(effect.description!)
+    for (const description of descriptions)
+      expect(description.classList.contains('resources-detail-description--brief')).toBe(
+        variant === 'hover',
+      )
+  })
   it(`matches the plain bonus type on the ${variant} cards for an augment and its enchantment`, () => {
     const effect = riposteAugment.effects.find((effect) => effect.slug === riposteDetail.slug)!
     const { container } = render(
@@ -491,10 +543,10 @@ it('shows a captured set effect verbose name before its stat rows on nested hove
 
 const sectionKeysByKind: Record<string, string[]> = {
   item: ['description', 'stats', 'enchantments', 'sources'],
-  augment: ['enchantments', 'damage', 'description'],
+  augment: ['description', 'enchantments', 'damage'],
   bonus: ['stats', 'found-on'],
   quest: ['drops'],
-  set: ['items', 'set-bonuses'],
+  set: ['set-bonuses', 'items'],
   adventurePack: ['items'],
   questChain: ['quests', 'items'],
   saga: ['quests', 'items'],
@@ -808,7 +860,7 @@ for (const [variant, Card] of [
     )
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
-    ).toEqual(['Items', 'Augments', 'Set bonuses'])
+    ).toEqual(['Set bonuses', 'Items', 'Augments'])
     expect(pieceNames('Items')).toEqual(items.map((item) => item.name))
     expect(pieceNames('Augments')).toEqual(augments.map((augment) => augment.name))
     expect(screen.queryByRole('button', { name: /\+\d+ more/ })).toBeNull()
@@ -978,7 +1030,7 @@ it.each([
         <AugmentHoverCard augmentSlug={slugFromPathSegment('test-77')!} />,
       ),
     ['ML', 'Slots'],
-    ['Enchantments', 'Damage', 'Description'],
+    ['Enchantments', 'Damage'],
   ],
   [
     'bonus',
@@ -1011,7 +1063,7 @@ it.each([
         <SetHoverCard setSlug={slugFromPathSegment('test-6')!} />,
       ),
     ['Pieces', 'Bonus tiers'],
-    ['Items', 'Set bonuses'],
+    ['Set bonuses', 'Items'],
   ],
   [
     'adventurePack',
