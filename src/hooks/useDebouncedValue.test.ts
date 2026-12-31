@@ -16,6 +16,26 @@ describe('useDebouncedValue', () => {
     expect(result.current).toBe('a')
   })
 
+  it('takes the new value on the very render the reset key changes', () => {
+    const seen: string[] = []
+    const { result, rerender } = renderHook(
+      ({ query, visit }) => {
+        const applied = useDebouncedValue(query, 100, visit)
+        seen.push(applied)
+        return applied
+      },
+      { initialProps: { query: 'old', visit: 1 } },
+    )
+    rerender({ query: 'pending', visit: 1 })
+    seen.length = 0
+    rerender({ query: 'linked', visit: 2 })
+    expect(seen[0]).toBe('linked')
+    act(() => {
+      vi.advanceTimersByTime(100)
+    })
+    expect(result.current).toBe('linked')
+  })
+
   it('holds the old value until the delay elapses', () => {
     const { result, rerender } = renderHook(
       ({ v: latestValue }) => useDebouncedValue(latestValue, 100),

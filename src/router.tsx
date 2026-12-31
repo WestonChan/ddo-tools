@@ -1,10 +1,12 @@
 import {
+  createBrowserHistory,
   createRootRoute,
   createRoute,
   createRouter,
   type RouterHistory,
 } from '@tanstack/react-router'
 import { parsedAddressSearch, addressSearchString } from './lib/addressSearch'
+import { listVisitHistory } from './lib/listVisitHistory'
 import AppLayout from './app/AppLayout'
 import {
   DamageCalculatorView,
@@ -133,7 +135,7 @@ export function createAppRouter(
   return createRouter({
     routeTree,
     basepath,
-    history,
+    history: listVisitHistory(history ?? createBrowserHistory()),
     parseSearch: parsedAddressSearch,
     stringifySearch: addressSearchString,
     defaultPendingComponent: RoutePendingView,
