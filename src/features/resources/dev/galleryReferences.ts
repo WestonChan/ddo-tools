@@ -122,16 +122,32 @@ const enchantmentExamples = [
     })),
 ] satisfies { title: string; card: CardReference<'enchantment'> }[]
 
-export const GALLERY_CARDS = [...Object.values(references), ...enchantmentExamples].flatMap(
-  ({ title, card }) =>
-    card.kind === 'hint'
-      ? []
-      : [
-          {
-            section: 'cards' as const,
-            title: title + ' card',
-            card,
-            branch: 'Detail pane and tooltip for the same reference.',
-          },
-        ],
+const additionalExamples = [
+  ...['legacy-craftable-ring', 'unverified-note', 'noted-damage'].map((slug) => {
+    const item = galleryItemBySlug(gallerySlug(slug))
+    return { title: item.name, card: { kind: 'item' as const, slug: item.slug } }
+  }),
+  {
+    title: 'Described augment',
+    card: {
+      kind: 'augment',
+      slug: GALLERY_AUGMENT_DETAILS.find((augment) => augment.description)!.slug,
+    },
+  },
+] satisfies { title: string; card: CardReference }[]
+export const GALLERY_CARDS = [
+  ...Object.values(references),
+  ...enchantmentExamples,
+  ...additionalExamples,
+].flatMap(({ title, card }) =>
+  card.kind === 'hint'
+    ? []
+    : [
+        {
+          section: 'cards' as const,
+          title: title + ' card',
+          card,
+          branch: 'Detail pane and tooltip for the same reference.',
+        },
+      ],
 )

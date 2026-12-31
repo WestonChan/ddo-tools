@@ -17,6 +17,7 @@ export function AugmentSlotDisplay({
   const symbol = augmentSlotSymbol(family, label)
   return (
     <span
+      data-card-piece="slot-mark"
       className={
         symbol
           ? `augment-slot-symbol augment-slot-symbol--${symbol.appearance}`

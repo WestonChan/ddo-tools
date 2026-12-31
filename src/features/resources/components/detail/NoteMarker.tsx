@@ -18,6 +18,7 @@ export function NoteMarker({ note }: { note: Note }): JSX.Element {
   return (
     <span>
       <DetailHintMark
+        data-card-piece="note"
         className="resources-note-marker focus-ring-proxy"
         text={`${note.text}\n${valueLabel}: ${valueText}`}
 

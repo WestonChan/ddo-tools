@@ -12,7 +12,7 @@ export function CardLevel(
   if (!numbers.length) return null
   const text = word + numbers.join(' / ')
   return (
-    <span className="resources-card-level">
+    <span data-card-piece="level" className="resources-card-level">
       <SearchText text={text} end={word.length} />
       <span className="num">
         <SearchText text={text} start={word.length} />

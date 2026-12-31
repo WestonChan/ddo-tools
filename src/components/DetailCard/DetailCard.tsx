@@ -114,12 +114,17 @@ function DetailCardHeader({
       <div className="detail-card__header-top">
         <div className="detail-card__title-block">
           <div className="detail-card__kicker-row">
-            <span className="section-label">
+            <span data-card-piece="kind" className="section-label">
               <SearchText text={kicker} />
             </span>
           </div>
           <div className="detail-card__name-row">
-            <h2 id={titleId} tabIndex={titleId ? -1 : undefined} className="detail-card__name">
+            <h2
+              id={titleId}
+              tabIndex={titleId ? -1 : undefined}
+              data-card-piece="name"
+              className="detail-card__name"
+            >
               <SearchText text={name} />
             </h2>
             {wikiLink && (
@@ -133,7 +138,11 @@ function DetailCardHeader({
             {badges}
           </div>
         </div>
-        {actions && <div className="detail-card__actions">{actions}</div>}
+        {actions && (
+          <div data-card-piece="pane-actions" className="detail-card__actions">
+            {actions}
+          </div>
+        )}
       </div>
       {facts && <div className="detail-card__facts">{facts}</div>}
     </header>
@@ -143,10 +152,10 @@ function DetailCardHeader({
 function DetailFact({ label, children }: { label: string; children?: ReactNode }): JSX.Element {
   return (
     <div className="detail-card__fact">
-      <span className="section-label">
+      <span data-card-piece="fact-label" className="section-label">
         <SearchText text={label} />
       </span>
-      <div>
+      <div data-card-piece="fact-value">
         {typeof children === 'number' ? (
           <span className="num">
             <SearchText text={children.toLocaleString('en-US')} />
@@ -186,7 +195,7 @@ function DetailCardSection({
       first={
         <>
           {heading && (
-            <h3 className="section-label">
+            <h3 data-card-piece="section-heading" className="section-label">
               <SearchText text={heading} />
             </h3>
           )}
@@ -220,7 +229,7 @@ function SectionFoldedByHeading({
   const [isExpanded, setIsExpanded] = useState(true)
   return (
     <section className="detail-card__section" data-section-key={sectionKey}>
-      <h3 className="section-label">
+      <h3 data-card-piece="section-heading" className="section-label">
         <button
           type="button"
           className="detail-card__section-toggle focus-ring-row focus-ring-proxy"
@@ -230,7 +239,7 @@ function SectionFoldedByHeading({
           <span>
             <SearchText text={heading} />
           </span>{' '}
-          <span className="detail-card__section-summary">
+          <span data-card-piece="control-count" className="detail-card__section-summary">
             <SearchText text={isExpanded ? foldSummary.open : foldSummary.closed} />
             <FoldArrow isExpanded={isExpanded} />
           </span>

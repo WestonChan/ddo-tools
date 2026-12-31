@@ -6,7 +6,7 @@ export function CardDescription({ entries }: { entries: readonly string[] }): JS
   return (
     <>
       {entries.map((description, index) => (
-        <p key={index} className="resources-detail-description">
+        <p key={index} data-card-piece="description" className="resources-detail-description">
           <SearchText text={description} />
         </p>
       ))}
@@ -62,6 +62,7 @@ export function BriefCardDescription({ entries }: { entries: readonly string[] }
       first={
         <p
           ref={descriptionRef}
+          data-card-piece="description"
           className={`resources-detail-description resources-detail-description--brief${isExpanded ? ' resources-detail-description--expanded' : ''}`}
         >
           <SearchText text={descriptionText} />

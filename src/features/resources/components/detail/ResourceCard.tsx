@@ -133,17 +133,17 @@ function resourceCard(card: ResourceDefinition): DetailCardDefinition {
       <>
         <NoteBadges notes={card.notes ?? []} />
         {chips?.isMinorArtifact && (
-          <span className="resources-chip">
+          <span data-card-piece="chip" className="resources-chip">
             <SearchText text="Minor artifact" />
           </span>
         )}
         {chips?.isLegacy && (
-          <span className="resources-chip" data-kind="legacy">
+          <span data-card-piece="chip" className="resources-chip" data-kind="legacy">
             <SearchText text="Legacy" />
           </span>
         )}
         {chips?.isCraftable && (
-          <span className="resources-chip" data-kind="craftable">
+          <span data-card-piece="chip" className="resources-chip" data-kind="craftable">
             <SearchText text="Craftable" />
           </span>
         )}

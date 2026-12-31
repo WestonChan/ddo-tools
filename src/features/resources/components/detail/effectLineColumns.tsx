@@ -16,7 +16,7 @@ export function effectHeading(row: EffectRow, isExpanded?: boolean): JSX.Element
   return (
     <SearchFilters values={row.filterValues}>
       {row.headingKind === 'set' ? (
-        <span className="resources-set-heading">
+        <span data-card-piece="set-heading" className="resources-set-heading">
           <span className="resources-set-name">
             <SearchText text={row.name} />
           </span>
@@ -24,7 +24,7 @@ export function effectHeading(row: EffectRow, isExpanded?: boolean): JSX.Element
             <SearchText text="Set" />
           </span>
           <span className="resources-set-spacer" />
-          <span className="resources-set-toggle">
+          <span data-card-piece="control-count" className="resources-set-toggle">
             <SearchText
               text={
                 isExpanded

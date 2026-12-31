@@ -36,7 +36,7 @@ export function OtherNameView({ entries }: { entries: readonly string[] }): JSX.
   return (
     <>
       {entries.map((description, index) => (
-        <p key={index} className="resources-hover-definition">
+        <p key={index} data-card-piece="other-name" className="resources-hover-definition">
           <SearchText text={description} />
         </p>
       ))}
@@ -260,7 +260,7 @@ function EffectBonusRows({
                 <div key={`${bonus.statName}-${index}`} className="resources-effect-group-member">
                   <EnchantmentName row={{ name: bonus.statName }} />
                   {calculation && (
-                    <span className="resources-effect-calculation">
+                    <span data-card-piece="calculation" className="resources-effect-calculation">
                       <SeparatedFacts facts={['Calculated', calculation]} />
                     </span>
                   )}
@@ -288,7 +288,7 @@ function EffectBonusRows({
               value={isHeaderValue ? null : numberWithPlusSign(bonus.value)}
             />
             {calculation && (
-              <span className="resources-effect-calculation">
+              <span data-card-piece="calculation" className="resources-effect-calculation">
                 <SeparatedFacts facts={['Calculated', calculation]} />
               </span>
             )}
@@ -321,7 +321,7 @@ export function OriginView({ entries }: { entries: readonly string[] }): JSX.Ele
   return (
     <>
       {entries.map((name, index) => (
-        <p key={index} className="resources-hover-origin">
+        <p key={index} data-card-piece="origin" className="resources-hover-origin">
           <ReferenceName
             card={{ cardless: 'openedFrom' }}
             hasInlineText

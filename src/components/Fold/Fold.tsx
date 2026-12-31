@@ -76,12 +76,12 @@ export function Fold({
         >
           {besideControl !== undefined && (
             <>
-              <span className="fold__beside-action">
+              <span data-card-piece="control-count" className="fold__beside-action">
                 <SearchText text={besideControl} />
               </span>{' '}
             </>
           )}
-          <span className="fold__action">
+          <span data-card-piece="fold-action" className="fold__action">
             <SearchText text={isExpanded ? 'Show less' : closedLabel} />
             <FoldArrow isExpanded={isExpanded} />
           </span>

@@ -1,0 +1,112 @@
+import { expect, test } from '@playwright/test'
+
+const inventory = [
+  'kind',
+  'name',
+  'fact-label',
+  'fact-value',
+  'section-heading',
+  'description',
+  'enchantment-name',
+  'bonus-type',
+  'enchantment-value',
+  'empty',
+  'damage',
+  'tier-heading',
+  'level',
+  'count',
+  'count-label',
+  'list-name',
+  'list-facts',
+  'row-count',
+  'note',
+  'ingredient-name',
+]
+
+test('every kind shares the same card pieces in pane and hover', async ({ page }) => {
+  await page.goto('/dev/components')
+  const cards = page.locator('.page-section:has(> #cards)')
+  await cards.waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  await expect
+    .poll(() =>
+      cards.evaluate((root) => {
+        const controls = root.querySelectorAll<HTMLElement>(
+          '.fold__control[aria-expanded="false"],.ledger-row--collapsible[aria-expanded="false"]',
+        )
+        for (const control of controls) if (control.isConnected) control.click()
+        return controls.length
+      }),
+    )
+    .toBe(0)
+  for (const variant of ['pane', 'hover']) {
+    const result = await cards.locator('.detail-card--' + variant).evaluateAll((roots, pieces) => {
+      const issues: string[] = []
+      const appearances = new Map<string, string>()
+      const names = new Set<string>()
+      for (const root of roots) {
+        const title = root.querySelector('.detail-card__name')!.textContent
+        for (const element of root.querySelectorAll<HTMLElement>('[data-card-piece]')) {
+          if (element.closest('.ledger-row--nested,.resources-effect-line')) continue
+          const piece = element.dataset.cardPiece!
+          names.add(piece)
+          if (!pieces.includes(piece)) continue
+          const style = getComputedStyle(element)
+          let look = [
+            style.fontFamily,
+            style.fontSize,
+            style.fontWeight,
+            style.color,
+            style.letterSpacing,
+            style.textTransform,
+          ]
+          let key = piece
+          if (piece === 'level') {
+            const digits = element.querySelector('.num')!
+            const numbers = getComputedStyle(digits)
+            const ratio = parseFloat(numbers.fontSize) / parseFloat(style.fontSize)
+            if (Math.abs(ratio - 0.92) > 0.001 || numbers.color !== style.color)
+              issues.push(title + ' level ' + ratio)
+            look = [numbers.fontFamily, ratio.toFixed(2)]
+          }
+          if (piece === 'note') key += ' ' + element.dataset.noteKind
+          const current = look.join(' ')
+          const previous = appearances.get(key)
+          if (previous && previous !== current)
+            issues.push(title + ' ' + key + ' ' + current + ' expected ' + previous)
+          if (!previous) appearances.set(key, current)
+          for (
+            let parent: Element | null = element;
+            parent &&
+            !parent.matches(
+              '.detail-card__header,.detail-card__section,.hover-card-row,.ledger-row,.ledger-header-row,.ledger-cell,.cost-line,.resources-item-source-row',
+            );
+            parent = parent.parentElement
+          ) {
+            const css = getComputedStyle(parent)
+            if (
+              css.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+              css.backgroundImage !== 'none' ||
+              css.boxShadow !== 'none' ||
+              [
+                css.borderLeftWidth,
+                css.borderRightWidth,
+                css.borderTopWidth,
+                css.borderBottomWidth,
+              ].filter((width) => parseFloat(width) > 0).length > 1
+            )
+              issues.push(title + ' boxed ' + piece + ' by ' + parent.className)
+          }
+        }
+      }
+      return { issues: [...new Set(issues)], names: [...names] }
+    }, inventory)
+    expect.soft(result.issues, variant).toEqual([])
+    expect
+      .soft(
+        inventory.filter((piece) => !result.names.includes(piece)),
+        variant,
+      )
+      .toEqual([])
+  }
+})

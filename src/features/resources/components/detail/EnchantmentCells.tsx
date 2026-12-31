@@ -8,14 +8,18 @@ import { effectDamageText, isCalculatedEffectBonus } from './structuredRows'
 
 export function DamageLine({ text }: { text: string }): JSX.Element {
   return (
-    <span className="resources-effect-damage">
+    <span data-card-piece="damage" className="resources-effect-damage">
       <SearchText text={text} />
     </span>
   )
 }
 
 function emptyBonusCell(): JSX.Element {
-  return <span className="resources-bonus-empty">—</span>
+  return (
+    <span data-card-piece="empty" className="resources-bonus-empty">
+      —
+    </span>
+  )
 }
 
 function calculatedMarker(): JSX.Element {
@@ -60,9 +64,15 @@ export function EnchantmentName({
       ))}
     </>
   )
-  if (!socket) return <span className="resources-effect-name">{label}</span>
+  if (!socket)
+    return (
+      <span data-card-piece="enchantment-name" className="resources-effect-name">
+        {label}
+      </span>
+    )
   return (
     <span
+      data-card-piece="socket-name"
       className={`resources-effect-name resources-socket-name${socket.isEmpty ? ' resources-socket-name--empty' : ''}`}
     >
       <span
@@ -70,7 +80,7 @@ export function EnchantmentName({
       >
         {label}
         {socket.description && (
-          <span className="resources-socket-description">
+          <span data-card-piece="control-count" className="resources-socket-description">
             <SearchText text={socket.description} />
           </span>
         )}
@@ -87,7 +97,7 @@ export function EnchantmentType({
   hint?: string
 }): JSX.Element {
   return type ? (
-    <span className="resources-effect-type">
+    <span data-card-piece="bonus-type" className="resources-effect-type">
       <SearchText text={type} hint={hint} />
     </span>
   ) : (
@@ -102,7 +112,7 @@ export function EnchantmentValue({
   effect?: EffectRow['effect']
 }): JSX.Element {
   return value ? (
-    <span className="resources-effect-value num">
+    <span data-card-piece="enchantment-value" className="resources-effect-value num">
       <SearchText text={value} />
       {effect?.bonuses.some(isCalculatedEffectBonus) && calculatedMarker()}
     </span>
@@ -114,7 +124,7 @@ export function TierHeading(
   row: Pick<EffectRow, 'name' | 'craftingSystem' | 'onOpenItem'>,
 ): JSX.Element {
   return (
-    <span className="resources-set-tier-heading">
+    <span data-card-piece="tier-heading" className="resources-set-tier-heading">
       {row.craftingSystem ? (
         <ReferenceName
           card={{ kind: 'craftingSystem', ...row.craftingSystem, onOpenItem: row.onOpenItem }}

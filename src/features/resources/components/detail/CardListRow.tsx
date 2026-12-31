@@ -1,5 +1,5 @@
 import type { JSX, ReactNode } from 'react'
-import { CostLineList, SeparatedFacts } from '../../../../components'
+import { SearchText, CostLineList, SeparatedFacts } from '../../../../components'
 import { CardLevel } from './CardLevel'
 import type { ResourceCostLine } from './resourceCostLines'
 import { sentenceCased } from './sentenceCased'
@@ -36,13 +36,17 @@ export function CardListRow({
     isRareLoot && 'Rare',
     tier?.trim() && sentenceCased(tier),
     pack?.trim(),
-    count != null && countLabel(count, 'item'),
+    count != null && (
+      <span data-card-piece="row-count">
+        <SearchText text={countLabel(count, 'item')} />
+      </span>
+    ),
   ]
   return (
     <div className="resources-hover-row resources-source-item-row hover-card-row">
-      <span>{children}</span>
+      <span data-card-piece="list-name">{children}</span>
       {facts.some(Boolean) && (
-        <span className="resources-source-item-details">
+        <span data-card-piece="list-facts" className="resources-source-item-details">
           <SeparatedFacts facts={facts} />
         </span>
       )}
