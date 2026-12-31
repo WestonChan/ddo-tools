@@ -1436,11 +1436,11 @@ describe('ItemDetailCard drop locations', () => {
       'false',
     )
   })
-  it('writes the quest level in the same font as its label', () => {
+  it('sets only the quest level digits in number type', () => {
     renderItemDetailCard({ ...plainItem, quests: [quest({ level: 25 })] })
     const level = screen.getByText(/^Level/)
     expect(level).toHaveTextContent('Level 25')
-    expect(level.querySelector('.num')).toBeNull()
+    expect(level.querySelector('.num')?.textContent).toBe('25')
   })
   it('renders a wiki link icon next to each quest in Obtained from', () => {
     renderItemDetailCard({ ...plainItem, quests: [quest()] })

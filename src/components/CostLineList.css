@@ -3,6 +3,8 @@
 }
 
 .cost-line-list {
+  color: var(--text-body);
+  font-size: var(--fs-hover-copy);
   display: grid;
   grid-template-columns: max-content max-content minmax(0, 1fr);
   align-items: start;

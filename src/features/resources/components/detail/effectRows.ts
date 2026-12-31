@@ -1,3 +1,4 @@
+import { countLabel } from './countLabel'
 import {
   type Effect,
   type Item,
@@ -350,7 +351,7 @@ export function itemSlotRows(
             : (options?.notCraftingReason ??
               (options?.optionSetSlug
                 ? options.options.length
-                  ? `${options.options.length} ${options.options.length === 1 ? 'choice' : 'choices'}`
+                  ? countLabel(options.options.length, 'choice')
                   : 'No choices served'
                 : null))),
       },
@@ -537,7 +538,7 @@ function setRows(
     rows.push({
       ...baseRow,
       key: `${baseRow.key}-tier-${tier.equippedCount}`,
-      name: `${tier.equippedCount} pieces`,
+      name: countLabel(tier.equippedCount, 'piece'),
       headingKind: 'tier',
     })
     rows.push(

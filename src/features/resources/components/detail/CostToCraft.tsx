@@ -1,3 +1,4 @@
+import { countLabel } from './countLabel'
 import {
   useLayoutEffect,
   useMemo,
@@ -217,9 +218,7 @@ export function CostToCraft({ entries }: { entries: readonly CostToCraftEntry[] 
           className="resources-craft-total"
           expansion={totalExpansion}
           closedLabel={
-            moreCount
-              ? `${moreCount} more ${moreCount === 1 ? 'ingredient' : 'ingredients'} and recipes`
-              : 'Show recipes'
+            moreCount ? `${countLabel(moreCount, 'more ingredient')} and recipes` : 'Show recipes'
           }
           first={
             <>

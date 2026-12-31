@@ -1,3 +1,4 @@
+import { countLabel } from './countLabel'
 import type { JSX } from 'react'
 import { SearchFilters, SearchText, FoldArrow, type LedgerColumn } from '../../../../components'
 import type { EffectRow } from './effectRows'
@@ -30,7 +31,7 @@ export function effectHeading(row: EffectRow, isExpanded?: boolean): JSX.Element
                   ? 'Hide'
                   : row.hasMatchingTier
                     ? 'Contains a match'
-                    : `${row.bonusCount} ${row.bonusCount === 1 ? 'bonus' : 'bonuses'}`
+                    : countLabel(row.bonusCount ?? 0, 'bonus')
               }
             />
             <FoldArrow isExpanded={isExpanded ?? false} />

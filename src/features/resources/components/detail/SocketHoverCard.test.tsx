@@ -46,7 +46,7 @@ it.each([
   expect(screen.getByText(slotName(socket))).toBeVisible()
   expect(screen.getByText('Family').parentElement).toHaveTextContent(familyNames[socket.family])
   expect(screen.getByText('Items').closest('.detail-value-row')).toHaveTextContent(
-    String(socket.item_count),
+    socket.item_count.toLocaleString('en-US'),
   )
   if (socket.crafting_system) {
     expect(screen.getByText('Crafting system').parentElement).toHaveTextContent(

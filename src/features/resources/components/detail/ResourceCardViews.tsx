@@ -1,3 +1,6 @@
+import { CardListRow } from './CardListRow'
+import { CardLevel } from './CardLevel'
+import { countLabel } from './countLabel'
 import { EnchantmentRow, LinkedEnchantmentRow } from './EnchantmentRow'
 import { EnchantmentName, DamageLine, TierHeading } from './EnchantmentCells'
 import type { RecipeRowProps } from './RecipeRowViews'
@@ -17,13 +20,7 @@ import type { ItemClickie, Effect, EffectBonus } from '../../queries/items'
 import type { ItemSourceEntry, ItemStatSection } from './ItemDetailCard'
 import { SourceRow } from './SourceRow'
 import { DetailHintMark } from './DetailHintMark'
-import {
-  DetailStats,
-  CostLineList,
-  SeparatedFacts,
-  SearchText,
-  DetailValueRow,
-} from '../../../../components'
+import { DetailStats, SeparatedFacts, SearchText, DetailValueRow } from '../../../../components'
 
 export function DamageView({ entries }: { entries: readonly string[] }): JSX.Element {
   return (
@@ -55,12 +52,7 @@ export function CountsView({
   return (
     <>
       {entries.map((count) => (
-        <DetailValueRow
-          key={count.label}
-          label={count.label}
-          value={count.value}
-          className="hover-card-row"
-        />
+        <DetailValueRow key={count.label} label={count.label} value={count.value} />
       ))}
     </>
   )
@@ -83,7 +75,7 @@ export function LinkedItemsView({ entries }: { entries: readonly LinkedItem[] })
   return (
     <div className="resources-hover-rows resources-linked-items">
       {entries.map(({ slug, name, onOpenItem, ...facts }) => (
-        <LinkedPieceRow key={slug} {...facts}>
+        <CardListRow key={slug} {...facts}>
           <ReferenceName
             card={{ kind: 'item', slug, onOpenItem }}
             hasInlineText
@@ -91,7 +83,7 @@ export function LinkedItemsView({ entries }: { entries: readonly LinkedItem[] })
           >
             {name}
           </ReferenceName>
-        </LinkedPieceRow>
+        </CardListRow>
       ))}
     </div>
   )
@@ -105,47 +97,12 @@ export function LinkedAugmentsView({
   return (
     <div className="resources-hover-rows resources-linked-items">
       {entries.map(({ slug, name, minimumLevel }) => (
-        <LinkedPieceRow key={slug} minimumLevel={minimumLevel}>
+        <CardListRow key={slug} minimumLevel={minimumLevel}>
           <ReferenceName card={{ kind: 'augment', slug }} hasInlineText>
             {name}
           </ReferenceName>
-        </LinkedPieceRow>
+        </CardListRow>
       ))}
-    </div>
-  )
-}
-
-export function LinkedPieceRow({
-  children,
-  slot,
-  minimumLevel,
-  isRareLoot,
-  chest,
-  price = [],
-  tier,
-  pack,
-}: Omit<LinkedItem, 'slug' | 'name' | 'onOpenItem'> & { children: ReactNode }): JSX.Element {
-  const facts = [
-    minimumLevel != null && `ML ${minimumLevel}`,
-    chest,
-    isRareLoot && 'Rare',
-    tier,
-    pack,
-  ]
-  return (
-    <div className="resources-hover-row resources-source-item-row hover-card-row">
-      <span>{children}</span>
-      {slot && (
-        <span>
-          <SearchText text={slot} />
-        </span>
-      )}
-      {facts.some(Boolean) && (
-        <span className="resources-source-item-details">
-          <SeparatedFacts facts={facts} />
-        </span>
-      )}
-      <CostLineList lines={price} />
     </div>
   )
 }
@@ -155,8 +112,7 @@ function SourceLevel({
   epicLevel,
 }: Pick<ItemSourceEntry, 'level' | 'epicLevel'>): JSX.Element {
   const className = 'resources-item-source-level'
-  const levels = [level, epicLevel].filter((level) => level !== null).join(' / ')
-  const label = <SearchText text={`Level ${levels}`} />
+  const label = <CardLevel level={level} epicLevel={epicLevel} />
   return level !== null && epicLevel !== null ? (
     <DetailHintMark className={className} text={`Heroic ${level}, epic ${epicLevel}`}>
       {label}
@@ -400,19 +356,16 @@ export function SourceQuestsView({
   entries: readonly (SourceQuest & { onOpenItem?: OpenItem })[]
 }): JSX.Element {
   return (
-    <div className="resources-hover-rows">
+    <div className="resources-hover-rows resources-linked-items">
       {entries.map((quest) => (
-        <div key={quest.slug} className="resources-hover-row hover-card-row">
+        <CardListRow key={quest.slug} level={quest.level}>
           <ReferenceName
             card={{ kind: 'quest', slug: quest.slug, onOpenItem: quest.onOpenItem }}
-            hasInlineText={false}
+            hasInlineText
           >
             {quest.name}
           </ReferenceName>
-          <span>
-            <SearchText text={quest.level === null ? '' : `Level ${quest.level}`} />
-          </span>
-        </div>
+        </CardListRow>
       ))}
     </div>
   )
@@ -421,22 +374,16 @@ export function SourceQuestsView({
 export function AcceptedItemsView({
   entries,
 }: {
-  entries: readonly (CardReference<'itemList' | 'itemRule'> & { count: string })[]
+  entries: readonly (CardReference<'itemList' | 'itemRule'> & { count: number })[]
 }): JSX.Element {
   return (
-    <div className="resources-hover-rows resources-accepted-items">
+    <div className="resources-hover-rows resources-linked-items">
       {entries.map(({ count, ...definition }) => (
-        <div
-          key={`${definition.kind}-${definition.slug}`}
-          className="resources-hover-row hover-card-row"
-        >
+        <CardListRow key={`${definition.kind}-${definition.slug}`} count={count}>
           <ReferenceName card={definition} hasInlineText>
             {definition.name}
           </ReferenceName>
-          <span>
-            <SearchText text={count} />
-          </span>
-        </div>
+        </CardListRow>
       ))}
     </div>
   )
@@ -466,7 +413,7 @@ export function SetTiersView({
       {entries.map((tier) => (
         <div key={tier.equippedCount}>
           <div className="resources-set-tier hover-card-row">
-            <TierHeading name={`${tier.equippedCount} pieces`} />
+            <TierHeading name={countLabel(tier.equippedCount, 'piece')} />
           </div>
           {tier.effects.map((effect) => (
             <LinkedEnchantmentRow

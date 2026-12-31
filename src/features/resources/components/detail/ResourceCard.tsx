@@ -1,3 +1,4 @@
+import { countLabel } from './countLabel'
 import type { Slug, ApiQueryParameters } from '../../../../lib/api'
 import type { ItemMatch } from '../../queries/items'
 import type { CardReference } from './cardReferences'
@@ -70,7 +71,7 @@ function cardSections(card: ResourceDefinition): DetailCardSectionContent[] {
     const declaration = CARD_SECTIONS[key]
     if (key === 'cost-to-craft') {
       const [{ picks, lines }] = card.sections[key]!
-      const pickSummary = `${picks.length} ${picks.length === 1 ? 'pick' : 'picks'}`
+      const pickSummary = countLabel(picks.length, 'pick')
       sections.push(
         detailCardSection({
           key,
@@ -79,12 +80,7 @@ function cardSections(card: ResourceDefinition): DetailCardSectionContent[] {
           foldSummary: {
             open: pickSummary,
             closed: (
-              <SeparatedFacts
-                facts={[
-                  pickSummary,
-                  `${lines.length} ${lines.length === 1 ? 'ingredient' : 'ingredients'}`,
-                ]}
-              />
+              <SeparatedFacts facts={[pickSummary, countLabel(lines.length, 'ingredient')]} />
             ),
           },
         }),

@@ -332,7 +332,7 @@ it.each([undefined, { name: 'Enhancement', itemCount: 12345 }, { name: 'Artifact
           within(section as HTMLElement)
             .getByText('Items with ' + bonusType.name)
             .closest('.detail-value-row'),
-        ).toHaveTextContent(String(bonusType.itemCount))
+        ).toHaveTextContent(bonusType.itemCount.toLocaleString('en-US'))
     }
     expect(counts[0].textContent).toBe(counts[1].textContent)
   },
@@ -674,6 +674,15 @@ afterEach(() => {
 it('shows just the epic level when a quest has no heroic level', () => {
   render(<QuestDetailCard questSlug={slugFromPathSegment('epic-only')!} />)
   expect(screen.getByText('Level').parentElement?.textContent).toBe('Level30')
+})
+it('leaves no empty facts or separator next to a name with no level', () => {
+  const source = toQuestChain(questChain)
+  const { container } = render(
+    <SourceDetailCard source={{ ...source, quests: [{ ...source.quests[0], level: null }] }} />,
+  )
+  const row = container.querySelector('[data-section-key="quests"] .resources-source-item-row')!
+  expect(row.textContent).toBe(source.quests[0].name)
+  expect(row.querySelector('.resources-source-item-details')).toBeNull()
 })
 
 it('keeps embedded bonus details under the same kind word while loading', () => {
@@ -1177,7 +1186,12 @@ const sectionEntryFields: Record<string, Record<string, string[]>> = {
   },
   bonus: {
     'granted-stats': ['Armor Class', 'Saving Throws'],
-    'found-on': ['Items', String(riposteDetail.items.total), 'Augments', 'Set tiers'],
+    'found-on': [
+      'Items',
+      riposteDetail.items.total.toLocaleString('en-US'),
+      'Augments',
+      'Set tiers',
+    ],
   },
   quest: { items: ['Storm Blade', 'Main Hand', 'ML 20'] },
   set: {
@@ -1185,7 +1199,7 @@ const sectionEntryFields: Record<string, Record<string, string[]>> = {
     'set-bonuses': ['Positive Spell Power', 'Equipment', '+36'],
   },
   adventurePack: {
-    items: ['Bastard Sword of the Fallen Age', 'Main Hand', 'ML 13', 'any end chest'],
+    items: ['Bastard Sword of the Fallen Age', 'Main Hand', 'ML 13', 'Any end chest'],
   },
   questChain: {
     quests: ["The Kobold's Den: Clan Gnashtooth", 'Level 3'],
@@ -1193,7 +1207,7 @@ const sectionEntryFields: Record<string, Record<string, string[]>> = {
   },
   saga: {
     quests: ['Back to Basics', 'Level 3'],
-    items: ['Black Pearl Ring', 'Ring', 'ML 29', 'epic'],
+    items: ['Black Pearl Ring', 'Ring', 'ML 29', 'Epic'],
   },
   craftingSystem: { recipes: ['Attributes +5', 'Charisma +5', 'Dexterity +5', '+3 more'] },
   vendor: {
@@ -1583,7 +1597,7 @@ it.each(['pane', 'hover'] as const)(
     )
     const [item] = adventurePack.items
     expect(container.querySelector('.resources-source-item-details')?.textContent).toBe(
-      `ML ${item.minimum_level}, ${item.chest}${item.is_rare ? ', Rare' : ''}`,
+      `${item.slot}, ML ${item.minimum_level}, Any end chest${item.is_rare ? ', Rare' : ''}`,
     )
   },
 )

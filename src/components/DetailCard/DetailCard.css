@@ -263,7 +263,7 @@
   gap: var(--space-1-5);
   column-gap: var(--hover-card-row-gap, var(--space-1-5));
   min-height: var(--hover-card-row-min-height, 26px);
-  padding: var(--hover-card-row-padding, var(--space-1) 0);
+  padding: var(--hover-card-row-padding, var(--space-0-5) 0);
   border-bottom: 1px solid var(--border-hairline);
   font-size: var(--hover-card-row-font-size, var(--fs-label));
 }
@@ -274,24 +274,11 @@
   color: var(--text-muted);
 }
 
-.detail-value-row__type {
-  flex: 0 0 var(--detail-value-row-type-width);
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .detail-value-row__value {
   min-width: var(--detail-value-row-value-width);
-  color: var(--text-accent);
-  font-weight: var(--fw-semibold);
+  color: var(--text-numeric);
+  font-weight: var(--fw-regular);
   text-align: right;
-}
-
-.detail-value-row[data-tone='damage'] .detail-value-row__value {
-  color: var(--rust-400);
 }
 
 .detail-card--hover {

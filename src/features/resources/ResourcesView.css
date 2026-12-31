@@ -727,14 +727,12 @@ button.resources-hover-anchor {
   overflow-wrap: anywhere;
 }
 
-.resources-recipe-row .resources-hover-anchor--inline,
-.resources-accepted-items .resources-hover-anchor--inline {
+.resources-recipe-row .resources-hover-anchor--inline {
   --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px) * 1.25));
   --focus-ring-proxy-bottom: calc(-1 * (var(--space-0-5) + var(--space-px) * 0.75));
 }
 
-.detail-card--hover .resources-recipe-row .resources-hover-anchor--inline,
-.detail-card--hover .resources-accepted-items .resources-hover-anchor--inline {
+.detail-card--hover .resources-recipe-row .resources-hover-anchor--inline {
   --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px) / 2));
   --focus-ring-proxy-bottom: calc(-1 * (var(--space-0-5) + var(--space-px) * 1.5));
 }
@@ -788,19 +786,6 @@ button.resources-hover-anchor {
   flex-direction: column;
 }
 
-.resources-accepted-items {
-  row-gap: var(--linked-name-row-gap);
-}
-
-.resources-accepted-items > .resources-hover-row {
-  column-gap: var(--hover-card-row-gap, var(--space-2-5));
-}
-
-.resources-accepted-items .resources-hover-row > .resources-hover-anchor {
-  overflow: visible;
-  white-space: normal;
-}
-
 .resources-hover-row {
   display: flex;
   align-items: center;
@@ -830,14 +815,8 @@ button.resources-hover-anchor {
   white-space: nowrap;
 }
 
-.resources-accepted-items > .resources-hover-row > span:last-child {
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
 .resources-linked-items {
   --hover-card-row-font-size: var(--fs-body-sm);
-  --hover-card-row-padding: var(--space-0-5) 0;
 
   row-gap: var(--linked-name-row-gap);
 }
@@ -866,6 +845,13 @@ button.resources-hover-anchor {
   }
 }
 
+.resources-card-level {
+  white-space: nowrap;
+}
+.resources-card-level .num {
+  font-size: 0.92em;
+  color: inherit;
+}
 .resources-source-item-details {
   flex: 1 1 auto;
 }

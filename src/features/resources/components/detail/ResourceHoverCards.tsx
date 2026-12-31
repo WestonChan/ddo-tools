@@ -1,5 +1,4 @@
 import { useOpenItemFromCard, type OpenItem } from './useOpenItemFromCard'
-import { itemCountLabel } from './itemCountLabel'
 
 import type { CardReference } from './cardReferences'
 import type { ReactNode } from 'react'
@@ -190,13 +189,13 @@ export function useSourceDetailDefinition(props: SourceDetailCardProps): Resourc
               kind: 'itemList' as const,
               slug: list.slug,
               name: list.name,
-              count: itemCountLabel(list.items.length),
+              count: list.items.length,
             })),
             ...source.itemRules.map((rule) => ({
               kind: 'itemRule' as const,
               slug: rule.slug,
               name: rule.name,
-              count: `matches ${itemCountLabel(rule.itemCount)}`,
+              count: rule.itemCount,
             })),
           ].map((definition) => ({
             ...definition,

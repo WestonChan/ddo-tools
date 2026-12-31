@@ -1,3 +1,4 @@
+import { countLabel } from './countLabel'
 import type { JSX, ReactNode } from 'react'
 import {
   SearchText,
@@ -43,7 +44,7 @@ export function SourceRow({
             : 'Show'
           : null
       }
-      besideControl={`${costLines.length} ingredients`}
+      besideControl={countLabel(costLines.length, 'ingredient')}
       first={
         <>
           <div className="resources-item-source-head">

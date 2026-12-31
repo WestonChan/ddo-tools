@@ -1005,25 +1005,29 @@ test('long Accepted items names wrap from the same left edge in both card varian
 }) => {
   await page.setViewportSize({ width: 375, height: 900 })
   await page.goto('/dev/components')
-  await expect(page.locator('.resources-accepted-items').first()).toBeVisible()
+  await expect(page.locator('[data-section-key="accepted-items"]').first()).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   for (const variant of ['pane', 'hover']) {
     const counts = await page
       .locator(
-        `.detail-card--${variant} .resources-accepted-items > .resources-hover-row > span:last-child`,
+        `.detail-card--${variant} [data-section-key="accepted-items"] .resources-source-item-details .separated-facts`,
       )
       .evaluateAll((elements) =>
-        elements.map((element) => ({
-          text: element.textContent,
-          height: element.getBoundingClientRect().height,
-          lineHeight: parseFloat(getComputedStyle(element).lineHeight),
-        })),
+        elements.map((element) => {
+          const range = document.createRange()
+          range.selectNodeContents(element)
+          return {
+            text: element.textContent,
+            lineCount: new Set([...range.getClientRects()].map((rect) => rect.top)).size,
+          }
+        }),
       )
     expect(counts.length).toBeGreaterThan(0)
-    for (const count of counts)
-      expect(count.height, count.text ?? variant).toBeCloseTo(count.lineHeight)
+    for (const count of counts) expect(count.lineCount, count.text ?? variant).toBe(1)
     const names = await page
-      .locator(`.detail-card--${variant} .resources-accepted-items .resources-hover-anchor`)
+      .locator(
+        `.detail-card--${variant} [data-section-key="accepted-items"] .resources-hover-anchor`,
+      )
       .evaluateAll((anchors) =>
         anchors.map((anchor) => {
           const range = document.createRange()

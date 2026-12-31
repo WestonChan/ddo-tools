@@ -110,7 +110,7 @@ it.each([
     kind: 'quest',
     address: '/v1/quests/' + firstQuest.slug,
     response: { ...quest, ...firstQuest, items: [] },
-    hasInlineText: false,
+    hasInlineText: true,
   },
   {
     place: 'the vendor',

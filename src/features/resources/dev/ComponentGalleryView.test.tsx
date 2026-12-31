@@ -21,7 +21,7 @@ import {
   ITEM_DEFINITION_STATES,
   itemDefinitionStatus,
 } from '../components/detail/itemDefinitionStatus'
-import { itemCountLabel } from '../components/detail/itemCountLabel'
+import { countLabel } from '../components/detail/countLabel'
 import { CARD_SECTIONS } from '../components/detail/cardSections'
 
 import type { SourceDetail } from '../queries/sources'
@@ -765,7 +765,7 @@ describe('gallery specimens', () => {
               })
               expect(anchor).toHaveClass('resources-hover-anchor')
               expect(anchor.closest('.resources-hover-row')).toHaveTextContent(
-                `${definition.name}${'items' in definition ? itemCountLabel(definition.items.length) : `matches ${itemCountLabel(definition.itemCount)}`}`,
+                `${definition.name}${countLabel('items' in definition ? definition.items.length : definition.itemCount, 'item')}`,
               )
             }
           }
