@@ -234,11 +234,11 @@ it('shows a captured text-only effect name and keeps its prose on hover', () => 
 it.each([
   toEffect(
     apiFixture(blueChoices)
-      .augments.flatMap((gem) => gem.effects as ApiEffect[])
-      .find((effect) => effect.effect_slug === capturedRiposteDetail.slug)!,
+      .augments.flatMap((gem) => gem.effects)
+      .find((effect) => effect.effect.slug === capturedRiposteDetail.slug) as ServedEffect,
     0,
   ),
-  toEffect(capturedTextOnlyItem.effects[0] as ApiEffect, 0),
+  toEffect(capturedTextOnlyItem.effects[0] as ServedEffect, 0),
 ])('shares the ledger cells for $name with augment, set and applicable stat rows', (effect) => {
   const originName = capturedSet.name
   const { container } = render(
