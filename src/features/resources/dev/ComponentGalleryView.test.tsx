@@ -13,8 +13,8 @@ import {
 } from '../queries/items'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
-import { HoverCardProvider } from '../../../components'
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
+import { HoverCardProvider, ROW_CARD_OPEN_DELAY_MS } from '../../../components'
 import { cardNameIn } from '../../../test/cardNameIn'
 import { matchingFacts } from '../../../test/matchingFacts'
 import { render as renderWithQueryClient } from '../../../test/renderWithQueryClient'
@@ -80,6 +80,7 @@ vi.mock('../../../hooks', async (importOriginal) => ({
 }))
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 it.each(['Colour socket', 'Dinosaur Bone mirror slot'])(
@@ -335,6 +336,7 @@ it.each(
       for (const [position, set] of choice.sets.entries())
         targets.set(`${key}/set-${position}`, { kind: 'set', name: set.name })
     }
+    vi.useFakeTimers()
     for (const rows of [variant === 'pane' ? paneRows : hoverRows])
       for (const row of rows) {
         const target = targets.get(row.dataset.rowKey!)
@@ -344,14 +346,14 @@ it.each(
         expect(names).toHaveLength(target && !doesRowAct ? 1 : 0)
         const anchor = names[0] ?? row
         fireEvent.mouseEnter(anchor)
+        await act(() => vi.advanceTimersByTimeAsync(ROW_CARD_OPEN_DELAY_MS))
         if (target) {
-          const card = await screen.findByRole('dialog')
+          const card = screen.getByRole('dialog')
           expect(card).toHaveAttribute('data-kind', target.kind)
           expect(card.querySelector('.detail-card__name')).toHaveTextContent(target.name)
         } else expect(screen.queryByRole('dialog')).toBeNull()
         fireEvent.mouseLeave(anchor, { relatedTarget: document.body })
-        if (target) await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-        else expect(screen.queryByRole('dialog')).toBeNull()
+        expect(screen.queryByRole('dialog')).toBeNull()
       }
     expect(fetchSpy).not.toHaveBeenCalled()
     client.clear()
