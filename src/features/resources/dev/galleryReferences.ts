@@ -5,6 +5,7 @@ import {
   GALLERY_ITEMS,
   GALLERY_SETS,
   GALLERY_AUGMENT_DETAILS,
+  GREEN_STEEL_AUGMENT,
   galleryItemBySlug,
   gallerySourceDetail,
   gallerySlug,
@@ -146,6 +147,10 @@ const additionalExamples = [
     const item = galleryItemBySlug(gallerySlug(slug))
     return { title: item.name, card: { kind: 'item' as const, slug: item.slug } }
   }),
+  {
+    title: 'Crafting slot augment',
+    card: { kind: 'augment', slug: GREEN_STEEL_AUGMENT.slug },
+  },
   {
     title: 'Described augment',
     card: {
