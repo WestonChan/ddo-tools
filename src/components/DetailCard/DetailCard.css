@@ -90,6 +90,10 @@
   font-weight: var(--fw-semibold);
 }
 
+.detail-card__facts:has([data-card-name]) .detail-card__fact {
+  gap: var(--space-1-5);
+}
+
 .detail-card__fact .num {
   color: var(--text-numeric);
   font-size: inherit;
