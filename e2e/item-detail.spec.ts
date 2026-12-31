@@ -3023,7 +3023,14 @@ test('a loading bonus keeps its kind word and line height', async ({ page }) => 
     `Value+${capturedNecklace.effects.find((effect) => effect.effect.slug === charismaDetail.slug)!.value}`,
   )
   const loadingHeight = (await kicker.boundingBox())?.height
+  await expect(card.getByText('Loading bonus…')).toBeVisible()
   releaseEffectDetail()
+  await expect(
+    card
+      .locator('[data-section-key="found-on"] .detail-value-row')
+      .filter({ has: page.getByText('Items', { exact: true }) })
+      .locator('[data-card-piece="count"]'),
+  ).toHaveText(charismaDetail.items.total.toLocaleString('en-US'))
   await expect(card.getByText('Loading bonus…')).toHaveCount(0)
   await expect(kicker).toHaveText('Enchantment')
   expect((await kicker.boundingBox())?.height).toBe(loadingHeight)
