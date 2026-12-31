@@ -707,13 +707,13 @@ button.resources-hover-anchor {
   overflow-wrap: anywhere;
 }
 
-.resources-recipe-row .resources-hover-anchor--inline,
+.resources-recipe-row__outputs .resources-hover-anchor--inline,
 .resources-accepted-items .resources-hover-anchor--inline {
   --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px) * 1.25));
   --focus-ring-proxy-bottom: calc(-1 * (var(--space-0-5) + var(--space-px) * 0.75));
 }
 
-.detail-card--hover .resources-recipe-row .resources-hover-anchor--inline,
+.detail-card--hover .resources-recipe-row__outputs .resources-hover-anchor--inline,
 .detail-card--hover .resources-accepted-items .resources-hover-anchor--inline {
   --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px) / 2));
   --focus-ring-proxy-bottom: calc(-1 * (var(--space-0-5) + var(--space-px) * 1.5));
@@ -721,6 +721,11 @@ button.resources-hover-anchor {
 
 .resources-linked-items .resources-hover-anchor--inline {
   --focus-ring-proxy-bottom: calc(-1 * var(--space-1));
+}
+
+.cost-line__name .resources-hover-anchor--inline {
+  --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px) * 0.75));
+  --focus-ring-proxy-bottom: calc(-1 * (var(--space-1) - var(--space-px) / 2));
 }
 
 .resources-item-source-title .resources-hover-anchor {
@@ -1383,6 +1388,7 @@ button.resources-hover-anchor {
 }
 
 .resources-craft-total > .fold__line {
+  height: calc(var(--cost-line-height) + 2 * var(--space-1));
   margin-block: calc(-1 * var(--space-1));
 }
 

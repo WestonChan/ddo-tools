@@ -1,13 +1,16 @@
 :root {
+  --cost-line-height: calc(var(--fs-hover-copy) * var(--lh-body));
   --linked-name-row-gap: calc(var(--space-1) + var(--space-px));
 }
 
 .cost-line-list {
+  color: var(--text-body);
+  font-size: var(--fs-hover-copy);
   display: grid;
   grid-template-columns: max-content max-content minmax(0, 1fr);
   align-items: start;
   row-gap: var(--linked-name-row-gap);
-  line-height: 1.5em;
+  line-height: var(--cost-line-height);
 }
 
 .cost-line-list--detail-lines {
