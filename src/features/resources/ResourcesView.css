@@ -1400,11 +1400,8 @@ button.resources-hover-anchor {
 }
 
 .resources-craft-total > .fold__line {
-  margin-block: calc((var(--cost-line-height) - var(--fold-line-height)) / 2);
-
-  & .fold__control {
-    line-height: var(--cost-line-height);
-  }
+  height: calc(var(--cost-line-height) + 2 * var(--space-1));
+  margin-block: calc(-1 * var(--space-1));
 }
 
 .resources-craft-pick-line {
