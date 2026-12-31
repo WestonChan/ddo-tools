@@ -44,6 +44,7 @@ interface Visit<List> {
 export interface ListVisitStore<List> {
   snapshot: () => Visit<List>
   save: (visit: Visit<List>) => void
+  setScrollTop: (scrollTop: number) => void
   subscribe: (listener: () => void) => () => void
 }
 

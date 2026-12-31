@@ -213,6 +213,9 @@ export function resourceListVisitStore<Category extends ResourceCategory>(
       )
       return { list, scrollTop: state.scrollTop }
     },
+    setScrollTop(scrollTop) {
+      store.save({ scrollTop })
+    },
     save({ list, scrollTop }) {
       store.save({
         filters: selectedFields(RESOURCE_LIST_CONFIGURATION[category].filters, list),
