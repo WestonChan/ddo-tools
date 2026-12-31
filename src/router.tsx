@@ -4,6 +4,7 @@ import {
   createRouter,
   type RouterHistory,
 } from '@tanstack/react-router'
+import { parsedAddressSearch, addressSearchString } from './lib/addressSearch'
 import AppLayout from './app/AppLayout'
 import {
   DamageCalculatorView,
@@ -133,6 +134,8 @@ export function createAppRouter(
     routeTree,
     basepath,
     history,
+    parseSearch: parsedAddressSearch,
+    stringifySearch: addressSearchString,
     defaultPendingComponent: RoutePendingView,
     defaultPreload: 'intent',
   })
