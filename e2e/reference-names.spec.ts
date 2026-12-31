@@ -1,10 +1,13 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-function specimen(page: Page, title: string): Locator {
-  return page
+async function openSpecimen(page: Page, title: string): Promise<Locator> {
+  await page.goto('/dev/components')
+  const pane = page
     .locator('.component-gallery__specimen')
     .filter({ has: page.getByRole('heading', { name: title, exact: true }) })
     .locator('.detail-card--pane')
+  await pane.waitFor()
+  return pane
 }
 
 async function checkCard(page: Page, link: Locator, kind: string): Promise<void> {
@@ -27,8 +30,7 @@ test('Makes links open item, augment and upgraded item cards without fetching', 
   page.on('request', (request) => {
     if (new URL(request.url()).pathname.startsWith('/v1/')) requests.push(request.url())
   })
-  await page.goto('/dev/components')
-  const recipes = specimen(page, 'Recipe outputs and costs')
+  const recipes = await openSpecimen(page, 'Recipe outputs and costs')
   for (const [title, kind] of [
     ['Gallery Mixed Costs Recipe', 'item'],
     ['Gallery Augment Recipe', 'augment'],
@@ -42,10 +44,8 @@ test('Makes links open item, augment and upgraded item cards without fetching', 
   expect(requests).toEqual([])
 })
 test('vendor prices open their list, rule and item cards', async ({ page }) => {
-  await page.goto('/dev/components')
-  const prices = specimen(page, 'Vendor accepted items').locator(
-    '[data-section-key="items"] .cost-line__name .resources-hover-anchor',
-  )
+  const pane = await openSpecimen(page, 'Vendor accepted items')
+  const prices = pane.locator('[data-section-key="items"] .cost-line__name .resources-hover-anchor')
   const kinds = ['itemList', 'itemRule', 'itemList', 'item']
   await expect(prices).toHaveCount(kinds.length)
   for (const [index, kind] of kinds.entries()) await checkCard(page, prices.nth(index), kind)
@@ -56,8 +56,8 @@ test('a stat opens its own card from the gallery without fetching', async ({ pag
   page.on('request', (request) => {
     if (new URL(request.url()).pathname.startsWith('/v1/')) requests.push(request.url())
   })
-  await page.goto('/dev/components')
-  const stats = specimen(page, 'Stats by slug card').locator('[data-section-key="granted-stats"]')
+  const pane = await openSpecimen(page, 'Stats by slug card')
+  const stats = pane.locator('[data-section-key="granted-stats"]')
   const name = stats.getByText('Sonic Spell Power', { exact: true })
   await expect(name).toBeVisible()
   await checkCard(page, name, 'enchantment')
@@ -65,10 +65,8 @@ test('a stat opens its own card from the gallery without fetching', async ({ pag
 })
 
 test('crafting slot headings open their system in the gallery', async ({ page }) => {
-  await page.goto('/dev/components')
-  const heading = specimen(page, 'Colour and crafting slots')
-    .locator('.resources-set-tier-heading .resources-hover-anchor')
-    .first()
+  const pane = await openSpecimen(page, 'Colour and crafting slots')
+  const heading = pane.locator('.resources-set-tier-heading .resources-hover-anchor').first()
   await expect(heading).toBeVisible()
   await checkCard(page, heading, 'craftingSystem')
 })
