@@ -6,7 +6,13 @@ declare module '@tanstack/react-router' {
   }
 }
 
-type ListLanding = (href: string) => { href: string; state?: HistoryState } | undefined
+type ListLanding = (href: string) =>
+  | {
+      href: string
+      state?: HistoryState
+      isAlreadyShown: boolean
+    }
+  | undefined
 const landingByHistory = new WeakMap<RouterHistory, ListLanding>()
 
 export function attachListLanding(history: RouterHistory, landing: ListLanding): () => void {
@@ -21,12 +27,12 @@ export function listVisitHistory(history: RouterHistory): RouterHistory {
   function navigation(isPush: boolean): RouterHistory['push'] {
     return (href, state: HistoryState | undefined, options) => {
       const landing = state?.listVisitId ? undefined : landingByHistory.get(history)?.(href)
-      const target = landing?.href ?? href
-      const current = history.location
-      const isRepeated =
-        !!current.state.listVisitId && (target === current.pathname || target === current.href)
-      const commit = isPush && !isRepeated ? push : replace
-      commit(target, landing?.state ? { ...state, ...landing.state } : state, options)
+      const commit = isPush && !landing?.isAlreadyShown ? push : replace
+      commit(
+        landing?.href ?? href,
+        landing?.state ? { ...landing.state, ...state } : state,
+        options,
+      )
     }
   }
   history.push = navigation(true)

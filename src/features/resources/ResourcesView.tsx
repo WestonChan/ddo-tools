@@ -9,18 +9,10 @@ import {
   type CSSProperties,
   type JSX,
 } from 'react'
-import { parsedAddressSearch } from '../../lib/addressSearch'
-import { attachListLanding } from '../../lib/listVisitHistory'
 import { itemListAddress } from './itemListAddress'
-import { createListVisitHook } from './listVisits'
+import { createListVisitHooks } from './listVisits'
 import { useItemSearchQuery } from './queries/useItems'
-import {
-  useLocation,
-  useNavigate,
-  useParams,
-  useRouter,
-  type RegisteredRouter,
-} from '@tanstack/react-router'
+import { useLocation, useNavigate, useParams, type RegisteredRouter } from '@tanstack/react-router'
 import {
   resourcePath,
   resourceCategoryPath,
@@ -71,7 +63,7 @@ function itemListPage(router: RegisteredRouter, pathname: string): string | null
   if (category === 'items') return selectedResourceSlug ?? invalidSegment
 }
 
-const useItemVisit = createListVisitHook({
+const { useListVisit: useItemVisit, useListLanding } = createListVisitHooks({
   address: itemListAddress,
   store: resourceListVisitStore('items'),
   pageAt: itemListPage,
@@ -93,7 +85,6 @@ function hasSingleColumn(body: HTMLElement, observedContentWidth?: number): bool
 }
 
 function ResourceBrowser({ visit }: { visit: string }): JSX.Element {
-  const router = useRouter()
   const itemShownRef = useRef(false)
   const { category, selectedResourceSlug, invalidSegment } = resourceRouteParams(
     useParams({ strict: false }),
@@ -134,35 +125,11 @@ function ResourceBrowser({ visit }: { visit: string }): JSX.Element {
     return () => observer.disconnect()
   }, [])
 
-  useLayoutEffect(
-    () =>
-      attachListLanding(router.history, (href) => {
-        const body = bodyRef.current
-        if (
-          category !== 'items' ||
-          !selectedResourceSlug ||
-          !itemShownRef.current ||
-          !body ||
-          hasSingleColumn(body)
-        )
-          return
-        const { pathname, search, hash } = new URL(href, window.location.origin)
-        const target = router.parseLocation({
-          href,
-          pathname,
-          search,
-          hash,
-          state: router.history.location.state,
-        })
-        if (itemListPage(router, target.pathname) !== null) return
-        if (!itemListAddress.read(parsedAddressSearch(target.searchStr)).hasList) return
-        return {
-          href: router.history.location.pathname + search + hash,
-          state: { itemSearchOrigin: selectedResourceSlug },
-        }
-      }),
-    [router, category, selectedResourceSlug],
-  )
+  useListLanding(() => {
+    const body = bodyRef.current
+    if (selectedResourceSlug && itemShownRef.current && body && !hasSingleColumn(body))
+      return { itemSearchOrigin: selectedResourceSlug }
+  })
 
   function navigateToCategory(nextCategory: ResourceCategory): void {
     navigate({ to: resourceCategoryPath(nextCategory) })

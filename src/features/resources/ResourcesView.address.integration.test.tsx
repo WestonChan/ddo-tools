@@ -13,7 +13,7 @@ import { slugFromPathSegment } from '../../lib/api'
 import { itemDetailQueryOptions } from './queries/useItems'
 import { createAppRouter } from '../../router'
 import { itemListLink } from './itemListAddress'
-import { setResourceListState } from './resourceListState'
+import { resourceListVisitStore, setResourceListState } from './resourceListState'
 import { EMPTY_ITEM_FILTERS } from './queries/itemList'
 import ring from './queries/fixtures/item-adversion.json'
 import rings from './queries/fixtures/items-match-adversion-set-tier.json'
@@ -41,7 +41,7 @@ afterEach(() => {
 })
 
 async function openList(
-  path: string,
+  path: string | RegisteredRouter['history'],
   width = 1440,
 ): Promise<{
   client: QueryClient
@@ -66,7 +66,7 @@ async function openList(
     if (url.pathname === '/v1/items') requests.push(url.searchParams)
     return Response.json(captures[url.pathname])
   })
-  const history = createMemoryHistory({ initialEntries: [path] })
+  const history = typeof path === 'string' ? createMemoryHistory({ initialEntries: [path] }) : path
   const router = createAppRouter(history)
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
@@ -90,6 +90,35 @@ const rare = (): HTMLElement => screen.getByRole('button', { name: 'Rare only' }
 const heading = (name: string): Promise<HTMLElement> => screen.findByRole('heading', { name })
 const ledger = (): HTMLElement =>
   document.querySelector<HTMLElement>('.resources-picker .ledger-body')!
+
+const store = resourceListVisitStore('items')
+
+function scrollList(scrollTop: number): void {
+  fireEvent.scroll(ledger(), { target: { scrollTop } })
+  expect(store.snapshot().scrollTop).toBe(scrollTop)
+}
+
+async function expectReturnToTop(
+  navigate: () => void | Promise<void>,
+  history: RegisteredRouter['history'],
+  requests: URLSearchParams[],
+): Promise<void> {
+  const input = search()
+  const body = ledger()
+  const length = history.length
+  const visit = history.location.state.listVisitId
+  const count = requests.length
+  await act(async () => {
+    await navigate()
+  })
+  expect(history.length).toBe(length)
+  expect(history.location.state.listVisitId).toBe(visit)
+  expect(search()).toBe(input)
+  expect(ledger()).toBe(body)
+  expect(body.scrollTop).toBe(0)
+  expect(store.snapshot().scrollTop).toBe(0)
+  expect(requests).toHaveLength(count)
+}
 
 it('requests only the cold link in StrictMode, resetting omitted filters and checkboxes', async () => {
   setResourceListState('items', {
@@ -130,9 +159,8 @@ it.each(['', '?rare=true&q=old'])(
       requests.map((request) => [request.get('q'), request.get('raid'), request.get('rare')]),
     ).toEqual([['linked', 'true', null]])
     expect(history.length).toBe(2)
-    follow()
-    await waitFor(() => expect(history.location.state.listVisitId).toBeDefined())
-    expect(history.length).toBe(2)
+    scrollList(91)
+    await expectReturnToTop(follow, history, requests)
     act(() => history.back())
     await waitFor(() => expect(search()).toHaveValue(suffix ? 'old' : ''))
     expect(history.location.href).toBe(items + suffix)
@@ -180,6 +208,136 @@ it('keeps the unfiltered picker for three plain navigations', async () => {
   expect(history.length).toBe(1)
   expect(search()).toBe(input)
   expect(history.location.href).toBe('/resources')
+})
+
+it.each(['', '?rare=true&q=ring'])(
+  'returns to the top on Resources from either list route with %s',
+  async (suffix) => {
+    const { router, history, requests } = await openList(items + suffix)
+    await screen.findByRole('row', { name: new RegExp(ring.name) })
+    const resources = (): Promise<void> => router.navigate({ to: '/resources' })
+    scrollList(145)
+    await expectReturnToTop(resources, history, requests)
+    scrollList(180)
+    await expectReturnToTop(resources, history, requests)
+    await expectReturnToTop(resources, history, requests)
+    expect(history.location.search).toBe(suffix)
+    scrollList(77)
+    await expectReturnToTop(() => router.navigate({ href: items + suffix }), history, requests)
+  },
+)
+
+it.each(['?rare=false', '?q=new&rare=true'])(
+  'adds only one step for two links to %s',
+  async (suffix) => {
+    const { router, history, requests } = await openList(items + '?q=before')
+    const navigate = (): Promise<void> => router.navigate({ href: items + suffix })
+    await act(navigate)
+    expect(history.length).toBe(2)
+    expect(await screen.findByRole('searchbox', { name: 'Search items' })).toHaveValue(
+      suffix.includes('new') ? 'new' : '',
+    )
+    scrollList(145)
+    await expectReturnToTop(navigate, history, requests)
+    act(() => history.back())
+    await waitFor(() => expect(search()).toHaveValue('before'))
+  },
+)
+
+it('keeps the stored place on reload when the same options are saved in another order', async () => {
+  const { history } = await openList(items + '?pack=A&pack=B')
+  scrollList(160)
+  cleanup()
+  setResourceListState('items', { filters: { ...EMPTY_ITEM_FILTERS, pack: ['B', 'A'] } })
+  await openList(history)
+  expect(ledger().scrollTop).toBe(160)
+  expect(history.location.search).toBe('?pack=B&pack=A')
+})
+
+it('compares the values of a filter without their order and adds a step for a different hash', async () => {
+  const { router, history, requests } = await openList(items + '?pack=A&pack=B#results')
+  const target = itemListLink({ pack: ['B', 'A'] })
+  scrollList(145)
+  await expectReturnToTop(() => router.navigate({ ...target, hash: 'results' }), history, requests)
+  expect(history.location.search).toBe('?pack=A&pack=B')
+  await act(() => router.navigate({ ...target, hash: 'other' }))
+  expect(history.length).toBe(2)
+  expect(history.location.hash).toBe('#other')
+})
+
+it.each([true, false])(
+  'compares a link with typing waiting for its write, plain navigation %s',
+  async (isPlain) => {
+    const { router, history, requests } = await openList(items)
+    const input = search()
+    vi.useFakeTimers({ toFake: ['performance'] })
+    fireEvent.change(input, { target: { value: 'ring' } })
+    expect(history.location.search).toBe('?q=ring')
+    fireEvent.change(input, { target: { value: 'rings' } })
+    expect(input).toHaveValue('rings')
+    expect(history.location.search).toBe('?q=ring')
+    scrollList(133)
+    if (isPlain) {
+      await expectReturnToTop(() => router.navigate({ to: '/resources' }), history, requests)
+      expect(input).toHaveValue('rings')
+      expect(history.location.search).toBe('?q=rings')
+    } else {
+      await act(() => router.navigate(itemListLink({ searchQuery: 'ring' })))
+      expect(history.length).toBe(2)
+      vi.useRealTimers()
+      expect(await screen.findByRole('searchbox', { name: 'Search items' })).toHaveValue('ring')
+      act(() => history.back())
+      await waitFor(() => expect(search()).toHaveValue('rings'))
+      await waitFor(() => expect(ledger().scrollTop).toBe(133))
+    }
+  },
+)
+
+it('keeps a same-list link in the item visit so Back retains later edits', async () => {
+  const { router, history, requests } = await openList(items + '?q=ring')
+  const row = await screen.findByRole('row', { name: new RegExp(ring.name) })
+  fireEvent.click(row)
+  await heading(ring.name)
+  expect(history.location.state.itemSearchOrigin).toBe(ring.slug)
+  scrollList(115)
+  fireEvent.click(row)
+  await waitFor(() => expect(history.location.href).toBe(itemPath + '?q=ring'))
+  expect(ledger().scrollTop).toBe(115)
+  await act(() => router.navigate({ to: itemPath }))
+  expect(ledger().scrollTop).toBe(115)
+  expect(history.length).toBe(2)
+  await expectReturnToTop(
+    () => router.navigate(itemListLink({ searchQuery: 'ring' })),
+    history,
+    requests,
+  )
+  expect(history.location.state.itemSearchOrigin).toBe(ring.slug)
+  fireEvent.click(rare())
+  act(() => history.back())
+  await waitFor(() => expect(history.location.href).toBe(items + '?rare=true&q=ring'))
+  expect(rare()).toHaveAttribute('aria-pressed', 'true')
+})
+
+it('restores the scroll when coming back through Resources from Settings', async () => {
+  const { router, history } = await openList(items)
+  scrollList(123)
+  await act(() => router.navigate({ to: '/settings' }))
+  expect(history.location.pathname).toBe('/settings')
+  await act(() => router.navigate({ to: '/resources' }))
+  await waitFor(() => expect(ledger().scrollTop).toBe(123))
+  expect(history.length).toBe(3)
+})
+
+it('adds a step for a same-list link that closes an item in one column', async () => {
+  const { history, follow } = await openList(itemPath + '?raid=true&q=linked', 375)
+  await heading(ring.name)
+  follow()
+  await waitFor(() => expect(search()).toHaveValue('linked'))
+  expect(history.location.pathname).toBe(items)
+  expect(history.length).toBe(2)
+  expect(ledger().scrollTop).toBe(0)
+  act(() => history.back())
+  await heading(ring.name)
 })
 
 it('restores the last list of a visit on a two-entry jump', async () => {
@@ -242,8 +400,10 @@ it('keeps the same pane, trail, slot choice and scroll through a link and Back a
   expect(requests.map((request) => [request.get('q'), request.get('rare')])).toEqual([
     ['linked', null],
   ])
-  follow()
-  await waitFor(() => expect(history.location.href).toBe(itemPath + '?raid=true&q=linked'))
+  scrollList(93)
+  await expectReturnToTop(follow, history, requests)
+  expect(history.location.href).toBe(itemPath + '?raid=true&q=linked')
+  expectSameItem()
   expect(history.length).toBe(2)
   act(() => history.back())
   await waitFor(() => expect(search()).toHaveValue('old'))

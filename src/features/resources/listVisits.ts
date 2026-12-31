@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
-import { useRouter, type RegisteredRouter } from '@tanstack/react-router'
+import { useRouter, type HistoryState, type RegisteredRouter } from '@tanstack/react-router'
 import { addressSearchString, parsedAddressSearch } from '../../lib/addressSearch'
+import { attachListLanding } from '../../lib/listVisitHistory'
 import type { ListAddress } from './filters/listAddress'
 
 const SEARCH_WRITE_INTERVAL_MS = 500
@@ -100,8 +101,7 @@ function createVisits<List extends { searchQuery: string }>(
         const restored = remembered.get(destination)
         remembered.delete(destination)
         if (restored) store.save(restored)
-        else if (!id || addressSearchString(address.search(current.list)) !== searchStr)
-          store.save({ list, scrollTop: 0 })
+        else if (!id || !address.sameList(current.list, list)) store.save({ list, scrollTop: 0 })
         visitId = destination
         listeners.forEach((listener) => listener())
       }
@@ -145,9 +145,9 @@ function createVisits<List extends { searchQuery: string }>(
   return { attach, subscribe, snapshot: () => (isAttached ? visitId : null) }
 }
 
-export function createListVisitHook<List extends { searchQuery: string }>(pages: ListPages<List>) {
+export function createListVisitHooks<List extends { searchQuery: string }>(pages: ListPages<List>) {
   const visitsByRouter = new WeakMap<RegisteredRouter, ListVisits>()
-  return function useListVisit() {
+  function useListVisit(): string | null {
     const router = useRouter()
     const [visits] = useState(() => {
       let visits = visitsByRouter.get(router)
@@ -160,4 +160,37 @@ export function createListVisitHook<List extends { searchQuery: string }>(pages:
     useLayoutEffect(() => visits.attach(), [visits])
     return useSyncExternalStore(visits.subscribe, visits.snapshot, visits.snapshot)
   }
+
+  function useListLanding(heldItemState: () => HistoryState | undefined): void {
+    const router = useRouter()
+    useLayoutEffect(() => {
+      const { pageAt, address, store } = pages
+      return attachListLanding(router.history, (href) => {
+        const current = router.latestLocation
+        const currentItem = pageAt(router, current.pathname)
+        if (currentItem === undefined) return
+        const { pathname, search, hash } = new URL(href, window.location.origin)
+        const target = router.parseLocation({ href, pathname, search, hash, state: current.state })
+        const targetItem = pageAt(router, target.pathname)
+        if (targetItem === undefined) return
+        const { hasList, list } = address.read(parsedAddressSearch(target.searchStr))
+        const held =
+          targetItem === null && hasList && currentItem !== null ? heldItemState() : undefined
+        const landingItem = held ? currentItem : targetItem
+        const shown = store.snapshot()
+        const isAlreadyShown =
+          landingItem === currentItem &&
+          target.hash === current.hash &&
+          (!hasList || address.sameList(shown.list, list))
+        if (isAlreadyShown && targetItem === null && shown.scrollTop !== 0) store.setScrollTop(0)
+        return {
+          href: held ? router.history.location.pathname + search + hash : href,
+          state: isAlreadyShown ? current.state : held,
+          isAlreadyShown,
+        }
+      })
+    }, [router, heldItemState])
+  }
+
+  return { useListVisit, useListLanding }
 }
