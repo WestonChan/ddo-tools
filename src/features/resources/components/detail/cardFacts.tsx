@@ -10,7 +10,6 @@ import { ITEM_FIELDS } from '../itemFields'
 import { slotName } from './slotName'
 import { ReferenceName } from './ReferenceName'
 import type { CardReference } from './cardReferences'
-import { formattedItemCount, itemCountLabel } from './itemCountLabel'
 
 const CARD_FACTS = {
   minimumLevel: { ...ITEM_FIELDS['/minimum_level'], type: 'number' },
@@ -53,9 +52,18 @@ export type CardFacts = {
 }
 const formatters: { [Type in keyof FactValues]: (value: FactValues[Type]) => ReactNode } = {
   text: (value) => value,
-  amount: (value) => value,
+  amount: (value) =>
+    value.trim() ? (
+      <span className="num">
+        <SearchText text={value} />
+      </span>
+    ) : null,
   number: (value) => value,
-  numbers: (values) => values.join(' / '),
+  numbers: (values) => (
+    <span className="num">
+      <SearchText text={values.map((value) => value.toLocaleString('en-US')).join(' / ')} />
+    </span>
+  ),
   isYes: (isYes) => (isYes ? 'Yes' : null),
   texts: (values) => <SeparatedFacts facts={[...values]} />,
   names: (values) =>
@@ -64,22 +72,21 @@ const formatters: { [Type in keyof FactValues]: (value: FactValues[Type]) => Rea
         {card.name}
       </ReferenceName>
     )),
-  slots: (slots) =>
-    slots.length ? (
-      <span className="resources-augment-slot-display">
-        {slots.map((slot, index) => (
-          <AugmentSlotDisplay
-            key={index}
-            family={slot.toLowerCase().startsWith('isle of dread:') ? 'dino' : 'standard'}
-            label={slot}
-            name={slotName({
-              kind: augmentSlotSymbol('standard', slot) ? 'augment_socket' : 'crafting_slot',
-              label: slot,
-            })}
-          />
-        ))}
-      </span>
-    ) : null,
+  slots: (slots) => (
+    <span className="resources-augment-slot-display">
+      {slots.map((slot, index) => (
+        <AugmentSlotDisplay
+          key={index}
+          family={slot.toLowerCase().startsWith('isle of dread:') ? 'dino' : 'standard'}
+          label={slot}
+          name={slotName({
+            kind: augmentSlotSymbol('standard', slot) ? 'augment_socket' : 'crafting_slot',
+            label: slot,
+          })}
+        />
+      ))}
+    </span>
+  ),
 }
 function formatValue<Type extends keyof FactValues>(
   type: Type,
@@ -89,15 +96,7 @@ function formatValue<Type extends keyof FactValues>(
 }
 function formattedFact<Key extends FactKey>(key: Key, facts: CardFacts): ReactNode {
   const value = facts[key]
-  if (value == null) return null
-  if (key === 'minimumLevel')
-    return (
-      <span className="num">
-        <SearchText text={facts.minimumLevel} />
-      </span>
-    )
-  if (key === 'matches') return itemCountLabel(facts.matches!)
-  if (key === 'items') return formattedItemCount(facts.items!)
+  if (value == null || (Array.isArray(value) && !value.length)) return null
   return formatValue(CARD_FACTS[key].type, value)
 }
 export function headerFacts(facts: CardFacts): DetailCardFact[] {

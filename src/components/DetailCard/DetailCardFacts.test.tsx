@@ -6,7 +6,7 @@ import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { StructuredDetailCard } from './DetailCard'
 
-it('shows a dash for missing or blank facts while preserving zero', () => {
+it('omits missing or blank facts and formats numbers including zero', () => {
   render(
     <StructuredDetailCard
       variant="hover"
@@ -16,6 +16,7 @@ it('shows a dash for missing or blank facts while preserving zero', () => {
         { label: 'Missing', value: null },
         { label: 'Blank', value: '   ' },
         { label: 'Zero', value: 0 },
+        { label: 'Items', value: 1215 },
       ]}
       sections={[]}
     />,
@@ -23,7 +24,22 @@ it('shows a dash for missing or blank facts while preserving zero', () => {
   const facts = screen
     .getAllByText(/Missing|Blank|Zero/)
     .map((label) => label.parentElement?.textContent)
-  expect(facts).toEqual(['Missing—', 'Blank—', 'Zero0'])
+  expect(facts).toEqual(['Zero0'])
+  expect(screen.getByText('1,215')).toHaveClass('num')
+  expect(screen.getByText('0')).toHaveClass('num')
+})
+
+it('omits the empty facts row', () => {
+  const { container } = render(
+    <StructuredDetailCard
+      variant="pane"
+      kicker="Quest"
+      name="Quest"
+      facts={[{ label: 'Pack', value: ' ' }]}
+      sections={[]}
+    />,
+  )
+  expect(container.querySelector('.detail-card__facts')).toBeNull()
 })
 
 it('keeps the wiki icon in the pane alone even without a hover frame', () => {

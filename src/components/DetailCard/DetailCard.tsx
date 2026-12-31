@@ -46,6 +46,9 @@ export function StructuredDetailCard({
   paneFooter,
   cardFooter,
 }: DetailCardDefinition & { variant: DetailCardVariant }): JSX.Element {
+  const visibleFacts = facts.filter(
+    ({ value }) => value != null && (typeof value !== 'string' || value.trim() !== ''),
+  )
   const inherited = useContext(CardSearch)
   const paneWikiLink = { pane: wikiLink, hover: undefined }[variant]
   const hoverWikiLink = { pane: undefined, hover: wikiLink }[variant]
@@ -65,11 +68,14 @@ export function StructuredDetailCard({
               titleId={{ pane: titleId, hover: undefined }[variant]}
               badges={badges}
               actions={actions}
-              facts={facts.map((fact) => (
-                <DetailFact key={fact.label} label={fact.label}>
-                  {fact.value}
-                </DetailFact>
-              ))}
+              facts={
+                visibleFacts.length > 0 &&
+                visibleFacts.map((fact) => (
+                  <DetailFact key={fact.label} label={fact.label}>
+                    {fact.value}
+                  </DetailFact>
+                ))
+              }
             />
           }
         >
@@ -135,17 +141,18 @@ function DetailCardHeader({
 }
 
 function DetailFact({ label, children }: { label: string; children?: ReactNode }): JSX.Element {
-  const value = typeof children === 'string' && children.trim() === '' ? null : children
   return (
     <div className="detail-card__fact">
       <span className="section-label">
         <SearchText text={label} />
       </span>
       <div>
-        {value != null ? (
-          <SearchText text={value} />
+        {typeof children === 'number' ? (
+          <span className="num">
+            <SearchText text={children.toLocaleString('en-US')} />
+          </span>
         ) : (
-          <span className="detail-card__fact-empty">—</span>
+          <SearchText text={children} />
         )}
       </div>
     </div>

@@ -2542,12 +2542,7 @@ test("Legendary Bracers of the Demon's Consort keeps its set in the folded encha
       exact: true,
     }),
   ).toBeVisible()
-  await expect(pane.locator('.detail-card__fact .section-label')).toHaveText([
-    'ML',
-    'Gear slot',
-    'Raid',
-    'Rare',
-  ])
+  await expect(pane.locator('.detail-card__fact .section-label')).toHaveText(['ML', 'Gear slot'])
   const paneSetBand = pane.locator('.resources-effect-ledger .ledger-row--heading')
   await expect(paneSetBand).toBeVisible()
   await expect(paneSetBand).toHaveAttribute('aria-expanded', 'false')
@@ -2683,23 +2678,17 @@ test('set band heights and socket rows preserve the item detail structure', asyn
   expect(symbolStyle.clipPath.replaceAll('0px', '0')).toBe(
     'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)',
   )
-  await expect(facts.locator('.detail-card__fact .section-label')).toHaveText([
-    'ML',
-    'Gear slot',
-    'Raid',
-    'Rare',
-  ])
+  await expect(facts.locator('.detail-card__fact .section-label')).toHaveText(['ML', 'Gear slot'])
   const factValueStyles = (grid: Element): Array<{ fontSize: string; fontWeight: string }> =>
     Array.from(grid.querySelectorAll('.detail-card__fact')).map((fact) => {
       const value =
-        fact.querySelector(
-          '.augment-slot-symbol, .num, .resources-hover-anchor, .detail-card__fact-empty',
-        ) ?? fact.lastElementChild!
+        fact.querySelector('.augment-slot-symbol, .num, .resources-hover-anchor') ??
+        fact.lastElementChild!
       const style = getComputedStyle(value)
       return { fontSize: style.fontSize, fontWeight: style.fontWeight }
     })
   expect(await facts.evaluate(factValueStyles)).toEqual([
-    ...Array(4).fill({ fontSize: '15px', fontWeight: '600' }),
+    ...Array(2).fill({ fontSize: '15px', fontWeight: '600' }),
   ])
   expect(await facts.evaluate((row) => getComputedStyle(row).columnGap)).toBe('28px')
   expect(await facts.evaluate((row) => getComputedStyle(row).rowGap)).toBe('10px')
@@ -2710,7 +2699,7 @@ test('set band heights and socket rows preserve the item detail structure', asyn
     hoverCard.locator('[data-section-key="enchantments"] .augment-slot-symbol'),
   ).toBeVisible()
   expect(await hoverCard.locator('.detail-card__facts').evaluate(factValueStyles)).toEqual([
-    ...Array(4).fill({ fontSize: '12.5px', fontWeight: '600' }),
+    ...Array(2).fill({ fontSize: '12.5px', fontWeight: '600' }),
   ])
   await page.keyboard.press('Escape')
   await expect(hoverCard).toHaveCount(0)
@@ -2961,7 +2950,7 @@ test('pinned item cards keep one fact row, three weapon stat columns, and expand
   expect(consoleErrors).toEqual([])
 })
 
-test('a loading bonus keeps its kicker line height until the kind arrives', async ({ page }) => {
+test('a loading bonus keeps its kind word and line height', async ({ page }) => {
   let releaseEffectDetail!: () => void
   const effectDetailResponse = new Promise<void>((resolve) => {
     releaseEffectDetail = resolve
@@ -3028,13 +3017,14 @@ test('a loading bonus keeps its kicker line height until the kind arrives', asyn
   const card = page.locator('.hover-card[data-kind="enchantment"]')
   const kicker = card.locator('.detail-card__kicker-row')
   await expect(card.getByText(/^(Alt|Option) to pin$/)).toBeVisible()
-  await expect(kicker).toHaveText('')
+  await expect(kicker).toHaveText('Enchantment')
   await expect(card.locator('.detail-card__name')).toHaveText(charismaDetail.name)
   await expect(card.locator('.detail-card__facts')).toContainText(
     `Value+${capturedNecklace.effects.find((effect) => effect.effect.slug === charismaDetail.slug)!.value}`,
   )
   const loadingHeight = (await kicker.boundingBox())?.height
   releaseEffectDetail()
-  await expect(kicker).toHaveText('Stat')
+  await expect(card.getByText('Loading bonus…')).toHaveCount(0)
+  await expect(kicker).toHaveText('Enchantment')
   expect((await kicker.boundingBox())?.height).toBe(loadingHeight)
 })

@@ -233,7 +233,7 @@ vi.mock('../../queries/useItems', () => ({
         data: pendingHoverKind === 'source' ? undefined : toEvent(event),
       }),
     })[kind](),
-  useQuest: () => ({
+  useQuest: (slug: Slug) => ({
     isPending: pendingHoverKind === 'quest',
     error:
       failedHoverKind === 'quest'
@@ -244,11 +244,11 @@ vi.mock('../../queries/useItems', () => ({
       failedHoverKind === 'quest' || pendingHoverKind === 'quest'
         ? undefined
         : {
-            slug: slugFromPathSegment('test-7')!,
+            slug,
             name: 'The Storm',
             pack: 'Storm Pack',
             patron: 'House Storm',
-            level: 10,
+            level: slug === slugFromPathSegment('epic-only') ? null : 10,
             epicLevel: 30,
             isRaid: true,
             items: [
@@ -363,7 +363,7 @@ it('renders each effect stat in its own hover row', () => {
 it('labels a group and lists its member stats in separate hover rows', () => {
   effectVocabularyDetail = groupDetail
   render(<BonusHoverCard detailSlug={groupDetail.slug} />)
-  expect(screen.getByText('Group')).toBeInTheDocument()
+  expect(screen.getByText('Enchantment')).toBeInTheDocument()
   const bluffRow = screen.getByText('Bluff').closest('.hover-card-row')
   const diplomacyRow = screen.getByText('Diplomacy').closest('.hover-card-row')
   expect(bluffRow).not.toBeNull()
@@ -561,7 +561,7 @@ it('keeps all item fact values equal when the item belongs to a set', () => {
   const paneValues = [...pane.container.querySelectorAll('.detail-card__fact > div')].map(
     (fact) => fact.textContent,
   )
-  expect(paneValues).toHaveLength(4)
+  expect(paneValues).toEqual(['10', 'Ring'])
   pane.unmount()
   const hover = render(<ItemHoverCard item={item} />)
   expect(
@@ -671,13 +671,18 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-it('keeps embedded bonus details under an empty kicker until its kind arrives', () => {
+it('shows just the epic level when a quest has no heroic level', () => {
+  render(<QuestDetailCard questSlug={slugFromPathSegment('epic-only')!} />)
+  expect(screen.getByText('Level').parentElement?.textContent).toBe('Level30')
+})
+
+it('keeps embedded bonus details under the same kind word while loading', () => {
   const effect = toItem(capturedItem as ApiItemDetail).effects[0]
   effectVocabularyDetail = charismaDetail
   pendingHoverKind = 'effect'
   const view = render(<BonusHoverCard effect={effect} />)
   const kicker = view.container.querySelector('.detail-card__kicker-row')!
-  expect(kicker.textContent).toBe('')
+  expect(kicker.textContent).toBe('Enchantment')
   expect(kicker.querySelector('.section-label')).toBeInTheDocument()
   expect(view.container.querySelector('.detail-card__name')).toHaveTextContent('Charisma')
   expect(view.container.querySelector('.detail-card__facts')).toHaveTextContent('Value+8')
@@ -688,19 +693,15 @@ it('keeps embedded bonus details under an empty kicker until its kind arrives', 
 
   pendingHoverKind = null
   view.rerender(<BonusHoverCard effect={effect} />)
-  expect(kicker).toHaveTextContent('Stat')
+  expect(kicker).toHaveTextContent('Enchantment')
   expect(view.container.querySelector('.detail-card__facts')).toHaveTextContent('Value+8')
 })
 
 it('keeps a bonus without embedded data in the shared loading shell', () => {
   pendingHoverKind = 'effect'
   const { container } = render(<BonusHoverCard detailSlug={riposteDetail.slug} />)
-  expect(container.querySelector('.detail-card__kicker-row')?.textContent).toBe('')
-  expect(
-    [...container.querySelectorAll('.detail-card__fact .section-label')].map(
-      (label) => label.textContent,
-    ),
-  ).toEqual(['Type', 'Value', 'Tier'])
+  expect(container.querySelector('.detail-card__kicker-row')?.textContent).toBe('Enchantment')
+  expect(container.querySelector('.detail-card__facts')).toBeNull()
   expect(container.querySelector('.detail-card__body')).toHaveTextContent('Loading bonus…')
 })
 
@@ -713,35 +714,15 @@ it('keeps a related set error in the item card section list', () => {
 })
 
 it.each([
-  [
-    'item',
-    () => <ItemHoverContent itemSlug={slugFromPathSegment('test-7716')!} />,
-    ['ML', 'Gear slot', 'Raid', 'Rare'],
-  ],
-  [
-    'augment',
-    () => <AugmentHoverCard augmentSlug={slugFromPathSegment('test-77')!} />,
-    ['ML', 'Slots'],
-  ],
-  [
-    'quest',
-    () => <QuestHoverCard questSlug={slugFromPathSegment('test-7')!} />,
-    ['Level', 'Pack', 'Patron', 'Raid'],
-  ],
-  [
-    'set',
-    () => <SetHoverCard setSlug={slugFromPathSegment('test-6')!} />,
-    ['Pieces', 'Bonus tiers'],
-  ],
-] as const)('keeps the %s loading state inside its detail shell', (kind, card, factLabels) => {
+  ['item', () => <ItemHoverContent itemSlug={slugFromPathSegment('test-7716')!} />],
+  ['augment', () => <AugmentHoverCard augmentSlug={slugFromPathSegment('test-77')!} />],
+  ['quest', () => <QuestHoverCard questSlug={slugFromPathSegment('test-7')!} />],
+  ['set', () => <SetHoverCard setSlug={slugFromPathSegment('test-6')!} />],
+] as const)('keeps the %s loading state inside its detail shell', (kind, card) => {
   pendingHoverKind = kind
   const { container } = render(card())
   expect(container.querySelector('.detail-card__header')).toBeInTheDocument()
-  expect(
-    [...container.querySelectorAll('.detail-card__fact .section-label')].map(
-      (label) => label.textContent,
-    ),
-  ).toEqual(factLabels)
+  expect(container.querySelector('.detail-card__facts')).toBeNull()
   expect(container.querySelector('.detail-card__body')).toHaveTextContent(/Loading/)
 })
 
@@ -762,13 +743,13 @@ it.each([
 })
 
 it.each([
-  ['adventurePack', 'Magic of Myth Drannor', ['Free to play']],
-  ['questChain', 'The Lost Seekers', ['Pack']],
-  ['saga', 'A Saga', ['Pack']],
-  ['craftingSystem', 'Crafting', ['Pack', 'NPC', 'Ingredients']],
-  ['vendor', 'Vendor', ['Pack', 'Location']],
-  ['event', 'Event', ['Items']],
-] as const)('keeps %s loading inside a labelled source shell', (kind, name, factLabels) => {
+  ['adventurePack', 'Magic of Myth Drannor'],
+  ['questChain', 'The Lost Seekers'],
+  ['saga', 'A Saga'],
+  ['craftingSystem', 'Crafting'],
+  ['vendor', 'Vendor'],
+  ['event', 'Event'],
+] as const)('keeps %s loading inside a labelled source shell', (kind, name) => {
   vi.useFakeTimers()
   pendingHoverKind = 'source'
   render(
@@ -785,11 +766,7 @@ it.each([
   act(() => vi.advanceTimersByTime(720))
   const card = screen.getByRole('dialog')
   expect(card.querySelector('.detail-card__header')).toBeInTheDocument()
-  expect(
-    [...card.querySelectorAll('.detail-card__fact .section-label')].map(
-      (label) => label.textContent,
-    ),
-  ).toEqual(factLabels)
+  expect(card.querySelector('.detail-card__facts')).toBeNull()
   expect(card.querySelector('.detail-card__body')).toHaveTextContent('Loading source…')
 })
 
@@ -810,7 +787,7 @@ it('shows a quest’s pack, raid flag, and unique loot item, then opens that ite
   act(() => vi.advanceTimersByTime(120))
   const card = screen.getByRole('dialog')
   expect(card).toHaveTextContent('The Storm')
-  expect(card.querySelector('.detail-card__kicker-row')).toHaveTextContent('Raid')
+  expect(card.querySelector('.detail-card__kicker-row')).toHaveTextContent('Quest')
   expect(card.querySelector('.detail-card__facts')).toHaveTextContent('Level10 / 30')
   expect(card.querySelector('.detail-card__facts')).toHaveTextContent('PackStorm Pack')
   expect(card.querySelector('.detail-card__facts')).toHaveTextContent('PatronHouse Storm')
@@ -886,9 +863,9 @@ for (const [variant, Card] of [
     expect(pieceNames('Augments')).toEqual(names)
   })
 
-  it(`shows a dash and omits both empty piece lists in the ${variant} card`, () => {
+  it(`omits the Pieces fact and both empty piece lists in the ${variant} card`, () => {
     const { container } = render(<Card setSlug={emptySet.slug} />)
-    expect(container.querySelector('.detail-card__fact')?.textContent).toBe('Pieces—')
+    expect(within(container).queryByText('Pieces')).toBeNull()
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent),
     ).toEqual(['Set bonuses'])
@@ -1018,7 +995,7 @@ it.each([
         <ItemDetailCard item={toItem(capturedItem as ApiItemDetail)} />,
         <ItemHoverCard item={toItem(capturedItem as ApiItemDetail)} />,
       ),
-    ['ML', 'Gear slot', 'Raid', 'Rare'],
+    ['ML', 'Gear slot'],
     ['Obtained from'],
   ],
   [
@@ -1040,7 +1017,7 @@ it.each([
         <BonusDetailCard detailSlug={riposteDetail.slug} />,
         <BonusHoverCard detailSlug={riposteDetail.slug} />,
       ),
-    ['Type', 'Value', 'Tier'],
+    ['Value'],
     ['Stats', 'Found on'],
   ],
   [
@@ -1084,7 +1061,7 @@ it.each([
         <SourceDetailCard source={toQuestChain(questChain)} />,
         <SourceHoverCard source={toQuestChain(questChain)} />,
       ),
-    ['Pack'],
+    [],
     ['Quests', 'Rewards'],
   ],
   [

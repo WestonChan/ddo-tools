@@ -1,5 +1,5 @@
 import type { Slug, ApiQueryParameters } from '../../../../lib/api'
-import type { Effect, ItemMatch } from '../../queries/items'
+import type { ItemMatch } from '../../queries/items'
 import type { CardReference } from './cardReferences'
 import { useReferenceDefinition, type ResourceKind } from './referenceCards'
 import { useOpenItemFromCard, type OpenItem } from './useOpenItemFromCard'
@@ -35,7 +35,6 @@ import {
 import { headerFacts, type CardFacts } from './cardFacts'
 import { CARD_SECTIONS, type CardSections, type SectionKey } from './cardSections'
 import { CARD_KIND_LABELS } from './cardKindLabels'
-import { effectKindLabel } from '../../queries/effectKindLabel'
 
 import type { Note } from '../../queries/notes'
 import { NoteBadges } from './NoteMarker'
@@ -60,9 +59,7 @@ export type ResourceDefinition = ResourceHeader &
         paneFooter?: ReactNode
         hasHiddenSource?: boolean
       }
-    | { kind: 'quest'; isRaid?: boolean }
-    | { kind: 'enchantment'; effectKind?: Effect['kind']; isEnhancement?: boolean }
-    | { kind: Exclude<ResourceKind, 'item' | 'quest' | 'enchantment'> }
+    | { kind: Exclude<ResourceKind, 'item'> }
   )
 
 function cardSections(card: ResourceDefinition): DetailCardSectionContent[] {
@@ -119,19 +116,10 @@ function cardSections(card: ResourceDefinition): DetailCardSectionContent[] {
   return sections
 }
 function kindWord(card: ResourceDefinition): ReactNode {
-  if (card.kind === 'item')
-    return card.itemType ? (
-      <SeparatedFacts facts={[card.slot, card.itemType]} />
-    ) : (
-      (card.category ?? '')
-    )
-  if (card.kind === 'quest' && card.isRaid) return 'Raid'
-  if (card.kind === 'enchantment')
-    return card.effectKind
-      ? effectKindLabel(card.effectKind)
-      : card.isEnhancement
-        ? 'Enchantment'
-        : ''
+  if (card.kind === 'item') {
+    if (card.itemType) return <SeparatedFacts facts={[card.slot, card.itemType]} />
+    if (card.category?.trim()) return card.category
+  }
   return CARD_KIND_LABELS[card.kind]
 }
 function resourceCard(card: ResourceDefinition): DetailCardDefinition {

@@ -1015,34 +1015,23 @@ describe('ItemDetailCard details', () => {
     expect(detailStatText(container)).toEqual([])
     expect(screen.queryByRole('row', { name: /Enhancement Bonus/ })).toBeNull()
   })
-  it('keeps every title fact in order and marks missing values consistently', () => {
+  it('keeps title facts in order and omits missing values', () => {
     const { container, rerender } = renderItemDetailCard({
       ...plainItem,
       minimumLevel: null,
       equipmentSlot: '',
     })
     const header = container.querySelector('.detail-card__header')!
-    const facts = Array.from(header.querySelectorAll('.detail-card__fact'))
-    expect(facts.map((fact) => fact.querySelector('.section-label')?.textContent)).toEqual([
-      'ML',
-      'Gear slot',
-      'Raid',
-      'Rare',
-    ])
-    expect(facts.map((fact) => fact.lastElementChild?.textContent)).toEqual(Array(4).fill('—'))
-    expect(facts.every((fact) => fact.querySelector('.detail-card__fact-empty'))).toBe(true)
+    expect(header.querySelector('.detail-card__facts')).toBeNull()
     expect(header.nextElementSibling).toHaveClass('detail-card__body')
+    const facts = (): string[] =>
+      Array.from(header.querySelectorAll('.detail-card__fact'), (fact) => fact.textContent)
     rerender(<ItemDetailCard item={plainItem} />)
-    expect(facts.map((fact) => fact.lastElementChild?.textContent)).toEqual([
-      '5',
-      'Trinket',
-      '—',
-      '—',
-    ])
+    expect(facts()).toEqual(['ML5', 'Gear slotTrinket'])
     rerender(
       <ItemDetailCard item={{ ...plainItem, minimumLevel: 0, equipmentSlot: '  ', sets: [] }} />,
     )
-    expect(facts.map((fact) => fact.lastElementChild?.textContent)).toEqual(['0', '—', '—', '—'])
+    expect(facts()).toEqual(['ML0'])
   })
   it('keeps the folded set band after hover enchantments across the five-row cap', async () => {
     const item = toCapturedItem({ ...capturedRing, enhancement_bonus: 2 })
@@ -1868,7 +1857,7 @@ describe('ItemDetailCard sources beyond quests', () => {
   })
 })
 describe('ItemDetailCard header attributes', () => {
-  it('keeps every note kind on its affected row and entity chip in both card variants', async () => {
+  it('keeps every note kind on its affected row and header in both card variants', async () => {
     const cases = {
       game_bug: {
         line: plagueWolfResponse.bonuses.find((line) => line.notes.length > 0)!,
@@ -1919,16 +1908,17 @@ describe('ItemDetailCard header attributes', () => {
               within(row as HTMLElement).queryByText(`${noteCase.symbol} ${noteCase.label}`),
             ).toBeNull()
         expect(container.querySelectorAll('.resources-note-marker')).toHaveLength(2)
-        const chip = container.querySelector('.detail-card__header .resources-chip')!
-        expect(chip).toHaveTextContent(`${noteCase.symbol} ${noteCase.label}`)
+        const headerNote = container.querySelector<HTMLElement>(
+          '.detail-card__header .resources-note-marker',
+        )!
+        expect(headerNote).toHaveTextContent(`${noteCase.symbol} ${noteCase.label}`)
+        expect(headerNote.closest('.resources-chip')).toBeNull()
         await userEvent.hover(marker)
         const tooltip = await screen.findByRole('tooltip')
         expect(tooltip).toHaveTextContent(note.text)
         expect(tooltip).toHaveTextContent(`${noteCase.prefix}: ${noteCase.expectedValue}`)
         await userEvent.unhover(marker)
-        await userEvent.hover(
-          within(chip as HTMLElement).getByText(`${noteCase.symbol} ${noteCase.label}`),
-        )
+        await userEvent.hover(headerNote)
         expect(await screen.findByRole('tooltip')).toHaveTextContent(noteCase.entityNote.text)
         const entityValue =
           noteCase.prefix === 'Intended'

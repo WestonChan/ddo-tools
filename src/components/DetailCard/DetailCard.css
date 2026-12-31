@@ -92,10 +92,8 @@
 
 .detail-card__fact .num {
   color: var(--text-numeric);
-}
-
-.detail-card__fact-empty {
-  color: var(--text-faint);
+  font-size: inherit;
+  font-weight: inherit;
 }
 
 .detail-card__body {

@@ -34,9 +34,7 @@ export function NoteBadges({ notes }: { notes: readonly Note[] }): JSX.Element {
   return (
     <>
       {notes.map((note, index) => (
-        <span key={index} className="resources-chip">
-          <NoteMarker note={note} />
-        </span>
+        <NoteMarker key={index} note={note} />
       ))}
     </>
   )

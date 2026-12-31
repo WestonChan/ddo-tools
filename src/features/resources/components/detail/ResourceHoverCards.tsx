@@ -35,7 +35,6 @@ export function useAugmentDetailDefinition(augmentSlug: Slug): ResourceDefinitio
     return resourceStatusDefinition({
       kind: 'augment',
       name: 'Augment',
-      facts: augmentFacts(),
       status: augmentQuery.error ? (
         <ApiErrorNotice
           error={augmentQuery.error}
@@ -70,8 +69,8 @@ export function useAugmentDetailDefinition(augmentSlug: Slug): ResourceDefinitio
   }
 }
 
-function augmentFacts(augment?: NonNullable<ReturnType<typeof useAugment>['data']>): CardFacts {
-  return { minimumLevel: augment?.minimumLevel, slots: augment?.slots }
+function augmentFacts(augment: NonNullable<ReturnType<typeof useAugment>['data']>): CardFacts {
+  return { minimumLevel: augment.minimumLevel, slots: augment.slots }
 }
 
 export function useQuestDetailDefinition({
@@ -87,7 +86,6 @@ export function useQuestDetailDefinition({
     return resourceStatusDefinition({
       kind: 'quest',
       name: 'Quest',
-      facts: questFacts(),
       status: questQuery.error ? (
         <ApiErrorNotice
           error={questQuery.error}
@@ -109,7 +107,6 @@ export function useQuestDetailDefinition({
   }
   return {
     kind: 'quest',
-    isRaid: quest.isRaid,
     itemsHeading: 'Drops here',
     name: quest.name,
     facts,
@@ -117,9 +114,9 @@ export function useQuestDetailDefinition({
   }
 }
 
-function questFacts(quest?: NonNullable<ReturnType<typeof useQuest>['data']>): CardFacts {
-  const levels = [quest?.level, quest?.epicLevel].filter((level): level is number => level != null)
-  return { level: levels, pack: quest?.pack, patron: quest?.patron, raid: quest?.isRaid }
+function questFacts(quest: NonNullable<ReturnType<typeof useQuest>['data']>): CardFacts {
+  const levels = [quest.level, quest.epicLevel].filter((level): level is number => level != null)
+  return { level: levels, pack: quest.pack, patron: quest.patron, raid: quest.isRaid }
 }
 
 const SOURCE_PATHS = {
@@ -177,7 +174,6 @@ export function useSourceDetailDefinition(props: SourceDetailCardProps): Resourc
     return resourceStatusDefinition({
       kind: props.kind,
       name: props.name,
-      facts: sourceFacts(props.kind),
       status: props.status,
     })
   const source = props.source
@@ -223,26 +219,26 @@ export function useSourceDetailDefinition(props: SourceDetailCardProps): Resourc
     kind: source.kind,
     itemsHeading: source.kind === 'questChain' || source.kind === 'saga' ? 'Rewards' : 'Items',
     name: source.name,
-    facts: sourceFacts(source.kind, source),
+    facts: sourceFacts(source),
     sections,
   }
 }
 
-function sourceFacts(kind: SourceDetailKind, source?: SourceDetail): CardFacts {
-  switch (kind) {
+function sourceFacts(source: SourceDetail): CardFacts {
+  switch (source.kind) {
     case 'adventurePack':
       return {
-        freeToPlay: source?.isFreeToPlay == null ? null : source.isFreeToPlay ? 'Yes' : 'No',
+        freeToPlay: source.isFreeToPlay == null ? null : source.isFreeToPlay ? 'Yes' : 'No',
       }
     case 'questChain':
     case 'saga':
-      return { pack: source?.pack }
+      return { pack: source.pack }
     case 'craftingSystem':
-      return { pack: source?.pack, npc: source?.npc, ingredients: source?.ingredientCount }
+      return { pack: source.pack, npc: source.npc, ingredients: source.ingredientCount }
     case 'vendor':
-      return { pack: source?.pack, location: source?.location }
+      return { pack: source.pack, location: source.location }
     case 'event':
-      return { items: source?.items.length }
+      return { items: source.items.length }
   }
 }
 
@@ -259,7 +255,6 @@ export function useSetDetailDefinition({
     return resourceStatusDefinition({
       kind: 'set',
       name: 'Set',
-      facts: setFacts(),
       status: setQuery.error ? (
         <ApiErrorNotice
           error={setQuery.error}
@@ -289,6 +284,6 @@ export function useSetDetailDefinition({
   }
 }
 
-function setFacts(pieceCount?: number, tierCount?: number): CardFacts {
+function setFacts(pieceCount: number, tierCount: number): CardFacts {
   return { pieces: pieceCount || null, bonusTiers: tierCount }
 }

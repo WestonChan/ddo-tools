@@ -17,6 +17,10 @@
   }
 }
 
+.detail-card__name-row > span:has(> .resources-note-marker) {
+  margin-inline-start: calc(var(--space-2-5) - var(--space-1-5));
+}
+
 .resources-noted-label {
   display: block;
   line-height: calc(1lh + var(--space-1-5));

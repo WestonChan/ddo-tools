@@ -4,6 +4,13 @@ import type { ResourceDefinition } from './ResourceCard'
 import { socketTypesQueryOptions } from '../../queries/itemFilterVocabularies'
 import { slotName } from './slotName'
 
+import { sentenceCased } from './sentenceCased'
+const families = new Map([
+  ['standard', 'Standard'],
+  ['dino', 'Isle of Dread'],
+  ['lamordia', 'Lamordia'],
+  ['upgrade', 'Upgrade'],
+])
 export function useSocketDefinition(detailSlug: Slug): ResourceDefinition | null {
   const sockets = useQuery({ ...socketTypesQueryOptions(), enabled: false }).data
   const socket = sockets?.find((socket) => socket.slug === detailSlug)
@@ -12,7 +19,7 @@ export function useSocketDefinition(detailSlug: Slug): ResourceDefinition | null
     kind: 'socket',
     name: slotName(socket),
     facts: {
-      family: socket.family,
+      family: families.get(socket.family) ?? sentenceCased(socket.family),
       ...(socket.crafting_system
         ? {
             craftingSystem: [

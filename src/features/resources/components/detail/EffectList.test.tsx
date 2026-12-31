@@ -497,7 +497,7 @@ it('uses the detail kind for the hover card kicker', () => {
   act(() => vi.advanceTimersByTime(120))
   expect(
     screen.getByRole('dialog').querySelector('.detail-card__kicker-row .section-label'),
-  ).toHaveTextContent('Stat')
+  ).toHaveTextContent('Enchantment')
 })
 
 it('keeps a multi-stat effect on one line and applies its served match position', () => {

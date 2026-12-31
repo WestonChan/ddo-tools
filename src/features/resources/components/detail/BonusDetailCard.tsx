@@ -51,7 +51,6 @@ export function useBonusDetailDefinition({
   const resolvedDetailSlug = detailSlug ?? effect?.slug ?? null
   const detailQuery = useEffectDetail(resolvedDetailSlug, Boolean(resolvedDetailSlug))
   const detail = detailQuery.data
-  const knownKind = effect?.kind ?? detail?.kind
   const bonus = effect ?? enhancement
   const hoverCopy = bonus ? effectHoverCopy(bonus) : null
   const name = effect?.name ?? enhancement?.name ?? detail?.name ?? 'Loading bonus…'
@@ -106,8 +105,6 @@ export function useBonusDetailDefinition({
   }
   return {
     kind: 'enchantment',
-    effectKind: knownKind,
-    isEnhancement: !!enhancement,
     name,
     wikiLink: detail?.wiki_url ? { href: detail.wiki_url, pageName: name } : undefined,
     facts,

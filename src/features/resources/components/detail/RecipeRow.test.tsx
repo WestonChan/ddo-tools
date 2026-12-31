@@ -370,6 +370,6 @@ it('opens a captured rule from the expanded crafting system without another requ
   const rule = stone.item_rules.find((rule) => rule.slug === line.slug)!
   const card = screen.getByRole('dialog')
   expect(card.querySelector('.detail-card__name')).toHaveTextContent(rule.name)
-  expect(card).toHaveTextContent(`Matches${rule.item_count.toLocaleString('en-US')} items`)
+  expect(card).toHaveTextContent(`Matches${rule.item_count.toLocaleString('en-US')}`)
   expect(fetchSpy).not.toHaveBeenCalled()
 })

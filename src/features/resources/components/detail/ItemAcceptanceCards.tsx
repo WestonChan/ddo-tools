@@ -56,7 +56,6 @@ export function itemListDefinition(
       kind: 'itemList',
       name: props.name,
       status: props.status,
-      facts: {},
     })
   const list = props.list
   return {
@@ -74,7 +73,6 @@ export function itemRuleDefinition(props: ItemRuleCardProps): ResourceDefinition
       kind: 'itemRule',
       name: props.name,
       status: props.status,
-      facts: {},
     })
   const rule = props.rule
   const conditions = itemRuleConditionSection(rule.alternatives)

@@ -447,24 +447,23 @@ export function useItemDetailDefinition({
     : { slugs: [], hasSuppressor: false }
   const setMatch = hasSuppressor ? null : itemMatch
   const setQueries = useSets(setSlugs)
-  const facts = {
-    minimumLevel: item?.minimumLevel,
-    gearSlot: item?.equipmentSlot.trim() ? item.equipmentSlot : null,
-    raid: item?.quests.some((quest) => quest.isRaid),
-    rare:
-      item?.quests.some((quest) => quest.isRareLoot) ||
-      item?.adventurePackDrops.some((source) => source.isRareLoot) ||
-      item?.sourcesBeyondQuests.some((source) => source.isRareLoot) ||
-      item?.questChains.some((chain) => chain.isRareLoot) ||
-      item?.sagas.some((saga) => saga.isRareLoot),
-  }
   if (!item)
     return resourceStatusDefinition({
       kind: 'item',
       name: 'Item',
-      facts,
       status: status ?? 'Item unavailable',
     })
+  const facts = {
+    minimumLevel: item.minimumLevel,
+    gearSlot: item.equipmentSlot,
+    raid: item.quests.some((quest) => quest.isRaid),
+    rare:
+      item.quests.some((quest) => quest.isRareLoot) ||
+      item.adventurePackDrops.some((source) => source.isRareLoot) ||
+      item.sourcesBeyondQuests.some((source) => source.isRareLoot) ||
+      item.questChains.some((chain) => chain.isRareLoot) ||
+      item.sagas.some((saga) => saga.isRareLoot),
+  }
   const detailKind = itemDetailKind(item)
   const statSection = itemStatSection(item, detailKind, itemMatch?.search?.fields ?? [])
   const failedSetIndex = setQueries.findIndex((query) => query.error)
@@ -531,7 +530,8 @@ export function useItemDetailDefinition({
   )
   const craftEntry = { picks, lines, input: socketPicks, totalExpansion, onOpenItem }
   const chips = {
-    isMinorArtifact: item.isMinorArtifact && itemMatch?.search?.fields.includes('/is_minor_artifact'),
+    isMinorArtifact:
+      item.isMinorArtifact && itemMatch?.search?.fields.includes('/is_minor_artifact'),
     isLegacy: item.isLegacy,
     isCraftable: item.sourcesBeyondQuests.some((source) => source.kind === 'craftingSystem'),
   }
