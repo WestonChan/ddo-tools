@@ -15,7 +15,7 @@ export function RejectedSavedValueNotice({
   return (
     <StatusNotice
       heading={`${label}: "${valueLabel}" is no longer in the game data.`}
-      hint="It was renamed or removed since you saved this filter."
+      hint="It was renamed or removed since this filter was set."
       actions={
         <button type="button" className="btn-primary-sm" onClick={onRemove}>
           Remove from {label}

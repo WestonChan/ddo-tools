@@ -69,7 +69,7 @@ it('names the rejected value and offers only its removal', async () => {
   const notice = within(screen.getByRole('status'))
   expect(notice.getByText('Tags: "stale" is no longer in the game data.')).toBeInTheDocument()
   expect(
-    notice.getByText('It was renamed or removed since you saved this filter.'),
+    notice.getByText('It was renamed or removed since this filter was set.'),
   ).toBeInTheDocument()
   expect(notice.getAllByRole('button')).toHaveLength(1)
   expect(notice.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
