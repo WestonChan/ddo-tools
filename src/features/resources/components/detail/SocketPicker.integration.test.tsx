@@ -48,9 +48,13 @@ it('opens an augment picker on its ledger row, searches remotely, and keeps the 
   const row = container.querySelector<HTMLElement>(`[data-row-key="${key}"]`)!
   await userEvent.click(row)
   const search = await screen.findByRole('searchbox')
-  await screen.findByRole('button', {
-    name: new RegExp(blue.augments[0].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
-  })
+  const first = await screen.findByText(blue.augments[0].name)
+  const firstChoice = first.closest('button')
+  expect(firstChoice).toBeVisible()
+  expect(firstChoice).toHaveRole('button')
+  expect(firstChoice).toHaveAccessibleName(
+    new RegExp(blue.augments[0].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+  )
   await userEvent.type(search, 'Defense')
   await waitFor(() =>
     expect(
@@ -59,6 +63,7 @@ it('opens an augment picker on its ledger row, searches remotely, and keeps the 
       ),
     ).toBe(true),
   )
+  await waitFor(() => expect(firstChoice).not.toBeInTheDocument())
   const chosen = defense.augments[0]
   const choice = await screen.findByRole('button', {
     name: new RegExp(chosen.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
