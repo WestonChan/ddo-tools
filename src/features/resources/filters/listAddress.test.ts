@@ -71,9 +71,12 @@ it.each([
   ['pack=A&q=+ring+&pack=B&pack=A', true],
   ['q=ring&pack=A&pack=C', false],
   ['q=ring&pack=A&pack=B&bonus_match=all', false],
-] as const)('compares corrected lists independently of parameter order for %s', (search, same) => {
-  const left = address.read(parsedAddressSearch('q=ring&pack=A&pack=B')).list
-  const right = address.read(parsedAddressSearch(search)).list
-  expect(address.sameList(left, right)).toBe(same)
-  expect(address.sameList(right, left)).toBe(same)
-})
+] as const)(
+  'compares corrected lists independently of parameter order for %s',
+  (search, isSame) => {
+    const left = address.read(parsedAddressSearch('q=ring&pack=A&pack=B')).list
+    const right = address.read(parsedAddressSearch(search)).list
+    expect(address.sameList(left, right)).toBe(isSame)
+    expect(address.sameList(right, left)).toBe(isSame)
+  },
+)
