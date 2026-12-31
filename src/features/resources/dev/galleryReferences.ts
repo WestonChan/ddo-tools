@@ -101,3 +101,16 @@ export interface GalleryReference {
 export const GALLERY_REFERENCES: GalleryReference[] = Object.values(references).map(
   (reference) => ({ ...reference, section: 'references', branch: 'Opens the card for this name.' }),
 )
+
+export const GALLERY_CARDS = Object.values(references).flatMap(({ title, card }) =>
+  card.kind === 'hint'
+    ? []
+    : [
+        {
+          section: 'cards' as const,
+          title: title + ' card',
+          card,
+          branch: 'Detail pane and tooltip for the same reference.',
+        },
+      ],
+)

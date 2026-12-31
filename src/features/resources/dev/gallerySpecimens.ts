@@ -1,4 +1,4 @@
-import { GALLERY_REFERENCES, type GalleryReference } from './galleryReferences'
+import { GALLERY_CARDS, GALLERY_REFERENCES, type GalleryReference } from './galleryReferences'
 import { EMPTY_ITEM_FILTERS, type ItemListFilters } from '../queries/itemList'
 import type { Slug, ApiQueryParameters } from '../../../lib/api'
 import type { ItemMatch } from '../queries/items'
@@ -28,7 +28,10 @@ import type { ItemDefinitionState } from '../components/detail/itemDefinitionSta
 export type GalleryItemState = 'loading' | 'unavailable' | 'item-error'
 
 export interface GalleryItemSpecimen {
-  section: Exclude<ComponentGallerySectionId, 'filters' | 'facts' | 'source-cards' | 'references'>
+  section: Exclude<
+    ComponentGallerySectionId,
+    'filters' | 'facts' | 'source-cards' | 'references' | 'cards'
+  >
   title: string
   branch: string
   itemSlug: Slug | null
@@ -43,6 +46,7 @@ export type GallerySpecimen =
   | { section: 'header'; kind: 'card-keys'; title: string; branch: string }
   | GalleryFactsRow
   | GalleryReference
+  | (typeof GALLERY_CARDS)[number]
   | GalleryFoldSpecimenDefinition
   | {
       section: 'folds'
@@ -89,6 +93,7 @@ export const GALLERY_SECTION_SUBTITLES: Record<ComponentGallerySectionId, string
   'source-cards': 'accepted items, recipe outputs and every kind of cost',
   clickies: 'display under review',
   status: 'loading, missing and failed',
+  cards: 'the same reference in the pane and tooltip',
   references: 'the card each kind of name opens',
 }
 
@@ -684,5 +689,6 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     target: 'itemRule',
     state: 'failed',
   },
+  ...GALLERY_CARDS,
   ...GALLERY_REFERENCES,
 ]

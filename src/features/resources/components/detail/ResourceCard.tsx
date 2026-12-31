@@ -25,6 +25,15 @@ import {
   type SourceDetailCardProps,
 } from './ResourceHoverCards'
 
+export function ReferencePaneCard({
+  reference,
+}: {
+  reference: CardReference<ResourceKind>
+}): JSX.Element | null {
+  const definition = useReferenceDefinition(reference)
+  return definition && <StructuredDetailCard variant="pane" {...definition} />
+}
+
 export function ReferenceHoverCard({
   reference,
 }: {

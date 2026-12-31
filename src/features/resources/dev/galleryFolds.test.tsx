@@ -1,3 +1,4 @@
+import { openEveryFold } from './openEveryFold'
 import { afterEach, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent } from '@testing-library/react'
 import { HoverCardProvider } from '../../../components'
@@ -54,16 +55,6 @@ function renderCards(sectionIds = ['folds', 'source-cards']): HTMLElement {
   ).container
 }
 
-function openEveryFold(container: Element): void {
-  for (;;) {
-    const closed = container.querySelectorAll('.fold__control[aria-expanded="false"]')
-    if (closed.length === 0) return
-    for (const control of closed)
-      if (control.isConnected && control.getAttribute('aria-expanded') === 'false')
-        fireEvent.click(control)
-  }
-}
-
 function openCards(): NodeListOf<Element> {
   return document.querySelectorAll('.hover-card:not(.hover-card--preview)')
 }
@@ -72,18 +63,14 @@ function matchingKeys(selectors: Record<string, string>, element: Element): stri
   return Object.keys(selectors).filter((key) => element.matches(selectors[key]))
 }
 
-function foldWithLineAround(part: Element): Element | null {
+function foldWithLineAround(part: Element, folds: ReadonlySet<Element>): Element | null {
   let fold = part.closest('.fold')
-  while (
-    fold &&
-    ![...fold.querySelectorAll('.fold__control')].some((line) => line.closest('.fold') === fold)
-  )
-    fold = fold.parentElement!.closest('.fold')
+  while (fold && !folds.has(fold)) fold = fold.parentElement!.closest('.fold')
   return fold
 }
 
 function foldStates(card: Element): (string | null)[] {
-  return [...card.querySelectorAll('.fold__control')].map((control) =>
+  return Array.from(card.getElementsByClassName('fold__control'), (control) =>
     control.getAttribute('aria-expanded'),
   )
 }
@@ -101,15 +88,21 @@ it('moves each of the seven folds of a card from its line, and from nothing else
     const [object] = objects
     const actingThings = actingThingsByObject.get(object) ?? new Set()
     actingThingsByObject.set(object, actingThings)
+    const folds = new Set(
+      Array.from(card.getElementsByClassName('fold__control'), (line) => line.closest('.fold')!),
+    )
     const openStates = foldStates(card)
     for (const part of [fold, ...fold.querySelectorAll('*')]) {
-      if (part.closest(ACTS_ON_CLICK) || foldWithLineAround(part) !== fold) continue
+      if (part.closest(ACTS_ON_CLICK) || foldWithLineAround(part, folds) !== fold) continue
       fireEvent.click(part)
-      expect(foldStates(card), `${object}: ${part.outerHTML.slice(0, 120)}`).toEqual(openStates)
+      expect(
+        foldStates(card),
+        `${object}: ${part.tagName + '.' + part.getAttribute('class')}`,
+      ).toEqual(openStates)
     }
     for (const [name, selector] of Object.entries(THINGS_THAT_ACT))
       for (const thing of fold.querySelectorAll(selector)) {
-        if (foldWithLineAround(thing) !== fold) continue
+        if (foldWithLineAround(thing, folds) !== fold) continue
         expect(thing.matches(ACTS_ON_CLICK), `${object}: ${name}`).toBe(true)
         if (actingThings.has(name)) continue
         actingThings.add(name)

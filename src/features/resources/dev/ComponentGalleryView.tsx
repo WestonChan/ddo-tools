@@ -1,6 +1,8 @@
 import {
   SourceDetailCard,
   SourceHoverCard,
+  ReferencePaneCard,
+  ReferenceHoverCard,
   ItemDetailCard,
   ItemHoverCard,
   ItemListDetailCard,
@@ -207,6 +209,11 @@ export function GallerySections({
                           </GalleryScrolledCard>
                         </figure>
                       </div>
+                    ) : specimen.section === 'cards' ? (
+                      <CardSpecimen
+                        pane={<ReferencePaneCard reference={specimen.card} />}
+                        hover={<ReferenceHoverCard reference={specimen.card} />}
+                      />
                     ) : specimen.section === 'references' ? (
                       <GalleryReferenceSpecimen specimen={specimen} />
                     ) : specimen.section === 'source-cards' ? (
