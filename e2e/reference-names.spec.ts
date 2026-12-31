@@ -51,6 +51,19 @@ test('vendor prices open their list, rule and item cards', async ({ page }) => {
   for (const [index, kind] of kinds.entries()) await checkCard(page, prices.nth(index), kind)
 })
 
+test('a stat opens its own card from the gallery without fetching', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/v1/')) requests.push(request.url())
+  })
+  await page.goto('/dev/components')
+  const stats = specimen(page, 'Stats by slug card').locator('[data-section-key="granted-stats"]')
+  const name = stats.getByText('Sonic Spell Power', { exact: true })
+  await expect(name).toBeVisible()
+  await checkCard(page, name, 'enchantment')
+  expect(requests).toEqual([])
+})
+
 test('crafting slot headings open their system in the gallery', async ({ page }) => {
   await page.goto('/dev/components')
   const heading = specimen(page, 'Colour and crafting slots')

@@ -1,5 +1,6 @@
 import type { JSX } from 'react'
 import { SearchText, type LedgerCell } from '../../../../components'
+import type { NameCard } from './cardReferences'
 import { ReferenceName } from './ReferenceName'
 import type { EffectRow } from './effectRows'
 import { DetailHintMark } from './DetailHintMark'
@@ -37,18 +38,18 @@ function calculatedMarker(): JSX.Element {
 export function EnchantmentName({
   row,
   nameProps,
-  isGroup,
+  card,
 }: {
   row: Pick<EffectRow, 'name'> &
     Partial<Pick<EffectRow, 'notes' | 'effect' | 'matchingNames' | 'choicePart' | 'socket'>>
   nameProps?: LedgerCell['nameProps']
-  isGroup?: boolean
+  card?: NameCard
 }): JSX.Element {
   const socket = row.socket
   const label = (
     <>
-      {isGroup ? (
-        <ReferenceName card={{ cardless: 'membersListedHere' }} hasInlineText>
+      {card ? (
+        <ReferenceName card={card} hasInlineText>
           {row.name}
         </ReferenceName>
       ) : (

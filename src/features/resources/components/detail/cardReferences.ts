@@ -48,6 +48,7 @@ export const CARDLESS_REASONS = {
   fixedOption: 'A fixed option has no separate detail.',
   noServedDetail: 'The API serves no detail for this cost or ingredient.',
   noServedOwner: 'The list or rule has no served owner to look it up on.',
-  membersListedHere: 'The group members are listed directly below the name.',
+  currentCard: 'This card is already about the named effect.',
+  noStatReference: 'The answer gives the stat name without a reference.',
 }
 export type NameCard = CardReference | { cardless: keyof typeof CARDLESS_REASONS }

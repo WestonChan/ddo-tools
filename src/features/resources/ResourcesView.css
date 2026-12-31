@@ -678,6 +678,8 @@
 }
 
 .resources-effect-bonus-group {
+  display: grid;
+  row-gap: var(--linked-name-row-gap);
   border-bottom: 1px dotted var(--border-hairline);
 }
 

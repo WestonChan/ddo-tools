@@ -1,7 +1,7 @@
 import { CardListRow } from './CardListRow'
 import { CardLevel } from './CardLevel'
 import { countLabel } from './countLabel'
-import { EnchantmentRow, LinkedEnchantmentRow } from './EnchantmentRow'
+import { type StatCard, LinkedEnchantmentRow } from './EnchantmentRow'
 import { EnchantmentName, DamageLine, TierHeading } from './EnchantmentCells'
 import type { RecipeRowProps } from './RecipeRowViews'
 import { RecipeRow } from './RecipeRow'
@@ -224,6 +224,12 @@ export function RuleAlternativesView({ entries }: { entries: readonly string[] }
   )
 }
 
+function statCard(slug: Slug | null, current: Slug): StatCard {
+  if (!slug) return { cardless: 'noStatReference' }
+  if (slug === current) return { cardless: 'currentCard' }
+  return { kind: 'enchantment', slug }
+}
+
 function EffectBonusRows({
   effect,
   bonuses,
@@ -248,9 +254,9 @@ function EffectBonusRows({
         const isHeaderValue = value === effectValue(effect) && first.bonusType === effect.bonusType
         return (
           <div key={key} className="resources-effect-bonus-group">
-            <EnchantmentRow
+            <LinkedEnchantmentRow
               name={first.group!.name}
-              isGroup
+              card={statCard(first.group!.slug, effect.slug)}
               type={isHeaderValue ? null : first.bonusType}
               value={isHeaderValue ? null : value}
             />
@@ -258,7 +264,10 @@ function EffectBonusRows({
               const calculation = effectBonusCalculation(effect, bonus, detail)
               return (
                 <div key={`${bonus.statName}-${index}`} className="resources-effect-group-member">
-                  <EnchantmentName row={{ name: bonus.statName }} />
+                  <EnchantmentName
+                    row={{ name: bonus.statName }}
+                    card={statCard(bonus.statSlug, effect.slug)}
+                  />
                   {calculation && (
                     <span data-card-piece="calculation" className="resources-effect-calculation">
                       <SeparatedFacts facts={['Calculated', calculation]} />
@@ -282,8 +291,9 @@ function EffectBonusRows({
             key={`${bonus.statName}-${bonus.bonusType}-${index}`}
             className="resources-effect-ungrouped-bonus"
           >
-            <EnchantmentRow
+            <LinkedEnchantmentRow
               name={bonus.statName}
+              card={statCard(bonus.statSlug, effect.slug)}
               type={isHeaderValue ? null : bonus.bonusType}
               value={isHeaderValue ? null : numberWithPlusSign(bonus.value)}
             />
@@ -309,7 +319,12 @@ export function BonusStatsView({ entries }: { entries: readonly BonusStatEntry[]
           <EffectBonusRows key={index} effect={effect} bonuses={effect.bonuses} detail={detail} />
         ) : (
           detail?.bonuses.map((bonus, bonusIndex) => (
-            <EnchantmentRow key={bonusIndex} name={bonus.target} type={bonus.bonus_type} />
+            <LinkedEnchantmentRow
+              key={bonusIndex}
+              card={statCard(bonus.target_slug, effect?.slug ?? detail.slug)}
+              name={bonus.target}
+              type={bonus.bonus_type}
+            />
           ))
         ),
       )}
@@ -342,8 +357,7 @@ export function AugmentEffectsView({
       {entries.map(({ effect, originName }) => (
         <LinkedEnchantmentRow
           key={`${effect.slug}-${effect.sortOrder}`}
-          effect={effect}
-          originName={originName}
+          card={{ kind: 'enchantment', effect, originName }}
         />
       ))}
     </>
@@ -418,8 +432,7 @@ export function SetTiersView({
           {tier.effects.map((effect) => (
             <LinkedEnchantmentRow
               key={`${effect.slug}-${effect.sortOrder}`}
-              effect={effect}
-              originName={tier.originName}
+              card={{ kind: 'enchantment', effect, originName: tier.originName }}
             />
           ))}
         </div>
