@@ -1,4 +1,5 @@
-import { GALLERY_FILTER_EFFECTS } from './galleryFilters'
+import { slotName } from '../components/detail/slotName'
+import { GALLERY_FILTER_EFFECTS, GALLERY_SOCKET_TYPES } from './galleryFilters'
 import type { CardKind, CardReference } from '../components/detail/cardReferences'
 import {
   GALLERY_ITEMS,
@@ -46,6 +47,7 @@ const vendor = gallerySourceDetail('vendor', merchant.slug!, merchant.name)
 const owner = { kind: 'vendor' as const, slug: vendor.slug }
 const [list] = vendor.itemLists
 const [rule] = vendor.itemRules
+const socket = GALLERY_SOCKET_TYPES.find((slot) => slot.crafting_system)!
 const [augment] = GALLERY_AUGMENT_DETAILS
 const [set] = GALLERY_SETS
 const hint = sources.find((source) => source.kind === 'starter')!
@@ -102,8 +104,8 @@ const references = {
   },
   socket: {
     title: 'Socket',
-    name: 'Blue Augment Slot',
-    card: { kind: 'socket', slug: gallerySlug('blue') },
+    name: slotName(socket),
+    card: { kind: 'socket', slug: socket.slug },
   },
   hint: { title: 'Source hint', name: hint.name, card: { kind: 'hint', name: hint.name } },
 } satisfies { [Kind in CardKind]: { title: string; name: string; card: CardReference<Kind> } }

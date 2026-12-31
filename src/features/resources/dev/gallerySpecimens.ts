@@ -102,6 +102,16 @@ const defenseSlot = galleryItemBySlug(gallerySlug('filled-sockets')).craftingSlo
 )!
 const defenseOption = defenseSlot.options[0]
 
+const artifactMatches = {
+  effects: [],
+  sets: [],
+  setTiers: [],
+  effectNames: [],
+  augmentSockets: [],
+  randomEffects: [],
+  craftingSlots: [],
+}
+
 export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
   ...GALLERY_SLOT_EXAMPLES.map((example) => ({
     section: 'augments' as const,
@@ -190,6 +200,11 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     branch:
       'One marker and two markers on damage effects, with room for their rings before the first damage line in the pane and tooltip',
     itemSlug: gallerySlug('noted-damage'),
+    itemMatch: {
+      ...artifactMatches,
+      reasons: [],
+      search: { ...artifactMatches, words: ['artifact'], fields: ['/is_minor_artifact'] },
+    },
   },
   {
     section: 'header',

@@ -475,7 +475,16 @@ export const GALLERY_AUGMENTS: readonly AugmentDetail[] = [
     slug: gallerySlug('augment-noted-skill'),
     name: 'Unverified Skill Gem',
     minimumLevel: 8,
-    slots: ['blue'],
+    slots: [
+      'blue',
+      'yellow',
+      'green',
+      'purple',
+      'orange',
+      'sun',
+      'moon',
+      'isle of dread: fang (weapon)',
+    ],
     recipes: [],
     description: null,
     effectDescription: null,
@@ -1177,6 +1186,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
     ],
   }),
   galleryItem('noted-damage', 'Noted Flame', {
+    isMinorArtifact: true,
     effects: [
       galleryEffect('noted-flame-strike', 'Flame Strike', null, null, 0, {
         notes: [DAMAGE_NOTES[0]],
