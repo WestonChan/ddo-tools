@@ -23,7 +23,7 @@ import { toVendor, toCraftingSystem } from '../../queries/sources'
 import { sourceDetailQueryOptions } from '../../queries/useItems'
 import { COST_LINE_TARGETS } from './costLineTargets'
 import { resourceCostLines } from './resourceCostLines'
-import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
+import { ItemDetailCard, ItemHoverCard } from './ResourceCard'
 
 const vendor = apiFixture(vendorResponse)
 const item = apiFixture(itemResponse)

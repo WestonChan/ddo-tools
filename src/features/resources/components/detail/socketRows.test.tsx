@@ -53,7 +53,7 @@ import eclipseResponse from '../../queries/fixtures/item-the-eclipse-itself.json
 import endurance from '../../queries/fixtures/augments-slavelords-endurance.json'
 import constitution from '../../queries/fixtures/augments-slavelords-constitution.json'
 import setAugmentsResponse from '../../queries/fixtures/augments-page-slavelords-set-bonus.json'
-import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
+import { ItemDetailCard, ItemHoverCard } from './ResourceCard'
 import { slotName } from './slotName'
 import { itemSlotRows, itemEffectRows, setEffectRows, type EffectRow } from './effectRows'
 import { GALLERY_SPECIMENS } from '../../dev/gallerySpecimens'

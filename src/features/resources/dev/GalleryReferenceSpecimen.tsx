@@ -1,6 +1,5 @@
 import type { JSX } from 'react'
-import { ReferenceName } from '../components/detail/ReferenceName'
-import { LinkedPieceRow } from '../components/detail/ResourceHoverCards'
+import { CardListRow } from '../components/detail/CardListRow'
 import type { GalleryReference } from './galleryReferences'
 
 export function GalleryReferenceSpecimen({
@@ -10,11 +9,7 @@ export function GalleryReferenceSpecimen({
 }): JSX.Element {
   return (
     <div className="resources-hover-rows resources-linked-items">
-      <LinkedPieceRow>
-        <ReferenceName card={specimen.card} hasInlineText>
-          {specimen.name}
-        </ReferenceName>
-      </LinkedPieceRow>
+      <CardListRow name={specimen.name} card={specimen.card} />
     </div>
   )
 }

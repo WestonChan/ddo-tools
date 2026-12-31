@@ -99,10 +99,10 @@ import blue from '../../queries/fixtures/augments-picker-blue.json'
 import escalation from '../../queries/fixtures/set-escalation.json'
 import ethereal from '../../queries/fixtures/set-ethereal.json'
 import { toSetDetail, type SetDetail } from '../../queries/sets'
-import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
+import { ItemDetailCard, ItemHoverCard } from './ResourceCard'
 import type { SocketPick, SocketPicksInput } from './socketPicks'
 
-import * as itemDetailSections from './itemDetailSections'
+import { CARD_SECTIONS } from './cardSections'
 
 const fieldStats: Record<string, string> = {
   '/material': 'Material',
@@ -1015,34 +1015,23 @@ describe('ItemDetailCard details', () => {
     expect(detailStatText(container)).toEqual([])
     expect(screen.queryByRole('row', { name: /Enhancement Bonus/ })).toBeNull()
   })
-  it('keeps every title fact in order and marks missing values consistently', () => {
+  it('keeps title facts in order and omits missing values', () => {
     const { container, rerender } = renderItemDetailCard({
       ...plainItem,
       minimumLevel: null,
       equipmentSlot: '',
     })
     const header = container.querySelector('.detail-card__header')!
-    const facts = Array.from(header.querySelectorAll('.detail-card__fact'))
-    expect(facts.map((fact) => fact.querySelector('.section-label')?.textContent)).toEqual([
-      'ML',
-      'Gear slot',
-      'Raid',
-      'Rare',
-    ])
-    expect(facts.map((fact) => fact.lastElementChild?.textContent)).toEqual(Array(4).fill('—'))
-    expect(facts.every((fact) => fact.querySelector('.detail-card__fact-empty'))).toBe(true)
+    expect(header.querySelector('.detail-card__facts')).toBeNull()
     expect(header.nextElementSibling).toHaveClass('detail-card__body')
+    const facts = (): string[] =>
+      Array.from(header.querySelectorAll('.detail-card__fact'), (fact) => fact.textContent)
     rerender(<ItemDetailCard item={plainItem} />)
-    expect(facts.map((fact) => fact.lastElementChild?.textContent)).toEqual([
-      '5',
-      'Trinket',
-      '—',
-      '—',
-    ])
+    expect(facts()).toEqual(['ML5', 'Gear slotTrinket'])
     rerender(
       <ItemDetailCard item={{ ...plainItem, minimumLevel: 0, equipmentSlot: '  ', sets: [] }} />,
     )
-    expect(facts.map((fact) => fact.lastElementChild?.textContent)).toEqual(['0', '—', '—', '—'])
+    expect(facts()).toEqual(['ML0'])
   })
   it('keeps the folded set band after hover enchantments across the five-row cap', async () => {
     const item = toCapturedItem({ ...capturedRing, enhancement_bonus: 2 })
@@ -1276,12 +1265,8 @@ describe('ItemDetailCard details', () => {
 })
 describe('ItemDetailCard obtained-from layout', () => {
   it('declares one source view for both card variants', () => {
-    const sectionSpy = vi.spyOn(itemDetailSections, 'itemDetailSection')
-    renderItemDetailCard(toItem(capturedNecklace as ApiItemDetail))
-    const sourceSection = sectionSpy.mock.calls.find(([section]) => section.key === 'sources')![0]
-    expect(sourceSection.BriefView).toBeUndefined()
-    expect(sourceSection.briefEntryLimit).toBe(3)
-    sectionSpy.mockRestore()
+    expect(CARD_SECTIONS.sources).not.toHaveProperty('BriefView')
+    expect(CARD_SECTIONS.sources.briefEntryLimit).toBe(3)
   })
   it('uses only the served loot label, even when a raid has none', () => {
     const detail = apiFixture(capturedNecklace) as ApiItemDetail

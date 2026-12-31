@@ -157,7 +157,7 @@ describe('ItemPicker name cards', () => {
   }
 
   it('prefetches adjacent items and passes the list match through to the row card', async () => {
-    const content = vi.spyOn(cards, 'ItemHoverContent')
+    const content = vi.spyOn(cards, 'useItemCard')
     const { requests, open } = picker()
     const row = (await screen.findByText(page.items[0].name)).closest<HTMLElement>('.ledger-row')!
     expect(row).toHaveAttribute('data-hover-card-kind', 'item')

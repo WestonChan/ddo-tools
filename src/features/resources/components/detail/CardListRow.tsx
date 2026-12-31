@@ -2,7 +2,7 @@ import type { JSX } from 'react'
 import { CostLineList, SeparatedFacts } from '../../../../components'
 import { CardLevel } from './CardLevel'
 import type { CostLine } from '../../../../lib/costLine'
-import type { ItemDefinitionOwner, NameCard } from './cardReferences'
+import type { CardReference, ItemDefinitionOwner } from './cardReferences'
 import { ReferenceName } from './ReferenceName'
 import { resourceCostLines } from './resourceCostLines'
 import { sentenceCased } from './sentenceCased'
@@ -23,7 +23,7 @@ export function CardListRow({
   price = [],
 }: {
   name: string
-  card: NameCard
+  card: CardReference
   owner?: ItemDefinitionOwner | null
   slot?: string
   minimumLevel?: number | null
@@ -35,7 +35,7 @@ export function CardListRow({
   count?: number
   price?: readonly CostLine[]
 }): JSX.Element {
-  const item = 'kind' in card && card.kind === 'item' ? card : null
+  const item = card.kind === 'item' ? card : null
   const open = item?.onOpenItem
   const facts = [
     slot?.trim(),

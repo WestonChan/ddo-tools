@@ -1,3 +1,4 @@
+import { SourceDetailCard, SetDetailCard, AugmentDetailCard, ItemDetailCard } from './ResourceCard'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -28,8 +29,6 @@ import { toSetDetail } from '../../queries/sets'
 import { setDetailQueryOptions, augmentDetailQueryOptions } from '../../queries/useItems'
 import { GALLERY_FILLED_SOCKET_PICKS, galleryItemBySlug, gallerySlug } from '../../dev/galleryItems'
 import { seedGalleryQueries } from '../../dev/gallerySeed'
-import { ItemDetailCard } from './ItemDetailCard'
-import { SourceDetailCard, SetDetailCard, AugmentDetailCard } from './ResourceHoverCards'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 
@@ -111,7 +110,7 @@ it.each([
     kind: 'quest',
     address: '/v1/quests/' + firstQuest.slug,
     response: { ...quest, ...firstQuest, items: [] },
-    hasInlineText: false,
+    hasInlineText: true,
   },
   {
     place: 'the vendor',
@@ -232,6 +231,30 @@ it.each([
       true,
     ),
   ).toHaveTextContent(effect.name)
+})
+
+it('opens the enchantment, group and stat in the same stack without fetching', async () => {
+  const ring = galleryItemBySlug(gallerySlug('enchanted-ring'))
+  const requests = pane(<ItemDetailCard item={ring} />)
+  const name = screen.getByText('Spell Power')
+  const enchantment = await openName(name, 'enchantment', requests, [])
+  const groupName = enchantment.querySelector<HTMLElement>(
+    '.resources-effect-bonus-group [data-toggles-card]',
+  )!
+  expect(groupName).toHaveTextContent('Spell Power')
+  fireEvent.mouseOver(groupName)
+  await act(() => vi.advanceTimersByTimeAsync(120))
+  const cards = screen.getAllByRole('dialog')
+  expect(cards).toHaveLength(2)
+  const member = within(cards[1]).getByText('Fire Spell Power')
+  fireEvent.mouseOver(member)
+  await act(() => vi.advanceTimersByTimeAsync(120))
+  const stack = screen.getAllByRole('dialog')
+  expect(stack).toHaveLength(3)
+  expect(stack[2].querySelector('.detail-card__name')).toHaveTextContent('Fire Spell Power')
+  expect(stack[2].querySelector('.detail-card__facts')).toBeNull()
+  expect(stack[2].querySelector('[data-section-key="origin"]')).toBeNull()
+  expect(requests).toEqual([])
 })
 
 it('opens the enhancement with no detail request', async () => {

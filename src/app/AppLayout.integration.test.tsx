@@ -230,9 +230,13 @@ describe('AppLayout nav bar persistence', () => {
   })
   afterEach(restoreViewportWidth)
 
-  it.each(VISITABLE_PATHS)('starts the rail collapsed only on a build page: %s', async (path) => {
-    await renderSettledApp(path)
-    expect(navBar().classList.contains('expanded')).toBe(!PATHS_STARTING_COLLAPSED.includes(path))
+  describe.each(VISITABLE_PATHS)('on %s', (path) => {
+    beforeEach(async () => {
+      await renderSettledApp(path)
+    })
+    it('starts the rail collapsed only on a build page', () => {
+      expect(navBar().classList.contains('expanded')).toBe(!PATHS_STARTING_COLLAPSED.includes(path))
+    })
   })
 
   it('falls back to each page’s start for a stored value that is not a boolean', async () => {

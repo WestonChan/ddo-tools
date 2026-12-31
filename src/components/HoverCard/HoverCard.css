@@ -101,7 +101,7 @@
 
 .hover-card[data-hover-card] .hover-card-row {
   --hover-card-row-min-height: var(--space-7);
-  --hover-card-row-padding: var(--space-0-5) var(--space-1);
+  --hover-card-row-padding: var(--space-0-5) 0;
   --hover-card-row-gap: var(--space-2-5);
   --hover-card-row-border: 1px solid var(--border-hairline);
   --hover-card-row-font-size: var(--fs-hover-copy);

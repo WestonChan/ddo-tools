@@ -21,7 +21,7 @@ import {
   ItemListHoverCard,
   ItemRuleDetailCard,
   ItemRuleHoverCard,
-} from './ItemAcceptanceCards'
+} from './ResourceCard'
 import { ITEM_RULE_FACT_LABELS } from './itemRuleConditions'
 
 const vendor = apiFixture(vendorResponse)
@@ -125,7 +125,7 @@ for (const [variant, Card] of [
         [...container.querySelectorAll('.detail-card__fact')].map((fact) => fact.textContent),
       ).toEqual([
         ...(captured.requirement === null ? [] : [`Requires${captured.requirement}`]),
-        `Matches${captured.item_count.toLocaleString('en-US')} items`,
+        `Matches${captured.item_count.toLocaleString('en-US')}`,
       ])
       const hasUnrestrictedAlternative = captured.alternatives.some(
         (alternative) => alternative.conditions.length === 0,
