@@ -402,9 +402,9 @@ it('shows the captured augment effect and dice as separate rows', () => {
   render(<AugmentHoverCard augmentSlug={slugFromPathSegment('test-77')!} />)
   expect(screen.getByText(/Solar Gem of Physical Resistance Rating/)).toBeInTheDocument()
   expect(screen.getByText(capturedAugment.effects[0].bonus_type)).toHaveClass(
-    'detail-value-row__type',
+    'resources-effect-type',
   )
-  expect(screen.getByText('1d6 Electric')).toHaveClass('detail-value-row__value')
+  expect(screen.getByText('1d6 Electric')).toHaveClass('resources-effect-damage')
   expect(screen.queryByText('1d10 Electric')).toBeNull()
   expect(screen.getByRole('img', { name: 'Sun Augment Slot' })).toHaveClass(
     'augment-slot-symbol--sun',
@@ -475,10 +475,10 @@ for (const [variant, AugmentCard, BonusCard] of [
       </>,
     )
     const augmentRows = container.querySelectorAll<HTMLElement>(
-      '[data-section-key="enchantment-lines"] .detail-value-row',
+      '[data-section-key="enchantment-lines"] .resources-enchantment-row',
     )
     const statRows = container.querySelectorAll<HTMLElement>(
-      '[data-section-key="granted-stats"] .detail-value-row',
+      '[data-section-key="granted-stats"] .resources-enchantment-row',
     )
     expect(augmentRows).toHaveLength(1)
     expect(statRows.length).toBeGreaterThan(0)
@@ -488,13 +488,13 @@ for (const [variant, AugmentCard, BonusCard] of [
         tag: cell.tagName,
         className: cell.className,
         index: [...row.children].indexOf(cell),
-        isBeforeValue: cell.nextElementSibling?.classList.contains('detail-value-row__value'),
+        isBeforeValue: cell.nextElementSibling?.classList.contains('resources-effect-value'),
       }
     })
     for (const statType of statTypes) expect(augmentType).toEqual(statType)
     expect(augmentType).toEqual({
       tag: 'SPAN',
-      className: 'detail-value-row__type',
+      className: 'resources-effect-type',
       index: 1,
       isBeforeValue: true,
     })
@@ -516,7 +516,7 @@ it('shows an augment effect verbose name before its stat rows on nested hover', 
   act(() => vi.advanceTimersByTime(120))
   const card = screen.getByRole('dialog')
   const verboseName = within(card).getByText('Artifact Physical Resistance Rating +10')
-  const statRow = card.querySelector('.detail-value-row__label')!
+  const statRow = card.querySelector('[data-section-key="granted-stats"] .resources-effect-name')!
   expect(card.querySelector('.detail-card__name')!.compareDocumentPosition(verboseName) & 4).toBe(4)
   expect(verboseName.compareDocumentPosition(statRow) & 4).toBe(4)
 })

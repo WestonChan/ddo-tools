@@ -1,77 +1,14 @@
 import type { JSX } from 'react'
-import {
-  SearchFilters,
-  SearchText,
-  FoldArrow,
-  type LedgerCell,
-  type LedgerColumn,
-} from '../../../../components'
-import { ReferenceName } from './ReferenceName'
+import { SearchFilters, SearchText, FoldArrow, type LedgerColumn } from '../../../../components'
 import type { EffectRow } from './effectRows'
-import { DetailHintMark } from './DetailHintMark'
-import { EffectRowLabel } from './EffectRowLabel'
-import { effectDamageText, isCalculatedEffectBonus } from './structuredRows'
+import { EnchantmentName, EnchantmentType, EnchantmentValue, TierHeading } from './EnchantmentCells'
 
-function emptyBonusCell(): JSX.Element {
-  return <span className="resources-bonus-empty">—</span>
-}
-
-function calculatedMarker(): JSX.Element {
+function effectType(row: EffectRow): JSX.Element {
   return (
-    <DetailHintMark
-      className="resources-effect-calculated"
-      aria-label="Calculated"
-      text="Calculated stat bonus; hover the name for details"
-    >
-      ≈
-    </DetailHintMark>
-  )
-}
-
-function effectName(row: EffectRow, nameProps: LedgerCell['nameProps']): JSX.Element {
-  const socket = row.socket
-  const label = (
-    <>
-      <EffectRowLabel name={row.name} notes={row.notes} nameProps={nameProps} />
-      {!!row.matchingNames?.length && (
-        <>
-          : <SearchText text={row.matchingNames.join(', ')} />
-        </>
-      )}
-      {row.effect?.damage.map((damage, index) => (
-        <span key={index} className="resources-effect-damage">
-          <SearchText text={effectDamageText(damage)} />
-        </span>
-      ))}
-    </>
-  )
-  if (!socket) return <span className="resources-effect-name">{label}</span>
-  return (
-    <span
-      className={`resources-effect-name resources-socket-name${socket.isEmpty ? ' resources-socket-name--empty' : ''}`}
-    >
-      <span
-        className={`resources-effect-name__text${row.choicePart === 'name' ? ' resources-choice-heading' : ''}`}
-      >
-        {label}
-        {socket.description && (
-          <span className="resources-socket-description">
-            <SearchText text={socket.description} />
-          </span>
-        )}
-      </span>
-    </span>
-  )
-}
-
-function effectType(row: EffectRow): JSX.Element | null {
-  return row.type ? (
     <SearchFilters values={row.filterValues}>
-      <span className="resources-effect-type">
-        <SearchText text={row.type} hint={row.typeHint} />
-      </span>
+      <EnchantmentType type={row.type} hint={row.typeHint} />
     </SearchFilters>
-  ) : null
+  )
 }
 
 export function effectHeading(row: EffectRow, isExpanded?: boolean): JSX.Element {
@@ -100,18 +37,11 @@ export function effectHeading(row: EffectRow, isExpanded?: boolean): JSX.Element
           </span>
         </span>
       ) : (
-        <span className="resources-set-tier-heading">
-          {row.craftingSystem ? (
-            <ReferenceName
-              card={{ kind: 'craftingSystem', ...row.craftingSystem, onOpenItem: row.onOpenItem }}
-              hasInlineText
-            >
-              {row.name}
-            </ReferenceName>
-          ) : (
-            <SearchText text={row.name} />
-          )}
-        </span>
+        <TierHeading
+          name={row.name}
+          craftingSystem={row.craftingSystem}
+          onOpenItem={row.onOpenItem}
+        />
       )}
     </SearchFilters>
   )
@@ -128,7 +58,9 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
     stacked: { minWidth: 96 },
     sortValue: (row) => (row.socketKey ? null : row.name),
     render: (row, cell) => (
-      <SearchFilters values={row.filterValues}>{effectName(row, cell?.nameProps)}</SearchFilters>
+      <SearchFilters values={row.filterValues}>
+        <EnchantmentName row={row} nameProps={cell?.nameProps} />
+      </SearchFilters>
     ),
   },
   {
@@ -137,9 +69,9 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
     width: 120,
     minWidth: 120,
     compact: { minWidth: 90, width: 90 },
-    stacked: { render: effectType },
+    stacked: { render: (row) => (row.type ? effectType(row) : null) },
     sortValue: (row) => (row.socketKey ? null : (row.type ?? '')),
-    render: (row) => (row.socket ? null : (effectType(row) ?? emptyBonusCell())),
+    render: (row) => (row.socket ? null : effectType(row)),
   },
   {
     key: 'value',
@@ -155,14 +87,9 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
         ? null
         : (row.enhancement?.amount ?? row.effect?.value ?? Number.NEGATIVE_INFINITY),
     render: (row) =>
-      row.socket || row.choicePart === 'set' ? null : !row.value ? (
-        emptyBonusCell()
-      ) : (
+      row.socket || row.choicePart === 'set' ? null : (
         <SearchFilters values={row.filterValues}>
-          <span className="resources-effect-value num">
-            <SearchText text={row.value} />
-            {row.effect?.bonuses.some(isCalculatedEffectBonus) && calculatedMarker()}
-          </span>
+          <EnchantmentValue value={row.value} effect={row.effect} />
         </SearchFilters>
       ),
   },

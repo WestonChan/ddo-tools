@@ -21,6 +21,8 @@ import { cardNameIn } from '../../../../test/cardNameIn'
 import { render } from '../../../../test/renderWithQueryClient'
 import { HoverCardProvider, StructuredDetailCard, detailCardSection } from '../../../../components'
 
+import blueChoices from '../../queries/fixtures/augments-picker-blue.json'
+import { AugmentEffectsView, SetTiersView, BonusStatsView } from './ResourceCardViews'
 import capturedItemResponse from '../../queries/fixtures/item-stolen-necklace-level-25.json'
 import capturedWeaponResponse from '../../queries/fixtures/item-greatsword-of-the-fallen-age.json'
 import capturedShieldResponse from '../../queries/fixtures/item-tower-shield-of-the-fallen-age.json'
@@ -227,6 +229,43 @@ it('shows a captured text-only effect name and keeps its prose on hover', () => 
   const card = screen.getByRole('dialog')
   expect(within(card).getAllByText('Anarchic Blast 3')).toHaveLength(1)
   expect(card).toHaveTextContent('This weapon is a chaotic conduit')
+})
+
+it.each([
+  toEffect(
+    apiFixture(blueChoices)
+      .augments.flatMap((gem) => gem.effects as ApiEffect[])
+      .find((effect) => effect.effect_slug === capturedRiposteDetail.slug)!,
+    0,
+  ),
+  toEffect(capturedTextOnlyItem.effects[0] as ApiEffect, 0),
+])('shares the ledger cells for $name with augment, set and applicable stat rows', (effect) => {
+  const originName = capturedSet.name
+  const { container } = render(
+    <HoverCardProvider>
+      <EffectList effects={[effect]} />
+      <AugmentEffectsView entries={[{ effect, originName }]} />
+      <SetTiersView entries={[{ effects: [effect], originName, equippedCount: 2 }]} />
+      <BonusStatsView entries={[{ effect, detail: undefined }]} />
+    </HoverCardProvider>,
+  )
+  const cells = (row: Element): string[] =>
+    Array.from(
+      row.querySelectorAll(
+        '.resources-effect-name,.resources-effect-type,.resources-effect-value,.resources-bonus-empty',
+      ),
+      (cell) => cell.tagName + '.' + cell.className,
+    )
+  const ledger = container.querySelector('.ledger-row')!
+  expect(cells(ledger)).toHaveLength(3)
+  const rows = container.querySelectorAll('.hover-card-row:not(.resources-set-tier)')
+  expect(rows).toHaveLength(2 + effect.bonuses.length)
+  for (const row of rows) {
+    expect(cells(row)).toEqual(cells(ledger))
+    expect(row.querySelectorAll('.resources-bonus-empty')).toHaveLength(
+      Number(!effect.bonusType) + Number(effect.value === null),
+    )
+  }
 })
 
 it('shows dashes in the type and value columns of a text-only effect', () => {

@@ -14,7 +14,7 @@ async function bonusTypeAppearance(
   const anchor = kind === 'augment' ? row : row.locator('.resources-hover-anchor')
   await anchor.hover()
   const card = page.locator(`.hover-card[data-kind="${kind}"]`)
-  const type = card.locator('.detail-value-row > .detail-value-row__type')
+  const type = card.locator('.resources-enchantment-row > .resources-effect-type')
   await expect(type).toBeVisible()
   await expect(type).toHaveText(/\S/)
   const appearance = await type.evaluate((element) => {

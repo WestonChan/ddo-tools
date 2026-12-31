@@ -132,13 +132,15 @@ it('lists each stat of a group with its bonus type in the pane and in the hover 
       </QueryClientProvider>,
     )
     const rows = [
-      ...container.querySelectorAll('[data-section-key="granted-stats"] .resources-hover-row'),
+      ...container.querySelectorAll(
+        '[data-section-key="granted-stats"] .resources-enchantment-row',
+      ),
     ]
     expect(rows.map((row) => row.textContent)).toEqual([
-      `${firstBonus.target}, Insight`,
+      `${firstBonus.target}Insight—`,
       ...groupDetail.bonuses.slice(1).map((bonus) => bonus.target),
     ])
-    expect(rows[0].querySelectorAll('.separated-facts__separator')).toHaveLength(1)
+    expect(rows[0].querySelector('.resources-bonus-empty')).toHaveTextContent('—')
     unmount()
   }
 })

@@ -599,15 +599,34 @@
   color: inherit;
 }
 
-.resources-effect-ledger .resources-effect-name {
-  display: block;
-  color: var(--text-heading);
-  font-size: var(--fs-body);
-  font-weight: var(--fw-medium);
+.resources-enchantment-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--detail-value-row-type-width) minmax(
+      var(--detail-value-row-value-width),
+      auto
+    );
+  align-items: baseline;
+  column-gap: var(--hover-card-row-gap, var(--space-1-5));
+  padding: var(--hover-card-row-padding, var(--space-0-5) 0);
+  min-height: var(--hover-card-row-min-height, 26px);
+  border-bottom: 1px solid var(--border-hairline);
+
+  & > :only-child {
+    grid-column: 1/-1;
+  }
+  & > :nth-child(2) {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  & > :nth-child(3) {
+    text-align: right;
+  }
 }
 
 .resources-effect-damage {
   display: block;
+  padding-block: var(--space-px);
   color: var(--text-muted);
   font-size: var(--fs-label);
   font-weight: var(--fw-regular);
@@ -616,10 +635,7 @@
 
 .resources-noted-label + .resources-effect-damage,
 .resources-noted-label + .resources-socket-description,
-.resources-effect-name:has(.resources-noted-label) + .ledger-stacked-cell,
-.resources-hover-effect-row:has(.resources-noted-label)
-  > .detail-value-row
-  + .resources-effect-damage {
+.resources-effect-name:has(.resources-noted-label) + .ledger-stacked-cell {
   margin-top: calc(var(--space-0-5) + var(--space-px) / 2);
 }
 
@@ -633,11 +649,15 @@
 }
 
 .resources-effect-type {
+  font-weight: var(--fw-regular);
   color: var(--text-muted);
   font-size: var(--fs-label);
 }
 
-:is(.resources-effect-ledger, .resources-effect-line) .resources-effect-value {
+.resources-effect-value {
+  flex: 0 0 44px;
+  text-align: right;
+  font-weight: var(--fw-regular);
   color: var(--text-numeric);
   font-size: var(--fs-body);
   font-family: var(--font-mono);
@@ -1090,9 +1110,12 @@ button.resources-hover-anchor {
 }
 
 .resources-effect-name {
+  display: block;
   flex: 1;
   min-width: 0;
-  color: var(--text-body);
+  color: var(--text-heading);
+  font-size: var(--fs-body);
+  font-weight: var(--fw-medium);
   overflow-wrap: anywhere;
 }
 
@@ -1220,14 +1243,6 @@ button.resources-hover-anchor {
   white-space: nowrap;
   color: var(--text-faint);
   font-size: var(--fs-label);
-}
-
-.resources-effect-value {
-  flex: 0 0 44px;
-  color: var(--text-body);
-  font-size: var(--fs-label);
-  text-align: right;
-  white-space: nowrap;
 }
 
 .resources-bonus-description {

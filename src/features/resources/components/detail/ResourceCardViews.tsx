@@ -1,6 +1,5 @@
-import { EffectRowLabel } from './EffectRowLabel'
-import { referenceHoverCard } from './referenceCards'
-import { useQueryClient } from '@tanstack/react-query'
+import { EnchantmentRow, LinkedEnchantmentRow } from './EnchantmentRow'
+import { EnchantmentName, DamageLine, TierHeading } from './EnchantmentCells'
 import type { RecipeRowProps } from './RecipeRowViews'
 import { RecipeRow } from './RecipeRow'
 import type { Slug } from '../../../../lib/api'
@@ -10,7 +9,7 @@ import { numberWithPlusSign } from './numberWithPlusSign'
 import type { CardReference } from './cardReferences'
 import type { useEffectDetail } from '../../queries/useItems'
 import type { SourceQuest } from '../../queries/sources'
-import { effectBonusCalculation, effectDamageText, effectValue } from './structuredRows'
+import { effectBonusCalculation, effectValue } from './structuredRows'
 import type { SetDetail, SetTier } from '../../queries/sets'
 import { ReferenceName } from './ReferenceName'
 import type { JSX, ReactNode } from 'react'
@@ -20,7 +19,6 @@ import { SourceRow } from './SourceRow'
 import { DetailHintMark } from './DetailHintMark'
 import {
   DetailStats,
-  useHoverCard,
   CostLineList,
   SeparatedFacts,
   SearchText,
@@ -31,13 +29,7 @@ export function DamageView({ entries }: { entries: readonly string[] }): JSX.Ele
   return (
     <>
       {entries.map((damage, index) => (
-        <DetailValueRow
-          key={`${damage}-${index}`}
-          label="Damage"
-          value={damage}
-          tone="damage"
-          className="hover-card-row"
-        />
+        <DamageLine key={index} text={damage} />
       ))}
     </>
   )
@@ -295,31 +287,22 @@ function EffectBonusRows({
   return (
     <>
       {[...groupedBonuses].map(([key, members]) => {
-        const groupName = (
-          <ReferenceName card={{ cardless: 'membersListedHere' }} hasInlineText>
-            {members[0].group!.name}
-          </ReferenceName>
-        )
+        const first = members[0]
+        const value = numberWithPlusSign(first.value)
+        const isHeaderValue = value === effectValue(effect) && first.bonusType === effect.bonusType
         return (
           <div key={key} className="resources-effect-bonus-group">
-            {numberWithPlusSign(members[0].value) === effectValue(effect) &&
-            members[0].bonusType === effect.bonusType ? (
-              <div className="resources-hover-row hover-card-row">{groupName}</div>
-            ) : (
-              <DetailValueRow
-                label={groupName}
-                value={numberWithPlusSign(members[0].value)}
-                type={members[0].bonusType}
-                className="hover-card-row"
-              />
-            )}
+            <EnchantmentRow
+              name={first.group!.name}
+              isGroup
+              type={isHeaderValue ? null : first.bonusType}
+              value={isHeaderValue ? null : value}
+            />
             {members.map((bonus, index) => {
               const calculation = effectBonusCalculation(effect, bonus, detail)
               return (
                 <div key={`${bonus.statName}-${index}`} className="resources-effect-group-member">
-                  <span>
-                    <SearchText text={bonus.statName} />
-                  </span>
+                  <EnchantmentName row={{ name: bonus.statName }} />
                   {calculation && (
                     <span className="resources-effect-calculation">
                       <SeparatedFacts facts={['Calculated', calculation]} />
@@ -334,24 +317,20 @@ function EffectBonusRows({
       {ungroupedBonuses.map((bonus, index) => {
         const calculation = effectBonusCalculation(effect, bonus, detail)
         const isHeaderValue =
-          bonuses.length === 1 && bonus.statName === effect.name && bonus.value === effect.value
+          bonuses.length === 1 &&
+          bonus.statName === effect.name &&
+          bonus.value === effect.value &&
+          bonus.bonusType === effect.bonusType
         return (
           <div
             key={`${bonus.statName}-${bonus.bonusType}-${index}`}
             className="resources-effect-ungrouped-bonus"
           >
-            {isHeaderValue ? (
-              <div className="resources-hover-row hover-card-row">
-                <SearchText text={bonus.statName} />
-              </div>
-            ) : (
-              <DetailValueRow
-                label={bonus.statName}
-                value={numberWithPlusSign(bonus.value)}
-                type={bonus.bonusType}
-                className="hover-card-row"
-              />
-            )}
+            <EnchantmentRow
+              name={bonus.statName}
+              type={isHeaderValue ? null : bonus.bonusType}
+              value={isHeaderValue ? null : numberWithPlusSign(bonus.value)}
+            />
             {calculation && (
               <span className="resources-effect-calculation">
                 <SeparatedFacts facts={['Calculated', calculation]} />
@@ -374,14 +353,7 @@ export function BonusStatsView({ entries }: { entries: readonly BonusStatEntry[]
           <EffectBonusRows key={index} effect={effect} bonuses={effect.bonuses} detail={detail} />
         ) : (
           detail?.bonuses.map((bonus, bonusIndex) => (
-            <div
-              key={`${bonus.target}-${bonusIndex}`}
-              className="resources-hover-row hover-card-row"
-            >
-              <div>
-                <SeparatedFacts facts={[bonus.target, bonus.bonus_type]} />
-              </div>
-            </div>
+            <EnchantmentRow key={bonusIndex} name={bonus.target} type={bonus.bonus_type} />
           ))
         ),
       )}
@@ -412,51 +384,13 @@ export function AugmentEffectsView({
   return (
     <>
       {entries.map(({ effect, originName }) => (
-        <EffectCardRow
+        <LinkedEnchantmentRow
           key={`${effect.slug}-${effect.sortOrder}`}
           effect={effect}
           originName={originName}
         />
       ))}
     </>
-  )
-}
-
-function EffectCardRow({
-  effect,
-  originName,
-  emptyCell,
-}: {
-  effect: Effect
-  originName: string
-  emptyCell?: string
-}): JSX.Element {
-  const queryClient = useQueryClient()
-  const { nameProps, keyboardProps } = useHoverCard(
-    referenceHoverCard(queryClient, { kind: 'enchantment', effect, originName }),
-    {
-      isRow: true,
-      getFocusElement: (name) => name.closest<HTMLElement>('.resources-hover-effect-row'),
-    },
-  )
-  return (
-    <div
-      className="resources-hover-effect-row focus-ring-row focus-ring-row--inert focus-ring-proxy"
-      tabIndex={0}
-      {...keyboardProps}
-    >
-      <DetailValueRow
-        label={<EffectRowLabel name={effect.name} notes={effect.notes} nameProps={nameProps} />}
-        value={effectValue(effect) ?? emptyCell ?? ''}
-        type={effect.bonusType ?? emptyCell}
-        className="hover-card-row"
-      />
-      {effect.damage.map((damage, index) => (
-        <span key={index} className="resources-effect-damage">
-          <SearchText text={effectDamageText(damage)} />
-        </span>
-      ))}
-    </div>
   )
 }
 
@@ -532,16 +466,13 @@ export function SetTiersView({
       {entries.map((tier) => (
         <div key={tier.equippedCount}>
           <div className="resources-set-tier hover-card-row">
-            <span>
-              <SearchText text={`${tier.equippedCount} pieces`} />
-            </span>
+            <TierHeading name={`${tier.equippedCount} pieces`} />
           </div>
           {tier.effects.map((effect) => (
-            <EffectCardRow
+            <LinkedEnchantmentRow
               key={`${effect.slug}-${effect.sortOrder}`}
               effect={effect}
               originName={tier.originName}
-              emptyCell="—"
             />
           ))}
         </div>

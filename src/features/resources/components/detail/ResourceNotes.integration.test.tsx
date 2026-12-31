@@ -84,7 +84,7 @@ it('carries both note kinds into augment, set and bonus card variants and item s
         container.querySelectorAll('.detail-card__header .resources-note-marker'),
       ).toHaveLength(1)
       expect(
-        container.querySelectorAll('.detail-value-row__label .resources-note-marker'),
+        container.querySelectorAll('.resources-effect-name .resources-note-marker'),
       ).toHaveLength(lineNoteCount)
       for (const marker of container.querySelectorAll('.resources-note-marker')) {
         fireEvent.click(marker)
