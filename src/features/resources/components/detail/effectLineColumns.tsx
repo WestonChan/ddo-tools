@@ -4,7 +4,8 @@ import { SearchFilters, SearchText, FoldArrow, type LedgerColumn } from '../../.
 import type { EffectRow } from './effectRows'
 import { EnchantmentName, EnchantmentType, EnchantmentValue, TierHeading } from './EnchantmentCells'
 
-function effectType(row: EffectRow): JSX.Element {
+function effectType(row: EffectRow): JSX.Element | null {
+  if (row.socket) return null
   return (
     <SearchFilters values={row.filterValues}>
       <EnchantmentType type={row.type} hint={row.typeHint} />
@@ -70,9 +71,9 @@ export const EFFECT_LINE_COLUMNS: LedgerColumn<EffectRow>[] = [
     width: 120,
     minWidth: 120,
     compact: { minWidth: 90, width: 90 },
-    stacked: { render: (row) => (row.type ? effectType(row) : null) },
+    stacked: { render: effectType },
     sortValue: (row) => (row.socketKey ? null : (row.type ?? '')),
-    render: (row) => (row.socket ? null : effectType(row)),
+    render: effectType,
   },
   {
     key: 'value',

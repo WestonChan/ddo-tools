@@ -41,8 +41,14 @@ import capturedMixedGroupItemResponse from '../../queries/fixtures/item-absolute
 
 import { toSetDetail, type SetDetail } from '../../queries/sets'
 import { EffectListFullView, EffectListBriefView } from './EffectList'
-import { itemEffectRows, setEffectRows } from './effectRows'
-import { galleryItemBySlug, gallerySlug } from '../../dev/galleryItems'
+import { EFFECT_LINE_COLUMNS } from './effectLineColumns'
+import { itemEffectRows, setEffectRows, itemSlotRows, socketChoiceRows } from './effectRows'
+import {
+  GALLERY_CHOICE_SHAPES,
+  GALLERY_CHOICE_SHAPES_ITEM,
+  galleryItemBySlug,
+  gallerySlug,
+} from '../../dev/galleryItems'
 
 const capturedItem = apiFixture(capturedItemResponse)
 const capturedWeapon = apiFixture(capturedWeaponResponse)
@@ -268,6 +274,35 @@ it.each([
     expect(row.querySelectorAll('.resources-bonus-empty')).toHaveLength(
       Number(!effect.bonusType) + Number(effect.value === null),
     )
+  }
+})
+
+it('draws the same Type cell in full and stacked item and choice rows', () => {
+  const column = EFFECT_LINE_COLUMNS.find(({ key }) => key === 'type')!
+  if (!column.stacked || !('render' in column.stacked)) throw new Error('Missing stacked Type cell')
+  const choices = GALLERY_CHOICE_SHAPES.flatMap(
+    ({ pick }) =>
+      socketChoiceRows(pick, null, { itemName: GALLERY_CHOICE_SHAPES_ITEM.name }).lineRows,
+  )
+  const effects = itemEffectRows({
+    effects: [itemEffect(), toEffect(capturedTextOnlyItem.effects[0] as ServedEffect, 0)],
+  })
+  const slot = itemSlotRows(GALLERY_CHOICE_SHAPES_ITEM).find((row) => row.socket)!
+  const set = choices.find((row) => row.choicePart === 'set')!
+  expect(effects[0].type).toBeTruthy()
+  expect(effects[1].type).toBeNull()
+  expect(set.type).toBe('Set bonus')
+  for (const row of [...effects, slot, ...choices]) {
+    const { container, unmount } = render(
+      <>
+        <div>{column.render(row)}</div>
+        <div>{column.stacked.render(row)}</div>
+      </>,
+    )
+    const [full, stacked] = container.children
+    expect(full.textContent, row.name).toBe(row.socket ? '' : row.type || '—')
+    expect.soft(stacked.innerHTML, row.name).toBe(full.innerHTML)
+    unmount()
   }
 })
 
