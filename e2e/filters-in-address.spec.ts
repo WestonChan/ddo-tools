@@ -148,6 +148,55 @@ test('repeated Resources clicks keep one history entry and its filters', async (
   await expect(page).toHaveURL('/')
 })
 
+test('Resources returns to the top without losing the second page or adding history', async ({
+  page,
+}) => {
+  const rows = Array.from({ length: 201 }, (_, index) => ({
+    ...rings.items[0],
+    slug: `test-${index + 1}`,
+    name: `Item ${String(index + 1).padStart(3, '0')}`,
+  }))
+  const offsets: number[] = []
+  await page.route(/\/v1\/items\?/, (route) => {
+    const offset = Number(new URL(route.request().url()).searchParams.get('offset'))
+    offsets.push(offset)
+    return route.fulfill({
+      json: { total: rows.length, offset, limit: 200, items: rows.slice(offset, offset + 200) },
+    })
+  })
+  await page.goto(items)
+  const body = page.locator('.resources-picker .ledger-body')
+  const first = page.getByRole('row', { name: /Item 001/ })
+  const last = page.getByRole('row', { name: /Item 201/ })
+  const resources = page.getByRole('link', { name: 'Resources', exact: true })
+  const recorded = (): Promise<number | undefined> =>
+    page.evaluate(() => {
+      const stored = sessionStorage.getItem('ddo-tools:resource-list-tab-state:items')
+      return stored ? JSON.parse(stored).scrollTop?.value : undefined
+    })
+  await first.waitFor()
+  const length = await page.evaluate(() => history.length)
+  for (let click = 0; click < 2; click++) {
+    await body.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+    await last.waitFor()
+    await body.evaluate((element) => element.scrollTo(0, element.scrollHeight))
+    await expect(last).toBeInViewport()
+    const bottom = await body.evaluate((element) => element.scrollTop)
+    expect(bottom).toBeGreaterThan(0)
+    await expect.poll(recorded).toBe(bottom)
+    expect(offsets).toEqual([0, 200])
+    await resources.click()
+    await expect(first).toBeInViewport()
+    await expect.poll(recorded).toBe(0)
+    expect(await page.evaluate(() => history.length)).toBe(length)
+    expect(offsets).toEqual([0, 200])
+  }
+  await page.reload()
+  await first.waitFor()
+  await expect(first).toBeInViewport()
+  await expect(body).toHaveJSProperty('scrollTop', 0)
+})
+
 test('the gallery filter row leaves the address alone', async ({ page }) => {
   await page.goto('/dev/components')
   const specimen = page
