@@ -26,7 +26,7 @@ import {
 } from '../../dev/galleryItems'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { GalleryQueryClient } from '../../dev/GalleryQueryClient'
-import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
+import { ItemDetailCard, ItemHoverCard } from './ResourceCard'
 import { searchText } from '../../../../lib/searchWords'
 import { isChoiceLine } from './effectRows'
 import { EFFECT_LINE_COLUMNS } from './effectLineColumns'

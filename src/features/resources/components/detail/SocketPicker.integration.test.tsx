@@ -12,7 +12,7 @@ import grantOptions from '../../queries/fixtures/options-nearly-finished-socket-
 import purple from '../../queries/fixtures/augments-picker-purple.json'
 import blue from '../../queries/fixtures/augments-picker-blue.json'
 import defense from '../../queries/fixtures/augments-picker-blue-defense.json'
-import { ItemDetailCard } from './ItemDetailCard'
+import { ItemDetailCard } from './ResourceCard'
 import { EMPTY_SOCKET_PICKS, type SocketPicksInput } from './socketPicks'
 import { useSocketPreview } from '../../hooks/useSocketPreview'
 afterEach(() => {

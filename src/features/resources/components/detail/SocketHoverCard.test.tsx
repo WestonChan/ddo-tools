@@ -6,7 +6,7 @@ import type { ServedAugmentSlotType } from '../../../../lib/api'
 import { apiFixture } from '../../../../test/apiFixture'
 import capturedSockets from '../../queries/fixtures/augment-slot-types-filter-families.json'
 import { socketTypesQueryOptions } from '../../queries/itemFilterVocabularies'
-import { SocketHoverCard } from './SocketHoverCard'
+import { SocketHoverCard } from './ResourceCard'
 import { slotName } from './slotName'
 
 import { HoverCardProvider } from '../../../../components'
@@ -22,7 +22,14 @@ afterEach(() => {
 const sockets = (apiFixture(capturedSockets).augment_slot_types as ServedAugmentSlotType[]).map(
   toAugmentSlotType,
 )
+const familyNames: Record<string, string> = {
+  standard: 'Standard',
+  dino: 'Isle of Dread',
+  lamordia: 'Lamordia',
+  upgrade: 'Upgrade',
+}
 it.each([
+  ...Object.keys(familyNames).map((family) => sockets.find((socket) => socket.family === family)!),
   sockets.find((socket) => socket.crafting_system)!,
   sockets.find((socket) => socket.label === 'red')!,
   sockets.find((socket) => socket.item_count === 0)!,
@@ -37,9 +44,9 @@ it.each([
   )
   expect(screen.getByText('Socket')).toBeVisible()
   expect(screen.getByText(slotName(socket))).toBeVisible()
-  expect(screen.getByText('Family').parentElement).toHaveTextContent(socket.family)
+  expect(screen.getByText('Family').parentElement).toHaveTextContent(familyNames[socket.family])
   expect(screen.getByText('Items').closest('.detail-value-row')).toHaveTextContent(
-    String(socket.item_count),
+    socket.item_count.toLocaleString('en-US'),
   )
   if (socket.crafting_system) {
     expect(screen.getByText('Crafting system').parentElement).toHaveTextContent(
@@ -49,6 +56,18 @@ it.each([
     expect(screen.queryByText('Crafting system')).toBeNull()
   }
   expect(fetchSpy).not.toHaveBeenCalled()
+})
+
+it('uses sentence case for an unknown socket family', () => {
+  const socket = { ...sockets[0], family: 'future' }
+  const client = new QueryClient()
+  client.setQueryData(socketTypesQueryOptions().queryKey, [socket])
+  render(
+    <QueryClientProvider client={client}>
+      <SocketHoverCard detailSlug={socket.slug} />
+    </QueryClientProvider>,
+  )
+  expect(screen.getByText('Family').parentElement).toHaveTextContent('FamilyFuture')
 })
 
 it('opens the socket crafting system by keyboard from the cached facts', () => {

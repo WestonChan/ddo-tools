@@ -1,3 +1,15 @@
+import {
+  SourceDetailCard,
+  SourceHoverCard,
+  ReferencePaneCard,
+  ReferenceHoverCard,
+  ItemDetailCard,
+  ItemHoverCard,
+  ItemListDetailCard,
+  ItemListHoverCard,
+  ItemRuleDetailCard,
+  ItemRuleHoverCard,
+} from '../components/detail/ResourceCard'
 import { GalleryReferenceSpecimen } from './GalleryReferenceSpecimen'
 import { useRef, useState, type JSX, type ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -10,15 +22,9 @@ import {
 } from '../../../components'
 import { useSectionScrollSpy } from '../../../hooks'
 import { API_NETWORK_ERROR, ApiError, apiDetailPath } from '../../../lib/api'
-import { ItemDetailCard, ItemHoverCard } from '../components/detail/ItemDetailCard'
+
 import { useSocketPreview } from '../hooks/useSocketPreview'
-import { SourceDetailCard, SourceHoverCard } from '../components/detail/ResourceHoverCards'
-import {
-  ItemListDetailCard,
-  ItemListHoverCard,
-  ItemRuleDetailCard,
-  ItemRuleHoverCard,
-} from '../components/detail/ItemAcceptanceCards'
+
 import { itemDefinitionStatus } from '../components/detail/itemDefinitionStatus'
 import '../ResourcesView.css'
 import './ComponentGalleryView.css'
@@ -177,7 +183,11 @@ export function GallerySections({
             <div className="component-gallery__specimens">
               {GALLERY_SPECIMENS.filter((specimen) => specimen.section === section.id).map(
                 (specimen) => (
-                  <article key={specimen.title} className="component-gallery__specimen">
+                  <article
+                    key={specimen.title}
+                    className="component-gallery__specimen"
+                    data-card-kind={specimen.section === 'cards' ? specimen.card.kind : undefined}
+                  >
                     <header className="component-gallery__specimen-header">
                       <h3 className="component-gallery__specimen-title">{specimen.title}</h3>
                       <p className="component-gallery__specimen-branch">{specimen.branch}</p>
@@ -203,6 +213,11 @@ export function GallerySections({
                           </GalleryScrolledCard>
                         </figure>
                       </div>
+                    ) : specimen.section === 'cards' ? (
+                      <CardSpecimen
+                        pane={<ReferencePaneCard reference={specimen.card} />}
+                        hover={<ReferenceHoverCard reference={specimen.card} />}
+                      />
                     ) : specimen.section === 'references' ? (
                       <GalleryReferenceSpecimen specimen={specimen} />
                     ) : specimen.section === 'source-cards' ? (

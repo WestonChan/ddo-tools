@@ -1,3 +1,11 @@
+import {
+  AugmentDetailCard,
+  AugmentHoverCard,
+  SetDetailCard,
+  SetHoverCard,
+  BonusDetailCard,
+  BonusHoverCard,
+} from './ResourceCard'
 import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -17,15 +25,9 @@ import {
   setDetailQueryOptions,
   effectDetailQueryOptions,
 } from '../../queries/useItems'
-import {
-  AugmentDetailCard,
-  AugmentHoverCard,
-  SetDetailCard,
-  SetHoverCard,
-} from './ResourceHoverCards'
+
 import { EffectListBriefView, EffectListFullView } from './EffectList'
 import { setEffectRows } from './effectRows'
-import { BonusDetailCard, BonusHoverCard } from './BonusDetailCard'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 afterEach(cleanup)
@@ -82,7 +84,7 @@ it('carries both note kinds into augment, set and bonus card variants and item s
         container.querySelectorAll('.detail-card__header .resources-note-marker'),
       ).toHaveLength(1)
       expect(
-        container.querySelectorAll('.detail-value-row__label .resources-note-marker'),
+        container.querySelectorAll('.resources-effect-name .resources-note-marker'),
       ).toHaveLength(lineNoteCount)
       for (const marker of container.querySelectorAll('.resources-note-marker')) {
         fireEvent.click(marker)

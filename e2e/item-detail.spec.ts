@@ -1523,7 +1523,7 @@ test('list selections share one history entry across a reload-free resize', asyn
   await expect(page).toHaveURL(/\/$/)
 })
 
-test('Tab wraps from the last set card control to its first piece', async ({ page }) => {
+test('Tab wraps from the last visible set piece to the first bonus', async ({ page }) => {
   await page.route('**/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     const response =
@@ -1553,16 +1553,16 @@ test('Tab wraps from the last set card control to its first piece', async ({ pag
   await expect(setCard).toHaveClass(/hover-card--pinned/)
   await expect(setCard).toBeFocused()
 
-  const firstPiece = setCard.getByRole('button', {
-    name: capturedSet.items[0].name,
-    exact: false,
-  })
-  await expect(firstPiece).toBeVisible()
-  const lastControl = setCard.locator('.resources-hover-effect-row[tabindex="0"]').last()
-  await expect(lastControl).toBeVisible()
-  await lastControl.focus()
+  const firstBonus = setCard.locator('.resources-hover-effect-row[tabindex="0"]').first()
+  await expect(firstBonus).toBeVisible()
+  const items = setCard.locator('[data-section-key="items"]')
+  await items.locator('.fold__control').click()
+  const lastPiece = items.getByRole('button', { name: capturedSet.items.at(-1)!.name, exact: true })
+  await expect(lastPiece).toBeVisible()
+  await lastPiece.focus()
+  await expect(lastPiece).toBeFocused()
   await page.keyboard.press('Tab')
-  await expect(firstPiece).toBeFocused()
+  await expect(firstBonus).toBeFocused()
 })
 
 test('the full pane breadcrumb survives a three-deep stack and a narrow resize', async ({
@@ -2542,12 +2542,7 @@ test("Legendary Bracers of the Demon's Consort keeps its set in the folded encha
       exact: true,
     }),
   ).toBeVisible()
-  await expect(pane.locator('.detail-card__fact .section-label')).toHaveText([
-    'ML',
-    'Gear slot',
-    'Raid',
-    'Rare',
-  ])
+  await expect(pane.locator('.detail-card__fact .section-label')).toHaveText(['ML', 'Gear slot'])
   const paneSetBand = pane.locator('.resources-effect-ledger .ledger-row--heading')
   await expect(paneSetBand).toBeVisible()
   await expect(paneSetBand).toHaveAttribute('aria-expanded', 'false')
@@ -2683,23 +2678,17 @@ test('set band heights and socket rows preserve the item detail structure', asyn
   expect(symbolStyle.clipPath.replaceAll('0px', '0')).toBe(
     'polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%)',
   )
-  await expect(facts.locator('.detail-card__fact .section-label')).toHaveText([
-    'ML',
-    'Gear slot',
-    'Raid',
-    'Rare',
-  ])
+  await expect(facts.locator('.detail-card__fact .section-label')).toHaveText(['ML', 'Gear slot'])
   const factValueStyles = (grid: Element): Array<{ fontSize: string; fontWeight: string }> =>
     Array.from(grid.querySelectorAll('.detail-card__fact')).map((fact) => {
       const value =
-        fact.querySelector(
-          '.augment-slot-symbol, .num, .resources-hover-anchor, .detail-card__fact-empty',
-        ) ?? fact.lastElementChild!
+        fact.querySelector('.augment-slot-symbol, .num, .resources-hover-anchor') ??
+        fact.lastElementChild!
       const style = getComputedStyle(value)
       return { fontSize: style.fontSize, fontWeight: style.fontWeight }
     })
   expect(await facts.evaluate(factValueStyles)).toEqual([
-    ...Array(4).fill({ fontSize: '15px', fontWeight: '600' }),
+    ...Array(2).fill({ fontSize: '15px', fontWeight: '600' }),
   ])
   expect(await facts.evaluate((row) => getComputedStyle(row).columnGap)).toBe('28px')
   expect(await facts.evaluate((row) => getComputedStyle(row).rowGap)).toBe('10px')
@@ -2710,7 +2699,7 @@ test('set band heights and socket rows preserve the item detail structure', asyn
     hoverCard.locator('[data-section-key="enchantments"] .augment-slot-symbol'),
   ).toBeVisible()
   expect(await hoverCard.locator('.detail-card__facts').evaluate(factValueStyles)).toEqual([
-    ...Array(4).fill({ fontSize: '12.5px', fontWeight: '600' }),
+    ...Array(2).fill({ fontSize: '12.5px', fontWeight: '600' }),
   ])
   await page.keyboard.press('Escape')
   await expect(hoverCard).toHaveCount(0)
@@ -2961,7 +2950,7 @@ test('pinned item cards keep one fact row, three weapon stat columns, and expand
   expect(consoleErrors).toEqual([])
 })
 
-test('a loading bonus keeps its kicker line height until the kind arrives', async ({ page }) => {
+test('a loading bonus keeps its kind word and line height', async ({ page }) => {
   let releaseEffectDetail!: () => void
   const effectDetailResponse = new Promise<void>((resolve) => {
     releaseEffectDetail = resolve
@@ -3028,13 +3017,21 @@ test('a loading bonus keeps its kicker line height until the kind arrives', asyn
   const card = page.locator('.hover-card[data-kind="enchantment"]')
   const kicker = card.locator('.detail-card__kicker-row')
   await expect(card.getByText(/^(Alt|Option) to pin$/)).toBeVisible()
-  await expect(kicker).toHaveText('')
+  await expect(kicker).toHaveText('Enchantment')
   await expect(card.locator('.detail-card__name')).toHaveText(charismaDetail.name)
   await expect(card.locator('.detail-card__facts')).toContainText(
     `Value+${capturedNecklace.effects.find((effect) => effect.effect.slug === charismaDetail.slug)!.value}`,
   )
   const loadingHeight = (await kicker.boundingBox())?.height
+  await expect(card.getByText('Loading bonus…')).toBeVisible()
   releaseEffectDetail()
-  await expect(kicker).toHaveText('Stat')
+  await expect(
+    card
+      .locator('[data-section-key="found-on"] .detail-value-row')
+      .filter({ has: page.getByText('Items', { exact: true }) })
+      .locator('[data-card-piece="count"]'),
+  ).toHaveText(charismaDetail.items.total.toLocaleString('en-US'))
+  await expect(card.getByText('Loading bonus…')).toHaveCount(0)
+  await expect(kicker).toHaveText('Enchantment')
   expect((await kicker.boundingBox())?.height).toBe(loadingHeight)
 })

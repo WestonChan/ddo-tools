@@ -9,7 +9,7 @@ import shadowArmorResponse from '../../queries/fixtures/item-flawless-shadow-dra
 import cutlassResponse from '../../queries/fixtures/item-brigands-cutlass-level-16-pre-u39.json'
 import goldenAgeResponse from '../../queries/fixtures/item-bastard-sword-of-the-golden-age.json'
 import { toItem } from '../../queries/items'
-import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
+import { ItemDetailCard, ItemHoverCard } from './ResourceCard'
 import { galleryItemBySlug, gallerySlug } from '../../dev/galleryItems'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))

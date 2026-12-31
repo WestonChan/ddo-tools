@@ -1,7 +1,3 @@
-import type { CardKind } from '../components/detail/cardReferences'
-import type { ReactNode } from 'react'
-import { ItemDetailCard, ItemHoverCard } from '../components/detail/ItemDetailCard'
-import { BonusDetailCard, BonusHoverCard } from '../components/detail/BonusDetailCard'
 import {
   AugmentDetailCard,
   AugmentHoverCard,
@@ -11,10 +7,18 @@ import {
   SetHoverCard,
   SourceDetailCard,
   SourceHoverCard,
-} from '../components/detail/ResourceHoverCards'
+  ItemDetailCard,
+  ItemHoverCard,
+  BonusDetailCard,
+  BonusHoverCard,
+} from '../components/detail/ResourceCard'
+import type { CardKind } from '../components/detail/cardReferences'
+import type { ReactNode } from 'react'
+
 import { itemSlots, type Effect, type Item, type ItemSource } from '../queries/items'
 import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { GALLERY_CRAFTING_SYSTEMS, GALLERY_SOCKET_TYPES } from './galleryFilters'
+import { GALLERY_WORKSHOP } from './galleryReferences'
 import { GALLERY_SPECIMENS } from './gallerySpecimens'
 import { itemSlotRows, SLOT_ROW_DECLARATIONS } from '../components/detail/effectRows'
 import { socketChoiceKey, type SocketChoice } from '../queries/socketChoices'
@@ -91,14 +95,16 @@ function emptyEffectCarrierPage<Key extends 'items' | 'augments' | 'set_tiers'>(
     offset: number
   } & Record<Key, never[]>
 }
-function effectDetailFor(effect: Effect, carrierCount: number): ApiEffectDetail {
+function effectDetailFor(
+  effect: Pick<Effect, 'name' | 'slug'> & Partial<Effect>,
+  carrierCount: number,
+): ApiEffectDetail {
   return {
     notes: EFFECT_NOTES_BY_SLUG.get(effect.slug) ?? [],
     slug: effect.slug,
     name: effect.name,
-    kind: 'effect',
-    category: effect.bonusType,
-    verbose_name_template: effect.verboseName,
+    kind: effect.kind ?? 'effect',
+    verbose_name_template: effect.verboseName ?? null,
     description_template: effect.description,
     wiki_url: null,
     default_value: effect.value,
@@ -126,6 +132,50 @@ function allGalleryEffects(): Effect[] {
     ...GALLERY_SETS.flatMap((set) => set.tiers.flatMap((tier) => tier.effects)),
     ...GALLERY_AUGMENT_DETAILS.flatMap((augment) => augment.effects),
   ]
+}
+function addTarget(owner: ApiEffectDetail, rule: ApiEffectDetail['bonuses'][number]): void {
+  if (owner.slug === rule.target_slug) return
+  if (
+    rule.target_slug &&
+    owner.bonuses.some(
+      (bonus) => bonus.target_slug === rule.target_slug && bonus.bonus_type === rule.bonus_type,
+    )
+  )
+    return
+  owner.bonuses.push(rule)
+}
+
+function galleryEffectDetails(): ApiEffectDetail[] {
+  const effects = allGalleryEffects()
+  const counts = new Map<Slug, number>()
+  for (const item of GALLERY_ITEMS)
+    for (const effect of item.effects) counts.set(effect.slug, (counts.get(effect.slug) ?? 0) + 1)
+  const details = new Map(
+    effects.map((effect) => [effect.slug, effectDetailFor(effect, counts.get(effect.slug) ?? 0)]),
+  )
+  for (const effect of effects) {
+    const detail = details.get(effect.slug)!
+    for (const { statName, statSlug, statCategory, group, bonusType, scale } of effect.bonuses) {
+      if (statSlug && !details.has(statSlug))
+        details.set(statSlug, {
+          ...effectDetailFor({ slug: statSlug, name: statName, kind: 'stat' }, 0),
+          category: statCategory,
+        })
+      if (group && !details.has(group.slug))
+        details.set(group.slug, effectDetailFor({ ...group, kind: 'group' }, 0))
+      const rule = { amount_from: 1, scale, rounding: 'down', bonus_type: bonusType }
+      if (group)
+        addTarget(detail, {
+          ...rule,
+          target_kind: 'group',
+          target: group.name,
+          target_slug: group.slug,
+        })
+      const owner = group ? details.get(group.slug)! : detail
+      addTarget(owner, { ...rule, target_kind: 'stat', target: statName, target_slug: statSlug })
+    }
+  }
+  return [...details.values()]
 }
 function questDetailFor(quest: Item['quests'][number]): QuestDetail {
   return {
@@ -169,10 +219,6 @@ interface GalleryCardEntry extends GalleryQueryEntry {
 }
 
 export function galleryCardEntries(): GalleryCardEntry[] {
-  const effectCarrierCounts = new Map<Slug, number>()
-  for (const item of GALLERY_ITEMS)
-    for (const effect of item.effects)
-      effectCarrierCounts.set(effect.slug, (effectCarrierCounts.get(effect.slug) ?? 0) + 1)
   return [
     ...[...GALLERY_ITEMS, GALLERY_LONG_UPGRADE].map((item) => ({
       kind: 'item' as const,
@@ -196,7 +242,7 @@ export function galleryCardEntries(): GalleryCardEntry[] {
       queryKey: setDetailQueryOptions(set.slug).queryKey,
       data: set,
     })),
-    ...allGalleryEffects().map((effect) => ({
+    ...galleryEffectDetails().map((effect) => ({
       kind: 'enchantment' as const,
       renderPair: () => (
         <>
@@ -205,7 +251,7 @@ export function galleryCardEntries(): GalleryCardEntry[] {
         </>
       ),
       queryKey: effectDetailQueryOptions(effect.slug).queryKey,
-      data: effectDetailFor(effect, effectCarrierCounts.get(effect.slug) ?? 0),
+      data: effect,
     })),
     ...GALLERY_ITEMS.flatMap((item) =>
       item.quests.map((quest) => ({
@@ -235,11 +281,12 @@ export function galleryCardEntries(): GalleryCardEntry[] {
       ...GALLERY_SPECIMENS.flatMap((specimen) =>
         specimen.section === 'source-cards' ? [specimen.source] : [],
       ),
-    ].map(({ kind, slug, name }) => {
-      const source = gallerySourceDetail(kind, slug, name)
-      return {
-        kind,
-        queryKey: sourceDetailQueryOptions(kind, slug).queryKey,
+    ]
+      .map(({ kind, slug, name }) => gallerySourceDetail(kind, slug, name))
+      .concat(GALLERY_WORKSHOP)
+      .map((source) => ({
+        kind: source.kind,
+        queryKey: sourceDetailQueryOptions(source.kind, source.slug).queryKey,
         data: source,
         renderPair: () => (
           <>
@@ -247,8 +294,7 @@ export function galleryCardEntries(): GalleryCardEntry[] {
             <SourceHoverCard source={source} />
           </>
         ),
-      }
-    }),
+      })),
     ...GALLERY_AUGMENT_DETAILS.map((augment) => ({
       kind: 'augment' as const,
       renderPair: () => (

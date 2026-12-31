@@ -21,7 +21,7 @@ import augmentResponse from '../../queries/fixtures/augment-alluring-elocution.j
 import { toCraftingSystem } from '../../queries/sources'
 import { toAugmentSummary } from '../../queries/items'
 import { sourceDetailQueryOptions } from '../../queries/useItems'
-import { SourceDetailCard, SourceHoverCard } from './ResourceHoverCards'
+import { SourceDetailCard, SourceHoverCard } from './ResourceCard'
 import { RecipeRow } from './RecipeRow'
 import type { Socket } from '../../queries/sockets'
 import { slotName } from './slotName'
@@ -370,6 +370,6 @@ it('opens a captured rule from the expanded crafting system without another requ
   const rule = stone.item_rules.find((rule) => rule.slug === line.slug)!
   const card = screen.getByRole('dialog')
   expect(card.querySelector('.detail-card__name')).toHaveTextContent(rule.name)
-  expect(card).toHaveTextContent(`Matches${rule.item_count.toLocaleString('en-US')} items`)
+  expect(card).toHaveTextContent(`Matches${rule.item_count.toLocaleString('en-US')}`)
   expect(fetchSpy).not.toHaveBeenCalled()
 })

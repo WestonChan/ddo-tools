@@ -14,7 +14,7 @@ import dragonplate from '../../queries/fixtures/item-flawless-black-dragonplate-
 import blue from '../../queries/fixtures/augments-picker-blue.json'
 import greensteel from '../../queries/fixtures/item-legendary-green-steel-bastard-sword.json'
 import tierOne from '../../queries/fixtures/augments-legendary-greensteel-tier-one.json'
-import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
+import { ItemDetailCard, ItemHoverCard } from './ResourceCard'
 import type { SocketPicks, SocketPick } from './socketPicks'
 import { createCostLine } from '../../../../lib/costLine'
 import {

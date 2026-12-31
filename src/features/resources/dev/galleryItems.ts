@@ -343,6 +343,12 @@ export const GALLERY_SETS: readonly SetDetail[] = [
       },
       { slug: gallerySlug('moonlit-cloak'), name: 'Moonlit Cloak', slot: 'Back', minimumLevel: 24 },
       { slug: gallerySlug('moonlit-ring'), name: 'Moonlit Ring', slot: 'Ring', minimumLevel: 24 },
+      {
+        slug: gallerySlug('unverified-note'),
+        name: 'Unverified Ward',
+        slot: 'Trinket',
+        minimumLevel: 20,
+      },
     ],
     tiers: [
       {
@@ -368,6 +374,8 @@ const ENCHANTED_RING_EFFECTS: Effect[] = [
   }),
   galleryEffect('grouped', 'Spell Power', 'Equipment', 15, 5, {
     bonuses: [
+      effectBonus('Sonic Spell Power', 'Equipment', 15),
+      effectBonus('Universal Spell Power', 'Equipment', 15, { statSlug: null }),
       effectBonus('Fire Spell Power', 'Equipment', 15, {
         group: { slug: gallerySlug('spell-power'), name: 'Spell Power' },
       }),
@@ -1151,6 +1159,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
     ],
   }),
   galleryItem('unverified-note', 'Unverified Ward', {
+    sets: [MOONLIT_SET],
     notes: [
       {
         ...GALLERY_NOTES.unverified,
@@ -1623,7 +1632,10 @@ const GALLERY_ITEM_BY_SLUG: ReadonlyMap<Slug, Item> = new Map(
 const GALLERY_ITEM_LIST: ItemListDefinition = {
   slug: gallerySlug('heroic-shining-reliquary-weapons'),
   name: 'Heroic Shining Reliquary Weapons',
-  items: GALLERY_ITEMS.map(({ slug, name }) => ({ slug, name })),
+  items: [
+    GALLERY_LONG_COST_ITEM,
+    ...GALLERY_ITEMS.filter((item) => item.weaponStats || item.armorStats),
+  ].map(({ slug, name }) => ({ slug, name })),
 }
 const GALLERY_ITEM_RULES: ItemRuleDefinition[] = [
   {
@@ -1875,7 +1887,13 @@ export function gallerySourceDetail(
       kind === 'craftingSystem' && slug === gallerySlug('gallery-forge') ? GALLERY_RECIPES : [],
     itemLists:
       kind === 'vendor' && slug === gallerySlug('gallery-merchant')
-        ? [GALLERY_ITEM_LIST, { ...GALLERY_LONG_ITEM_LIST, items: GALLERY_ITEM_LIST.items }]
+        ? [
+            GALLERY_ITEM_LIST,
+            {
+              ...GALLERY_LONG_ITEM_LIST,
+              items: GALLERY_ITEMS.map(({ slug, name }) => ({ slug, name })),
+            },
+          ]
         : kind === 'craftingSystem' && slug === gallerySlug('gallery-forge')
           ? [GALLERY_ITEM_LIST]
           : [],

@@ -14,7 +14,7 @@ import slaveLordsAugments from '../../queries/fixtures/augments-page-slavelords-
 import constitution from '../../queries/fixtures/augments-slavelords-constitution.json'
 import endurance from '../../queries/fixtures/augments-slavelords-endurance.json'
 import { useSocketPreview } from '../../hooks/useSocketPreview'
-import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
+import { ItemDetailCard, ItemHoverCard } from './ResourceCard'
 import type { SocketPick } from './socketPicks'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))

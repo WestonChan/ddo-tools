@@ -985,6 +985,14 @@ for (const width of [1440, 375]) {
       expect(await setCard.evaluate(auditDetailOverflow)).toEqual([])
       await page.mouse.move(0, 0)
       await setCard.focus()
+      const bonuses = setCard.locator(
+        '[data-section-key="set-bonuses"] .resources-hover-effect-row',
+      )
+      await expect(bonuses).toHaveCount(ethereal.tiers.flatMap((tier) => tier.effects).length)
+      for (const bonus of await bonuses.all()) {
+        await page.keyboard.press('Tab')
+        await expect(bonus).toBeFocused()
+      }
       await page.keyboard.press('Tab')
       await expect(names.first()).toBeFocused()
       await expectWholeRowRing(names.first(), '.hover-card')

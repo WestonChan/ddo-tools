@@ -3,49 +3,34 @@ import { searchRanges } from '../../../../lib/searchWords'
 import { useQueries } from '@tanstack/react-query'
 import { socketChoicesQueryOptions } from '../../queries/useSocketChoices'
 import { socketChoiceKey, socketMatchRequests } from '../../queries/socketChoices'
-import { useLayoutEffect, useRef, useState, type JSX, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { apiDetailPath, type Slug, type ApiQueryParameters } from '../../../../lib/api'
-import {
-  ApiErrorNotice,
-  StructuredDetailCard,
-  SearchText,
-  useSearchWords,
-  type DetailCardDefinition,
-  type DetailCardFact,
-  DetailStats,
-  Fold,
-  SeparatedFacts,
-  type DetailStat,
-} from '../../../../components'
+import { ApiErrorNotice, SearchText, type DetailStat } from '../../../../components'
 import { ItemHeaderActions } from './ItemHeaderActions'
-import { itemDetailSection } from './itemDetailSections'
+import type { ResourceDefinition } from './ResourceCard'
+import { CARD_SECTIONS } from './cardSections'
 import { DETAIL_TITLE_ID } from '../../resourceCategories'
-import { EffectListBriefView, EffectListFullView } from './EffectList'
-import { NoteBadges } from './NoteMarker'
 import { itemEffectRows, itemSlotRows, setEffectRows, type EffectRow } from './effectRows'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
-import { ResourceStatusView } from './ResourceStatusView'
 import { useSets } from '../../queries/useItems'
 import { mergedMatchEvidence } from '../../queries/matchEvidence'
 import { sentenceCased } from './sentenceCased'
-import { SourceRow } from './SourceRow'
 import { sourceNameCard } from './referenceCards'
+
 import type {
   Item,
   ItemMatch,
   ItemSource,
   ItemSourceKind,
-  ItemClickie,
   ItemWeaponStats,
 } from '../../queries/items'
 import { hasMatchingCost, resourceCostLines, type ResourceCostLine } from './resourceCostLines'
 import { recipeCostLines } from './recipeCostLines'
-import { CostToCraft } from './CostToCraft'
+
 import { craftingPickCosts, craftingCostTotals } from './craftingPickCosts'
 import { recipeAlternatives } from './recipeAlternatives'
 import type { CardReference, ItemDefinitionOwner } from './cardReferences'
 import type { SourceDetailKind } from '../../queries/sources'
-import { SocketPicksContext } from '../../contexts/SocketPicksContext'
 
 import {
   EMPTY_SOCKET_PICKS_INPUT,
@@ -68,7 +53,7 @@ const SOURCE_KINDS_WITH_WIKI_PAGE_NAMED_AFTER_SOURCE: ReadonlySet<ItemSourceKind
 
 type ItemDetailKind = 'shield' | 'weapon' | 'armor' | 'other'
 
-function itemDetailKind(item: Item): ItemDetailKind {
+export function itemDetailKind(item: Item): ItemDetailKind {
   if (item.armorStats && (item.category === 'Shield' || item.armorStats.shieldBonus !== null))
     return 'shield'
   if (item.weaponStats) return 'weapon'
@@ -194,7 +179,7 @@ function toExtraWeaponStats(weaponStats: ItemWeaponStats): DetailStat[] {
   return rows
 }
 
-interface ItemStatSection {
+export interface ItemStatSection {
   itemSlug: Slug
   primaryStats: DetailStat[]
   extraStats: DetailStat[]
@@ -388,160 +373,6 @@ function itemSourceEntries(
   ]
 }
 
-function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): JSX.Element {
-  return (
-    <ul className="resources-item-source-list">
-      {entries.map((entry) => {
-        const breadcrumb = [entry.pack, entry.patron].filter(Boolean).join(' › ')
-        const descriptors: ReactNode[] = entry.descriptorParts.map((part) => (
-          <span className="resources-item-source-descriptor">
-            {entry.chests.includes(part) ? (
-              <span className="resources-item-source-chest">
-                <SearchText text={part} />
-              </span>
-            ) : (
-              <SearchText text={part} />
-            )}
-          </span>
-        ))
-        if (entry.raidLabel)
-          descriptors.push(
-            <span className="resources-item-source-raid">
-              {' '}
-              <SearchText text={entry.raidLabel} />
-            </span>,
-          )
-        if (entry.isRareLoot)
-          descriptors.push(
-            <span className="resources-item-source-rare">
-              <SearchText text="Rare" />
-            </span>,
-          )
-        return (
-          <SourceRow
-            key={entry.key}
-            sourceKey={entry.key}
-            name={entry.name}
-            card={entry.card}
-            level={entry.level}
-            epicLevel={entry.epicLevel}
-            wikiPageName={entry.hasWikiPage ? entry.name : undefined}
-            wikiUrl={entry.wikiUrl}
-            breadcrumb={breadcrumb ? <SearchText text={breadcrumb} /> : null}
-            details={descriptors.length > 0 ? <SeparatedFacts facts={descriptors} /> : null}
-            costLines={entry.costLines}
-            noRecipeReason={entry.noRecipeReason}
-          />
-        )
-      })}
-    </ul>
-  )
-}
-
-function ItemDescriptionView({ entries }: { entries: readonly string[] }): JSX.Element {
-  return (
-    <>
-      {entries.map((description, index) => (
-        <p key={index} className="resources-detail-description">
-          <SearchText text={description} />
-        </p>
-      ))}
-    </>
-  )
-}
-
-const DESCRIPTION_OVERFLOW_TOLERANCE_PX = 1
-
-function ItemDescriptionBriefView({ entries }: { entries: readonly string[] }): JSX.Element {
-  const [descriptionText] = entries
-  const words = useSearchWords()
-  const descriptionRef = useRef<HTMLParagraphElement | null>(null)
-  const expansion = useState(false)
-  const [isExpanded] = expansion
-  const [hasOverflow, setHasOverflow] = useState(false)
-  useLayoutEffect(() => {
-    const description = descriptionRef.current
-    if (!description) return
-    let isActive = true
-    const measureOverflow = (): void => {
-      if (isActive && !isExpanded)
-        setHasOverflow(
-          description.scrollHeight - description.clientHeight > DESCRIPTION_OVERFLOW_TOLERANCE_PX,
-        )
-    }
-    measureOverflow()
-    const observer =
-      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measureOverflow)
-    observer?.observe(description)
-    const fonts = document.fonts
-    fonts?.addEventListener('loadingdone', measureOverflow)
-    fonts?.addEventListener('loadingerror', measureOverflow)
-    void fonts?.ready?.then(measureOverflow)
-    return () => {
-      isActive = false
-      observer?.disconnect()
-      fonts?.removeEventListener('loadingdone', measureOverflow)
-      fonts?.removeEventListener('loadingerror', measureOverflow)
-    }
-  }, [descriptionText, isExpanded])
-  return (
-    <Fold
-      className="resources-brief-description"
-      expansion={expansion}
-      closedLabel={
-        hasOverflow || isExpanded
-          ? searchRanges(descriptionText, words).length
-            ? `Show more, Matches your search`
-            : 'Show more'
-          : null
-      }
-      first={
-        <p
-          ref={descriptionRef}
-          className={`resources-detail-description resources-detail-description--brief${isExpanded ? ' resources-detail-description--expanded' : ''}`}
-        >
-          <SearchText text={descriptionText} />
-        </p>
-      }
-      rest={null}
-    />
-  )
-}
-
-function ItemStatsView({ entries }: { entries: readonly ItemStatSection[] }): JSX.Element {
-  return (
-    <>
-      {entries.map(({ itemSlug, primaryStats, extraStats, damageReductionBypasses }) => (
-        <DetailStats
-          key={itemSlug}
-          primaryStats={primaryStats}
-          extraStats={extraStats}
-          damageReductionBypasses={damageReductionBypasses}
-        />
-      ))}
-    </>
-  )
-}
-
-function ItemClickiesView({ entries }: { entries: readonly ItemClickie[] }): JSX.Element {
-  return (
-    <ul className="resources-clicky-list">
-      {entries.map((clickie) => (
-        <li key={clickie.name} className="resources-clicky-row">
-          <span className="resources-clicky-name">
-            <SearchText text={clickie.name} />
-          </span>
-          {clickie.description && (
-            <p className="resources-bonus-description">
-              <SearchText text={clickie.description} />
-            </p>
-          )}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 export interface ItemDetailCardProps {
   item: Item | null
   itemMatch?: ItemMatch | null
@@ -570,14 +401,14 @@ function itemCardSets(
   return { slugs: [...slugs], hasSuppressor }
 }
 
-function useItemDetailDefinition({
+export function useItemDetailDefinition({
   item,
   itemMatch = null,
   matchParameters = {},
   socketPicks = EMPTY_SOCKET_PICKS_INPUT,
   onOpenItem,
   status,
-}: ItemDetailCardProps): DetailCardDefinition {
+}: ItemDetailCardProps): ResourceDefinition {
   const words = itemMatch?.search?.words ?? []
   const totalExpansion = useState(false)
   const pickedRows = item
@@ -616,37 +447,23 @@ function useItemDetailDefinition({
     : { slugs: [], hasSuppressor: false }
   const setMatch = hasSuppressor ? null : itemMatch
   const setQueries = useSets(setSlugs)
-  const facts: DetailCardFact[] = [
-    {
-      ...ITEM_FIELDS['/minimum_level'],
-      value:
-        item?.minimumLevel == null ? null : (
-          <span className="num">
-            <SearchText text={item.minimumLevel} />
-          </span>
-        ),
-    },
-    { ...ITEM_FIELDS['/slot'], value: item?.equipmentSlot.trim() ? item.equipmentSlot : null },
-    { label: 'Raid', value: item?.quests.some((quest) => quest.isRaid) ? 'Yes' : null },
-    {
-      label: 'Rare',
-      value:
-        item?.quests.some((quest) => quest.isRareLoot) ||
-        item?.adventurePackDrops.some((source) => source.isRareLoot) ||
-        item?.sourcesBeyondQuests.some((source) => source.isRareLoot) ||
-        item?.questChains.some((chain) => chain.isRareLoot) ||
-        item?.sagas.some((saga) => saga.isRareLoot)
-          ? 'Yes'
-          : null,
-    },
-  ]
   if (!item)
     return resourceStatusDefinition({
-      kicker: '',
+      kind: 'item',
       name: 'Item',
-      facts,
       status: status ?? 'Item unavailable',
     })
+  const facts = {
+    minimumLevel: item.minimumLevel,
+    gearSlot: item.equipmentSlot,
+    raid: item.quests.some((quest) => quest.isRaid),
+    rare:
+      item.quests.some((quest) => quest.isRareLoot) ||
+      item.adventurePackDrops.some((source) => source.isRareLoot) ||
+      item.sourcesBeyondQuests.some((source) => source.isRareLoot) ||
+      item.questChains.some((chain) => chain.isRareLoot) ||
+      item.sagas.some((saga) => saga.isRareLoot),
+  }
   const detailKind = itemDetailKind(item)
   const statSection = itemStatSection(item, detailKind, itemMatch?.search?.fields ?? [])
   const failedSetIndex = setQueries.findIndex((query) => query.error)
@@ -680,7 +497,7 @@ function useItemDetailDefinition({
   ]
   const sources = itemSourceEntries(item, onOpenItem)
   const hasHiddenSource = sources
-    .slice(3)
+    .slice(CARD_SECTIONS.sources.briefEntryLimit)
     .some(
       (entry) =>
         hasMatchingCost(entry.costLines, words) ||
@@ -693,99 +510,31 @@ function useItemDetailDefinition({
           entry.raidLabel,
         ].some((text) => text && searchRanges(text, words).length),
     )
-  const sections = [
-    itemDetailSection({
-      key: 'description',
-      entries: item.description ? [item.description] : [],
-      FullView: ItemDescriptionView,
-      BriefView: ItemDescriptionBriefView,
-    }),
-    itemDetailSection({
-      key: 'stats',
-      entries:
-        statSection.primaryStats.length ||
-        statSection.extraStats.length ||
-        statSection.damageReductionBypasses.length
-          ? [statSection]
-          : [],
-      FullView: ItemStatsView,
-    }),
-    itemDetailSection({
-      key: 'enchantments',
-      entries: enchantments,
-      FullView: EffectListFullView,
-      BriefView: EffectListBriefView,
-    }),
-    itemDetailSection({
-      key: 'clickies',
-      heading: 'Clickies',
-      entries: item.clickies,
-      FullView: ItemClickiesView,
-    }),
-    itemDetailSection({
-      key: 'sources',
-      heading: 'Obtained from',
-      entries: sources,
-      FullView: ItemSourcesView,
-      briefEntryLimit: hasHiddenSource ? undefined : 3,
-    }),
-    itemDetailSection({
-      key: 'source-location',
-      heading: 'Obtained from',
-      entries: sources.length === 0 && item.dropLocation ? [item.dropLocation] : [],
-      FullView: ItemDescriptionView,
-    }),
-    itemDetailSection({
-      key: 'set-status',
-      entries: setStatus ? [setStatus] : [],
-      FullView: ResourceStatusView,
-    }),
-  ]
+  const sections = {
+    description: item.description ? [item.description] : [],
+    stats:
+      statSection.primaryStats.length ||
+      statSection.extraStats.length ||
+      statSection.damageReductionBypasses.length
+        ? [statSection]
+        : [],
+    enchantments,
+    clickies: item.clickies,
+    sources,
+    'source-location': sources.length === 0 && item.dropLocation ? [item.dropLocation] : [],
+    status: setStatus ? [setStatus] : [],
+  }
   const picks = craftingPickCosts(slotRows, socketPicks.picks)
   const lines = craftingCostTotals(
     picks.map((pick) => pick.alternatives[pick.index]?.recipes[0].costLines ?? []),
   )
   const craftEntry = { picks, lines, input: socketPicks, totalExpansion, onOpenItem }
-  const pickSummary = `${picks.length} ${picks.length === 1 ? 'pick' : 'picks'}`
-  sections.push(
-    itemDetailSection({
-      key: 'cost-to-craft',
-      heading: 'Cost to craft',
-      foldSummary: {
-        open: pickSummary,
-        closed: (
-          <SeparatedFacts
-            facts={[
-              pickSummary,
-              `${lines.length} ${lines.length === 1 ? 'ingredient' : 'ingredients'}`,
-            ]}
-          />
-        ),
-      },
-      entries: picks.length ? [craftEntry] : [],
-      FullView: CostToCraft,
-    }),
-  )
-  const badges = (
-    <>
-      <NoteBadges notes={item.notes} />
-      {item.isMinorArtifact && itemMatch?.search?.fields.includes('/is_minor_artifact') && (
-        <span className="resources-chip">
-          <SearchText text="Minor artifact" />
-        </span>
-      )}
-      {item.isLegacy && (
-        <span className="resources-chip" data-kind="legacy">
-          <SearchText text="Legacy" />
-        </span>
-      )}
-      {item.sourcesBeyondQuests.some((source) => source.kind === 'craftingSystem') && (
-        <span className="resources-chip" data-kind="craftable">
-          <SearchText text="Craftable" />
-        </span>
-      )}
-    </>
-  )
+  const chips = {
+    isMinorArtifact:
+      item.isMinorArtifact && itemMatch?.search?.fields.includes('/is_minor_artifact'),
+    isLegacy: item.isLegacy,
+    isCraftable: item.sourcesBeyondQuests.some((source) => source.kind === 'craftingSystem'),
+  }
   const paneFooter = (
     <footer className="resources-detail-actions">
       {SOCKET_PICKS_NOTICES[socketPicks.kind] && (
@@ -821,36 +570,19 @@ function useItemDetailDefinition({
   )
   return {
     search: itemMatch?.search,
-    kicker: item.type ? <SeparatedFacts facts={[item.equipmentSlot, item.type]} /> : item.category,
+    kind: 'item',
+    category: item.category,
+    slot: item.equipmentSlot,
+    itemType: item.type,
     name: item.name,
     wikiLink: { href: item.wikiUrl, pageName: item.name },
     titleId: DETAIL_TITLE_ID,
-    badges,
+    notes: item.notes,
+    chips,
     facts,
-    sections,
+    hasHiddenSource,
+    sections: { ...sections, 'cost-to-craft': picks.length ? [craftEntry] : [] },
     paneActions: <ItemHeaderActions name={item.name} />,
     paneFooter,
   }
-}
-
-export function ItemDetailCard(props: ItemDetailCardProps): JSX.Element {
-  const definition = useItemDetailDefinition(props)
-  return (
-    <div
-      className={`resources-detail-body${props.item && itemDetailKind(props.item) === 'weapon' ? ' resources-detail-body--weapon' : ''}`}
-    >
-      <SocketPicksContext value={props.socketPicks ?? EMPTY_SOCKET_PICKS_INPUT}>
-        <StructuredDetailCard variant="pane" {...definition} />
-      </SocketPicksContext>
-    </div>
-  )
-}
-
-export function ItemHoverCard(
-  props: Omit<ItemDetailCardProps, 'socketPicks'> & {
-    socketPicks?: Extract<SocketPicksInput, { kind: 'readonly' }>
-  },
-): JSX.Element {
-  const definition = useItemDetailDefinition(props)
-  return <StructuredDetailCard variant="hover" {...definition} />
 }

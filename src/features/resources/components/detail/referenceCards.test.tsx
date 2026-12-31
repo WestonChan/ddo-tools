@@ -8,6 +8,12 @@ import { ReferenceName } from './ReferenceName'
 import { REFERENCE_CARDS, nameHoverCard } from './referenceCards'
 import { render } from '../../../../test/renderWithQueryClient'
 
+it('rejects markup in a header fact', () => {
+  type Definition = NonNullable<ReturnType<typeof REFERENCE_CARDS.item.useCard>>
+  type Fact = Definition['facts'][keyof Definition['facts']]
+  expectTypeOf<React.JSX.Element>().not.toExtend<Fact>()
+})
+
 it('rejects every pair of enchantment identities', () => {
   type Enchantment = CardReference<'enchantment'>
   type BySlug = { kind: 'enchantment'; slug: Slug }

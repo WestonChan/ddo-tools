@@ -8,7 +8,7 @@ import chime from '../../queries/fixtures/item-epic-blasting-chime.json'
 import dinosaur from '../../queries/fixtures/item-dinosaur-bone-belt.json'
 import prismatic from '../../queries/fixtures/item-prismatic-cloak-blue-level-26.json'
 import legacy from '../../queries/fixtures/item-3-combustion-scorched-bastard-sword.json'
-import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
+import { ItemDetailCard, ItemHoverCard } from './ResourceCard'
 import { SLOT_ROW_DECLARATIONS, itemSlotRows } from './effectRows'
 import openapi from '../../../../lib/api/openapi/v1.json'
 

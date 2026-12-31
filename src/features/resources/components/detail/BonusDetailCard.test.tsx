@@ -1,3 +1,4 @@
+import { ItemDetailCard, ItemHoverCard, BonusDetailCard, BonusHoverCard } from './ResourceCard'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
@@ -9,19 +10,21 @@ import {
   type FilterOption,
 } from '../../../../components'
 import { tapPinKey } from '../../../../test/tapPinKey'
-import { ItemDetailCard, ItemHoverCard } from './ItemDetailCard'
-import { toItem } from '../../queries/items'
+
+import commandItem from '../../queries/fixtures/item-absolute-judgement.json'
+import necklace from '../../queries/fixtures/item-stolen-necklace-level-25.json'
+import { toEffect, toItem } from '../../queries/items'
 import ringResponse from '../../queries/fixtures/item-adversion.json'
-import type { ApiEffectDetail, ApiItemDetail } from '../../../../lib/api'
+import type { ApiEffectDetail, ApiItemDetail, ServedEffect } from '../../../../lib/api'
 import { apiFixture, effectDetailFixture } from '../../../../test/apiFixture'
 import { GalleryQueryClient } from '../../dev/GalleryQueryClient'
+import statResponse from '../../queries/fixtures/effect-abjuration-focus.json'
 import groupResponse from '../../queries/fixtures/effect-charisma-skills.json'
 import mightyResponse from '../../queries/fixtures/effects-page-mighty.json'
 import { effectVocabularyQueryOptions } from '../../queries/itemFilterVocabularies'
 import { EMPTY_ITEM_FILTERS, ITEM_LIST_FILTERS } from '../../queries/itemList'
 import { effectDetailQueryOptions } from '../../queries/useItems'
 import { filterOptionCard } from '../filterOptionCards'
-import { BonusDetailCard, BonusHoverCard } from './BonusDetailCard'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
 beforeEach(() => {
@@ -35,7 +38,7 @@ afterEach(() => {
 const groupDetail = effectDetailFixture(apiFixture(groupResponse))
 const matchedAlias = mightyResponse.effects[0].matched_alias
 
-function renderWithGroupDetail(
+function renderWithEffectDetail(
   card: ReactNode,
   detail: ApiEffectDetail = groupDetail,
 ): HTMLElement {
@@ -82,7 +85,7 @@ it.each([
   'agrees on the pane icon and W for $kind with page $href (case %#)',
   async ({ kind, name, href, pane, hover, detail }) => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
-    const container = renderWithGroupDetail(
+    const container = renderWithEffectDetail(
       <HoverCardProvider>
         {pane}
         <WikiCardAnchor kind={kind}>{hover}</WikiCardAnchor>
@@ -106,7 +109,7 @@ it.each([
 )
 
 it('names the matched alias once in the pane and in the hover card', () => {
-  const container = renderWithGroupDetail(
+  const container = renderWithEffectDetail(
     <>
       <BonusDetailCard detailSlug={groupDetail.slug} matchedAlias={matchedAlias} />
       <BonusHoverCard detailSlug={groupDetail.slug} matchedAlias={matchedAlias} />
@@ -116,6 +119,74 @@ it('names the matched alias once in the pane and in the hover card', () => {
   expect(sections).toHaveLength(2)
   for (const section of sections) expect(section).toHaveTextContent(`Also called${matchedAlias}`)
 })
+
+const command = apiFixture(commandItem).effects.find((line) => line.effect.slug === 'command')!
+const charisma = apiFixture(necklace).effects[0]
+
+for (const [variant, Card] of [
+  ['pane', BonusDetailCard],
+  ['hover', BonusHoverCard],
+] as const) {
+  it(`omits Type and the category for a stat opened by slug in the ${variant}`, () => {
+    const stat = effectDetailFixture(apiFixture(statResponse))
+    const container = renderWithEffectDetail(<Card detailSlug={stat.slug} />, stat)
+    expect(container.querySelector('.detail-card__name')).toHaveTextContent(stat.name)
+    expect(screen.queryByText('Type')).toBeNull()
+    expect(container).not.toHaveTextContent(statResponse.category)
+  })
+
+  it(`links the group, each member and the single stat once in the ${variant}`, () => {
+    const effect = toEffect(command as ServedEffect, 0)
+    const container = renderWithEffectDetail(<Card effect={effect} />)
+    const stats = container.querySelector('[data-section-key="granted-stats"]')!
+    const names = [
+      command.bonuses[0].group!.name,
+      ...command.bonuses.map((bonus) => bonus.stat.name),
+    ]
+    expect(
+      [...stats.querySelectorAll('[data-toggles-card]')].map((name) => name.textContent),
+    ).toEqual(names)
+    expect(stats.querySelectorAll('[tabindex="0"]')).toHaveLength(names.length)
+  })
+
+  it(`links every referenced filter target in the ${variant}`, () => {
+    const container = renderWithEffectDetail(<Card detailSlug={groupDetail.slug} />)
+    const stats = container.querySelector('[data-section-key="granted-stats"]')!
+    expect(
+      [...stats.querySelectorAll('[data-toggles-card]')].map((name) => name.textContent),
+    ).toEqual(groupResponse.bonuses.map((bonus) => bonus.target.name))
+    expect(stats.querySelectorAll('[tabindex="0"]')).toHaveLength(groupResponse.bonuses.length)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it(`uses the slug for repeated and self stats and leaves strings plain in the ${variant}`, () => {
+    const [bonus] = charisma.bonuses
+    const other = command.bonuses.at(-1)!.stat
+    const effect = toEffect(
+      {
+        ...charisma,
+        bonuses: [
+          { ...bonus, value: 2, bonus_type: 'Insight' },
+          { ...bonus, stat: other.name },
+          ...['Enhancement', 'Quality'].map((type) => ({
+            ...bonus,
+            bonus_type: type,
+            stat: { ...other, name: charisma.name },
+          })),
+        ],
+      } as ServedEffect,
+      0,
+    )
+    const container = renderWithEffectDetail(<Card effect={effect} />)
+    const rows = [...container.querySelectorAll('.resources-effect-ungrouped-bonus')]
+    expect(rows.map((row) => row.querySelectorAll('[tabindex="0"]').length)).toEqual([0, 0, 1, 1])
+    expect(rows[0]).toHaveTextContent('CharismaInsight+2')
+    expect(rows[1]).toHaveTextContent(other.name)
+    expect(
+      rows.slice(2).map((row) => row.querySelector('[data-toggles-card]')?.textContent),
+    ).toEqual([charisma.name, charisma.name])
+  })
+}
 
 it('lists each stat of a group with its bonus type in the pane and in the hover card', () => {
   const [firstBonus] = groupDetail.bonuses
@@ -131,18 +202,24 @@ it('lists each stat of a group with its bonus type in the pane and in the hover 
         <Card detailSlug={typedDetail.slug} />
       </QueryClientProvider>,
     )
-    const rows = [...container.querySelectorAll('[data-section-key="stats"] .resources-hover-row')]
+    const rows = [
+      ...container.querySelectorAll(
+        '[data-section-key="granted-stats"] .resources-enchantment-row',
+      ),
+    ]
     expect(rows.map((row) => row.textContent)).toEqual([
-      `${firstBonus.target}, Insight`,
+      `${firstBonus.target}Insight—`,
       ...groupDetail.bonuses.slice(1).map((bonus) => bonus.target),
     ])
-    expect(rows[0].querySelectorAll('.separated-facts__separator')).toHaveLength(1)
+    expect(rows[0].querySelector('.resources-bonus-empty')).toHaveTextContent('—')
     unmount()
   }
 })
 
 it.each([undefined, null])('adds nothing when the matched alias is %s', (absentAlias) => {
-  renderWithGroupDetail(<BonusHoverCard detailSlug={groupDetail.slug} matchedAlias={absentAlias} />)
+  renderWithEffectDetail(
+    <BonusHoverCard detailSlug={groupDetail.slug} matchedAlias={absentAlias} />,
+  )
   expect(screen.getByText(groupDetail.name)).toBeInTheDocument()
   expect(screen.queryByText('Also called')).toBeNull()
 })

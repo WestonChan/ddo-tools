@@ -1,3 +1,4 @@
+import { openEveryFold } from './openEveryFold'
 import { type ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
@@ -5,6 +6,9 @@ import { expect, it, vi } from 'vitest'
 import { CardSearch, HoverCardProvider } from '../../../components'
 import { searchText } from '../../../lib/searchWords'
 import { GalleryQueryClient } from './GalleryQueryClient'
+import { REFERENCE_CARDS } from '../components/detail/referenceCards'
+import { GALLERY_CARDS } from './galleryReferences'
+import { ReferencePaneCard, ReferenceHoverCard } from '../components/detail/ResourceCard'
 import { galleryCardEntries } from './gallerySeed'
 
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }))
@@ -16,14 +20,28 @@ function textNodes(root: Element): Text[] {
   return nodes
 }
 
-it('marks every printed word on both views of every gallery card kind', () => {
-  const client = new GalleryQueryClient()
-  const cards = new Map<string, ReactNode>()
-  for (const { kind, renderPair } of galleryCardEntries()) {
-    if (!cards.has(kind)) cards.set(kind, renderPair())
-  }
-  expect(cards.size).toBeGreaterThan(0)
-  for (const [kind, pair] of cards) {
+const cards = [
+  ...galleryCardEntries(),
+  ...GALLERY_CARDS.map(({ card }) => ({
+    kind: card.kind,
+    renderPair: () => (
+      <>
+        <ReferencePaneCard reference={card} />
+        <ReferenceHoverCard reference={card} />
+      </>
+    ),
+  })),
+]
+it('covers every registered resource kind', () => {
+  expect(new Set(cards.map(({ kind }) => kind))).toEqual(
+    new Set(Object.keys(REFERENCE_CARDS).filter((kind) => kind !== 'hint')),
+  )
+})
+const client = new GalleryQueryClient()
+it.each(cards)(
+  'marks every printed word in both views of $kind card %#',
+  ({ kind, renderPair }) => {
+    const pair = renderPair()
     const view = (words: string[]): ReactNode => (
       <QueryClientProvider client={client}>
         <HoverCardProvider>
@@ -32,20 +50,28 @@ it('marks every printed word on both views of every gallery card kind', () => {
       </QueryClientProvider>
     )
     const { container, rerender, unmount } = render(view([]))
-    const original = container.textContent
-    const words = searchText(
-      textNodes(container)
-        .map((node) => node.data)
-        .join(' '),
-    ).words
-    expect(words.length, kind).toBeGreaterThan(0)
     expect(container.querySelectorAll('.detail-card'), kind).toHaveLength(2)
-    rerender(view(words))
-    expect.soft(container.textContent, kind).toEqual(original)
-    for (const node of textNodes(container)) {
-      if (searchText(node.data).words.length && !node.parentElement?.closest('mark'))
-        expect.soft(node.parentElement, `${kind}: ${node.data}`).not.toBeVisible()
+    function checkWords(): void {
+      const words = searchText(
+        textNodes(container)
+          .map((node) => node.data)
+          .join(' ') + ' Matches your search',
+      ).words
+      rerender(view(words))
+      for (const node of textNodes(container)) {
+        if (searchText(node.data).words.length && !node.parentElement?.closest('mark'))
+          expect.soft(node.parentElement, `${kind}: ${node.data}`).not.toBeVisible()
+      }
     }
+    if (container.querySelector('.fold__control')) {
+      checkWords()
+      rerender(view([]))
+      openEveryFold(container)
+    }
+    const original = container.textContent
+    expect(original?.trim().length, kind).toBeGreaterThan(0)
+    checkWords()
+    expect.soft(container.textContent, kind).toEqual(original)
     unmount()
-  }
-})
+  },
+)
