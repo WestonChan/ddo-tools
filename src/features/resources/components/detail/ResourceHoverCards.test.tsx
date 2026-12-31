@@ -395,7 +395,7 @@ it('shows the captured augment effect and dice as separate rows', () => {
   expect(screen.getByText(capturedAugment.effects[0].bonus_type)).toHaveClass(
     'detail-value-row__type',
   )
-  expect(screen.getByText('1d6 Electric')).toHaveClass('detail-value-row__value')
+  expect(screen.getByText('1d6 Electric')).toHaveClass('resources-effect-damage')
   expect(screen.queryByText('1d10 Electric')).toBeNull()
   expect(screen.getByRole('img', { name: 'Sun Augment Slot' })).toHaveClass(
     'augment-slot-symbol--sun',

@@ -1,4 +1,4 @@
-import type { JSX, ReactNode } from 'react'
+import type { JSX } from 'react'
 import { SearchText, useHoverCard, type HoverCard } from '../../../../components'
 
 export function ResourceHoverAnchor({
@@ -8,7 +8,7 @@ export function ResourceHoverAnchor({
   onOpen,
 }: {
   card: HoverCard
-  children: ReactNode
+  children: string
   hasInlineText: boolean
   onOpen?: () => void
 }): JSX.Element {

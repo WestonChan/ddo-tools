@@ -21,6 +21,9 @@ import { cardNameIn } from '../../../../test/cardNameIn'
 import { render } from '../../../../test/renderWithQueryClient'
 import { HoverCardProvider, StructuredDetailCard, detailCardSection } from '../../../../components'
 
+import blueChoices from '../../queries/fixtures/augments-picker-blue.json'
+import { effectLines, setTiers, bonusStats } from './enchantmentRows'
+import { EnchantmentRowsView } from './ResourceCardViews'
 import capturedItemResponse from '../../queries/fixtures/item-stolen-necklace-level-25.json'
 import capturedWeaponResponse from '../../queries/fixtures/item-greatsword-of-the-fallen-age.json'
 import capturedShieldResponse from '../../queries/fixtures/item-tower-shield-of-the-fallen-age.json'
@@ -38,8 +41,14 @@ import capturedMixedGroupItemResponse from '../../queries/fixtures/item-absolute
 
 import { toSetDetail, type SetDetail } from '../../queries/sets'
 import { EffectListFullView, EffectListBriefView } from './EffectList'
-import { itemEffectRows, setEffectRows } from './effectRows'
-import { galleryItemBySlug, gallerySlug } from '../../dev/galleryItems'
+import { EFFECT_LINE_COLUMNS } from './effectLineColumns'
+import { itemEffectRows, setEffectRows, itemSlotRows, socketChoiceRows } from './effectRows'
+import {
+  GALLERY_CHOICE_SHAPES,
+  GALLERY_CHOICE_SHAPES_ITEM,
+  galleryItemBySlug,
+  gallerySlug,
+} from '../../dev/galleryItems'
 
 const capturedItem = apiFixture(capturedItemResponse)
 const capturedWeapon = apiFixture(capturedWeaponResponse)
@@ -227,6 +236,74 @@ it('shows a captured text-only effect name and keeps its prose on hover', () => 
   const card = screen.getByRole('dialog')
   expect(within(card).getAllByText('Anarchic Blast 3')).toHaveLength(1)
   expect(card).toHaveTextContent('This weapon is a chaotic conduit')
+})
+
+it.each([
+  toEffect(
+    apiFixture(blueChoices)
+      .augments.flatMap((gem) => gem.effects as ServedEffect[])
+      .find((effect) => effect.effect?.slug === capturedRiposteDetail.slug)!,
+    0,
+  ),
+  toEffect(capturedTextOnlyItem.effects[0] as ServedEffect, 0),
+])('shares the ledger cells for $name with augment, set and applicable stat rows', (effect) => {
+  const originName = capturedSet.name
+  const { container } = render(
+    <HoverCardProvider>
+      <EffectList effects={[effect]} />
+      <EnchantmentRowsView entries={effectLines([effect], originName)} />
+      <EnchantmentRowsView
+        entries={setTiers([{ effects: [effect], equippedCount: 2 }], originName)}
+      />
+      <EnchantmentRowsView entries={bonusStats(effect, undefined)} />
+    </HoverCardProvider>,
+  )
+  const cells = (row: Element): string[] =>
+    Array.from(
+      row.querySelectorAll(
+        '.resources-effect-name,.resources-effect-type,.resources-effect-value,.resources-bonus-empty',
+      ),
+      (cell) => cell.tagName + '.' + cell.className,
+    )
+  const ledger = container.querySelector('.ledger-row')!
+  expect(cells(ledger)).toHaveLength(3)
+  const rows = container.querySelectorAll('.hover-card-row:not(.resources-set-tier)')
+  expect(rows).toHaveLength(2 + effect.bonuses.length)
+  for (const row of rows) {
+    expect(cells(row)).toEqual(cells(ledger))
+    expect(row.querySelectorAll('.resources-bonus-empty')).toHaveLength(
+      Number(!effect.bonusType) + Number(effect.value === null),
+    )
+  }
+})
+
+it('draws the same Type cell in full and stacked item and choice rows', () => {
+  const column = EFFECT_LINE_COLUMNS.find(({ key }) => key === 'type')!
+  if (!column.stacked || !('render' in column.stacked)) throw new Error('Missing stacked Type cell')
+  const choices = GALLERY_CHOICE_SHAPES.flatMap(
+    ({ pick }) =>
+      socketChoiceRows(pick, null, { itemName: GALLERY_CHOICE_SHAPES_ITEM.name }).lineRows,
+  )
+  const effects = itemEffectRows({
+    effects: [itemEffect(), toEffect(capturedTextOnlyItem.effects[0] as ServedEffect, 0)],
+  })
+  const slot = itemSlotRows(GALLERY_CHOICE_SHAPES_ITEM).find((row) => row.socket)!
+  const set = choices.find((row) => row.choicePart === 'set')!
+  expect(effects[0].type).toBeTruthy()
+  expect(effects[1].type).toBeNull()
+  expect(set.type).toBe('Set bonus')
+  for (const row of [...effects, slot, ...choices]) {
+    const { container, unmount } = render(
+      <>
+        <div>{column.render(row)}</div>
+        <div>{column.stacked.render(row)}</div>
+      </>,
+    )
+    const [full, stacked] = container.children
+    expect(full.textContent, row.name).toBe(row.socket ? '' : row.type || '—')
+    expect.soft(stacked.innerHTML, row.name).toBe(full.innerHTML)
+    unmount()
+  }
 })
 
 it('shows dashes in the type and value columns of a text-only effect', () => {

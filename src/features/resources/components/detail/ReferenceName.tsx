@@ -1,4 +1,4 @@
-import type { JSX, ReactNode } from 'react'
+import type { JSX } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { SearchText } from '../../../../components'
 import type { NameCard } from './cardReferences'
@@ -12,7 +12,7 @@ export function ReferenceName({
   onOpen,
 }: {
   card: NameCard
-  children: ReactNode
+  children: string
   hasInlineText: boolean
   onOpen?: () => void
 }): JSX.Element {
