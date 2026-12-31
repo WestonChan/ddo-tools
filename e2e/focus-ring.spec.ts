@@ -12,7 +12,7 @@ import {
   captureRestGeometry,
   platformTextLayoutClearanceTolerance,
 } from './focusRingAudit'
-import { expect, test as base, type Page } from '@playwright/test'
+import { expect, test as base, type Locator, type Page } from '@playwright/test'
 import capturedRing from '../src/features/resources/queries/fixtures/item-adversion.json' with { type: 'json' }
 import capturedSet from '../src/features/resources/queries/fixtures/set-adherent-of-the-mists-set-heroic.json' with { type: 'json' }
 import capturedPricedItem from '../src/features/resources/queries/fixtures/item-shining-reliquary-longsword.json' with { type: 'json' }
@@ -866,12 +866,17 @@ test('a source title focused at a scroll edge shows its whole ring', async ({ pa
   }
 })
 
+function questSourceRow(page: Page): Locator {
+  return page
+    .getByRole('region', { name: 'Item details', exact: true })
+    .locator('.resources-item-source-row')
+    .filter({ hasText: 'The Key to the Mythal' })
+}
+
 test('source title ring clears the chest line and centres on its lettering', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/resources/items/test-633')
-  const sourceRow = page.locator('.resources-item-source-row').filter({
-    hasText: 'The Key to the Mythal',
-  })
+  const sourceRow = questSourceRow(page)
   await expect(sourceRow.getByText('End chest')).toBeVisible()
   const sourceLink = sourceRow.locator('.resources-hover-anchor')
   await page.evaluate(() => document.fonts.ready)
@@ -1293,9 +1298,7 @@ test('quest title keeps the source text edge, rest row height and hover card pos
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/resources/items/test-633')
-  const sourceRow = page.locator('.resources-item-source-row').filter({
-    hasText: 'The Key to the Mythal',
-  })
+  const sourceRow = questSourceRow(page)
   await expect(sourceRow).toBeVisible()
   const geometry = await sourceRow.evaluate((row) => {
     const title = row.querySelector('.resources-item-source-title .resources-hover-anchor')!
