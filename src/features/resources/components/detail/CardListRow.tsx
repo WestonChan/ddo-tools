@@ -1,9 +1,9 @@
 import type { JSX, ReactNode } from 'react'
-import { SearchText, CostLineList, SeparatedFacts } from '../../../../components'
+import { CostLineList, SeparatedFacts } from '../../../../components'
 import { CardLevel } from './CardLevel'
 import type { ResourceCostLine } from './resourceCostLines'
 import { sentenceCased } from './sentenceCased'
-import { countLabel } from './countLabel'
+import { CardCount } from './CardCount'
 
 export function CardListRow({
   children,
@@ -38,7 +38,7 @@ export function CardListRow({
     pack?.trim(),
     count != null && (
       <span data-card-piece="row-count">
-        <SearchText text={countLabel(count, 'item')} />
+        <CardCount count={count} noun="item" />
       </span>
     ),
   ]

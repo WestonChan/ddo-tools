@@ -22,7 +22,6 @@ export {
   DETAIL_LINES,
   DETAIL_LINE_PROPERTIES,
   detailCardSection,
-  DetailValueRow,
   DetailStats,
   type DetailStat,
 } from './DetailCard'

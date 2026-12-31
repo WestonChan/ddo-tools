@@ -20,7 +20,8 @@ import type { ItemClickie, Effect, EffectBonus } from '../../queries/items'
 import type { ItemSourceEntry, ItemStatSection } from './ItemDetailCard'
 import { SourceRow } from './SourceRow'
 import { DetailHintMark } from './DetailHintMark'
-import { DetailStats, SeparatedFacts, SearchText, DetailValueRow } from '../../../../components'
+import { CardCount } from './CardCount'
+import { DetailStats, SeparatedFacts, SearchText } from '../../../../components'
 
 export function DamageView({ entries }: { entries: readonly string[] }): JSX.Element {
   return (
@@ -51,8 +52,15 @@ export function CountsView({
 }): JSX.Element {
   return (
     <>
-      {entries.map((count) => (
-        <DetailValueRow key={count.label} label={count.label} value={count.value} />
+      {entries.map(({ label, value }) => (
+        <div key={label} className="detail-value-row hover-card-row">
+          <span data-card-piece="count-label" className="detail-value-row__label">
+            <SearchText text={label} />
+          </span>
+          <span data-card-piece="count" className="detail-value-row__value num">
+            <CardCount count={value} />
+          </span>
+        </div>
       ))}
     </>
   )

@@ -6,6 +6,5 @@ export type {
   DetailCardFact,
   DetailCardSectionContent,
 } from './DetailCardSections'
-export { DetailValueRow } from './DetailValueRow'
 export { DetailStats } from './DetailStats'
 export type { DetailStat } from './DetailStats'
