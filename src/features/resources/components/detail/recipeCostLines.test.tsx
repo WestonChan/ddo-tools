@@ -26,7 +26,12 @@ it.each(captures)(
       <>
         <ul>
           {source.recipes.map((recipe, index) => (
-            <SourceRow key={index} title={recipe.name} costLines={recipeCostLines(recipe, owner)} />
+            <SourceRow
+              key={index}
+              card={{ cardless: 'noServedDetail' }}
+              name={recipe.name}
+              costLines={recipeCostLines(recipe, owner)}
+            />
           ))}
         </ul>
         <div>

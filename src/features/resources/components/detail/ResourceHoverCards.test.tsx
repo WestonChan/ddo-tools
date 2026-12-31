@@ -323,7 +323,7 @@ it.each([undefined, { name: 'Enhancement', itemCount: 12345 }, { name: 'Artifact
           within(section as HTMLElement)
             .getByText('Items with ' + bonusType.name)
             .closest('.detail-value-row'),
-        ).toHaveTextContent(String(bonusType.itemCount))
+        ).toHaveTextContent(bonusType.itemCount.toLocaleString('en-US'))
     }
     expect(counts[0].textContent).toBe(counts[1].textContent)
   },
