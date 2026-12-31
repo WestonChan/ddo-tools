@@ -9,7 +9,12 @@ interface AddressField<Value> {
 
 export type AddressForm<List> = { [Key in keyof List]-?: AddressField<List[Key]> }
 
-export function listAddress<List>(form: AddressForm<List>) {
+export interface ListAddress<List> {
+  read: (search: AddressSearch) => { list: List; hasList: boolean }
+  search: (list: Partial<List>) => AddressSearch
+}
+
+export function listAddress<List>(form: AddressForm<List>): ListAddress<List> {
   const keys = Object.keys(form) as (keyof List)[]
   return {
     read(search: AddressSearch) {

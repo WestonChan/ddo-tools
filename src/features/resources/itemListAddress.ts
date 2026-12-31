@@ -1,3 +1,4 @@
+import type { AddressSearch } from '../../lib/addressSearch'
 import { resourceCategoryPath } from '../../lib/resourcePaths'
 import {
   type AddressForm,
@@ -52,6 +53,6 @@ export const itemListAddress = listAddress<ItemList>({
   searchQuery: textField('q'),
 })
 
-export function itemListLink(list: Partial<ItemList>) {
+export function itemListLink(list: Partial<ItemList>): { to: string; search: AddressSearch } {
   return { to: resourceCategoryPath('items'), search: itemListAddress.search(list) }
 }

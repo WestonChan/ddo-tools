@@ -1,6 +1,7 @@
-import { expect, it } from 'vitest'
+import type { AddressSearch } from '../../lib/addressSearch'
+import { expect, expectTypeOf, it } from 'vitest'
 import type { ApiQueryParameters } from '../../lib/api'
-import { listAddress, type AddressForm } from './filters/listAddress'
+import type { AddressForm } from './filters/listAddress'
 import { itemListAddress, itemListLink, type ItemList } from './itemListAddress'
 import {
   DEFAULT_ITEM_MATCH_SOURCES,
@@ -33,7 +34,7 @@ const options = {
   craftingSystem: crafting.crafting_systems.map((row) => row.slug),
 } satisfies Record<keyof typeof ITEM_LIST_FILTERS, string[]>
 
-function changedParameters(before: ApiQueryParameters, after: ApiQueryParameters) {
+function changedParameters(before: ApiQueryParameters, after: ApiQueryParameters): AddressSearch {
   return Object.fromEntries(
     Object.entries(after)
       .filter(([name, text]) => JSON.stringify(before[name]) !== JSON.stringify(text))
@@ -41,11 +42,11 @@ function changedParameters(before: ApiQueryParameters, after: ApiQueryParameters
   )
 }
 
-function request(list: ItemList) {
+function request(list: ItemList): ApiQueryParameters {
   return itemListParameters(list, list.searchQuery, list)
 }
 
-function checkField(change: Partial<ItemList>, active: Partial<ItemList> = {}) {
+function checkField(change: Partial<ItemList>, active: Partial<ItemList> = {}): void {
   const { to, search } = itemListLink(change)
   expect(to).toBe('/resources/items')
   expect(itemListAddress.read(search)).toEqual({ hasList: true, list: { ...defaults, ...change } })
@@ -67,7 +68,7 @@ function checkField(change: Partial<ItemList>, active: Partial<ItemList> = {}) {
 it('writes every filter, mode and include setting alone and under its API name', () => {
   expect(itemListLink(defaults).search).toEqual({})
   const checked = new Set<string>()
-  function check(change: Partial<ItemList>, active?: Partial<ItemList>) {
+  function check(change: Partial<ItemList>, active?: Partial<ItemList>): void {
     Object.keys(change).forEach((key) => checked.add(key))
     checkField(change, active)
   }
@@ -91,13 +92,8 @@ it('writes every filter, mode and include setting alone and under its API name',
 
 it('requires every field including modes', () => {
   type Form = AddressForm<ItemList>
-  function incompleteForms({ bonusMatch, searchQuery, ...remaining }: Form) {
-    return [
-      // @ts-expect-error
-      listAddress<ItemList>({ ...remaining, searchQuery }),
-      // @ts-expect-error
-      listAddress<ItemList>({ ...remaining, bonusMatch }),
-    ]
-  }
-  expect(incompleteForms).toBeTypeOf('function')
+  // @ts-expect-error A form must include modes even without selected values.
+  expectTypeOf<Omit<Form, 'bonusMatch'>>().toExtend<Form>()
+  // @ts-expect-error A form must include the search text.
+  expectTypeOf<Omit<Form, 'searchQuery'>>().toExtend<Form>()
 })
