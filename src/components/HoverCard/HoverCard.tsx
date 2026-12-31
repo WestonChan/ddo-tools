@@ -86,7 +86,6 @@ interface CardController {
   closeFrom: (depth: number) => void
   closeFocusOpenedFrom: (anchorId: string, depth: number, nextFocus: EventTarget | null) => void
   removeAnchor: (anchorId: string) => void
-  clear: () => void
   controlTarget: (anchorId: string) => HTMLElement | null
   dismiss: (anchorId: string) => boolean
   isInsideCardFrom: (owner: HTMLElement, target: EventTarget | null) => boolean
@@ -97,6 +96,7 @@ interface CardController {
 }
 
 const ControllerContext = createContext<CardController | null>(null)
+const ClearHoverCardsContext = createContext<() => void>(() => {})
 const DepthContext = createContext(0)
 const WikiPageContext = createContext<((url: string | null) => void) | null>(null)
 const NAVIGATION_KEYS = new Set([
@@ -1360,7 +1360,6 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
         closeFrom,
         closeFocusOpenedFrom,
         removeAnchor,
-        clear,
         controlTarget,
         dismiss,
         isInsideCardFrom,
@@ -1370,19 +1369,21 @@ export function HoverCardProvider({ children }: { children: ReactNode }): JSX.El
         openAnchorIds: anchorIdsOf(cards),
       }}
     >
-      {createPortal(probe, document.body)}
-      {children}
-      {cards.map((card) =>
-        createPortal(
-          <CardLayer
-            closeIfOutside={closeReleasedCardIfOutside}
-            key={card.id}
-            card={card}
-            isTopPinnedCard={card.id === topPinnedCardId}
-          />,
-          document.body,
-        ),
-      )}
+      <ClearHoverCardsContext value={clear}>
+        {createPortal(probe, document.body)}
+        {children}
+        {cards.map((card) =>
+          createPortal(
+            <CardLayer
+              closeIfOutside={closeReleasedCardIfOutside}
+              key={card.id}
+              card={card}
+              isTopPinnedCard={card.id === topPinnedCardId}
+            />,
+            document.body,
+          ),
+        )}
+      </ClearHoverCardsContext>
     </ControllerContext.Provider>
   )
 }
@@ -1656,8 +1657,7 @@ export function useHoverCardControl({
 }
 
 export function useClearHoverCards(): () => void {
-  const controller = useContext(ControllerContext)
-  return controller?.clear ?? (() => {})
+  return useContext(ClearHoverCardsContext)
 }
 
 export function HintAnchor({ text, children }: { text: string; children: ReactNode }): JSX.Element {

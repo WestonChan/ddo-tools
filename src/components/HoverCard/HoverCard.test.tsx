@@ -21,6 +21,7 @@ import {
   positionedCard,
   positionedCardBeside,
   useHoverCard,
+  useClearHoverCards,
   type HoverCard,
 } from './HoverCard'
 import { useHoverCardControl } from '../index'
@@ -89,6 +90,32 @@ function CardHarness(): React.JSX.Element {
     </button>
   )
 }
+
+it('keeps callers of the clear action out of hover updates', () => {
+  vi.useFakeTimers()
+  const renders = vi.fn()
+  const { result } = renderHook(
+    () => {
+      renders()
+      return useClearHoverCards()
+    },
+    {
+      wrapper: ({ children }) => (
+        <HoverCardProvider>
+          <CardHarness />
+          {children}
+        </HoverCardProvider>
+      ),
+    },
+  )
+  renders.mockClear()
+  fireEvent.mouseEnter(screen.getByText('Item anchor'))
+  act(() => vi.advanceTimersByTime(260))
+  expect(screen.getByText('Nested anchor')).toBeVisible()
+  act(() => result.current())
+  expect(screen.queryByText('Nested anchor')).toBeNull()
+  expect(renders).not.toHaveBeenCalled()
+})
 
 const detailCardKinds = [
   'item',
