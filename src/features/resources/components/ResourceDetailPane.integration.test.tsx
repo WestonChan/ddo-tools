@@ -93,6 +93,61 @@ function renderItemDetail(): void {
   )
 }
 
+it('reports no item while the first item loads or is missing', async () => {
+  const { capturedRejection, capturedRequest } = await import('../../../test/capturedAnswer')
+  const missing = 'src/lib/api/fixtures/missing-item.json'
+  const slug = slugFromPathSegment(capturedRequest(missing).path.split('/').at(-1)!)!
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => capturedRejection(missing))
+  const itemShownRef = { current: true }
+  render(
+    <ResourceDetailPane
+      resourceInUrl={{ category: 'items', slug }}
+      pickerCategory="items"
+      itemShownRef={itemShownRef}
+    />,
+  )
+  expect(screen.getByText('Loading…')).toBeInTheDocument()
+  expect(itemShownRef.current).toBe(false)
+  await screen.findByText(/was not found/)
+  expect(itemShownRef.current).toBe(false)
+})
+
+it('reports a loaded item and keeps it open while the next item in the trail loads', async () => {
+  const { HoverCardProvider } = await import('../../../components')
+  const itemShownRef = { current: false }
+  const responses: Record<string, unknown> = {
+    [`/v1/items/${capturedTwoSetItem.slug}`]: capturedTwoSetItem,
+    [`/v1/sets/${capturedCaptainSet.slug}`]: capturedCaptainSet,
+    [`/v1/sets/${capturedDevilSet.slug}`]: capturedDevilSet,
+  }
+  const nextItem = capturedCaptainSet.items.find((item) => item.slug !== capturedTwoSetItem.slug)!
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (request) => {
+    const path = new URL(String(request)).pathname
+    if (path === '/v1/items/' + nextItem.slug) return new Promise<Response>(() => {})
+    return Response.json(responses[path])
+  })
+  const { unmount } = render(
+    <HoverCardProvider>
+      <ResourceDetailPane
+        resourceInUrl={{ category: 'items', slug: capturedTwoSetItem.slug }}
+        pickerCategory="items"
+        itemShownRef={itemShownRef}
+      />
+    </HoverCardProvider>,
+  )
+  await screen.findByRole('heading', { name: capturedTwoSetItem.name })
+  expect(itemShownRef.current).toBe(true)
+  await userEvent.hover(await screen.findByRole('row', { name: /Captain's Set/ }))
+  await userEvent.click(await screen.findByRole('button', { name: new RegExp(nextItem.name) }))
+  await screen.findByText('Loading…')
+  expect(screen.getByRole('navigation', { name: 'Detail breadcrumb' })).toHaveTextContent(
+    capturedTwoSetItem.name,
+  )
+  expect(itemShownRef.current).toBe(true)
+  unmount()
+  expect(itemShownRef.current).toBe(false)
+})
+
 describe('ResourceDetailPane errors from the API path', () => {
   it('shows a report link for a 200 response the item mapper cannot read', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(

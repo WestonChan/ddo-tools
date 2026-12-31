@@ -8,6 +8,9 @@ import {
   type RegisteredRouter,
   RouterProvider,
 } from '@tanstack/react-router'
+import { capturedRejection, capturedRequest } from '../../test/capturedAnswer'
+import { slugFromPathSegment } from '../../lib/api'
+import { itemDetailQueryOptions } from './queries/useItems'
 import { createAppRouter } from '../../router'
 import { itemListLink } from './itemListAddress'
 import { setResourceListState } from './resourceListState'
@@ -19,6 +22,8 @@ import set from './queries/fixtures/set-adherent-of-the-mists-set-heroic.json'
 import effects from './queries/fixtures/effects-page.json'
 import choices from './queries/fixtures/augments-picker-blue.json'
 
+const missingItem = 'src/lib/api/fixtures/missing-item.json'
+const missingPath = capturedRequest(missingItem).path
 const items = '/resources/items'
 const itemPath = items + '/' + ring.slug
 const linked = itemListLink({ isRaidOnly: true, searchQuery: 'linked' })
@@ -29,6 +34,7 @@ vi.mock('../../app/AppNavBar', () => ({
 const initialWidth = window.innerWidth
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   window.innerWidth = initialWidth
@@ -38,6 +44,7 @@ async function openList(
   path: string,
   width = 1440,
 ): Promise<{
+  client: QueryClient
   router: RegisteredRouter
   history: RegisteredRouter['history']
   requests: URLSearchParams[]
@@ -55,6 +62,7 @@ async function openList(
   }
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const url = new URL(String(input))
+    if (url.pathname === missingPath) return capturedRejection(missingItem)
     if (url.pathname === '/v1/items') requests.push(url.searchParams)
     return Response.json(captures[url.pathname])
   })
@@ -74,7 +82,7 @@ async function openList(
   await screen.findByRole('tab', { name: 'Items' })
   if (width === 1440) await screen.findByRole('searchbox', { name: 'Search items' })
   const follow = (): boolean => fireEvent.click(screen.getByText('Linked list'))
-  return { history, router, requests, follow }
+  return { client, history, router, requests, follow }
 }
 
 const search = (): HTMLElement => screen.getByRole('searchbox', { name: 'Search items' })
@@ -186,8 +194,9 @@ it('restores the last list of a visit on a two-entry jump', async () => {
   expect(rare()).toHaveAttribute('aria-pressed', 'true')
 })
 
-it('keeps the same pane, trail, slot choice and scroll through a link and Back', async () => {
-  const { history, requests, follow } = await openList(itemPath + '?rare=true&q=old')
+it('keeps the same pane, trail, slot choice and scroll through a link and Back after cache expiry', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] })
+  const { client, history, requests, follow } = await openList(itemPath + '?rare=true&q=old')
   await heading(ring.name)
   const pane = screen.getByRole('region', { name: 'Item details' })
   const band = await waitFor(() => {
@@ -209,6 +218,10 @@ it('keeps the same pane, trail, slot choice and scroll through a link and Back',
   const body = pane.querySelector<HTMLElement>('.resources-detail-pane-body')!
   body.scrollTop = 280
   fireEvent.scroll(ledger(), { target: { scrollTop: 140 } })
+  const firstItem = itemDetailQueryOptions(slugFromPathSegment(ring.slug)!).queryKey
+  expect(client.getQueryData(firstItem)).toBeDefined()
+  await act(() => vi.advanceTimersByTimeAsync(31 * 60 * 1000))
+  expect(client.getQueryData(firstItem)).toBeUndefined()
   requests.length = 0
   expect(screen.getByText('Linked list')).toHaveAttribute('href', items + '?raid=true&q=linked')
   function expectSameItem(): void {
@@ -272,13 +285,16 @@ it('shows the linked list in one column and returns to the item on Back', async 
   expect(screen.queryByRole('searchbox', { name: 'Search items' })).toBeNull()
 })
 
-it('never retains an invalid item beside a linked list', async () => {
-  const { history, follow } = await openList(items + '/bad_slug')
-  await screen.findByText(/was not found/)
-  follow()
-  await waitFor(() => expect(search()).toHaveValue('linked'))
-  expect(history.location.pathname).toBe(items)
-})
+it.each(['bad_slug', missingPath.split('/').at(-1)!])(
+  'never retains the missing item %s beside a linked list',
+  async (segment) => {
+    const { history, follow } = await openList(items + '/' + segment)
+    await screen.findByText(/was not found/)
+    follow()
+    await waitFor(() => expect(search()).toHaveValue('linked'))
+    expect(history.location.pathname).toBe(items)
+  },
+)
 
 it('closes to the linked list after narrowing a visit opened beside an item', async () => {
   const narrow = observeResourceWidth()

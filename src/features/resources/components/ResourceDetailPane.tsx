@@ -1,4 +1,14 @@
-import { memo, useCallback, useEffect, useMemo, useRef, type JSX, type KeyboardEvent } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type JSX,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -28,6 +38,7 @@ import { ItemPreviewCard } from './detail/ItemPreviewCard'
 import { useItemCardContent } from './detail/useItemCardContent'
 
 interface ResourceDetailPaneProps {
+  itemShownRef?: RefObject<boolean>
   invalidLinkSegment?: string | null
   resourceInUrl: ResourceReference | null
   pickerCategory: ResourceCategory
@@ -41,6 +52,7 @@ interface ResourceDetailPaneProps {
 
 export const ResourceDetailPane = memo(function ResourceDetailPane({
   resourceInUrl,
+  itemShownRef,
   invalidLinkSegment = null,
   pickerCategory,
   searchQuery = '',
@@ -80,6 +92,15 @@ export const ResourceDetailPane = memo(function ResourceDetailPane({
   )
   const itemMatch = useItemMatch(topItemSlug, matchParameters)
   const itemDetailQuery = itemCard.itemQuery
+  const isItemShown = stack.length > 1 || itemCard.item !== null
+
+  useLayoutEffect(() => {
+    if (!itemShownRef) return
+    itemShownRef.current = isItemShown
+    return () => {
+      itemShownRef.current = false
+    }
+  }, [itemShownRef, isItemShown])
 
   const namedDetailStack = useMemo(() => {
     return stack.map((entry) => {

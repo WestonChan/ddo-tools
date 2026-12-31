@@ -9,12 +9,11 @@ import {
   type CSSProperties,
   type JSX,
 } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { parsedAddressSearch } from '../../lib/addressSearch'
 import { attachListLanding } from '../../lib/listVisitHistory'
 import { itemListAddress } from './itemListAddress'
 import { createListVisitHook } from './listVisits'
-import { itemDetailQueryOptions, useItemSearchQuery } from './queries/useItems'
+import { useItemSearchQuery } from './queries/useItems'
 import {
   useLocation,
   useNavigate,
@@ -95,7 +94,7 @@ function hasSingleColumn(body: HTMLElement, observedContentWidth?: number): bool
 
 function ResourceBrowser({ visit }: { visit: string }): JSX.Element {
   const router = useRouter()
-  const client = useQueryClient()
+  const itemShownRef = useRef(false)
   const { category, selectedResourceSlug, invalidSegment } = resourceRouteParams(
     useParams({ strict: false }),
   )
@@ -139,7 +138,14 @@ function ResourceBrowser({ visit }: { visit: string }): JSX.Element {
     () =>
       attachListLanding(router.history, (href) => {
         const body = bodyRef.current
-        if (category !== 'items' || !selectedResourceSlug || !body || hasSingleColumn(body)) return
+        if (
+          category !== 'items' ||
+          !selectedResourceSlug ||
+          !itemShownRef.current ||
+          !body ||
+          hasSingleColumn(body)
+        )
+          return
         const { pathname, search, hash } = new URL(href, window.location.origin)
         const target = router.parseLocation({
           href,
@@ -150,13 +156,12 @@ function ResourceBrowser({ visit }: { visit: string }): JSX.Element {
         })
         if (itemListPage(router, target.pathname) !== null) return
         if (!itemListAddress.read(parsedAddressSearch(target.searchStr)).hasList) return
-        if (!client.getQueryData(itemDetailQueryOptions(selectedResourceSlug).queryKey)) return
         return {
           href: router.history.location.pathname + search + hash,
           state: { itemSearchOrigin: selectedResourceSlug },
         }
       }),
-    [router, category, selectedResourceSlug, client],
+    [router, category, selectedResourceSlug],
   )
 
   function navigateToCategory(nextCategory: ResourceCategory): void {
@@ -288,6 +293,7 @@ function ResourceBrowser({ visit }: { visit: string }): JSX.Element {
         )}
         {category === 'items' && (!isSingleColumn || hasDetailLink) && (
           <ResourceDetailPane
+            itemShownRef={itemShownRef}
             invalidLinkSegment={invalidSegment}
             key={listSelectionCount}
             resourceInUrl={resourceInUrl}
