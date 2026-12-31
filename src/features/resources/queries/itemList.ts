@@ -35,6 +35,7 @@ import {
 } from './items'
 
 export const ITEM_PAGE_SIZE = 200
+export const ITEM_LEVEL_BOUNDS = { minimum: 1, maximum: 36 } as const
 const ITEM_SORT_FIELD_BY_COLUMN = {
   name: 'name',
   ml: 'minimum_level',
@@ -211,7 +212,7 @@ function createMatchableItemFilterDeclaration<Key extends ItemMatchKey>(
 function createSingleValueItemFilterDeclaration(
   parameter: SingleValueItemFilterParameter,
   chip: ItemFilterChip,
-): ItemFilterDeclaration {
+): Extract<ItemFilterDeclaration, { matchKey: null }> {
   return { isWeaponOnly: false, ...chip, parameter, matchKey: null }
 }
 
@@ -492,10 +493,9 @@ export function declaredItemFilters(
       range: {
         minLabel: 'Min ML',
         maxLabel: 'Max ML',
-        minimum: 1,
-        maximum: 36,
-        minPlaceholder: '1',
-        maxPlaceholder: '36',
+        ...ITEM_LEVEL_BOUNDS,
+        minPlaceholder: String(ITEM_LEVEL_BOUNDS.minimum),
+        maxPlaceholder: String(ITEM_LEVEL_BOUNDS.maximum),
         hint: 'Either bound can be blank. Applies on Enter or when you leave the field.',
       },
     },
