@@ -1156,85 +1156,86 @@ describe('ComponentGalleryView', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
     client.clear()
   })
-  it('exhibits every item definition status with the production text in both variants', () => {
-    const { container } = renderWithQueryClient(
-      <HoverCardProvider>
-        <ComponentGalleryView />
-      </HoverCardProvider>,
-    )
-    for (const target of new Set(Object.values(COST_LINE_TARGETS))) {
-      if (target === null || target === 'item') continue
-      for (const state of ITEM_DEFINITION_STATES) {
-        const specimen = GALLERY_SPECIMENS.find(
-          (specimen) =>
-            'target' in specimen && specimen.target === target && specimen.state === state,
-        )
-        expect(specimen, `${target}: ${state}`).toBeDefined()
-        const article = [...container.querySelectorAll('.component-gallery__specimen')].find(
-          (article) => article.querySelector('h3')?.textContent === specimen!.title,
-        )!
-        const expected = renderWithQueryClient(
-          <>
-            {itemDefinitionStatus(
-              target,
-              state === 'failed'
-                ? {
-                    state,
-                    error: new ApiError(API_NETWORK_ERROR, 0, 'Failed to fetch'),
-                    path: '/v1/vendors/gallery-merchant',
-                    onRetry: () => {},
-                  }
-                : { state },
-            )}
-          </>,
-        )
-        for (const variant of ['pane', 'hover']) {
-          const card = article.querySelector(`.detail-card--${variant}`)!
-          expect(card).toHaveTextContent(expected.container.textContent!)
-          expect(
-            within(card as HTMLElement).queryAllByRole('button', { name: 'Retry' }),
-          ).toHaveLength(state === 'failed' ? 1 : 0)
+  describe('the complete gallery', () => {
+    let container: HTMLElement
+    let fetchSpy: MockInstance<typeof fetch>
+    beforeEach(() => {
+      fetchSpy = vi.spyOn(globalThis, 'fetch')
+      container = renderWithQueryClient(
+        <HoverCardProvider>
+          <ComponentGalleryView />
+        </HoverCardProvider>,
+      ).container
+    })
+    it('exhibits every item definition status with the production text in both variants', () => {
+      for (const target of new Set(Object.values(COST_LINE_TARGETS))) {
+        if (target === null || target === 'item') continue
+        for (const state of ITEM_DEFINITION_STATES) {
+          const specimen = GALLERY_SPECIMENS.find(
+            (specimen) =>
+              'target' in specimen && specimen.target === target && specimen.state === state,
+          )
+          expect(specimen, `${target}: ${state}`).toBeDefined()
+          const article = [...container.querySelectorAll('.component-gallery__specimen')].find(
+            (article) => article.querySelector('h3')?.textContent === specimen!.title,
+          )!
+          const expected = renderWithQueryClient(
+            <>
+              {itemDefinitionStatus(
+                target,
+                state === 'failed'
+                  ? {
+                      state,
+                      error: new ApiError(API_NETWORK_ERROR, 0, 'Failed to fetch'),
+                      path: '/v1/vendors/gallery-merchant',
+                      onRetry: () => {},
+                    }
+                  : { state },
+              )}
+            </>,
+          )
+          for (const variant of ['pane', 'hover']) {
+            const card = article.querySelector(`.detail-card--${variant}`)!
+            expect(card).toHaveTextContent(expected.container.textContent!)
+            expect(
+              within(card as HTMLElement).queryAllByRole('button', { name: 'Retry' }),
+            ).toHaveLength(state === 'failed' ? 1 : 0)
+          }
+          expected.unmount()
         }
-        expected.unmount()
       }
-    }
-  })
-  it('shows one titled section per rail entry and a pane and tooltip per specimen', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    const { container } = renderWithQueryClient(
-      <HoverCardProvider>
-        <ComponentGalleryView />
-      </HoverCardProvider>,
-    )
-    expect(
-      [...container.querySelectorAll('h2.page-section-title')].map(
-        (heading) => heading.textContent,
-      ),
-    ).toEqual(COMPONENT_GALLERY_SECTIONS.map((section) => section.label))
-    expect(container.querySelectorAll('.component-gallery__specimen')).toHaveLength(
-      GALLERY_SPECIMENS.length,
-    )
-    expect(container.querySelectorAll('.detail-card--pane').length).toBe(
-      container.querySelectorAll(
-        '.detail-card--hover:not(.component-gallery__scrolled-card .detail-card--hover)',
-      ).length,
-    )
-    await waitFor(() =>
+    })
+    it('shows one titled section per rail entry and a pane and tooltip per specimen', async () => {
       expect(
-        container.querySelector('.detail-card--pane [data-section-key="status"]'),
-      ).not.toBeNull(),
-    )
-    const shownSectionKeys = new Set(
-      [...container.querySelectorAll('.detail-card--pane [data-section-key]')].map((section) =>
-        section.getAttribute('data-section-key'),
-      ),
-    )
-    expect(Object.keys(CARD_SECTIONS).filter((key) => !shownSectionKeys.has(key))).toEqual([])
-    const keys = within(within(container).getByText('Hover card keys').closest('article')!)
-    expect(keys.getByText('Alt to pin')).toBeVisible()
-    expect(keys.getByText(matchingFacts('Alt unpin', 'Esc close'))).toBeVisible()
-    expect(keys.getByText(matchingFacts('W wiki', 'Alt unpin', 'Esc close'))).toBeVisible()
-    expect(fetchSpy).not.toHaveBeenCalled()
+        [...container.querySelectorAll('h2.page-section-title')].map(
+          (heading) => heading.textContent,
+        ),
+      ).toEqual(COMPONENT_GALLERY_SECTIONS.map((section) => section.label))
+      expect(container.querySelectorAll('.component-gallery__specimen')).toHaveLength(
+        GALLERY_SPECIMENS.length,
+      )
+      expect(container.querySelectorAll('.detail-card--pane').length).toBe(
+        container.querySelectorAll(
+          '.detail-card--hover:not(.component-gallery__scrolled-card .detail-card--hover)',
+        ).length,
+      )
+      await waitFor(() =>
+        expect(
+          container.querySelector('.detail-card--pane [data-section-key="status"]'),
+        ).not.toBeNull(),
+      )
+      const shownSectionKeys = new Set(
+        [...container.querySelectorAll('.detail-card--pane [data-section-key]')].map((section) =>
+          section.getAttribute('data-section-key'),
+        ),
+      )
+      expect(Object.keys(CARD_SECTIONS).filter((key) => !shownSectionKeys.has(key))).toEqual([])
+      const keys = within(within(container).getByText('Hover card keys').closest('article')!)
+      expect(keys.getByText('Alt to pin')).toBeVisible()
+      expect(keys.getByText(matchingFacts('Alt unpin', 'Esc close'))).toBeVisible()
+      expect(keys.getByText(matchingFacts('W wiki', 'Alt unpin', 'Esc close'))).toBeVisible()
+      expect(fetchSpy).not.toHaveBeenCalled()
+    })
   })
   it.each(COMPONENT_GALLERY_SECTIONS)(
     'keeps $label seeds through root StrictMode replay without fetching',
