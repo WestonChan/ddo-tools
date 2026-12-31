@@ -119,6 +119,7 @@ function effectBonus(
 ): EffectBonus {
   return {
     statName,
+    statSlug: null,
     statCategory: 'Ability',
     bonusType,
     value,

@@ -183,6 +183,7 @@ export interface AugmentSummary {
 
 export interface EffectBonus {
   statName: string
+  statSlug: Slug | null
   statCategory: string
   bonusType: string
   value: number
@@ -946,6 +947,7 @@ export function toEffect(
     tier: apiEffect.tier ?? null,
     bonuses: apiEffect.bonuses.map((bonus) => ({
       statName: bonus.stat,
+      statSlug: bonus.stat_slug,
       statCategory: bonus.stat_category,
       bonusType: bonus.bonus_type,
       value: bonus.value,

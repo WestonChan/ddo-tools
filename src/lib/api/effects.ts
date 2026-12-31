@@ -68,10 +68,15 @@ export function toApiEffect(value: ServedEffect, path: string, prefix: string): 
   const { effect, ...line } = value
   return {
     ...line,
-    bonuses: line.bonuses.map((bonus, index) => ({
-      ...bonus,
-      stat: apiName(bonus.stat, path, `${prefix}bonuses[${index}].stat`),
-    })),
+    bonuses: line.bonuses.map((bonus, index) => {
+      const field = `${prefix}bonuses[${index}].stat`
+      return {
+        ...bonus,
+        stat: apiName(bonus.stat, path, field),
+        stat_slug:
+          typeof bonus.stat === 'string' ? null : apiReferenceSlug(bonus.stat, path, field),
+      }
+    }),
     effect_slug:
       effect === undefined
         ? apiSlug(line.effect_slug, path, prefix + 'effect_slug')
@@ -212,10 +217,15 @@ export function toApiEffectDetail(
 ): ApiEffectDetail {
   return {
     ...value,
-    bonuses: value.bonuses.map((bonus, index) => ({
-      ...bonus,
-      target: apiName(bonus.target, path, `${prefix}bonuses[${index}].target`),
-    })),
+    bonuses: value.bonuses.map((bonus, index) => {
+      const field = `${prefix}bonuses[${index}].target`
+      return {
+        ...bonus,
+        target: apiName(bonus.target, path, field),
+        target_slug:
+          typeof bonus.target === 'string' ? null : apiReferenceSlug(bonus.target, path, field),
+      }
+    }),
     items: { total: value.items.total, limit: 0, offset: 0, items: [] },
     augments: { total: value.augments.total, limit: 0, offset: 0, augments: [] },
     set_tiers: { total: value.set_tiers.total, limit: 0, offset: 0, set_tiers: [] },

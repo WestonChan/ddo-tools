@@ -43,6 +43,7 @@ import item from './fixtures/item-adversion.json'
 import strength from './fixtures/effect-strength.json'
 import firstSet from './fixtures/set-alluring-elocution.json'
 import secondSet from './fixtures/set-adherent-of-the-mists-set-heroic.json'
+import riposte from './fixtures/effect-riposte.json'
 import effect from './fixtures/effect-charisma.json'
 import socketPage from './fixtures/augment-slot-types-filter-families.json'
 
@@ -74,7 +75,11 @@ function changedPaths(before: unknown, after: unknown, paths: Set<string>, path 
   }
 }
 
-const effectFields = ['effects[].effect.slug', 'effects[].bonuses[].stat.name']
+const effectFields = [
+  'effects[].effect.slug',
+  'effects[].bonuses[].stat.name',
+  'effects[].bonuses[].stat.slug',
+]
 const questFields = ['quests[].pack.name', 'quests[].patron.name']
 const optionFields = ['slot.name', 'option_set.id', ...effectFields]
 const augmentFields = ['slots[].name', 'crafting[].system.name', ...effectFields]
@@ -94,12 +99,21 @@ const itemFields = [
   ...effectFields.map((field) => 'crafting_slots[].options[].' + field),
   ...effectFields.map((field) => 'random_effects[].options[].' + field),
 ]
-const carrierFields = ['effect.name', 'line.effect.slug', 'line.bonuses[].stat.name']
+const carrierFields = [
+  'effect.name',
+  'line.effect.slug',
+  'line.bonuses[].stat.name',
+  'line.bonuses[].stat.slug',
+]
 const effectDetailFields = [
   'bonuses[].target.name',
+  'bonuses[].target.slug',
   'set_tiers.set_tiers[].set.name',
   ...['items', 'augments', 'set_tiers'].flatMap((key) => {
-    const fields = key === 'set_tiers' ? carrierFields : [...carrierFields, 'bonuses[].stat.name']
+    const fields =
+      key === 'set_tiers'
+        ? carrierFields
+        : [...carrierFields, 'bonuses[].stat.name', 'bonuses[].stat.slug']
     return fields.flatMap((field) => [
       key + '.' + key + '[].' + field,
       key + '.' + key + '[].lines[].' + field,
@@ -252,6 +266,15 @@ parity(
   () => fetchQuestChain(slugFromPathSegment(wheloon.slug)!),
 )
 
+function removeStatReferences(value: unknown): void {
+  if (Array.isArray(value)) value.forEach(removeStatReferences)
+  else if (isRecord(value)) {
+    if ('statName' in value) value.statSlug = null
+    if ('target_kind' in value) value.target_slug = null
+    Object.values(value).forEach(removeStatReferences)
+  }
+}
+
 for (const kind of new Set([...Object.keys(requiredPlaces), ...cases.keys()])) {
   it('reads both forms of ' + kind, async () => {
     const paths = new Set<string>()
@@ -260,6 +283,7 @@ for (const kind of new Set([...Object.keys(requiredPlaces), ...cases.keys()])) {
       serve(answer)
       const original = await fetchAnswer()
       expect(fetch, title).toHaveBeenCalledOnce()
+      removeStatReferences(original)
       serve(legacy)
       expect(await fetchAnswer(), title).toStrictEqual(original)
       expect(fetch, title).toHaveBeenCalledOnce()
@@ -291,6 +315,7 @@ it('keeps the text and null identity of an unresolved clickie', async () => {
   ])
   serve(legacy)
   const mapped = await fetchItem(slug)
+  removeStatReferences(original)
   expect(mapped).toStrictEqual(original)
   expect(mapped.clickies).toEqual([{ name, description }])
 })
@@ -311,7 +336,41 @@ it('uses the effect identity without replacing the line name or requiring a new 
       ...item.effects.slice(1),
     ],
   })
+  expect(original.effects[0].bonuses.map((bonus) => bonus.statSlug)).toEqual(
+    line.bonuses.map((bonus) => bonus.stat.slug),
+  )
+  for (const bonus of original.effects[0].bonuses) bonus.statSlug = null
   expect(await fetchItem(slug)).toStrictEqual(original)
+})
+
+it('keeps the target slug only for references', async () => {
+  const slug = slugFromPathSegment(riposte.slug)!
+  serve(riposte)
+  const detail = await fetchEffectDetail(slug)
+  expect(detail.bonuses.map((bonus) => bonus.target_slug)).toEqual(
+    riposte.bonuses.map((bonus) => bonus.target.slug),
+  )
+  serve(legacyApiAnswer(riposte))
+  for (const bonus of detail.bonuses) bonus.target_slug = null
+  expect(await fetchEffectDetail(slug)).toStrictEqual(detail)
+})
+
+it('names an invalid stat slug on an item', async () => {
+  const answer = structuredClone(item)
+  answer.effects[0].bonuses[0].stat.slug = 'bad/slug'
+  serve(answer)
+  await expect(fetchItem(slugFromPathSegment(item.slug)!)).rejects.toThrow(
+    '/v1/items/' + item.slug + ': effects[0].bonuses[0].stat.slug',
+  )
+})
+
+it('names an invalid target slug in an effect batch', async () => {
+  const answer = structuredClone(riposte)
+  answer.bonuses[0].target.slug = 'bad/slug'
+  serve({ effects: [answer], total: 1, limit: 50, offset: 0 })
+  await expect(fetchEffectBatch([slugFromPathSegment(riposte.slug)!])).rejects.toThrow(
+    '/v1/effects: effects[0].bonuses[0].target.slug',
+  )
 })
 
 it('projects only the carrier totals requested by the bonus card', async () => {
@@ -391,6 +450,7 @@ it('accepts opaque slot type strings in both forms', async () => {
   const detail = await fetchItem(slug)
   expect(detail.craftingSlots[0].label).toBe(slot.slot_type.name)
   serve(legacyApiAnswer(answer))
+  removeStatReferences(detail)
   expect(await fetchItem(slug)).toStrictEqual(detail)
 })
 
