@@ -1872,7 +1872,7 @@ describe('ItemDetailCard sources beyond quests', () => {
   })
 })
 describe('ItemDetailCard header attributes', () => {
-  it('keeps every note kind on its affected row and entity chip in both card variants', async () => {
+  it('keeps every note kind on its affected row and header in both card variants', async () => {
     const cases = {
       game_bug: {
         line: plagueWolfResponse.bonuses.find((line) => line.notes.length > 0)!,
@@ -1923,16 +1923,17 @@ describe('ItemDetailCard header attributes', () => {
               within(row as HTMLElement).queryByText(`${noteCase.symbol} ${noteCase.label}`),
             ).toBeNull()
         expect(container.querySelectorAll('.resources-note-marker')).toHaveLength(2)
-        const chip = container.querySelector('.detail-card__header .resources-chip')!
-        expect(chip).toHaveTextContent(`${noteCase.symbol} ${noteCase.label}`)
+        const headerNote = container.querySelector<HTMLElement>(
+          '.detail-card__header .resources-note-marker',
+        )!
+        expect(headerNote).toHaveTextContent(`${noteCase.symbol} ${noteCase.label}`)
+        expect(headerNote.closest('.resources-chip')).toBeNull()
         await userEvent.hover(marker)
         const tooltip = await screen.findByRole('tooltip')
         expect(tooltip).toHaveTextContent(note.text)
         expect(tooltip).toHaveTextContent(`${noteCase.prefix}: ${noteCase.expectedValue}`)
         await userEvent.unhover(marker)
-        await userEvent.hover(
-          within(chip as HTMLElement).getByText(`${noteCase.symbol} ${noteCase.label}`),
-        )
+        await userEvent.hover(headerNote)
         expect(await screen.findByRole('tooltip')).toHaveTextContent(noteCase.entityNote.text)
         const entityValue =
           noteCase.prefix === 'Intended'
