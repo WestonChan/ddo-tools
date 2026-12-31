@@ -106,6 +106,7 @@ export interface ApiEffectBonusGroup {
 
 export interface ApiEffectBonus {
   stat: string
+  stat_slug: Slug | null
   stat_category: string
   bonus_type: string
   value: number
@@ -153,7 +154,7 @@ export interface ApiEffect {
   damage: ApiEffectDamage[]
 }
 
-type ServedEffectBonus = Omit<ApiEffectBonus, 'stat'> & { stat: ApiName }
+type ServedEffectBonus = Omit<ApiEffectBonus, 'stat' | 'stat_slug'> & { stat: ApiName }
 
 export interface ServedEffect extends Omit<ApiEffect, 'effect_slug' | 'bonuses'> {
   effect?: ApiEntityReference
@@ -642,6 +643,7 @@ export interface ApiEffectDetail {
   } | null
   bonuses: Array<{
     target: string
+    target_slug: Slug | null
     target_kind: 'stat' | 'group'
     amount_from: number
     bonus_type?: string | null
@@ -656,7 +658,9 @@ export interface ApiEffectDetail {
 }
 
 export interface ServedEffectDetail extends Omit<ApiEffectDetail, 'bonuses'> {
-  bonuses: Array<Omit<ApiEffectDetail['bonuses'][number], 'target'> & { target: ApiName }>
+  bonuses: Array<
+    Omit<ApiEffectDetail['bonuses'][number], 'target' | 'target_slug'> & { target: ApiName }
+  >
 }
 
 export interface ApiQuestSummary {

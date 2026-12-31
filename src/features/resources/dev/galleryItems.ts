@@ -119,6 +119,7 @@ function effectBonus(
 ): EffectBonus {
   return {
     statName,
+    statSlug: gallerySlug(statName.toLowerCase().replaceAll(' ', '-')),
     statCategory: 'Ability',
     bonusType,
     value,

@@ -509,6 +509,7 @@ it('keeps a multi-stat effect on one line and applies its served match position'
     bonuses: [
       {
         statName: 'Fire Lore',
+        statSlug: null,
         statCategory: 'magical',
         bonusType: 'Insightful',
         value: 15,
@@ -518,6 +519,7 @@ it('keeps a multi-stat effect on one line and applies its served match position'
       },
       {
         statName: 'Air Lore',
+        statSlug: null,
         statCategory: 'magical',
         bonusType: 'Insightful',
         value: 15,

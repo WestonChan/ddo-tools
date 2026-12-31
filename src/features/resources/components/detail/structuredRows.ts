@@ -64,9 +64,12 @@ export function effectBonusCalculation(
   detail?: ApiEffectDetail,
 ): string | null {
   if (!isCalculatedEffectBonus(bonus)) return null
+  const slug = bonus.group?.slug ?? bonus.statSlug
   const rule = detail?.bonuses.find(
     (candidate) =>
-      candidate.target === (bonus.group?.name ?? bonus.statName) &&
+      (slug && candidate.target_slug
+        ? candidate.target_slug === slug
+        : candidate.target === (bonus.group?.name ?? bonus.statName)) &&
       (candidate.bonus_type == null || candidate.bonus_type === bonus.bonusType),
   )
   if (bonus.amountSource === 'constant')
