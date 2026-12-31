@@ -35,7 +35,7 @@ export type CardPiece =
   | 'tier-heading'
 
 declare module 'react' {
-  interface HTMLAttributes<T> {
+  interface HTMLAttributes<T> extends DOMAttributes<T> {
     'data-card-piece'?: CardPiece
   }
 }
