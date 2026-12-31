@@ -33,7 +33,13 @@ export function ItemHeaderActions({ name }: { name: string }): JSX.Element {
   return (
     <>
       <HintAnchor text="Linked wiki window is coming later">
-        <button type="button" className="resources-wiki-chip" aria-pressed={false} disabled>
+        <button
+          type="button"
+          data-card-piece="pane-actions"
+          className="resources-wiki-chip"
+          aria-pressed={false}
+          disabled
+        >
           <Link2Off size={13} aria-hidden />
           <SearchText text="Link wiki" />
         </button>
