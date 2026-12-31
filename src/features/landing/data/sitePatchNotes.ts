@@ -5,6 +5,13 @@ export interface PatchNote {
 
 export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
+    date: '2026-12-31',
+    changes: [
+      'Share or bookmark a filtered item list: its filters, search and include settings are in the page’s address',
+      'Click Resources again to go back to the top of the item list',
+    ],
+  },
+  {
     date: '2026-12-29',
     changes: [
       'Show bonus types as plain text on augment cards, as on enchantment cards',
