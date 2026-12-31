@@ -13,13 +13,19 @@ export type AddressForm<List> = { [Key in keyof List]-?: AddressField<List[Key]>
 
 export interface ListAddress<List> {
   read: (search: AddressSearch) => { list: List; hasList: boolean }
+  corrected: <Key extends keyof List>(key: Key, value: List[Key]) => List[Key]
   sameList: (left: List, right: List) => boolean
   search: (list: Partial<List>) => AddressSearch
 }
 
 export function listAddress<List>(form: AddressForm<List>): ListAddress<List> {
   const keys = Object.keys(form) as (keyof List)[]
+  function corrected<Key extends keyof List>(key: Key, value: List[Key]): List[Key] {
+    const field = form[key]
+    return field.correct(value) ?? field.defaultValue
+  }
   return {
+    corrected,
     read(search: AddressSearch) {
       const list = {} as List
       let hasList = false
@@ -33,13 +39,9 @@ export function listAddress<List>(form: AddressForm<List>): ListAddress<List> {
       return { list, hasList }
     },
     sameList(left, right) {
-      return keys.every((key) => {
-        const field = form[key]
-        return field.equal(
-          field.correct(left[key]) ?? field.defaultValue,
-          field.correct(right[key]) ?? field.defaultValue,
-        )
-      })
+      return keys.every((key) =>
+        form[key].equal(corrected(key, left[key]), corrected(key, right[key])),
+      )
     },
     search(list: Partial<List>): AddressSearch {
       const search: AddressSearch = {}

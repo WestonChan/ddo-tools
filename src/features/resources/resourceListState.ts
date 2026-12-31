@@ -11,6 +11,7 @@ import {
   type ItemListFilters,
   type ItemMatchSources,
 } from './queries/itemList'
+import { itemListAddress } from './itemListAddress'
 import type { ListVisitStore } from './listVisits'
 import type { ResourceCategory } from '../../lib/resourcePaths'
 
@@ -105,7 +106,12 @@ function validatedFilters(
   if (category === 'items') {
     if (!isRecord(candidate)) return undefined
     const filters = { ...EMPTY_ITEM_FILTERS, ...candidate }
-    return isItemListFilters(filters) ? filters : undefined
+    if (!isItemListFilters(filters)) return undefined
+    const keys = Object.keys(EMPTY_ITEM_FILTERS) as (keyof ItemListFilters)[]
+    keys.forEach(<Key extends keyof ItemListFilters>(key: Key) => {
+      filters[key] = itemListAddress.corrected(key, filters[key])
+    })
+    return filters
   }
   return isOtherResourceFilters(candidate) ? candidate : undefined
 }

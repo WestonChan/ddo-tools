@@ -10,6 +10,8 @@ import {
 } from '@tanstack/react-router'
 import { capturedRejection, capturedRequest } from '../../test/capturedAnswer'
 import { slugFromPathSegment } from '../../lib/api'
+import packs from '../../lib/api/fixtures/adventure-packs.json'
+import { resetPersistedStateForTests } from '../../lib/persistedState'
 import { itemDetailQueryOptions } from './queries/useItems'
 import { createAppRouter } from '../../router'
 import { itemListLink } from './itemListAddress'
@@ -243,6 +245,37 @@ it.each(['?rare=false', '?q=new&rare=true'])(
     await waitFor(() => expect(search()).toHaveValue('before'))
   },
 )
+
+it('corrects saved filters before the first request and preserves typed search on reload', async () => {
+  const [first, second] = packs.adventure_packs.map((pack) => pack.name)
+  const searchQuery = '  ring  '
+  setResourceListState('items', {
+    filters: {
+      ...EMPTY_ITEM_FILTERS,
+      ml: { min: '99', max: '7' },
+      pack: [second, first, second, ' '],
+    },
+    searchQuery,
+  })
+  resetPersistedStateForTests()
+  const { history, requests } = await openList(items)
+  expect(requests.length).toBeGreaterThan(0)
+  for (const params of [new URLSearchParams(history.location.search), ...requests]) {
+    expect.soft(params.get('min_level')).toBe('7')
+    expect.soft(params.get('max_level')).toBe('36')
+    expect.soft(params.getAll('pack')).toEqual([second, first])
+    expect(params.get('q')).toBe('ring')
+  }
+  expect(search()).toHaveValue(searchQuery)
+  expect.soft(screen.getByRole('button', { name: /^Minimum level/ })).toHaveTextContent('7–36')
+  expect
+    .soft(screen.getByRole('button', { name: 'Pack' }))
+    .toHaveAttribute('data-tip', `Pack: ${second}, ${first}`)
+  cleanup()
+  resetPersistedStateForTests()
+  await openList(history)
+  expect(search()).toHaveValue(searchQuery)
+})
 
 it('keeps the stored place on reload when the same options are saved in another order', async () => {
   const { history } = await openList(items + '?pack=A&pack=B')
