@@ -9,6 +9,10 @@ export const SITE_PATCH_NOTES: readonly PatchNote[] = [
     changes: [
       'Share or bookmark a filtered item list: its filters, search and include settings are in the page’s address',
       'Click Resources again to go back to the top of the item list',
+      'Show enchantments, levels, counts, descriptions and lists the same way on every kind of card',
+      'Put the description at the top of a card, and a set’s bonuses before its items',
+      'Open the card of a stat, resistance or group from its name on an enchantment’s card',
+      'Show long slot names in full on augment cards when there is room',
     ],
   },
   {
