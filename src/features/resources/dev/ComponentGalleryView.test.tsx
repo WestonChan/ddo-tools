@@ -1,12 +1,30 @@
-import { itemSlots, type AugmentDetail, type Item, type ItemSourceKind } from '../queries/items'
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import {
+  SourceDetailCard,
+  SourceHoverCard,
+  ItemDetailCard,
+  ItemHoverCard,
+} from '../components/detail/ResourceCard'
+import {
+  itemSlots,
+  type Effect,
+  type AugmentDetail,
+  type Item,
+  type ItemSourceKind,
+} from '../queries/items'
+import { describe, it, expect, vi, afterEach, beforeEach, type MockInstance } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
-import { HoverCardProvider } from '../../../components'
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
+import { HoverCardProvider, ROW_CARD_OPEN_DELAY_MS } from '../../../components'
 import { cardNameIn } from '../../../test/cardNameIn'
 import { matchingFacts } from '../../../test/matchingFacts'
 import { render as renderWithQueryClient } from '../../../test/renderWithQueryClient'
-import { API_COST_LINE_KINDS, API_NETWORK_ERROR, ApiError, type Slug } from '../../../lib/api'
+import {
+  API_COST_LINE_KINDS,
+  API_NETWORK_ERROR,
+  ApiError,
+  type ApiEffectDetail,
+  type Slug,
+} from '../../../lib/api'
 import { RECIPE_ROW_PARTS } from '../components/detail/recipeRowParts'
 import { slotName } from '../components/detail/slotName'
 import { recipeHeading } from '../components/detail/recipeHeading'
@@ -15,10 +33,8 @@ import {
   ITEM_DEFINITION_STATES,
   itemDefinitionStatus,
 } from '../components/detail/itemDefinitionStatus'
-import { itemCountLabel } from '../components/detail/itemCountLabel'
-import { ITEM_DETAIL_SECTION_KEYS } from '../components/detail/itemDetailSections'
-import { ItemDetailCard, ItemHoverCard } from '../components/detail/ItemDetailCard'
-import { SourceDetailCard, SourceHoverCard } from '../components/detail/ResourceHoverCards'
+import { countLabel } from '../components/detail/countLabel'
+import { CARD_SECTIONS } from '../components/detail/cardSections'
 
 import type { SourceDetail } from '../queries/sources'
 import type { NoteKind } from '../queries/notes'
@@ -36,6 +52,7 @@ import { COMPONENT_GALLERY_SECTIONS } from './componentGallerySections'
 import { ComponentGalleryView, GallerySections, ItemSpecimen } from './ComponentGalleryView'
 import {
   GALLERY_AUGMENTS,
+  GALLERY_AUGMENT_DETAILS,
   GALLERY_CHOICE_SHAPES_ITEM,
   GALLERY_ITEMS,
   GALLERY_SETS,
@@ -63,6 +80,7 @@ vi.mock('../../../hooks', async (importOriginal) => ({
 }))
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.restoreAllMocks()
 })
 it.each(['Colour socket', 'Dinosaur Bone mirror slot'])(
@@ -318,6 +336,7 @@ it.each(
       for (const [position, set] of choice.sets.entries())
         targets.set(`${key}/set-${position}`, { kind: 'set', name: set.name })
     }
+    vi.useFakeTimers()
     for (const rows of [variant === 'pane' ? paneRows : hoverRows])
       for (const row of rows) {
         const target = targets.get(row.dataset.rowKey!)
@@ -327,14 +346,14 @@ it.each(
         expect(names).toHaveLength(target && !doesRowAct ? 1 : 0)
         const anchor = names[0] ?? row
         fireEvent.mouseEnter(anchor)
+        await act(() => vi.advanceTimersByTimeAsync(ROW_CARD_OPEN_DELAY_MS))
         if (target) {
-          const card = await screen.findByRole('dialog')
+          const card = screen.getByRole('dialog')
           expect(card).toHaveAttribute('data-kind', target.kind)
           expect(card.querySelector('.detail-card__name')).toHaveTextContent(target.name)
         } else expect(screen.queryByRole('dialog')).toBeNull()
         fireEvent.mouseLeave(anchor, { relatedTarget: document.body })
-        if (target) await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-        else expect(screen.queryByRole('dialog')).toBeNull()
+        expect(screen.queryByRole('dialog')).toBeNull()
       }
     expect(fetchSpy).not.toHaveBeenCalled()
     client.clear()
@@ -761,7 +780,7 @@ describe('gallery specimens', () => {
               })
               expect(anchor).toHaveClass('resources-hover-anchor')
               expect(anchor.closest('.resources-hover-row')).toHaveTextContent(
-                `${definition.name}${'items' in definition ? itemCountLabel(definition.items.length) : `matches ${itemCountLabel(definition.itemCount)}`}`,
+                `${definition.name}${countLabel('items' in definition ? definition.items.length : definition.itemCount, 'item')}`,
               )
             }
           }
@@ -936,7 +955,8 @@ describe('gallery specimens', () => {
     for (const specimen of GALLERY_SPECIMENS) {
       if (specimen.section === 'filters') expect(specimen.kind).toBe('item-filters')
       else if (specimen.section === 'facts') expect(specimen.kind).toBe('separated-facts')
-      else if (specimen.section === 'references') expect(specimen.card.kind).toBeTruthy()
+      else if (specimen.section === 'references' || specimen.section === 'cards')
+        expect(specimen.card.kind).toBeTruthy()
       else if (specimen.section === 'source-cards') expect(specimen.kind).toBe('source-card')
       else if (specimen.section === 'header' && 'kind' in specimen)
         expect(specimen.kind).toBe('card-keys')
@@ -1012,6 +1032,13 @@ describe('gallery queries', () => {
     function require(label: string, queryKey: readonly unknown[]): void {
       if (!isSeeded(queryKey)) missing.push(`${label} ${JSON.stringify(queryKey)}`)
     }
+    function requireEffect(label: string, effect: Effect): void {
+      require(label, effectDetailQueryOptions(effect.slug).queryKey)
+      for (const bonus of effect.bonuses) {
+        if (bonus.statSlug) require('stat', effectDetailQueryOptions(bonus.statSlug).queryKey)
+        if (bonus.group) require('group', effectDetailQueryOptions(bonus.group.slug).queryKey)
+      }
+    }
     function requireItem(item: Pick<Item, 'slug'>): void {
       require('item', itemDetailQueryOptions(item.slug).queryKey)
     }
@@ -1030,12 +1057,10 @@ describe('gallery queries', () => {
             .queryKey)
       requireItem(item)
       for (const set of item.sets) require('set', setDetailQueryOptions(set.slug).queryKey)
-      for (const effect of item.effects)
-        require('effect', effectDetailQueryOptions(effect.slug).queryKey)
+      for (const effect of item.effects) requireEffect('effect', effect)
       for (const socket of itemSlots(item))
         for (const option of socket.options)
-          for (const effect of option.effects)
-            require('socket effect', effectDetailQueryOptions(effect.slug).queryKey)
+          for (const effect of option.effects) requireEffect('socket effect', effect)
       for (const quest of item.quests)
         require('quest', questDetailQueryOptions(quest.slug).queryKey)
       for (const chain of item.questChains)
@@ -1073,16 +1098,13 @@ describe('gallery queries', () => {
         const key = augmentDetailQueryOptions(piece.slug).queryKey
         require('set augment', key)
         const augment = queryClient.getQueryData<AugmentDetail>(key)
-        for (const effect of augment?.effects ?? [])
-          require('set augment effect', effectDetailQueryOptions(effect.slug).queryKey)
+        for (const effect of augment?.effects ?? []) requireEffect('set augment effect', effect)
       }
       for (const tier of set.tiers)
-        for (const effect of tier.effects)
-          require('set effect', effectDetailQueryOptions(effect.slug).queryKey)
+        for (const effect of tier.effects) requireEffect('set effect', effect)
     }
-    for (const augment of GALLERY_AUGMENTS)
-      for (const effect of augment.effects)
-        require('augment effect', effectDetailQueryOptions(effect.slug).queryKey)
+    for (const augment of GALLERY_AUGMENT_DETAILS)
+      for (const effect of augment.effects) requireEffect('augment effect', effect)
     expect(
       GALLERY_ITEMS.some((item) =>
         item.effects.some(
@@ -1103,6 +1125,14 @@ describe('gallery queries', () => {
         for (const piece of detail?.items ?? []) requireItem(piece)
       }
     }
+    const targets = queryClient
+      .getQueriesData<ApiEffectDetail>({ queryKey: ['effects', 'detail'] })
+      .flatMap(([, detail]) => detail?.bonuses ?? [])
+    expect(targets.some((bonus) => bonus.target_kind === 'group' && bonus.target_slug)).toBe(true)
+    expect(targets.some((bonus) => bonus.target_kind === 'stat' && bonus.target_slug)).toBe(true)
+    expect(targets.some((bonus) => bonus.target_slug === null)).toBe(true)
+    for (const bonus of targets)
+      if (bonus.target_slug) require('target', effectDetailQueryOptions(bonus.target_slug).queryKey)
     expect(missing).toEqual([])
     expect(fetchSpy).not.toHaveBeenCalled()
   })
@@ -1126,85 +1156,86 @@ describe('ComponentGalleryView', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
     client.clear()
   })
-  it('exhibits every item definition status with the production text in both variants', () => {
-    const { container } = renderWithQueryClient(
-      <HoverCardProvider>
-        <ComponentGalleryView />
-      </HoverCardProvider>,
-    )
-    for (const target of new Set(Object.values(COST_LINE_TARGETS))) {
-      if (target === null || target === 'item') continue
-      for (const state of ITEM_DEFINITION_STATES) {
-        const specimen = GALLERY_SPECIMENS.find(
-          (specimen) =>
-            'target' in specimen && specimen.target === target && specimen.state === state,
-        )
-        expect(specimen, `${target}: ${state}`).toBeDefined()
-        const article = [...container.querySelectorAll('.component-gallery__specimen')].find(
-          (article) => article.querySelector('h3')?.textContent === specimen!.title,
-        )!
-        const expected = renderWithQueryClient(
-          <>
-            {itemDefinitionStatus(
-              target,
-              state === 'failed'
-                ? {
-                    state,
-                    error: new ApiError(API_NETWORK_ERROR, 0, 'Failed to fetch'),
-                    path: '/v1/vendors/gallery-merchant',
-                    onRetry: () => {},
-                  }
-                : { state },
-            )}
-          </>,
-        )
-        for (const variant of ['pane', 'hover']) {
-          const card = article.querySelector(`.detail-card--${variant}`)!
-          expect(card).toHaveTextContent(expected.container.textContent!)
-          expect(
-            within(card as HTMLElement).queryAllByRole('button', { name: 'Retry' }),
-          ).toHaveLength(state === 'failed' ? 1 : 0)
+  describe('the complete gallery', () => {
+    let container: HTMLElement
+    let fetchSpy: MockInstance<typeof fetch>
+    beforeEach(() => {
+      fetchSpy = vi.spyOn(globalThis, 'fetch')
+      container = renderWithQueryClient(
+        <HoverCardProvider>
+          <ComponentGalleryView />
+        </HoverCardProvider>,
+      ).container
+    })
+    it('exhibits every item definition status with the production text in both variants', () => {
+      for (const target of new Set(Object.values(COST_LINE_TARGETS))) {
+        if (target === null || target === 'item') continue
+        for (const state of ITEM_DEFINITION_STATES) {
+          const specimen = GALLERY_SPECIMENS.find(
+            (specimen) =>
+              'target' in specimen && specimen.target === target && specimen.state === state,
+          )
+          expect(specimen, `${target}: ${state}`).toBeDefined()
+          const article = [...container.querySelectorAll('.component-gallery__specimen')].find(
+            (article) => article.querySelector('h3')?.textContent === specimen!.title,
+          )!
+          const expected = renderWithQueryClient(
+            <>
+              {itemDefinitionStatus(
+                target,
+                state === 'failed'
+                  ? {
+                      state,
+                      error: new ApiError(API_NETWORK_ERROR, 0, 'Failed to fetch'),
+                      path: '/v1/vendors/gallery-merchant',
+                      onRetry: () => {},
+                    }
+                  : { state },
+              )}
+            </>,
+          )
+          for (const variant of ['pane', 'hover']) {
+            const card = article.querySelector(`.detail-card--${variant}`)!
+            expect(card).toHaveTextContent(expected.container.textContent!)
+            expect(
+              within(card as HTMLElement).queryAllByRole('button', { name: 'Retry' }),
+            ).toHaveLength(state === 'failed' ? 1 : 0)
+          }
+          expected.unmount()
         }
-        expected.unmount()
       }
-    }
-  })
-  it('shows one titled section per rail entry and a pane and tooltip per specimen', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    const { container } = renderWithQueryClient(
-      <HoverCardProvider>
-        <ComponentGalleryView />
-      </HoverCardProvider>,
-    )
-    expect(
-      [...container.querySelectorAll('h2.page-section-title')].map(
-        (heading) => heading.textContent,
-      ),
-    ).toEqual(COMPONENT_GALLERY_SECTIONS.map((section) => section.label))
-    expect(container.querySelectorAll('.component-gallery__specimen')).toHaveLength(
-      GALLERY_SPECIMENS.length,
-    )
-    expect(container.querySelectorAll('.detail-card--pane').length).toBe(
-      container.querySelectorAll(
-        '.detail-card--hover:not(.component-gallery__scrolled-card .detail-card--hover)',
-      ).length,
-    )
-    await waitFor(() =>
+    })
+    it('shows one titled section per rail entry and a pane and tooltip per specimen', async () => {
       expect(
-        container.querySelector('.detail-card--pane [data-section-key="set-status"]'),
-      ).not.toBeNull(),
-    )
-    const shownSectionKeys = new Set(
-      [...container.querySelectorAll('.detail-card--pane [data-section-key]')].map((section) =>
-        section.getAttribute('data-section-key'),
-      ),
-    )
-    expect([...ITEM_DETAIL_SECTION_KEYS].filter((key) => !shownSectionKeys.has(key))).toEqual([])
-    const keys = within(within(container).getByText('Hover card keys').closest('article')!)
-    expect(keys.getByText('Alt to pin')).toBeVisible()
-    expect(keys.getByText(matchingFacts('Alt unpin', 'Esc close'))).toBeVisible()
-    expect(keys.getByText(matchingFacts('W wiki', 'Alt unpin', 'Esc close'))).toBeVisible()
-    expect(fetchSpy).not.toHaveBeenCalled()
+        [...container.querySelectorAll('h2.page-section-title')].map(
+          (heading) => heading.textContent,
+        ),
+      ).toEqual(COMPONENT_GALLERY_SECTIONS.map((section) => section.label))
+      expect(container.querySelectorAll('.component-gallery__specimen')).toHaveLength(
+        GALLERY_SPECIMENS.length,
+      )
+      expect(container.querySelectorAll('.detail-card--pane').length).toBe(
+        container.querySelectorAll(
+          '.detail-card--hover:not(.component-gallery__scrolled-card .detail-card--hover)',
+        ).length,
+      )
+      await waitFor(() =>
+        expect(
+          container.querySelector('.detail-card--pane [data-section-key="status"]'),
+        ).not.toBeNull(),
+      )
+      const shownSectionKeys = new Set(
+        [...container.querySelectorAll('.detail-card--pane [data-section-key]')].map((section) =>
+          section.getAttribute('data-section-key'),
+        ),
+      )
+      expect(Object.keys(CARD_SECTIONS).filter((key) => !shownSectionKeys.has(key))).toEqual([])
+      const keys = within(within(container).getByText('Hover card keys').closest('article')!)
+      expect(keys.getByText('Alt to pin')).toBeVisible()
+      expect(keys.getByText(matchingFacts('Alt unpin', 'Esc close'))).toBeVisible()
+      expect(keys.getByText(matchingFacts('W wiki', 'Alt unpin', 'Esc close'))).toBeVisible()
+      expect(fetchSpy).not.toHaveBeenCalled()
+    })
   })
   it.each(COMPONENT_GALLERY_SECTIONS)(
     'keeps $label seeds through root StrictMode replay without fetching',
@@ -1268,8 +1299,13 @@ describe('gallery folds', () => {
       ).toEqual([...folds.map(() => 'false'), ...folds.map(() => 'true')])
       for (const { closedLabel } of folds)
         expect(within(article).getByText(closedLabel!), title).toBeInTheDocument()
-      for (const row of fold.restRows)
-        expect(within(article).getByText(row), title).toBeInTheDocument()
+      const rest = new Set(fold.restRows)
+      expect(
+        within(article)
+          .queryAllByText((text) => rest.has(text))
+          .map((row) => row.textContent),
+        title,
+      ).toEqual(fold.restRows)
     }
   })
 })
@@ -1354,36 +1390,41 @@ describe('gallery filters', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
-  it('shows a seeded rejected saved value without fetching', () => {
-    const specimen = GALLERY_SPECIMENS.find(
-      (specimen) => specimen.section === 'filters' && specimen.rejectedValue,
-    )
-    expect(specimen).toBeDefined()
-    if (!specimen || specimen.section !== 'filters' || !specimen.rejectedValue)
-      throw new Error('Missing rejected filter specimen')
-    const declaration = Object.values(ITEM_LIST_FILTERS).find(
-      ({ parameter }) => parameter === specimen.rejectedValue!.parameter,
-    )!
-    const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    renderWithQueryClient(
-      <StrictMode>
-        <HoverCardProvider>
-          <ComponentGalleryView />
-        </HoverCardProvider>
-      </StrictMode>,
-    )
-    const shownSpecimen = within(
-      screen.getByRole('heading', { name: specimen.title, level: 3 }).closest('article')!,
-    )
-    expect(
-      shownSpecimen.getByText(
-        `${declaration.label}: "${specimen.rejectedValue.value}" is no longer in the game data.`,
-      ),
-    ).toBeInTheDocument()
-    expect(
-      shownSpecimen.getByRole('button', { name: `Remove from ${declaration.label}` }),
-    ).toBeInTheDocument()
-    expect(fetchSpy).not.toHaveBeenCalled()
+  describe('the gallery in StrictMode', () => {
+    let fetchSpy: MockInstance<typeof fetch>
+    beforeEach(() => {
+      fetchSpy = vi.spyOn(globalThis, 'fetch')
+      renderWithQueryClient(
+        <StrictMode>
+          <HoverCardProvider>
+            <ComponentGalleryView />
+          </HoverCardProvider>
+        </StrictMode>,
+      )
+    })
+    it('shows a seeded rejected saved value without fetching', () => {
+      const specimen = GALLERY_SPECIMENS.find(
+        (specimen) => specimen.section === 'filters' && specimen.rejectedValue,
+      )
+      expect(specimen).toBeDefined()
+      if (!specimen || specimen.section !== 'filters' || !specimen.rejectedValue)
+        throw new Error('Missing rejected filter specimen')
+      const declaration = Object.values(ITEM_LIST_FILTERS).find(
+        ({ parameter }) => parameter === specimen.rejectedValue!.parameter,
+      )!
+      const shownSpecimen = within(
+        screen.getByRole('heading', { name: specimen.title, level: 3 }).closest('article')!,
+      )
+      expect(
+        shownSpecimen.getByText(
+          `${declaration.label}: "${specimen.rejectedValue.value}" is no longer in the game data.`,
+        ),
+      ).toBeInTheDocument()
+      expect(
+        shownSpecimen.getByRole('button', { name: `Remove from ${declaration.label}` }),
+      ).toBeInTheDocument()
+      expect(fetchSpy).not.toHaveBeenCalled()
+    })
   })
   it('seeds every option source and exhibits every restored-label source', () => {
     const client = new QueryClient()

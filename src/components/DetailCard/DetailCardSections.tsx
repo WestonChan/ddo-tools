@@ -24,7 +24,6 @@ export interface DetailCardDefinition {
   paneActions?: ReactNode
   paneFooter?: ReactNode
   cardFooter?: ReactNode
-  afterHeader?: ReactNode
 }
 
 type DetailCardSectionFolding =

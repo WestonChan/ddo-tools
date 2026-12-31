@@ -193,9 +193,9 @@ it('shows the effect name in the sortable cell and its verbose name and descript
   const verbose = within(card).getByText('Charisma +8')
   const stat = card.querySelector('.resources-effect-ungrouped-bonus')!
   const description = within(card).getByText('Passive: +8 Enhancement bonus to Charisma.')
-  expect(card.querySelector('.detail-card__name')!.compareDocumentPosition(verbose) & 4).toBe(4)
+  expect(card.querySelector('.detail-card__name')!.compareDocumentPosition(description) & 4).toBe(4)
   expect(verbose.compareDocumentPosition(stat) & 4).toBe(4)
-  expect(stat.compareDocumentPosition(description) & 4).toBe(4)
+  expect(description.compareDocumentPosition(verbose) & 4).toBe(4)
 })
 
 it.each(['pane', 'hover'] as const)(
@@ -397,7 +397,7 @@ it('sorts a shield enhancement by Type and Value alongside its effects', () => {
   expect(screen.getAllByRole('row').at(-1)).toBe(enhancement)
 })
 
-it('shows the enhancement title, verbose line and weapon description in hover order', () => {
+it('shows the enhancement title, weapon description and verbose line in hover order', () => {
   vi.useFakeTimers()
   const item = toItem(capturedWeapon as ApiItemDetail)
   render(
@@ -413,9 +413,9 @@ it('shows the enhancement title, verbose line and weapon description in hover or
   const title = within(card).getByText('Enhancement Bonus')
   const verbose = within(card).getByText('+5 Enhancement Bonus')
   const description = within(card).getByText('+5 enhancement bonus to attack and damage rolls.')
-  expect(title.compareDocumentPosition(verbose) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(title.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   expect(
-    verbose.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING,
+    description.compareDocumentPosition(verbose) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy()
 })
 
@@ -574,7 +574,7 @@ it('uses the detail kind for the hover card kicker', () => {
   act(() => vi.advanceTimersByTime(120))
   expect(
     screen.getByRole('dialog').querySelector('.detail-card__kicker-row .section-label'),
-  ).toHaveTextContent('Stat')
+  ).toHaveTextContent('Enchantment')
 })
 
 it('keeps a multi-stat effect on one line and applies its served match position', () => {

@@ -1,8 +1,10 @@
+import { GALLERY_FILTER_EFFECTS } from './galleryFilters'
 import type { CardKind, CardReference } from '../components/detail/cardReferences'
 import {
   GALLERY_ITEMS,
   GALLERY_SETS,
   GALLERY_AUGMENT_DETAILS,
+  galleryItemBySlug,
   gallerySourceDetail,
   gallerySlug,
 } from './galleryItems'
@@ -24,6 +26,21 @@ const merchant = sources.find(
 const forge = sources.find(
   (source) => source.kind === 'craftingSystem' && source.slug === gallerySlug('gallery-forge'),
 )!
+const forgeDetail = gallerySourceDetail('craftingSystem', forge.slug!, forge.name)
+const workshop = {
+  kind: 'craftingSystem',
+  slug: gallerySlug('gallery-workshop'),
+  name: 'Gallery Workshop',
+} as const
+const [recipe] = forgeDetail.recipes
+export const GALLERY_WORKSHOP = {
+  ...forgeDetail,
+  ...workshop,
+  recipes: [recipe],
+  items: forgeDetail.items.filter((item) =>
+    recipe.outputs.some((output) => output.kind === 'item' && output.slug === item.slug),
+  ),
+}
 const vendor = gallerySourceDetail('vendor', merchant.slug!, merchant.name)
 const owner = { kind: 'vendor' as const, slug: vendor.slug }
 const [list] = vendor.itemLists
@@ -69,8 +86,8 @@ const references = {
   },
   craftingSystem: {
     title: 'Crafting system',
-    name: forge.name,
-    card: { kind: 'craftingSystem', slug: forge.slug!, name: forge.name },
+    name: workshop.name,
+    card: workshop,
   },
   vendor: {
     title: 'Vendor',
@@ -100,4 +117,54 @@ export interface GalleryReference {
 
 export const GALLERY_REFERENCES: GalleryReference[] = Object.values(references).map(
   (reference) => ({ ...reference, section: 'references', branch: 'Opens the card for this name.' }),
+)
+
+const alias = GALLERY_FILTER_EFFECTS.find((effect) => effect.matchedAlias)!
+const ring = galleryItemBySlug(gallerySlug('enchanted-ring'))
+const grouped = ring.effects.find((effect) => effect.bonuses.some((bonus) => bonus.group))!
+const enchantmentExamples = [
+  { title: 'Stats by slug', card: { kind: 'enchantment', slug: grouped.slug } },
+  {
+    title: 'Matched alias',
+    card: { kind: 'enchantment', slug: alias.slug, matchedAlias: alias.matchedAlias },
+  },
+  ...ring.effects
+    .filter(
+      (effect) =>
+        effect.damage.length || effect.bonuses.length || effect.verboseName !== effect.name,
+    )
+    .map((effect) => ({
+      title: effect.name,
+      card: { kind: 'enchantment' as const, effect, originName: ring.name },
+    })),
+] satisfies { title: string; card: CardReference<'enchantment'> }[]
+
+const additionalExamples = [
+  ...['legacy-craftable-ring', 'unverified-note', 'noted-damage'].map((slug) => {
+    const item = galleryItemBySlug(gallerySlug(slug))
+    return { title: item.name, card: { kind: 'item' as const, slug: item.slug } }
+  }),
+  {
+    title: 'Described augment',
+    card: {
+      kind: 'augment',
+      slug: GALLERY_AUGMENT_DETAILS.find((augment) => augment.description)!.slug,
+    },
+  },
+] satisfies { title: string; card: CardReference }[]
+export const GALLERY_CARDS = [
+  ...Object.values(references),
+  ...enchantmentExamples,
+  ...additionalExamples,
+].flatMap(({ title, card }) =>
+  card.kind === 'hint'
+    ? []
+    : [
+        {
+          section: 'cards' as const,
+          title: title + ' card',
+          card,
+          branch: 'Detail pane and tooltip for the same reference.',
+        },
+      ],
 )

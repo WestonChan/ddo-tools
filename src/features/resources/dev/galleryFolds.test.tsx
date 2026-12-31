@@ -1,4 +1,5 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { openEveryFold } from './openEveryFold'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent } from '@testing-library/react'
 import { HoverCardProvider } from '../../../components'
 import { render } from '../../../test/renderWithQueryClient'
@@ -41,27 +42,19 @@ const OTHER_CONTROLS = [
   '[data-toggles-card]',
 ].join()
 
-function renderCards(sectionIds = ['folds', 'source-cards']): HTMLElement {
+function renderOpenCards(sectionIds: string[]): HTMLElement {
   vi.spyOn(window, 'open').mockReturnValue(null)
   vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(120)
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(48)
-  return render(
+  const container = render(
     <HoverCardProvider>
       <GallerySections
         sections={COMPONENT_GALLERY_SECTIONS.filter(({ id }) => sectionIds.includes(id))}
       />
     </HoverCardProvider>,
   ).container
-}
-
-function openEveryFold(container: Element): void {
-  for (;;) {
-    const closed = container.querySelectorAll('.fold__control[aria-expanded="false"]')
-    if (closed.length === 0) return
-    for (const control of closed)
-      if (control.isConnected && control.getAttribute('aria-expanded') === 'false')
-        fireEvent.click(control)
-  }
+  openEveryFold(container)
+  return container
 }
 
 function openCards(): NodeListOf<Element> {
@@ -72,89 +65,99 @@ function matchingKeys(selectors: Record<string, string>, element: Element): stri
   return Object.keys(selectors).filter((key) => element.matches(selectors[key]))
 }
 
-function foldWithLineAround(part: Element): Element | null {
-  let fold = part.closest('.fold')
-  while (
-    fold &&
-    ![...fold.querySelectorAll('.fold__control')].some((line) => line.closest('.fold') === fold)
+function foldsWithLines(card: Element): Set<Element> {
+  return new Set(
+    Array.from(card.getElementsByClassName('fold__control'), (line) => line.closest('.fold')!),
   )
-    fold = fold.parentElement!.closest('.fold')
+}
+
+function foldWithLineAround(part: Element, folds: ReadonlySet<Element>): Element | null {
+  let fold = part.closest('.fold')
+  while (fold && !folds.has(fold)) fold = fold.parentElement!.closest('.fold')
   return fold
 }
 
 function foldStates(card: Element): (string | null)[] {
-  return [...card.querySelectorAll('.fold__control')].map((control) =>
+  return Array.from(card.getElementsByClassName('fold__control'), (control) =>
     control.getAttribute('aria-expanded'),
   )
 }
 
-it('moves each of the seven folds of a card from its line, and from nothing else on it', () => {
-  const container = renderCards()
-  openEveryFold(container)
-  const actingThingsByObject = new Map<string, Set<string>>()
-  for (const control of container.querySelectorAll('.detail-card .fold__control')) {
-    if (!control.isConnected) continue
-    const fold = control.closest('.fold')!
-    const card = fold.closest('.detail-card')!
-    const objects = matchingKeys(FOLDED_OBJECTS, fold)
-    expect(objects, fold.className).toHaveLength(1)
-    const [object] = objects
-    const actingThings = actingThingsByObject.get(object) ?? new Set()
-    actingThingsByObject.set(object, actingThings)
-    const openStates = foldStates(card)
-    for (const part of [fold, ...fold.querySelectorAll('*')]) {
-      if (part.closest(ACTS_ON_CLICK) || foldWithLineAround(part) !== fold) continue
-      fireEvent.click(part)
-      expect(foldStates(card), `${object}: ${part.outerHTML.slice(0, 120)}`).toEqual(openStates)
-    }
-    for (const [name, selector] of Object.entries(THINGS_THAT_ACT))
-      for (const thing of fold.querySelectorAll(selector)) {
-        if (foldWithLineAround(thing) !== fold) continue
-        expect(thing.matches(ACTS_ON_CLICK), `${object}: ${name}`).toBe(true)
-        if (actingThings.has(name)) continue
-        actingThings.add(name)
-        fireEvent.click(thing)
-        expect(foldStates(card), `${object}: ${name}`).toEqual(openStates)
-        if (!thing.matches('[data-toggles-card]')) continue
-        expect(openCards(), `${object}: ${name}`).toHaveLength(1)
-        fireEvent.click(thing)
-        expect(openCards(), `${object}: ${name}`).toHaveLength(0)
+const foldSections = ['folds', 'source-cards']
+
+describe.each(foldSections)('folds in %s', (id) => {
+  let container: HTMLElement
+  beforeEach(() => {
+    container = renderOpenCards([id])
+  })
+  it('leaves every fold open after a click on its plain content', () => {
+    for (const card of container.querySelectorAll('.detail-card')) {
+      const folds = foldsWithLines(card)
+      const openStates = foldStates(card)
+      for (const part of card.querySelectorAll('.fold, .fold *')) {
+        if (part.closest(ACTS_ON_CLICK) || !foldWithLineAround(part, folds)) continue
+        fireEvent.click(part)
+        expect(foldStates(card), part.tagName + '.' + part.getAttribute('class')).toEqual(
+          openStates,
+        )
       }
-    expect(control, object).toHaveTextContent('Show less')
-    fireEvent.click(control)
-    expect(control, object).toHaveAttribute('aria-expanded', 'false')
-    expect(control, object).not.toHaveTextContent('Show less')
-    fireEvent.click(control)
-    openEveryFold(card)
-  }
-  expect(
-    Object.fromEntries(
-      [...actingThingsByObject].map(([object, names]) => [object, [...names].sort()]),
-    ),
-  ).toEqual({
-    section: ['cardName', 'itemName', 'levelHint', 'wikiIcon'],
-    description: [],
-    stats: [],
-    enchantments: ['calculatedHint', 'cardName', 'noteBadge'],
-    source: ['cardName', 'wikiIcon'],
-    makes: ['cardName'],
-    total: ['cardName'],
+    }
   })
 })
 
-it.each(COMPONENT_GALLERY_SECTIONS)(
-  'opens things in a card of $label only from lines two deep at most, and known controls',
-  ({ id }) => {
-    const container = renderCards([id])
-    openEveryFold(container)
+describe('fold controls', () => {
+  let container: HTMLElement
+  beforeEach(() => {
+    container = renderOpenCards(foldSections)
+  })
+  it('moves each of the seven folds from its line and leaves it open for other controls', () => {
+    const actingThingsByObject = new Map<string, Set<string>>()
+    for (const control of container.querySelectorAll('.detail-card .fold__control')) {
+      if (!control.isConnected) continue
+      const fold = control.closest('.fold')!
+      const card = fold.closest('.detail-card')!
+      const objects = matchingKeys(FOLDED_OBJECTS, fold)
+      expect(objects, fold.className).toHaveLength(1)
+      const [object] = objects
+      const actingThings = actingThingsByObject.get(object) ?? new Set()
+      actingThingsByObject.set(object, actingThings)
+      const folds = foldsWithLines(card)
+      const openStates = foldStates(card)
+      for (const [name, selector] of Object.entries(THINGS_THAT_ACT))
+        for (const thing of fold.querySelectorAll(selector)) {
+          if (foldWithLineAround(thing, folds) !== fold) continue
+          expect(thing.matches(ACTS_ON_CLICK), `${object}: ${name}`).toBe(true)
+          if (actingThings.has(name)) continue
+          actingThings.add(name)
+          fireEvent.click(thing)
+          expect(foldStates(card), `${object}: ${name}`).toEqual(openStates)
+          if (!thing.matches('[data-toggles-card]')) continue
+          expect(openCards(), `${object}: ${name}`).toHaveLength(1)
+          fireEvent.click(thing)
+          expect(openCards(), `${object}: ${name}`).toHaveLength(0)
+        }
+      expect(control, object).toHaveTextContent('Show less')
+      fireEvent.click(control)
+      expect(control, object).toHaveAttribute('aria-expanded', 'false')
+      expect(control, object).not.toHaveTextContent('Show less')
+      fireEvent.click(control)
+      openEveryFold(card)
+    }
     expect(
-      [...container.querySelectorAll('.detail-card [aria-expanded]')]
-        .filter((control) => !control.matches(`.fold__control, ${OTHER_CONTROLS}`))
-        .map((control) => `${control.className}: ${control.textContent}`),
-    ).toEqual([])
-    expect(container.querySelector('.fold__rest .fold__rest .fold__rest')).toBeNull()
-  },
-)
+      Object.fromEntries(
+        [...actingThingsByObject].map(([object, names]) => [object, [...names].sort()]),
+      ),
+    ).toEqual({
+      section: ['cardName', 'itemName', 'levelHint', 'wikiIcon'],
+      description: [],
+      stats: [],
+      enchantments: ['calculatedHint', 'cardName', 'noteBadge'],
+      source: ['cardName', 'wikiIcon'],
+      makes: ['cardName'],
+      total: ['cardName'],
+    })
+  })
+})
 
 const TOOLTIP_OPENERS = [
   '.resources-hover-anchor',
@@ -170,8 +173,15 @@ const LONGEST_TOOLTIP_WAIT_MS = 1000
 
 function strayTooltipOpeners(container: Element): Element[] {
   const openers: Element[] = []
-  for (const part of container.querySelectorAll('.detail-card *')) {
-    if (part.closest(TOOLTIP_OPENERS) || openers.some((opener) => opener.contains(part))) continue
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_ELEMENT, {
+    acceptNode(node) {
+      const part = node as Element
+      if (part.matches(TOOLTIP_OPENERS)) return NodeFilter.FILTER_REJECT
+      return part.matches('.detail-card *') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP
+    },
+  })
+  while (walker.nextNode()) {
+    const part = walker.currentNode as Element
     part.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
     if (vi.getTimerCount() === 0) continue
     act(() => vi.advanceTimersByTime(LONGEST_TOOLTIP_WAIT_MS))
@@ -182,28 +192,33 @@ function strayTooltipOpeners(container: Element): Element[] {
   return openers
 }
 
-it.each(COMPONENT_GALLERY_SECTIONS)(
-  'opens a tooltip in a card of $label only from a name, a mark, a hinted control or a row that acts',
-  ({ id }) => {
-    const container = renderCards([id])
-    openEveryFold(container)
+const ACTING_THINGS =
+  'a, button, .ledger-row--actionable, .ledger-row--collapsible, .ledger-header-cell'
+
+describe.each(COMPONENT_GALLERY_SECTIONS)('$label', ({ id }) => {
+  let container: HTMLElement
+  beforeEach(() => {
+    container = renderOpenCards([id])
+  })
+  it('opens things in a card only from lines two deep at most, and known controls', () => {
+    expect(
+      [...container.querySelectorAll('.detail-card [aria-expanded]')]
+        .filter((control) => !control.matches(`.fold__control, ${OTHER_CONTROLS}`))
+        .map((control) => `${control.className}: ${control.textContent}`),
+    ).toEqual([])
+    expect(container.querySelector('.fold__rest .fold__rest .fold__rest')).toBeNull()
+  })
+
+  it('opens a tooltip in a card only from a name, a mark, a hinted control or a row that acts', () => {
     vi.useFakeTimers()
     expect(
       strayTooltipOpeners(container).map(
         (opener) => `${opener.tagName} ${opener.className}: ${opener.textContent}`,
       ),
     ).toEqual([])
-  },
-)
+  })
 
-const ACTING_THINGS =
-  'a, button, .ledger-row--actionable, .ledger-row--collapsible, .ledger-header-cell'
-
-it.each(COMPONENT_GALLERY_SECTIONS)(
-  'shows a tooltip in a card of $label only from what a click acts on',
-  ({ id }) => {
-    const container = renderCards([id])
-    openEveryFold(container)
+  it('shows a tooltip in a card only from what a click acts on', () => {
     const cardParts = (selector: string): Element[] => [
       ...container.querySelectorAll(`.detail-card :is(${selector})`),
     ]
@@ -225,5 +240,5 @@ it.each(COMPONENT_GALLERY_SECTIONS)(
     expect(
       cardParts('.resources-hover-anchor:not([data-toggles-card], button)').map(describe),
     ).toEqual([])
-  },
-)
+  })
+})

@@ -8,7 +8,7 @@ import { renderWithRouter } from '../../../../test/renderWithRouter'
 import dreadStalker from '../../queries/fixtures/set-dread-stalker.json'
 import ethereal from '../../queries/fixtures/set-ethereal.json'
 import dreadIslesCurse from '../../queries/fixtures/set-the-legendary-dread-isles-curse.json'
-import { SetDetailCard, SetHoverCard } from './ResourceHoverCards'
+import { SetDetailCard, SetHoverCard } from './ResourceCard'
 
 afterEach(() => {
   cleanup()

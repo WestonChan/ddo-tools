@@ -1,4 +1,18 @@
-const linedSectionKeys = ['cost-to-craft', 'enchantments', 'source-location', 'sources']
+const linedSectionKeys = [
+  'accepted-items',
+  'augments',
+  'cost-to-craft',
+  'damage',
+  'description',
+  'enchantment-lines',
+  'enchantments',
+  'found-on',
+  'items',
+  'quests',
+  'set-bonuses',
+  'source-location',
+  'sources',
+]
 
 export const linedSectionSelector = linedSectionKeys
   .map((key) => `.detail-card__section[data-section-key="${key}"]`)
@@ -150,7 +164,16 @@ export function auditDetailLines(surfaces: (HTMLElement | SVGElement)[]): {
       issues.push(`${specimen ?? 'Item'}, ${surfaceName}: "${mark.text}" ${problem}`)
     }
 
-    const marks = visibleMarks(surface)
+    const priceSelector = '.resources-source-item-row > .cost-line-list'
+    for (const price of surface.querySelectorAll(priceSelector)) {
+      const box = price.getBoundingClientRect()
+      if (
+        box.width &&
+        (Math.abs(box.left - start) > tolerance || Math.abs(box.right - end) > tolerance)
+      )
+        issues.push(`${specimen}, ${surfaceName}: price grid leaves the row edges`)
+    }
+    const marks = visibleMarks(surface).filter((mark) => !mark.owner.closest(priceSelector))
     const isBetweenLines = (mark: Mark): boolean => !!mark.owner.closest(betweenLinesSelector)
     for (const mark of marks.filter(isBetweenLines))
       if (mark.left < start - inset || mark.right > start + nameStart + tolerance)

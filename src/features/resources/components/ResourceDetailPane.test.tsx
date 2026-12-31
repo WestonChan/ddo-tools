@@ -19,8 +19,8 @@ import { apiFixture } from '../../../test/apiFixture'
 
 import collectiveResponse from '../queries/fixtures/item-legendary-collective-sight.json'
 const cardProps = vi.fn<(props: ItemDetailCardProps) => void>()
-vi.mock('./detail/ItemDetailCard', async (original) => {
-  const cards = await original<typeof import('./detail/ItemDetailCard')>()
+vi.mock('./detail/ResourceCard', async (original) => {
+  const cards = await original<typeof import('./detail/ResourceCard')>()
   return {
     ...cards,
     ItemDetailCard: (props: ItemDetailCardProps) => {
