@@ -30,7 +30,6 @@ import { mergedMatchEvidence } from '../../queries/matchEvidence'
 import { sentenceCased } from './sentenceCased'
 import { SourceRow } from './SourceRow'
 import { sourceNameCard } from './referenceCards'
-import { ReferenceName } from './ReferenceName'
 import type {
   Item,
   ItemMatch,
@@ -41,7 +40,6 @@ import type {
 } from '../../queries/items'
 import { hasMatchingCost, resourceCostLines, type ResourceCostLine } from './resourceCostLines'
 import { recipeCostLines } from './recipeCostLines'
-import { DetailHintMark } from './DetailHintMark'
 import { CostToCraft } from './CostToCraft'
 import { craftingPickCosts, craftingCostTotals } from './craftingPickCosts'
 import { recipeAlternatives } from './recipeAlternatives'
@@ -267,7 +265,7 @@ function armorStat(path: keyof typeof ITEM_FIELDS, value: number | null): Detail
   ]
 }
 
-interface ItemSourceEntry {
+export interface ItemSourceEntry {
   key: string
   name: string
   descriptorParts: string[]
@@ -390,27 +388,10 @@ function itemSourceEntries(
   ]
 }
 
-function SourceLevel({
-  level,
-  epicLevel,
-}: Pick<ItemSourceEntry, 'level' | 'epicLevel'>): JSX.Element {
-  const className = 'resources-item-source-level'
-  const levels = [level, epicLevel].filter((level) => level !== null).join(' / ')
-  const label = <SearchText text={`Level ${levels}`} />
-  return level !== null && epicLevel !== null ? (
-    <DetailHintMark className={className} text={`Heroic ${level}, epic ${epicLevel}`}>
-      {label}
-    </DetailHintMark>
-  ) : (
-    <span className={className}>{label}</span>
-  )
-}
-
 function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): JSX.Element {
   return (
     <ul className="resources-item-source-list">
       {entries.map((entry) => {
-        const hasLevel = entry.level !== null || entry.epicLevel !== null
         const breadcrumb = [entry.pack, entry.patron].filter(Boolean).join(' › ')
         const descriptors: ReactNode[] = entry.descriptorParts.map((part) => (
           <span className="resources-item-source-descriptor">
@@ -440,14 +421,12 @@ function ItemSourcesView({ entries }: { entries: readonly ItemSourceEntry[] }): 
           <SourceRow
             key={entry.key}
             sourceKey={entry.key}
-            title={
-              <ReferenceName card={entry.card} hasInlineText={false}>
-                {entry.name}
-              </ReferenceName>
-            }
+            name={entry.name}
+            card={entry.card}
+            level={entry.level}
+            epicLevel={entry.epicLevel}
             wikiPageName={entry.hasWikiPage ? entry.name : undefined}
             wikiUrl={entry.wikiUrl}
-            fact={hasLevel ? <SourceLevel level={entry.level} epicLevel={entry.epicLevel} /> : null}
             breadcrumb={breadcrumb ? <SearchText text={breadcrumb} /> : null}
             details={descriptors.length > 0 ? <SeparatedFacts facts={descriptors} /> : null}
             costLines={entry.costLines}

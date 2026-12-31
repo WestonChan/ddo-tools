@@ -1,3 +1,4 @@
+import { CardLevel } from './CardLevel'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   useMemo,
@@ -13,7 +14,6 @@ import {
 import { Search } from 'lucide-react'
 import {
   HiddenComma,
-  SearchText,
   SearchFilters,
   SearchWords,
   useSearchWords,
@@ -285,7 +285,6 @@ function SocketChoiceButton({
     [choice, matched, itemName, onOpenItem, words],
   )
   const anchor = choiceAnchor(nameRow)
-  const level = minimumLevel === null ? null : `ML ${minimumLevel}`
   return (
     <button
       type="button"
@@ -301,11 +300,11 @@ function SocketChoiceButton({
             <EffectRowLabel name={nameRow.name} notes={[]} nameProps={anchor.nameProps} />
           </SearchFilters>
         </span>
-        {level && (
+        {minimumLevel != null && (
           <>
             <HiddenComma />
             <span className="resources-socket-choice__details">
-              <SearchText text={level} />
+              <CardLevel minimumLevel={minimumLevel} />
             </span>
           </>
         )}
