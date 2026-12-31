@@ -119,7 +119,7 @@ function effectBonus(
 ): EffectBonus {
   return {
     statName,
-    statSlug: null,
+    statSlug: gallerySlug(statName.toLowerCase().replaceAll(' ', '-')),
     statCategory: 'Ability',
     bonusType,
     value,
@@ -368,6 +368,8 @@ const ENCHANTED_RING_EFFECTS: Effect[] = [
   }),
   galleryEffect('grouped', 'Spell Power', 'Equipment', 15, 5, {
     bonuses: [
+      effectBonus('Sonic Spell Power', 'Equipment', 15),
+      effectBonus('Universal Spell Power', 'Equipment', 15, { statSlug: null }),
       effectBonus('Fire Spell Power', 'Equipment', 15, {
         group: { slug: gallerySlug('spell-power'), name: 'Spell Power' },
       }),

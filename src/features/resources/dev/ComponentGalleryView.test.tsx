@@ -4,7 +4,13 @@ import {
   ItemDetailCard,
   ItemHoverCard,
 } from '../components/detail/ResourceCard'
-import { itemSlots, type AugmentDetail, type Item, type ItemSourceKind } from '../queries/items'
+import {
+  itemSlots,
+  type Effect,
+  type AugmentDetail,
+  type Item,
+  type ItemSourceKind,
+} from '../queries/items'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
@@ -12,7 +18,13 @@ import { HoverCardProvider } from '../../../components'
 import { cardNameIn } from '../../../test/cardNameIn'
 import { matchingFacts } from '../../../test/matchingFacts'
 import { render as renderWithQueryClient } from '../../../test/renderWithQueryClient'
-import { API_COST_LINE_KINDS, API_NETWORK_ERROR, ApiError, type Slug } from '../../../lib/api'
+import {
+  API_COST_LINE_KINDS,
+  API_NETWORK_ERROR,
+  ApiError,
+  type ApiEffectDetail,
+  type Slug,
+} from '../../../lib/api'
 import { RECIPE_ROW_PARTS } from '../components/detail/recipeRowParts'
 import { slotName } from '../components/detail/slotName'
 import { recipeHeading } from '../components/detail/recipeHeading'
@@ -40,6 +52,7 @@ import { COMPONENT_GALLERY_SECTIONS } from './componentGallerySections'
 import { ComponentGalleryView, GallerySections, ItemSpecimen } from './ComponentGalleryView'
 import {
   GALLERY_AUGMENTS,
+  GALLERY_AUGMENT_DETAILS,
   GALLERY_CHOICE_SHAPES_ITEM,
   GALLERY_ITEMS,
   GALLERY_SETS,
@@ -1017,6 +1030,13 @@ describe('gallery queries', () => {
     function require(label: string, queryKey: readonly unknown[]): void {
       if (!isSeeded(queryKey)) missing.push(`${label} ${JSON.stringify(queryKey)}`)
     }
+    function requireEffect(label: string, effect: Effect): void {
+      require(label, effectDetailQueryOptions(effect.slug).queryKey)
+      for (const bonus of effect.bonuses) {
+        if (bonus.statSlug) require('stat', effectDetailQueryOptions(bonus.statSlug).queryKey)
+        if (bonus.group) require('group', effectDetailQueryOptions(bonus.group.slug).queryKey)
+      }
+    }
     function requireItem(item: Pick<Item, 'slug'>): void {
       require('item', itemDetailQueryOptions(item.slug).queryKey)
     }
@@ -1035,12 +1055,10 @@ describe('gallery queries', () => {
             .queryKey)
       requireItem(item)
       for (const set of item.sets) require('set', setDetailQueryOptions(set.slug).queryKey)
-      for (const effect of item.effects)
-        require('effect', effectDetailQueryOptions(effect.slug).queryKey)
+      for (const effect of item.effects) requireEffect('effect', effect)
       for (const socket of itemSlots(item))
         for (const option of socket.options)
-          for (const effect of option.effects)
-            require('socket effect', effectDetailQueryOptions(effect.slug).queryKey)
+          for (const effect of option.effects) requireEffect('socket effect', effect)
       for (const quest of item.quests)
         require('quest', questDetailQueryOptions(quest.slug).queryKey)
       for (const chain of item.questChains)
@@ -1078,16 +1096,13 @@ describe('gallery queries', () => {
         const key = augmentDetailQueryOptions(piece.slug).queryKey
         require('set augment', key)
         const augment = queryClient.getQueryData<AugmentDetail>(key)
-        for (const effect of augment?.effects ?? [])
-          require('set augment effect', effectDetailQueryOptions(effect.slug).queryKey)
+        for (const effect of augment?.effects ?? []) requireEffect('set augment effect', effect)
       }
       for (const tier of set.tiers)
-        for (const effect of tier.effects)
-          require('set effect', effectDetailQueryOptions(effect.slug).queryKey)
+        for (const effect of tier.effects) requireEffect('set effect', effect)
     }
-    for (const augment of GALLERY_AUGMENTS)
-      for (const effect of augment.effects)
-        require('augment effect', effectDetailQueryOptions(effect.slug).queryKey)
+    for (const augment of GALLERY_AUGMENT_DETAILS)
+      for (const effect of augment.effects) requireEffect('augment effect', effect)
     expect(
       GALLERY_ITEMS.some((item) =>
         item.effects.some(
@@ -1108,6 +1123,14 @@ describe('gallery queries', () => {
         for (const piece of detail?.items ?? []) requireItem(piece)
       }
     }
+    const targets = queryClient
+      .getQueriesData<ApiEffectDetail>({ queryKey: ['effects', 'detail'] })
+      .flatMap(([, detail]) => detail?.bonuses ?? [])
+    expect(targets.some((bonus) => bonus.target_kind === 'group' && bonus.target_slug)).toBe(true)
+    expect(targets.some((bonus) => bonus.target_kind === 'stat' && bonus.target_slug)).toBe(true)
+    expect(targets.some((bonus) => bonus.target_slug === null)).toBe(true)
+    for (const bonus of targets)
+      if (bonus.target_slug) require('target', effectDetailQueryOptions(bonus.target_slug).queryKey)
     expect(missing).toEqual([])
     expect(fetchSpy).not.toHaveBeenCalled()
   })

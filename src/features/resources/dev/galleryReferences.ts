@@ -106,7 +106,9 @@ export const GALLERY_REFERENCES: GalleryReference[] = Object.values(references).
 
 const alias = GALLERY_FILTER_EFFECTS.find((effect) => effect.matchedAlias)!
 const ring = galleryItemBySlug(gallerySlug('enchanted-ring'))
+const grouped = ring.effects.find((effect) => effect.bonuses.some((bonus) => bonus.group))!
 const enchantmentExamples = [
+  { title: 'Stats by slug', card: { kind: 'enchantment', slug: grouped.slug } },
   {
     title: 'Matched alias',
     card: { kind: 'enchantment', slug: alias.slug, matchedAlias: alias.matchedAlias },
