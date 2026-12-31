@@ -56,7 +56,13 @@ function render(
 }
 let mockRouteParams: Record<string, string> = { category: 'items' }
 const navigateMock = vi.fn()
+const stubRouter = {
+  latestLocation: { pathname: '/' },
+  history: {},
+  subscribe: () => () => {},
+}
 vi.mock('@tanstack/react-router', () => ({
+  useRouter: () => stubRouter,
   useNavigate: () => navigateMock,
   useParams: () => mockRouteParams,
   useLocation: ({ select }: { select: (location: { state: Record<string, never> }) => unknown }) =>

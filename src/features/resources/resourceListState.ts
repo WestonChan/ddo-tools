@@ -11,6 +11,7 @@ import {
   type ItemListFilters,
   type ItemMatchSources,
 } from './queries/itemList'
+import type { ListVisitStore } from './listVisits'
 import type { ResourceCategory } from '../../lib/resourcePaths'
 
 type OtherResourceCategory = Exclude<ResourceCategory, 'items'>
@@ -186,6 +187,42 @@ const resourceListStateFamily = createPersistedRecordFamily<
     },
   },
 })
+
+function selectedFields<Fields extends object>(defaults: Fields, values: Fields): Fields {
+  const selected = {} as Fields
+  for (const key of Object.keys(defaults) as (keyof Fields)[]) selected[key] = values[key]
+  return selected
+}
+
+type AddressedList<Category extends ResourceCategory> = ResourceFiltersByCategory[Category] &
+  ItemMatchSources & { searchQuery: string }
+
+export function resourceListVisitStore<Category extends ResourceCategory>(
+  category: Category,
+): ListVisitStore<AddressedList<Category>> {
+  const store = resourceListStateFamily(category)
+  return {
+    subscribe: store.subscribe,
+    snapshot() {
+      const state = store.snapshot() as ResourceListState<Category>
+      const list = Object.assign(
+        {},
+        state.filters,
+        selectedFields(DEFAULT_ITEM_MATCH_SOURCES, state),
+        { searchQuery: state.searchQuery },
+      )
+      return { list, scrollTop: state.scrollTop }
+    },
+    save({ list, scrollTop }) {
+      store.save({
+        filters: selectedFields(RESOURCE_LIST_CONFIGURATION[category].filters, list),
+        ...selectedFields(DEFAULT_ITEM_MATCH_SOURCES, list),
+        searchQuery: list.searchQuery,
+        scrollTop,
+      })
+    },
+  }
+}
 
 export function setResourceListState<Category extends ResourceCategory>(
   category: Category,

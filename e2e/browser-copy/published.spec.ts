@@ -35,6 +35,6 @@ test('the site lists, searches and opens items from the published copy', async (
   await expect(
     details.getByRole('heading', { name: capturedArmor.name, exact: true }),
   ).toBeVisible()
-  await expect(page).toHaveURL(new RegExp(`/resources/items/${capturedArmor.slug}$`))
+  await expect(page).toHaveURL(new RegExp(`/resources/items/${capturedArmor.slug}(?:\\?.*)?$`))
   expect(serverRequests).toEqual([])
 })

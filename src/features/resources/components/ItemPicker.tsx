@@ -386,8 +386,7 @@ export function ItemPicker({
   }
 
   function clearAll(): void {
-    setFilters(EMPTY_ITEM_FILTERS)
-    setMatchSources(DEFAULT_ITEM_MATCH_SOURCES)
+    setResourceListState(category, { filters: EMPTY_ITEM_FILTERS, ...DEFAULT_ITEM_MATCH_SOURCES })
     queueMicrotask(() => effectiveSearchInputRef.current?.focus())
   }
 
