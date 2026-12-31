@@ -138,11 +138,7 @@ function DetailCardHeader({
             {badges}
           </div>
         </div>
-        {actions && (
-          <div data-card-piece="pane-actions" className="detail-card__actions">
-            {actions}
-          </div>
-        )}
+        {actions && <div className="detail-card__actions">{actions}</div>}
       </div>
       {facts && <div className="detail-card__facts">{facts}</div>}
     </header>

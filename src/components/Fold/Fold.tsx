@@ -69,6 +69,7 @@ export function Fold({
       <div className="fold__track">
         <button
           ref={controlRef}
+          data-card-piece="fold-action"
           type="button"
           className="fold__control focus-ring-row focus-ring-proxy"
           aria-expanded={isExpanded}
@@ -81,7 +82,7 @@ export function Fold({
               </span>{' '}
             </>
           )}
-          <span data-card-piece="fold-action" className="fold__action">
+          <span className="fold__action">
             <SearchText text={isExpanded ? 'Show less' : closedLabel} />
             <FoldArrow isExpanded={isExpanded} />
           </span>

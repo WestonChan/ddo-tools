@@ -343,6 +343,12 @@ export const GALLERY_SETS: readonly SetDetail[] = [
       },
       { slug: gallerySlug('moonlit-cloak'), name: 'Moonlit Cloak', slot: 'Back', minimumLevel: 24 },
       { slug: gallerySlug('moonlit-ring'), name: 'Moonlit Ring', slot: 'Ring', minimumLevel: 24 },
+      {
+        slug: gallerySlug('unverified-note'),
+        name: 'Unverified Ward',
+        slot: 'Trinket',
+        minimumLevel: 20,
+      },
     ],
     tiers: [
       {
@@ -1153,6 +1159,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
     ],
   }),
   galleryItem('unverified-note', 'Unverified Ward', {
+    sets: [MOONLIT_SET],
     notes: [
       {
         ...GALLERY_NOTES.unverified,

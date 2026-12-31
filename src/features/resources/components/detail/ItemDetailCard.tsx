@@ -536,7 +536,7 @@ export function useItemDetailDefinition({
     isCraftable: item.sourcesBeyondQuests.some((source) => source.kind === 'craftingSystem'),
   }
   const paneFooter = (
-    <footer data-card-piece="pane-footer" className="resources-detail-actions">
+    <footer className="resources-detail-actions">
       {SOCKET_PICKS_NOTICES[socketPicks.kind] && (
         <p className="resources-detail-actions-note">
           <SearchText text={SOCKET_PICKS_NOTICES[socketPicks.kind]} />
