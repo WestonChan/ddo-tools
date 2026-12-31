@@ -906,11 +906,12 @@ test('source title ring clears the chest line and centres on its lettering', asy
 })
 
 for (const viewportWidth of viewportWidths) {
-  for (const [variant, blockClass, fontSize] of [
-    ['pane', 'resources-item-source-price', '12px'],
-    ['hover', 'resources-item-source-price', '12px'],
-    ['pane', 'resources-recipe-row__costs', '14px'],
-    ['hover', 'resources-recipe-row__costs', '12.5px'],
+  const fontSize = '12.5px'
+  for (const [variant, blockClass] of [
+    ['pane', 'resources-item-source-price'],
+    ['hover', 'resources-item-source-price'],
+    ['pane', 'resources-recipe-row__costs'],
+    ['hover', 'resources-recipe-row__costs'],
   ] as const) {
     test(`inline cost name rings cover each lettering shape at ${viewportWidth}px in ${variant} ${blockClass} ${fontSize}`, async ({
       page,

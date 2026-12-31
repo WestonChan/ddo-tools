@@ -734,18 +734,23 @@ button.resources-hover-anchor {
   --focus-ring-proxy-bottom: calc(-1 * var(--space-0-5));
 }
 
-.resources-recipe-row .resources-hover-anchor--inline {
+.resources-recipe-row__outputs .resources-hover-anchor--inline {
   --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px) * 1.25));
   --focus-ring-proxy-bottom: calc(-1 * (var(--space-0-5) + var(--space-px) * 0.75));
 }
 
-.detail-card--hover .resources-recipe-row .resources-hover-anchor--inline {
+.detail-card--hover .resources-recipe-row__outputs .resources-hover-anchor--inline {
   --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px) / 2));
   --focus-ring-proxy-bottom: calc(-1 * (var(--space-0-5) + var(--space-px) * 1.5));
 }
 
 .resources-linked-items .resources-hover-anchor--inline {
   --focus-ring-proxy-bottom: calc(-1 * var(--space-1));
+}
+
+.cost-line__name .resources-hover-anchor--inline {
+  --focus-ring-proxy-top: calc(-1 * (var(--space-1) + var(--space-px) * 0.75));
+  --focus-ring-proxy-bottom: calc(-1 * (var(--space-1) - var(--space-px) / 2));
 }
 
 .resources-item-source-title .resources-hover-anchor {
@@ -823,6 +828,7 @@ button.resources-hover-anchor {
 }
 
 .resources-linked-items {
+  --hover-card-row-padding: var(--space-px) 0;
   --hover-card-row-font-size: var(--fs-body-sm);
 
   row-gap: var(--linked-name-row-gap);
@@ -948,8 +954,11 @@ button.resources-hover-anchor {
 }
 
 .resources-set-tier {
+  --hover-card-row-padding: calc(var(--space-0-5) + var(--space-px)) 0 var(--space-0-5);
+
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: var(--space-1);
   column-gap: var(--hover-card-row-gap, var(--space-1));
   color: var(--text-muted);
@@ -1391,7 +1400,11 @@ button.resources-hover-anchor {
 }
 
 .resources-craft-total > .fold__line {
-  margin-block: calc(-1 * var(--space-1));
+  margin-block: calc((var(--cost-line-height) - var(--fold-line-height)) / 2);
+
+  & .fold__control {
+    line-height: var(--cost-line-height);
+  }
 }
 
 .resources-craft-pick-line {
