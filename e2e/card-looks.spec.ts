@@ -259,6 +259,22 @@ test('every kind shares the same card pieces in pane and hover', async () => {
   }
 })
 
+test('a linked fact lines up with the other values in its row', async () => {
+  for (const variant of ['pane', 'hover']) {
+    const row = cards.locator(
+      `[data-card-kind="socket"] .detail-card--${variant} .detail-card__facts:has([data-card-name])`,
+    )
+    const tops = await row.evaluate((facts) =>
+      Array.from(
+        facts.querySelectorAll('[data-card-piece="fact-value"]'),
+        (value) => value.getBoundingClientRect().top,
+      ),
+    )
+    expect(tops.length, variant).toBeGreaterThan(1)
+    expect.soft(new Set(tops).size, variant).toBe(1)
+  }
+})
+
 test('slot words line up with Slots and only truncate in a narrow card', async () => {
   for (const width of [1440, 240]) {
     if (width !== page.viewportSize()?.width) await page.setViewportSize({ width, height: 900 })
