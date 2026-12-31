@@ -672,6 +672,7 @@
 
 .resources-effect-calculation {
   display: block;
+  margin-block: var(--linked-name-row-gap);
   color: var(--text-muted);
   font-size: var(--fs-label);
   line-height: var(--lh-body);
@@ -727,6 +728,10 @@ button.resources-hover-anchor {
   display: inline-block;
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+
+.resources-effect-group-member .resources-hover-anchor--inline {
+  --focus-ring-proxy-bottom: calc(-1 * var(--space-0-5));
 }
 
 .resources-recipe-row .resources-hover-anchor--inline {
