@@ -1210,7 +1210,7 @@ button.resources-hover-anchor {
     font-weight: inherit;
   }
 
-  & .resources-effect-value {
+  & :is(.resources-effect-value, .resources-bonus-empty) {
     font-size: inherit;
   }
 }
@@ -1507,4 +1507,5 @@ button.resources-hover-anchor {
 .resources-bonus-empty {
   color: var(--text-faint);
   font-family: var(--font-ui);
+  font-size: var(--fs-body-sm);
 }
