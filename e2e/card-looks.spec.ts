@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import type { CardPiece } from '../src/components/cardPiece'
+import { CARD_KIND_LABELS } from '../src/features/resources/components/detail/cardKindLabels'
 
 const inventory = [
   'kind',
@@ -21,7 +23,7 @@ const inventory = [
   'row-count',
   'note',
   'ingredient-name',
-]
+] satisfies CardPiece[]
 
 test('every kind shares the same card pieces in pane and hover', async ({ page }) => {
   await page.goto('/dev/components')
@@ -40,7 +42,14 @@ test('every kind shares the same card pieces in pane and hover', async ({ page }
     )
     .toBe(0)
   for (const variant of ['pane', 'hover']) {
-    const result = await cards.locator('.detail-card--' + variant).evaluateAll((roots, pieces) => {
+    const cardsInView = cards.locator('.detail-card--' + variant)
+    const kinds = await cardsInView.evaluateAll((roots) =>
+      roots.map(
+        (root) => root.closest<HTMLElement>('.component-gallery__specimen')?.dataset.cardKind,
+      ),
+    )
+    expect.soft([...new Set(kinds)].sort(), variant).toEqual(Object.keys(CARD_KIND_LABELS).sort())
+    const result = await cardsInView.evaluateAll((roots, pieces) => {
       const issues: string[] = []
       const appearances = new Map<string, string>()
       const names = new Set<string>()
@@ -50,7 +59,7 @@ test('every kind shares the same card pieces in pane and hover', async ({ page }
           if (element.closest('.ledger-row--nested,.resources-effect-line')) continue
           const piece = element.dataset.cardPiece!
           names.add(piece)
-          if (!pieces.includes(piece)) continue
+          if (!pieces.some((name) => name === piece)) continue
           const style = getComputedStyle(element)
           let look = [
             style.fontFamily,
