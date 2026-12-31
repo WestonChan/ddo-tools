@@ -34,7 +34,7 @@ import {
   SearchText,
 } from '../../../../components'
 import { headerFacts, type CardFacts } from './cardFacts'
-import { CARD_SECTIONS, type CardSections, type SectionKey } from './cardSections'
+import { SHARED_VIEWS, CARD_SECTIONS, type CardSections, type SectionKey } from './cardSections'
 import { CARD_KIND_LABELS } from './cardKindLabels'
 
 import type { Note } from '../../queries/notes'
@@ -94,10 +94,9 @@ function cardSections(card: ResourceDefinition): DetailCardSectionContent[] {
           ? card.ruleHeading
           : undefined) ?? ('heading' in declaration ? declaration.heading : undefined)
     const shouldShowAll = key === 'sources' && card.kind === 'item' && card.hasHiddenSource
-    const view = declaration as {
+    const view = ('view' in declaration ? SHARED_VIEWS[declaration.view] : declaration) as {
       FullView: ComponentType<{ entries: readonly unknown[] }>
       BriefView?: ComponentType<{ entries: readonly unknown[] }>
-      briefEntryLimit?: number
     }
     sections.push(
       detailCardSection({
@@ -105,7 +104,10 @@ function cardSections(card: ResourceDefinition): DetailCardSectionContent[] {
         ...view,
         heading,
         entries,
-        briefEntryLimit: shouldShowAll ? undefined : view.briefEntryLimit,
+        briefEntryLimit:
+          !shouldShowAll && 'briefEntryLimit' in declaration
+            ? declaration.briefEntryLimit
+            : undefined,
       }),
     )
   }

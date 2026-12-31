@@ -11,6 +11,7 @@ import {
   type ItemEnhancementRow,
 } from './structuredRows'
 import { numberWithPlusSign } from './numberWithPlusSign'
+import { bonusStats } from './enchantmentRows'
 import { toNotes } from '../../queries/notes'
 
 function matchingDamageExpressions(effect: Effect, modifiers: ResourceModifier[]): string[] {
@@ -78,7 +79,7 @@ export function useBonusDetailDefinition({
     'verbose-name':
       verboseName || hoverCopy?.verboseName ? [verboseName ?? hoverCopy?.verboseName ?? ''] : [],
     origin: originName ? [originName] : [],
-    'granted-stats': effect?.bonuses.length || detail?.bonuses.length ? [{ effect, detail }] : [],
+    'granted-stats': bonusStats(effect, detail),
     damage: damageRows,
     'found-on': detail
       ? [

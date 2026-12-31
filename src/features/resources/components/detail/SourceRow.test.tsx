@@ -16,7 +16,11 @@ const prices = galleryItemBySlug(gallerySlug('mixed-costs')).sourcesBeyondQuests
 
 it.each([0, 1, 2])('shows %i cost lines without a fold', (count) => {
   const { container } = render(
-    <SourceRow title="Merchant" costLines={resourceCostLines(prices.slice(0, count), null)} />,
+    <SourceRow
+      card={{ cardless: 'noServedDetail' }}
+      name="Merchant"
+      costLines={resourceCostLines(prices.slice(0, count), null)}
+    />,
   )
   expect(container.querySelectorAll('.cost-line')).toHaveLength(count)
   expect(screen.queryByRole('button')).toBeNull()
@@ -25,7 +29,11 @@ it.each([0, 1, 2])('shows %i cost lines without a fold', (count) => {
 it.each([3, 4])('folds %i cost lines until Show and folds them again with Show less', (count) => {
   const costs = prices.slice(0, count)
   const { container } = render(
-    <SourceRow title="Merchant" costLines={resourceCostLines(costs, null)} />,
+    <SourceRow
+      card={{ cardless: 'noServedDetail' }}
+      name="Merchant"
+      costLines={resourceCostLines(costs, null)}
+    />,
   )
   const toggle = screen.getByRole('button', { name: `${count} ingredients Show` })
   expect(toggle).toHaveAttribute('aria-expanded', 'false')
@@ -50,7 +58,13 @@ it('announces matching linked costs from the card search alone', () => {
         kicker="Vendor"
         facts={[]}
         sections={[]}
-        cardFooter={<SourceRow title="Merchant" costLines={resourceCostLines(prices, null)} />}
+        cardFooter={
+          <SourceRow
+            card={{ cardless: 'noServedDetail' }}
+            name="Merchant"
+            costLines={resourceCostLines(prices, null)}
+          />
+        }
       />
     </CardSearch>,
   )
@@ -59,7 +73,14 @@ it('announces matching linked costs from the card search alone', () => {
 })
 
 it('keeps an unpriced recipe in its own row', () => {
-  render(<SourceRow title="Forge" costLines={[]} noRecipeReason="No cost listed" />)
+  render(
+    <SourceRow
+      card={{ cardless: 'noServedDetail' }}
+      name="Forge"
+      costLines={[]}
+      noRecipeReason="No cost listed"
+    />,
+  )
   expect(screen.getByText('No cost listed')).toBeInTheDocument()
   expect(screen.queryByRole('button')).toBeNull()
 })

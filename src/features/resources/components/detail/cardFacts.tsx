@@ -8,7 +8,7 @@ import {
 import { augmentSlotSymbol } from '../../../../lib/augmentSlotSymbol'
 import { ITEM_FIELDS } from '../itemFields'
 import { slotName } from './slotName'
-import { CardCount } from './CardCount'
+import { CardNumber } from './CardNumber'
 import { ReferenceName } from './ReferenceName'
 import type { CardReference } from './cardReferences'
 
@@ -32,16 +32,15 @@ const CARD_FACTS = {
   ingredients: { label: 'Ingredients', type: 'number' },
   pieces: { label: 'Pieces', type: 'number' },
   bonusTiers: { label: 'Bonus tiers', type: 'number' },
-  items: { label: 'Items', type: 'count' },
+  items: { label: 'Items', type: 'number' },
   requires: { label: 'Requires', type: 'text' },
-  matches: { label: 'Matches', type: 'count' },
+  matches: { label: 'Matches', type: 'number' },
 } as const
 
 interface FactValues {
   text: string
   amount: string
   number: number
-  count: number
   numbers: readonly number[]
   isYes: boolean
   slots: readonly string[]
@@ -60,10 +59,9 @@ const formatters: { [Type in keyof FactValues]: (value: FactValues[Type]) => Rea
         <SearchText text={value} />
       </span>
     ) : null,
-  number: (value) => value,
-  count: (value) => (
+  number: (value) => (
     <span className="num">
-      <CardCount count={value} />
+      <CardNumber value={value} />
     </span>
   ),
   numbers: (values) => (

@@ -7,46 +7,68 @@ import {
   OtherNameView,
   OriginView,
   ItemStatsView,
-  BonusStatsView,
-  AugmentEffectsView,
+  EnchantmentRowsView,
   DamageView,
-  SetTiersView,
   ItemClickiesView,
-  SourceQuestsView,
-  AcceptedItemsView,
+  ListRowsView,
   RuleAlternativesView,
-  LinkedItemsView,
-  LinkedAugmentsView,
   SourceRecipesView,
   CountsView,
   ItemSourcesView,
 } from './ResourceCardViews'
 
-export const CARD_SECTIONS = {
+import type { OWN_LAYOUT_SECTIONS } from './ownLayoutSections'
+export const SHARED_VIEWS = {
   description: { FullView: CardDescription, BriefView: BriefCardDescription },
-  'matched-alias': { heading: 'Also called', FullView: OtherNameView },
-  'verbose-name': { heading: 'Verbose name', FullView: OtherNameView },
+  text: { FullView: CardDescription },
+  names: { FullView: OtherNameView },
   origin: { FullView: OriginView },
+  damage: { FullView: DamageView },
+  table: { FullView: EffectListFullView, BriefView: EffectListBriefView },
+  enchantments: { FullView: EnchantmentRowsView },
+  list: { FullView: ListRowsView },
+  counts: { FullView: CountsView },
+}
+
+type OwnLayout = (typeof OWN_LAYOUT_SECTIONS)[number]
+export type SectionTable<Keys extends string> = {
+  [Key in Keys | OwnLayout]: { heading?: string; briefEntryLimit?: number } & (Key extends OwnLayout
+    ? { FullView: React.ComponentType<{ entries: never }>; view?: never }
+    : { view: keyof typeof SHARED_VIEWS; FullView?: never; BriefView?: never })
+}
+const sections = {
+  description: { view: 'description' },
+  'matched-alias': { heading: 'Also called', view: 'names' },
+  'verbose-name': { heading: 'Verbose name', view: 'names' },
+  origin: { view: 'origin' },
   stats: { FullView: ItemStatsView },
-  'granted-stats': { heading: 'Stats', FullView: BonusStatsView },
-  enchantments: { FullView: EffectListFullView, BriefView: EffectListBriefView },
-  'enchantment-lines': { heading: 'Enchantments', FullView: AugmentEffectsView },
-  damage: { heading: 'Damage', FullView: DamageView },
-  'set-bonuses': { heading: 'Set bonuses', FullView: SetTiersView },
+  'granted-stats': { heading: 'Stats', view: 'enchantments' },
+  enchantments: { view: 'table' },
+  'enchantment-lines': { heading: 'Enchantments', view: 'enchantments' },
+  damage: { heading: 'Damage', view: 'damage' },
+  'set-bonuses': { heading: 'Set bonuses', view: 'enchantments' },
   clickies: { heading: 'Clickies', FullView: ItemClickiesView },
-  quests: { heading: 'Quests', FullView: SourceQuestsView, briefEntryLimit: 5 },
-  'accepted-items': { heading: 'Accepted items', FullView: AcceptedItemsView },
+  quests: { heading: 'Quests', view: 'list', briefEntryLimit: 5 },
+  'accepted-items': { heading: 'Accepted items', view: 'list' },
   'rule-conditions': { heading: 'Any item that is', FullView: RuleAlternativesView },
-  items: { heading: 'Items', FullView: LinkedItemsView, briefEntryLimit: 5 },
-  augments: { heading: 'Augments', FullView: LinkedAugmentsView, briefEntryLimit: 5 },
+  items: { heading: 'Items', view: 'list', briefEntryLimit: 5 },
+  augments: { heading: 'Augments', view: 'list', briefEntryLimit: 5 },
   recipes: { heading: 'Recipes', FullView: SourceRecipesView, briefEntryLimit: 5 },
-  'found-on': { heading: 'Found on', FullView: CountsView },
+  'found-on': { heading: 'Found on', view: 'counts' },
   sources: { heading: 'Obtained from', FullView: ItemSourcesView, briefEntryLimit: 3 },
-  'source-location': { heading: 'Obtained from', FullView: CardDescription },
+  'source-location': { heading: 'Obtained from', view: 'text' },
   status: { FullView: ResourceStatusView },
   'cost-to-craft': { heading: 'Cost to craft', FullView: CostToCraft },
 } as const
-export type SectionKey = keyof typeof CARD_SECTIONS
+export type SectionKey = keyof typeof sections
+export const CARD_SECTIONS = sections satisfies SectionTable<SectionKey>
+type View<Key extends SectionKey> = (typeof sections)[Key] extends {
+  view: infer Name extends keyof typeof SHARED_VIEWS
+}
+  ? (typeof SHARED_VIEWS)[Name]['FullView']
+  : (typeof sections)[Key] extends { FullView: infer Component extends React.ElementType }
+    ? Component
+    : never
 export type CardSections = {
-  [Key in SectionKey]?: ComponentProps<(typeof CARD_SECTIONS)[Key]['FullView']>['entries']
+  [Key in SectionKey]?: ComponentProps<View<Key>>['entries']
 }

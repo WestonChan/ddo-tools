@@ -156,13 +156,7 @@ function DetailFact({ label, children }: { label: string; children?: ReactNode }
         <SearchText text={label} />
       </span>
       <div data-card-piece="fact-value">
-        {typeof children === 'number' ? (
-          <span className="num">
-            <SearchText text={children.toLocaleString('en-US')} />
-          </span>
-        ) : (
-          <SearchText text={children} />
-        )}
+        <SearchText text={children} />
       </div>
     </div>
   )

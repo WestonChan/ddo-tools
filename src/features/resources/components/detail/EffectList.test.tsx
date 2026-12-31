@@ -22,7 +22,8 @@ import { render } from '../../../../test/renderWithQueryClient'
 import { HoverCardProvider, StructuredDetailCard, detailCardSection } from '../../../../components'
 
 import blueChoices from '../../queries/fixtures/augments-picker-blue.json'
-import { AugmentEffectsView, SetTiersView, BonusStatsView } from './ResourceCardViews'
+import { effectLines, setTiers, bonusStats } from './enchantmentRows'
+import { EnchantmentRowsView } from './ResourceCardViews'
 import capturedItemResponse from '../../queries/fixtures/item-stolen-necklace-level-25.json'
 import capturedWeaponResponse from '../../queries/fixtures/item-greatsword-of-the-fallen-age.json'
 import capturedShieldResponse from '../../queries/fixtures/item-tower-shield-of-the-fallen-age.json'
@@ -244,9 +245,11 @@ it.each([
   const { container } = render(
     <HoverCardProvider>
       <EffectList effects={[effect]} />
-      <AugmentEffectsView entries={[{ effect, originName }]} />
-      <SetTiersView entries={[{ effects: [effect], originName, equippedCount: 2 }]} />
-      <BonusStatsView entries={[{ effect, detail: undefined }]} />
+      <EnchantmentRowsView entries={effectLines([effect], originName)} />
+      <EnchantmentRowsView
+        entries={setTiers([{ effects: [effect], equippedCount: 2 }], originName)}
+      />
+      <EnchantmentRowsView entries={bonusStats(effect, undefined)} />
     </HoverCardProvider>,
   )
   const cells = (row: Element): string[] =>

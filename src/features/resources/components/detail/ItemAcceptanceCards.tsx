@@ -63,7 +63,12 @@ export function itemListDefinition(
     name: list.name,
     facts: { items: list.items.length },
     itemsHeading: 'Any of these items',
-    sections: { items: list.items.map((item) => ({ ...item, onOpenItem: openItem })) },
+    sections: {
+      items: list.items.map(({ name, slug }) => ({
+        name,
+        card: { kind: 'item', slug, onOpenItem: openItem },
+      })),
+    },
   }
 }
 

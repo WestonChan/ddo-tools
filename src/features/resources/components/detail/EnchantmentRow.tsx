@@ -1,25 +1,12 @@
 import type { JSX } from 'react'
 import { useHoverCard } from '../../../../components'
-import type { Slug } from '../../../../lib/api'
-import type { Effect } from '../../queries/items'
-import type { CardReference, NameCard } from './cardReferences'
+import type { EnchantmentLine } from './enchantmentRows'
 import { nameHoverCard } from './referenceCards'
 import { useQueryClient } from '@tanstack/react-query'
 import { effectValue } from './structuredRows'
 import { EnchantmentName, EnchantmentType, EnchantmentValue } from './EnchantmentCells'
 
-export type StatCard = Extract<NameCard, { cardless: string }> | { kind: 'enchantment'; slug: Slug }
-
-type EnchantmentRowProps =
-  | { card: CardReference<'enchantment'> & { effect: Effect } }
-  | {
-      card: StatCard
-      name: string
-      type?: string | null
-      value?: string | null
-    }
-
-export function LinkedEnchantmentRow(props: EnchantmentRowProps): JSX.Element {
+export function LinkedEnchantmentRow(props: EnchantmentLine): JSX.Element {
   const queryClient = useQueryClient()
   const { card } = props
   const anchor = useHoverCard(nameHoverCard(queryClient, card), {

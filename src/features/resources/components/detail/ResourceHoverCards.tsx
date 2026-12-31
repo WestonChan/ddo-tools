@@ -15,7 +15,7 @@ import { useItemCardContent } from './useItemCardContent'
 import type { ResourceDefinition } from './ResourceCard'
 import type { CardFacts } from './cardFacts'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
-import { resourceCostLines } from './resourceCostLines'
+import { effectLines, setTiers } from './enchantmentRows'
 
 export function useItemCard({
   slug,
@@ -56,7 +56,7 @@ export function useAugmentDetailDefinition(augmentSlug: Slug): ResourceDefinitio
   const description = augment.effectDescription || augment.description
   const sections = {
     description: description ? [description] : [],
-    'enchantment-lines': augment.effects.map((effect) => ({ effect, originName: augment.name })),
+    'enchantment-lines': effectLines(augment.effects, augment.name),
     damage,
   }
   return {
@@ -102,7 +102,10 @@ export function useQuestDetailDefinition({
   const uniqueItems = [...new Map(quest.items.map((item) => [item.slug, item])).values()]
   const facts = questFacts(quest)
   const sections = {
-    items: uniqueItems.map((item) => ({ ...item, onOpenItem: openItem })),
+    items: uniqueItems.map((item) => ({
+      ...item,
+      card: { kind: 'item' as const, slug: item.slug, onOpenItem: openItem },
+    })),
   }
   return {
     kind: 'quest',
@@ -181,7 +184,11 @@ export function useSourceDetailDefinition(props: SourceDetailCardProps): Resourc
       ? { kind: source.kind, slug: source.slug }
       : null
   const sections = {
-    quests: source.quests.map((quest) => ({ ...quest, onOpenItem: props.onOpenItem })),
+    quests: source.quests.map(({ slug, name, level }) => ({
+      name,
+      level,
+      card: { kind: 'quest' as const, slug, onOpenItem: props.onOpenItem },
+    })),
     'accepted-items':
       owner?.kind === 'vendor'
         ? [
@@ -197,16 +204,16 @@ export function useSourceDetailDefinition(props: SourceDetailCardProps): Resourc
               name: rule.name,
               count: rule.itemCount,
             })),
-          ].map((definition) => ({
-            ...definition,
-            owner,
-            onOpenItem: openItem,
+          ].map(({ count, ...definition }) => ({
+            name: definition.name,
+            count,
+            card: { ...definition, owner, onOpenItem: openItem },
           }))
         : [],
     items: source.items.map((item) => ({
       ...item,
-      price: resourceCostLines(item.price, owner, openItem),
-      onOpenItem: openItem,
+      owner,
+      card: { kind: 'item' as const, slug: item.slug, onOpenItem: openItem },
     })),
     recipes: source.recipes.map((recipe) => ({
       recipe,
@@ -270,9 +277,16 @@ export function useSetDetailDefinition({
   const set = setQuery.data
   const facts = setFacts(set.items.length + set.augments.length, set.tiers.length)
   const sections = {
-    'set-bonuses': set.tiers.map((tier) => ({ ...tier, originName: set.name })),
-    items: set.items.map((item) => ({ ...item, onOpenItem: openItem })),
-    augments: set.augments,
+    'set-bonuses': setTiers(set.tiers, set.name),
+    items: set.items.map((item) => ({
+      ...item,
+      card: { kind: 'item' as const, slug: item.slug, onOpenItem: openItem },
+    })),
+    augments: set.augments.map(({ slug, name, minimumLevel }) => ({
+      name,
+      minimumLevel,
+      card: { kind: 'augment' as const, slug },
+    })),
   }
   return {
     kind: 'set',

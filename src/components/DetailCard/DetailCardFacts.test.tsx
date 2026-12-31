@@ -6,7 +6,7 @@ import { render, screen } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { StructuredDetailCard } from './DetailCard'
 
-it('omits missing or blank facts and formats numbers including zero', () => {
+it('omits missing or blank facts alongside populated ones', () => {
   render(
     <StructuredDetailCard
       variant="hover"
@@ -15,18 +15,15 @@ it('omits missing or blank facts and formats numbers including zero', () => {
       facts={[
         { label: 'Missing', value: null },
         { label: 'Blank', value: '   ' },
-        { label: 'Zero', value: 0 },
-        { label: 'Items', value: 1215 },
+        { label: 'Pack', value: 'Vale' },
       ]}
       sections={[]}
     />,
   )
   const facts = screen
-    .getAllByText(/Missing|Blank|Zero/)
+    .getAllByText(/Missing|Blank|Pack/)
     .map((label) => label.parentElement?.textContent)
-  expect(facts).toEqual(['Zero0'])
-  expect(screen.getByText('1,215')).toHaveClass('num')
-  expect(screen.getByText('0')).toHaveClass('num')
+  expect(facts).toEqual(['PackVale'])
 })
 
 it('omits the empty facts row', () => {

@@ -1,12 +1,17 @@
-import type { JSX, ReactNode } from 'react'
+import type { JSX } from 'react'
 import { CostLineList, SeparatedFacts } from '../../../../components'
 import { CardLevel } from './CardLevel'
-import type { ResourceCostLine } from './resourceCostLines'
+import type { CostLine } from '../../../../lib/costLine'
+import type { ItemDefinitionOwner, NameCard } from './cardReferences'
+import { ReferenceName } from './ReferenceName'
+import { resourceCostLines } from './resourceCostLines'
 import { sentenceCased } from './sentenceCased'
-import { CardCount } from './CardCount'
+import { CardNumber } from './CardNumber'
 
 export function CardListRow({
-  children,
+  name,
+  card,
+  owner = null,
   slot,
   minimumLevel,
   level,
@@ -17,7 +22,9 @@ export function CardListRow({
   count,
   price = [],
 }: {
-  children: ReactNode
+  name: string
+  card: NameCard
+  owner?: ItemDefinitionOwner | null
   slot?: string
   minimumLevel?: number | null
   level?: number | null
@@ -26,8 +33,10 @@ export function CardListRow({
   tier?: string | null
   pack?: string | null
   count?: number
-  price?: ResourceCostLine[]
+  price?: readonly CostLine[]
 }): JSX.Element {
+  const item = 'kind' in card && card.kind === 'item' ? card : null
+  const open = item?.onOpenItem
   const facts = [
     slot?.trim(),
     minimumLevel != null && <CardLevel minimumLevel={minimumLevel} />,
@@ -38,19 +47,27 @@ export function CardListRow({
     pack?.trim(),
     count != null && (
       <span data-card-piece="row-count">
-        <CardCount count={count} noun="item" />
+        <CardNumber value={count} noun="item" />
       </span>
     ),
   ]
   return (
     <div className="resources-hover-row resources-source-item-row hover-card-row">
-      <span data-card-piece="list-name">{children}</span>
+      <span data-card-piece="list-name">
+        <ReferenceName
+          card={card}
+          hasInlineText
+          onOpen={item && open ? () => open(item.slug, name) : undefined}
+        >
+          {name}
+        </ReferenceName>
+      </span>
       {facts.some(Boolean) && (
         <span data-card-piece="list-facts" className="resources-source-item-details">
           <SeparatedFacts facts={facts} />
         </span>
       )}
-      <CostLineList lines={price} />
+      {price.length > 0 && <CostLineList lines={resourceCostLines(price, owner, open)} />}
     </div>
   )
 }

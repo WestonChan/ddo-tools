@@ -10,22 +10,46 @@ import {
 
 import { hasMatchingCost, type ResourceCostLine } from './resourceCostLines'
 
+import { CardLevel } from './CardLevel'
+import { DetailHintMark } from './DetailHintMark'
+import { ReferenceName } from './ReferenceName'
+import type { NameCard } from './cardReferences'
+import type { ItemSourceEntry } from './ItemDetailCard'
+function SourceLevel({
+  level,
+  epicLevel,
+}: Pick<ItemSourceEntry, 'level' | 'epicLevel'>): JSX.Element {
+  const className = 'resources-item-source-level'
+  const label = <CardLevel level={level} epicLevel={epicLevel} />
+  return level !== null && epicLevel !== null ? (
+    <DetailHintMark className={className} text={`Heroic ${level}, epic ${epicLevel}`}>
+      {label}
+    </DetailHintMark>
+  ) : (
+    <span className={className}>{label}</span>
+  )
+}
+
 export function SourceRow({
   sourceKey,
-  title,
+  name,
+  card,
   wikiPageName,
   wikiUrl,
-  fact,
+  level = null,
+  epicLevel = null,
   details,
   breadcrumb,
   costLines,
   noRecipeReason,
 }: {
   sourceKey?: string
-  title: ReactNode
+  name: string
+  card: NameCard
   wikiPageName?: string
   wikiUrl?: string | null
-  fact?: ReactNode
+  level?: number | null
+  epicLevel?: number | null
   details?: ReactNode
   breadcrumb?: ReactNode
   costLines: readonly ResourceCostLine[]
@@ -53,7 +77,9 @@ export function SourceRow({
                 data-source-key={sourceKey}
                 className="resources-item-source-title focus-ring-proxy focus-ring-proxy--container"
               >
-                <SearchText text={title} />
+                <ReferenceName card={card} hasInlineText={false}>
+                  {name}
+                </ReferenceName>
               </span>
               {wikiPageName && (
                 <WikiLinkIcon
@@ -64,9 +90,9 @@ export function SourceRow({
                 />
               )}
             </div>
-            {fact && (
+            {(level !== null || epicLevel !== null) && (
               <div className="resources-item-source-right">
-                <SearchText text={fact} />
+                <SourceLevel level={level} epicLevel={epicLevel} />
               </div>
             )}
           </div>
