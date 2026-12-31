@@ -81,22 +81,27 @@ const farmChecklistRoute = createRoute({
   component: FarmChecklistView,
 })
 
+const resourceOptions = {
+  component: ResourcesView,
+  staticData: { showsResources: true },
+}
+
 const resourcesRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'resources',
-  component: ResourcesView,
+  ...resourceOptions,
 })
 
 const resourceCategoryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'resources/$category',
-  component: ResourcesView,
+  ...resourceOptions,
 })
 
 const resourceDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'resources/$category/$slug',
-  component: ResourcesView,
+  ...resourceOptions,
 })
 
 const componentGalleryRoute = createRoute({
@@ -150,6 +155,7 @@ declare module '@tanstack/react-router' {
     router: typeof router
   }
   interface StaticDataRouteOption {
+    showsResources?: boolean
     shouldShowStatsPanel?: boolean
     shouldStartWithNavBarCollapsed?: boolean
   }

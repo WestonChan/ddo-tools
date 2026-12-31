@@ -59,6 +59,7 @@ const navigateMock = vi.fn()
 const stubRouter = {
   latestLocation: { pathname: '/' },
   history: {},
+  getMatchedRoutes: () => [[], {}, undefined],
   subscribe: () => () => {},
 }
 vi.mock('@tanstack/react-router', () => ({

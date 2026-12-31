@@ -24,8 +24,8 @@ function renderAppWithRouter(router: typeof appRouter): {
   return { unmount, router }
 }
 
-const PATHS_WITH_STATIC_DATA = Object.values(appRouter.routesByPath)
-  .filter((route) => route.options.staticData)
+const STATS_PANEL_PATHS = Object.values(appRouter.routesByPath)
+  .filter((route) => route.options.staticData?.shouldShowStatsPanel)
   .map((route) => route.fullPath)
 
 const [firstBuildPlanSection] = BUILD_PLAN_SECTIONS
@@ -80,7 +80,7 @@ describe('App', () => {
     })
   })
 
-  it.each(PATHS_WITH_STATIC_DATA)(
+  it.each(STATS_PANEL_PATHS)(
     'shows the plain not-found page on arrival at an unknown child of %s',
     async (path) => {
       renderApp(`${path}/missing`)
@@ -126,7 +126,7 @@ describe('App', () => {
     }
   })
 
-  it.each(PATHS_WITH_STATIC_DATA)(
+  it.each(STATS_PANEL_PATHS)(
     'uses the shared rail choice on an unknown child and restores the layout on return to %s',
     async (path) => {
       const { router } = renderApp('/settings')

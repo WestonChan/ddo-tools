@@ -15,7 +15,13 @@ import { attachListLanding } from '../../lib/listVisitHistory'
 import { itemListAddress } from './itemListAddress'
 import { createListVisitHook } from './listVisits'
 import { itemDetailQueryOptions, useItemSearchQuery } from './queries/useItems'
-import { useLocation, useNavigate, useParams, useRouter } from '@tanstack/react-router'
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useRouter,
+  type RegisteredRouter,
+} from '@tanstack/react-router'
 import {
   resourcePath,
   resourceCategoryPath,
@@ -44,12 +50,11 @@ declare module '@tanstack/react-router' {
 const COMING_SOON_PLACEHOLDER_MIN_HEIGHT_PX = 420
 const RESOURCE_COLUMN_MINIMUM_PX = 480
 
-function useResourceRouteParams(): {
+function resourceRouteParams(params: { category?: string; slug?: string }): {
   category: ResourceCategory
   selectedResourceSlug: Slug | null
   invalidSegment: string | null
 } {
-  const params = useParams({ strict: false })
   const category: ResourceCategory =
     params.category && isResourceCategory(params.category) ? params.category : 'items'
   const selectedResourceSlug = params.slug === undefined ? null : slugFromPathSegment(params.slug)
@@ -60,16 +65,17 @@ function useResourceRouteParams(): {
   }
 }
 
-const itemsPath = resourceCategoryPath('items')
-
-function isItemListPath(path: string): boolean {
-  return path === '/resources' || path === itemsPath
+function itemListPage(router: RegisteredRouter, pathname: string): string | null | undefined {
+  const [, params, route] = router.getMatchedRoutes(pathname)
+  if (!route?.options.staticData?.showsResources) return
+  const { category, selectedResourceSlug, invalidSegment } = resourceRouteParams(params)
+  if (category === 'items') return selectedResourceSlug ?? invalidSegment
 }
 
 const useItemVisit = createListVisitHook({
   address: itemListAddress,
   store: resourceListVisitStore('items'),
-  isListPath: (path) => isItemListPath(path) || path.startsWith(itemsPath + '/'),
+  pageAt: itemListPage,
 })
 
 function ResourcesView(): JSX.Element | null {
@@ -90,7 +96,9 @@ function hasSingleColumn(body: HTMLElement, observedContentWidth?: number): bool
 function ResourceBrowser({ visit }: { visit: string }): JSX.Element {
   const router = useRouter()
   const client = useQueryClient()
-  const { category, selectedResourceSlug, invalidSegment } = useResourceRouteParams()
+  const { category, selectedResourceSlug, invalidSegment } = resourceRouteParams(
+    useParams({ strict: false }),
+  )
   const hasDetailLink = selectedResourceSlug !== null || invalidSegment !== null
   const navigate = useNavigate()
   const searchInputRef = useRef<HTMLInputElement | null>(null)
@@ -132,17 +140,19 @@ function ResourceBrowser({ visit }: { visit: string }): JSX.Element {
       attachListLanding(router.history, (href) => {
         const body = bodyRef.current
         if (category !== 'items' || !selectedResourceSlug || !body || hasSingleColumn(body)) return
-        const target = new URL(href, window.location.origin)
-        const base = router.basepath === '/' ? '' : router.basepath
-        if (
-          !target.pathname.startsWith(base) ||
-          !isItemListPath(target.pathname.slice(base.length))
-        )
-          return
-        if (!itemListAddress.read(parsedAddressSearch(target.search)).hasList) return
+        const { pathname, search, hash } = new URL(href, window.location.origin)
+        const target = router.parseLocation({
+          href,
+          pathname,
+          search,
+          hash,
+          state: router.history.location.state,
+        })
+        if (itemListPage(router, target.pathname) !== null) return
+        if (!itemListAddress.read(parsedAddressSearch(target.searchStr)).hasList) return
         if (!client.getQueryData(itemDetailQueryOptions(selectedResourceSlug).queryKey)) return
         return {
-          href: router.history.location.pathname + target.search + target.hash,
+          href: router.history.location.pathname + search + hash,
           state: { itemSearchOrigin: selectedResourceSlug },
         }
       }),

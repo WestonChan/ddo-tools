@@ -50,7 +50,7 @@ export interface ListVisitStore<List> {
 interface ListPages<List> {
   address: ListAddress<List>
   store: ListVisitStore<List>
-  isListPath: (path: string) => boolean
+  pageAt: (router: RegisteredRouter, pathname: string) => string | null | undefined
 }
 
 interface ListVisits {
@@ -61,7 +61,7 @@ interface ListVisits {
 
 function createVisits<List extends { searchQuery: string }>(
   router: RegisteredRouter,
-  { address, store, isListPath }: ListPages<List>,
+  { address, store, pageAt }: ListPages<List>,
 ): ListVisits {
   const remembered = new Map<string, Visit<List>>()
   const listeners = new Set<() => void>()
@@ -72,7 +72,7 @@ function createVisits<List extends { searchQuery: string }>(
 
   function writeAddress(): void {
     const { pathname, searchStr, hash, state } = router.latestLocation
-    if (!isListPath(pathname)) return
+    if (pageAt(router, pathname) === undefined) return
     const search = address.search(store.snapshot().list)
     if (state.listVisitId === visitId && searchStr === addressSearchString(search)) return
     void router.navigate({
@@ -88,7 +88,7 @@ function createVisits<List extends { searchQuery: string }>(
   function settle(): void {
     schedule.cancel()
     const { pathname, state, searchStr } = router.latestLocation
-    if (!isListPath(pathname)) return
+    if (pageAt(router, pathname) === undefined) return
     const id = state.listVisitId
     if (id !== visitId) {
       const current = store.snapshot()
@@ -111,7 +111,7 @@ function createVisits<List extends { searchQuery: string }>(
 
   function listChanged(): void {
     if (
-      !isListPath(router.latestLocation.pathname) ||
+      pageAt(router, router.latestLocation.pathname) === undefined ||
       router.latestLocation.state.listVisitId !== visitId
     )
       return
