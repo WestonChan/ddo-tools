@@ -11,6 +11,8 @@ import {
   type ItemListFilters,
   type ItemMatchSources,
 } from './queries/itemList'
+import { itemListAddress } from './itemListAddress'
+import type { ListVisitStore } from './listVisits'
 import type { ResourceCategory } from '../../lib/resourcePaths'
 
 type OtherResourceCategory = Exclude<ResourceCategory, 'items'>
@@ -104,7 +106,12 @@ function validatedFilters(
   if (category === 'items') {
     if (!isRecord(candidate)) return undefined
     const filters = { ...EMPTY_ITEM_FILTERS, ...candidate }
-    return isItemListFilters(filters) ? filters : undefined
+    if (!isItemListFilters(filters)) return undefined
+    const keys = Object.keys(EMPTY_ITEM_FILTERS) as (keyof ItemListFilters)[]
+    keys.forEach(<Key extends keyof ItemListFilters>(key: Key) => {
+      filters[key] = itemListAddress.corrected(key, filters)
+    })
+    return filters
   }
   return isOtherResourceFilters(candidate) ? candidate : undefined
 }
@@ -186,6 +193,45 @@ const resourceListStateFamily = createPersistedRecordFamily<
     },
   },
 })
+
+function selectedFields<Fields extends object>(defaults: Fields, values: Fields): Fields {
+  const selected = {} as Fields
+  for (const key of Object.keys(defaults) as (keyof Fields)[]) selected[key] = values[key]
+  return selected
+}
+
+type AddressedList<Category extends ResourceCategory> = ResourceFiltersByCategory[Category] &
+  ItemMatchSources & { searchQuery: string }
+
+export function resourceListVisitStore<Category extends ResourceCategory>(
+  category: Category,
+): ListVisitStore<AddressedList<Category>> {
+  const store = resourceListStateFamily(category)
+  return {
+    subscribe: store.subscribe,
+    snapshot() {
+      const state = store.snapshot() as ResourceListState<Category>
+      const list = Object.assign(
+        {},
+        state.filters,
+        selectedFields(DEFAULT_ITEM_MATCH_SOURCES, state),
+        { searchQuery: state.searchQuery },
+      )
+      return { list, scrollTop: state.scrollTop }
+    },
+    setScrollTop(scrollTop) {
+      store.save({ scrollTop })
+    },
+    save({ list, scrollTop }) {
+      store.save({
+        filters: selectedFields(RESOURCE_LIST_CONFIGURATION[category].filters, list),
+        ...selectedFields(DEFAULT_ITEM_MATCH_SOURCES, list),
+        searchQuery: list.searchQuery,
+        scrollTop,
+      })
+    },
+  }
+}
 
 export function setResourceListState<Category extends ResourceCategory>(
   category: Category,

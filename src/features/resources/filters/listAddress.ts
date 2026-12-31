@@ -13,13 +13,20 @@ export type AddressForm<List> = { [Key in keyof List]-?: AddressField<List[Key]>
 
 export interface ListAddress<List> {
   read: (search: AddressSearch) => { list: List; hasList: boolean }
+  corrected: <Key extends keyof List>(key: Key, list: Partial<List>) => List[Key]
   sameList: (left: List, right: List) => boolean
   search: (list: Partial<List>) => AddressSearch
 }
 
 export function listAddress<List>(form: AddressForm<List>): ListAddress<List> {
   const keys = Object.keys(form) as (keyof List)[]
+  function corrected<Key extends keyof List>(key: Key, list: Partial<List>): List[Key] {
+    const field = form[key]
+    const value = list[key]
+    return value === undefined ? field.defaultValue : (field.correct(value) ?? field.defaultValue)
+  }
   return {
+    corrected,
     read(search: AddressSearch) {
       const list = {} as List
       let hasList = false
@@ -33,23 +40,14 @@ export function listAddress<List>(form: AddressForm<List>): ListAddress<List> {
       return { list, hasList }
     },
     sameList(left, right) {
-      return keys.every((key) => {
-        const field = form[key]
-        return field.equal(
-          field.correct(left[key]) ?? field.defaultValue,
-          field.correct(right[key]) ?? field.defaultValue,
-        )
-      })
+      return keys.every((key) => form[key].equal(corrected(key, left), corrected(key, right)))
     },
     search(list: Partial<List>): AddressSearch {
       const search: AddressSearch = {}
       for (const key of keys) {
-        const selected = list[key]
-        if (selected === undefined) continue
         const field = form[key]
-        const value = field.correct(selected)
-        if (value !== undefined && !field.equal(value, field.defaultValue))
-          field.write(search, value)
+        const value = corrected(key, list)
+        if (!field.equal(value, field.defaultValue)) field.write(search, value)
       }
       return search
     },

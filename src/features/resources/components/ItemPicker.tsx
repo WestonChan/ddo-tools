@@ -256,8 +256,7 @@ export function ItemPicker({
     [activeSearchQuery],
   )
   const [hasResolvedFirstPage, setHasResolvedFirstPage] = useState(false)
-  const [initialScrollTop] = useState(scrollTop)
-  const hasRestoredScrollRef = useRef(false)
+  const lastScrollTop = useRef<number | null>(null)
   const lastRequestedPage = useRef<{ query: string; loadedCount: number } | null>(null)
   const resultCountId = useId()
   const effectiveSort =
@@ -273,16 +272,21 @@ export function ItemPicker({
   useLayoutEffect(() => {
     const body = pickerRootRef.current?.querySelector<HTMLElement>('.ledger-body')
     if (!body) return
-    if (!hasRestoredScrollRef.current && itemPageQuery.data && !itemPageQuery.isPlaceholderData) {
-      body.scrollTop = initialScrollTop
-      hasRestoredScrollRef.current = true
+    if (
+      lastScrollTop.current !== scrollTop &&
+      itemPageQuery.data &&
+      !itemPageQuery.isPlaceholderData
+    ) {
+      lastScrollTop.current = scrollTop
+      body.scrollTop = scrollTop
     }
     const rememberScroll = (): void => {
+      lastScrollTop.current = body.scrollTop
       setResourceListState(category, { scrollTop: body.scrollTop })
     }
     body.addEventListener('scroll', rememberScroll)
     return () => body.removeEventListener('scroll', rememberScroll)
-  }, [category, initialScrollTop, itemPageQuery.data, itemPageQuery.isPlaceholderData])
+  }, [category, scrollTop, itemPageQuery.data, itemPageQuery.isPlaceholderData])
   useEffect(() => {
     if (
       hasResolvedFirstPage ||
@@ -386,8 +390,7 @@ export function ItemPicker({
   }
 
   function clearAll(): void {
-    setFilters(EMPTY_ITEM_FILTERS)
-    setMatchSources(DEFAULT_ITEM_MATCH_SOURCES)
+    setResourceListState(category, { filters: EMPTY_ITEM_FILTERS, ...DEFAULT_ITEM_MATCH_SOURCES })
     queueMicrotask(() => effectiveSearchInputRef.current?.focus())
   }
 

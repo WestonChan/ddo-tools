@@ -9,8 +9,10 @@ import {
   type CSSProperties,
   type JSX,
 } from 'react'
+import { itemListAddress } from './itemListAddress'
+import { createListVisitHooks } from './listVisits'
 import { useItemSearchQuery } from './queries/useItems'
-import { useLocation, useNavigate, useParams } from '@tanstack/react-router'
+import { useLocation, useNavigate, useParams, type RegisteredRouter } from '@tanstack/react-router'
 import {
   resourcePath,
   resourceCategoryPath,
@@ -24,7 +26,11 @@ import { ResourceDetailPane } from './components/ResourceDetailPane'
 import { WireframePlaceholder } from '../../components'
 import { LABEL_BY_RESOURCE_CATEGORY } from './resourceCategories'
 import './ResourcesView.css'
-import { useItemMatchSources, useResourceListState } from './resourceListState'
+import {
+  resourceListVisitStore,
+  useItemMatchSources,
+  useResourceListState,
+} from './resourceListState'
 
 declare module '@tanstack/react-router' {
   interface HistoryState {
@@ -35,12 +41,11 @@ declare module '@tanstack/react-router' {
 const COMING_SOON_PLACEHOLDER_MIN_HEIGHT_PX = 420
 const RESOURCE_COLUMN_MINIMUM_PX = 480
 
-function useResourceRouteParams(): {
+function resourceRouteParams(params: { category?: string; slug?: string }): {
   category: ResourceCategory
   selectedResourceSlug: Slug | null
   invalidSegment: string | null
 } {
-  const params = useParams({ strict: false })
   const category: ResourceCategory =
     params.category && isResourceCategory(params.category) ? params.category : 'items'
   const selectedResourceSlug = params.slug === undefined ? null : slugFromPathSegment(params.slug)
@@ -51,24 +56,56 @@ function useResourceRouteParams(): {
   }
 }
 
-function ResourcesView(): JSX.Element {
-  const { category, selectedResourceSlug, invalidSegment } = useResourceRouteParams()
+function itemListPage(router: RegisteredRouter, pathname: string): string | null | undefined {
+  const [, params, route] = router.getMatchedRoutes(pathname)
+  if (!route?.options.staticData?.shouldShowResources) return
+  const { category, selectedResourceSlug, invalidSegment } = resourceRouteParams(params)
+  if (category === 'items') return selectedResourceSlug ?? invalidSegment
+}
+
+const { useListVisit: useItemVisit, useListLanding } = createListVisitHooks({
+  address: itemListAddress,
+  store: resourceListVisitStore('items'),
+  pageAt: itemListPage,
+})
+
+function ResourcesView(): JSX.Element | null {
+  const visit = useItemVisit()
+  return visit === null ? null : <ResourceBrowser visit={visit} />
+}
+
+function hasSingleColumn(body: HTMLElement, observedContentWidth?: number): boolean {
+  const style = getComputedStyle(body)
+  const columnGap = Number.parseFloat(style.columnGap) || 0
+  const horizontalPadding =
+    (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0)
+  const contentWidth =
+    observedContentWidth ?? (body.clientWidth || window.innerWidth) - horizontalPadding
+  return contentWidth < RESOURCE_COLUMN_MINIMUM_PX * 2 + columnGap
+}
+
+function ResourceBrowser({ visit }: { visit: string }): JSX.Element {
+  const itemShownRef = useRef(false)
+  const { category, selectedResourceSlug, invalidSegment } = resourceRouteParams(
+    useParams({ strict: false }),
+  )
   const hasDetailLink = selectedResourceSlug !== null || invalidSegment !== null
   const navigate = useNavigate()
   const searchInputRef = useRef<HTMLInputElement | null>(null)
   const categoryPanelId = useId()
   const bodyRef = useRef<HTMLDivElement | null>(null)
   const pickerRef = useRef<HTMLElement | null>(null)
-  const lastSelectedItemSlug = useRef<Slug | null>(null)
-  const wasOpenedFromList = useRef(false)
+  const lastSelection = useRef<{ slug: Slug; visit: string } | null>(null)
+  const openedFromVisit = useRef<string | null>(null)
   const listState = useResourceListState('items')
   const matchSources = useItemMatchSources(listState)
   const { filters } = listState
-  const activeSearchQuery = useItemSearchQuery(listState.searchQuery)
+  const activeSearchQuery = useItemSearchQuery(listState.searchQuery, visit)
   const itemSearchOrigin = useLocation({ select: ({ state }) => state.itemSearchOrigin })
   const [itemToFocus, setItemToFocus] = useState<Slug | null>(null)
   const clearFocus = useCallback(() => setItemToFocus(null), [])
-  const [rowToFocusSlug, setRowToFocusSlug] = useState<Slug | null>(null)
+  const [rowToFocus, setRowToFocus] = useState<{ slug: Slug; visit: string } | null>(null)
+  const rowToFocusSlug = rowToFocus?.visit === visit ? rowToFocus.slug : null
   const [isSingleColumn, setIsSingleColumn] = useState(true)
   const [listSelectionCount, setListSelectionCount] = useState(0)
 
@@ -76,13 +113,7 @@ function ResourcesView(): JSX.Element {
     const body = bodyRef.current
     if (!body) return
     const measure = (observedContentWidth?: number): void => {
-      const style = getComputedStyle(body)
-      const columnGap = Number.parseFloat(style.columnGap) || 0
-      const horizontalPadding =
-        (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0)
-      const contentWidth =
-        observedContentWidth ?? (body.clientWidth || window.innerWidth) - horizontalPadding
-      setIsSingleColumn(contentWidth < RESOURCE_COLUMN_MINIMUM_PX * 2 + columnGap)
+      setIsSingleColumn(hasSingleColumn(body, observedContentWidth))
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return
@@ -94,30 +125,38 @@ function ResourcesView(): JSX.Element {
     return () => observer.disconnect()
   }, [])
 
+  useListLanding(() => {
+    const body = bodyRef.current
+    if (selectedResourceSlug && itemShownRef.current && body && !hasSingleColumn(body))
+      return { itemSearchOrigin: selectedResourceSlug }
+  })
+
   function navigateToCategory(nextCategory: ResourceCategory): void {
     navigate({ to: resourceCategoryPath(nextCategory) })
   }
 
   useEffect(() => {
     if (selectedResourceSlug !== null) {
-      lastSelectedItemSlug.current = selectedResourceSlug
+      if (lastSelection.current?.slug !== selectedResourceSlug)
+        lastSelection.current = { slug: selectedResourceSlug, visit }
       return
     }
-    const previousItemSlug = lastSelectedItemSlug.current
-    if (previousItemSlug !== null) {
-      setRowToFocusSlug(previousItemSlug)
-      lastSelectedItemSlug.current = null
+    const previous = lastSelection.current
+    if (previous) {
+      if (previous.visit === visit) setRowToFocus(previous)
+      else if (document.activeElement === document.body) pickerRef.current?.focus()
+      lastSelection.current = null
     }
-    wasOpenedFromList.current = false
-  }, [selectedResourceSlug])
+    openedFromVisit.current = null
+  }, [selectedResourceSlug, visit])
 
   const closeDetail = useCallback((): void => {
-    if (isSingleColumn && wasOpenedFromList.current) {
+    if (isSingleColumn && openedFromVisit.current === visit) {
       window.history.back()
       return
     }
     navigate({ to: resourceCategoryPath(category), replace: true })
-  }, [navigate, category, isSingleColumn])
+  }, [navigate, category, isSingleColumn, visit])
 
   useEffect(() => {
     if (
@@ -152,14 +191,21 @@ function ResourcesView(): JSX.Element {
   const [previousSearch, setPreviousSearch] = useState<{
     query: string
     pendingQuery: string
+    visit: string
   } | null>(null)
-  if (previousSearch && previousSearch.pendingQuery !== activeSearchQuery) setPreviousSearch(null)
+  if (
+    previousSearch &&
+    (previousSearch.pendingQuery !== activeSearchQuery || previousSearch.visit !== visit)
+  )
+    setPreviousSearch(null)
   function selectItemFromList(slug: Slug, query = ''): void {
     setPreviousSearch(
-      query && query !== activeSearchQuery ? { query, pendingQuery: activeSearchQuery } : null,
+      query && query !== activeSearchQuery
+        ? { query, pendingQuery: activeSearchQuery, visit }
+        : null,
     )
     const isReplacingSelectedItem = hasDetailLink
-    if (!isReplacingSelectedItem) wasOpenedFromList.current = true
+    if (!isReplacingSelectedItem) openedFromVisit.current = visit
     setItemToFocus(slug)
     setListSelectionCount((count) => count + 1)
     navigate({
@@ -192,6 +238,7 @@ function ResourcesView(): JSX.Element {
           <aside className="resources-picker" ref={pickerRef} tabIndex={-1}>
             {category === 'items' ? (
               <ItemPicker
+                key={visit}
                 category={category}
                 selectedItemSlug={selectedResourceSlug}
                 searchInputRef={searchInputRef}
@@ -199,7 +246,7 @@ function ResourcesView(): JSX.Element {
                 onOpenItemFromHover={(slug) => selectItemFromList(slug)}
                 onOpenItem={selectItemFromList}
                 rowToFocusSlug={rowToFocusSlug}
-                onRowFocused={() => setRowToFocusSlug(null)}
+                onRowFocused={() => setRowToFocus(null)}
               />
             ) : (
               <div className="resources-picker-inner">
@@ -213,6 +260,7 @@ function ResourcesView(): JSX.Element {
         )}
         {category === 'items' && (!isSingleColumn || hasDetailLink) && (
           <ResourceDetailPane
+            itemShownRef={itemShownRef}
             invalidLinkSegment={invalidSegment}
             key={listSelectionCount}
             resourceInUrl={resourceInUrl}
