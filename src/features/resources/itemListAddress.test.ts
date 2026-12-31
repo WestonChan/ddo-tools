@@ -52,6 +52,7 @@ function checkField(change: Partial<ItemList>, active: Partial<ItemList> = {}): 
   expect(itemListAddress.read(search)).toEqual({ hasList: true, list: { ...defaults, ...change } })
   const before = { ...defaults, ...active }
   const after = { ...before, ...change }
+  expect(itemListAddress.sameList(before, after)).toBe(false)
   const written = itemListLink(after).search
   expect(itemListAddress.read(written).list).toEqual(after)
   expect(changedParameters(itemListLink(before).search, written)).toEqual(
