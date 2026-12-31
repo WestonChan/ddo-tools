@@ -1,13 +1,13 @@
 import { expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { StructuredDetailCard } from '../../../../components'
 import { createCostLine } from '../../../../lib/costLine'
 import { gallerySlug } from '../../dev/galleryItems'
 import { CARD_FACTS, type CardFacts, headerFacts } from './cardFacts'
 import { REFERENCE_CARDS } from './referenceCards'
 import { ReferencePaneCard, ReferenceHoverCard } from './ResourceCard'
-import { CARD_SECTIONS, type SectionTable } from './cardSections'
+import { CARD_SECTIONS, sharedViews, type SectionTable } from './cardSections'
 import { CardListRow } from './CardListRow'
 import { CountsView } from './ResourceCardViews'
 
@@ -115,6 +115,25 @@ it('requires strings in list names and prices and data in facts', () => {
   // @ts-expect-error A header fact cannot supply its own view.
   const facts: CardFacts = { pack: label }
   expect([row.name, price.price?.[0].name, facts.pack]).toEqual([label, label, label])
+})
+
+it('requires data throughout the entries of both shared views', () => {
+  type View<Entry> = (props: { entries: readonly Entry[] }) => null
+  const nodes: View<ReactNode> = () => null
+  const rows: View<{ price?: readonly { name: ReactNode }[] }> = () => null
+  const unchecked: View<ReturnType<typeof JSON.parse>> = () => null
+  const unspecified: View<{ value?: unknown }> = () => null
+  const views = sharedViews({
+    // @ts-expect-error An entry cannot be a React node.
+    nodes: { FullView: nodes },
+    // @ts-expect-error A brief view cannot hide a node in an optional list.
+    rows: { FullView: CountsView, BriefView: rows },
+    // @ts-expect-error An untyped entry could be markup.
+    unchecked: { FullView: unchecked },
+    // @ts-expect-error Unknown fields could be markup.
+    unspecified: { FullView: unspecified },
+  })
+  expect(views.nodes.FullView).toBe(nodes)
 })
 
 it('allows components only on declared own-layout sections', () => {

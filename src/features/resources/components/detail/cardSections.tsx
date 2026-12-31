@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactElement } from 'react'
 import { BriefCardDescription, CardDescription } from './CardDescription'
 import { EffectListFullView, EffectListBriefView } from './EffectList'
 import { CostToCraft } from './CostToCraft'
@@ -18,7 +18,40 @@ import {
 } from './ResourceCardViews'
 
 import type { OWN_LAYOUT_SECTIONS } from './ownLayoutSections'
-export const SHARED_VIEWS = {
+import type { OpenItem } from './useOpenItemFromCard'
+
+type EntryFields<Value> = Value extends string | number | boolean | bigint | symbol | OpenItem
+  ? never
+  : Value extends readonly (infer Entry)[]
+    ? Entry
+    : Value extends object
+      ? Value[keyof Value]
+      : never
+
+type CanHoldMarkup<Value, Previous = never> = ReactElement extends Value
+  ? true
+  : [Extract<Value, ReactElement>] extends [never]
+    ? [Value, Previous] extends [Previous, Value]
+      ? false
+      : CanHoldMarkup<EntryFields<Value>, Value>
+    : true
+
+type DataView<View> = View extends (props: infer Props) => unknown
+  ? Props extends { entries: infer Entries }
+    ? true extends CanHoldMarkup<Entries>
+      ? never
+      : View
+    : never
+  : never
+
+export function sharedViews<Views>(
+  views: Views & {
+    [Key in keyof Views]: { [Variant in keyof Views[Key]]: DataView<Views[Key][Variant]> }
+  },
+): Views {
+  return views
+}
+export const SHARED_VIEWS = sharedViews({
   description: { FullView: CardDescription, BriefView: BriefCardDescription },
   text: { FullView: CardDescription },
   names: { FullView: OtherNameView },
@@ -28,7 +61,7 @@ export const SHARED_VIEWS = {
   enchantments: { FullView: EnchantmentRowsView },
   list: { FullView: ListRowsView },
   counts: { FullView: CountsView },
-}
+})
 
 type OwnLayout = (typeof OWN_LAYOUT_SECTIONS)[number]
 export type SectionTable<Keys extends string> = {
