@@ -1,13 +1,104 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { StructuredDetailCard } from '../../../../components'
 import { createCostLine } from '../../../../lib/costLine'
 import { gallerySlug } from '../../dev/galleryItems'
-import { type CardFacts, headerFacts } from './cardFacts'
-import type { SectionTable } from './cardSections'
+import { CARD_FACTS, type CardFacts, headerFacts } from './cardFacts'
+import { REFERENCE_CARDS } from './referenceCards'
+import { ReferencePaneCard, ReferenceHoverCard } from './ResourceCard'
+import { CARD_SECTIONS, type SectionTable } from './cardSections'
 import { CardListRow } from './CardListRow'
 import { CountsView } from './ResourceCardViews'
+
+it('keeps header facts and sections in reading order', () => {
+  expect
+    .soft(Object.keys(CARD_FACTS))
+    .toEqual([
+      'minimumLevel',
+      'gearSlot',
+      'slots',
+      'level',
+      'pack',
+      'patron',
+      'raid',
+      'rare',
+      'bonusType',
+      'value',
+      'tier',
+      'family',
+      'craftingSystem',
+      'freeToPlay',
+      'npc',
+      'location',
+      'ingredients',
+      'pieces',
+      'bonusTiers',
+      'items',
+      'requires',
+      'matches',
+    ])
+  expect
+    .soft(Object.keys(CARD_SECTIONS))
+    .toEqual([
+      'description',
+      'matched-alias',
+      'verbose-name',
+      'origin',
+      'stats',
+      'granted-stats',
+      'enchantments',
+      'enchantment-lines',
+      'damage',
+      'set-bonuses',
+      'clickies',
+      'quests',
+      'accepted-items',
+      'rule-conditions',
+      'items',
+      'augments',
+      'recipes',
+      'found-on',
+      'sources',
+      'source-location',
+      'status',
+      'cost-to-craft',
+    ])
+})
+
+it.each([ReferencePaneCard, ReferenceHoverCard])(
+  'uses table order for a reversed definition in %s',
+  (Card) => {
+    const definition = vi.spyOn(REFERENCE_CARDS.enchantment, 'useCard').mockReturnValue({
+      kind: 'enchantment',
+      name: 'Strength',
+      facts: { value: '+3', bonusType: 'Insight' },
+      sections: {
+        'found-on': [{ label: 'Items', value: 1 }],
+        'verbose-name': ['Insightful Strength'],
+        'matched-alias': ['Strength'],
+      },
+    })
+    try {
+      const { container } = render(
+        <Card reference={{ kind: 'enchantment', slug: gallerySlug('strength') }} />,
+      )
+      expect(
+        Array.from(
+          container.querySelectorAll('[data-card-piece="fact-label"]'),
+          (node) => node.textContent,
+        ),
+      ).toEqual(['Type', 'Value'])
+      expect(
+        Array.from(container.querySelectorAll('[data-section-key]'), (node) =>
+          node.getAttribute('data-section-key'),
+        ),
+      ).toEqual(['matched-alias', 'verbose-name', 'found-on'])
+    } finally {
+      definition.mockRestore()
+    }
+  },
+)
 
 it('requires strings in list names and prices and data in facts', () => {
   const line = createCostLine('ingredient', gallerySlug('dust'), 'Dust', 1)

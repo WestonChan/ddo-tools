@@ -12,7 +12,7 @@ import { CardNumber } from './CardNumber'
 import { ReferenceName } from './ReferenceName'
 import type { CardReference } from './cardReferences'
 
-const CARD_FACTS = {
+export const CARD_FACTS = {
   minimumLevel: { ...ITEM_FIELDS['/minimum_level'], type: 'number' },
   gearSlot: { ...ITEM_FIELDS['/slot'], type: 'text' },
   slots: { label: 'Slots', type: 'slots' },
