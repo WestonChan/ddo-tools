@@ -21,7 +21,7 @@ const CARD_FACTS = {
   patron: { label: 'Patron', type: 'text' },
   raid: { label: 'Raid', type: 'isYes' },
   rare: { label: 'Rare', type: 'isYes' },
-  type: { label: 'Type', type: 'text' },
+  bonusType: { label: 'Type', type: 'text' },
   value: { label: 'Value', type: 'amount' },
   tier: { label: 'Tier', type: 'texts' },
   family: { label: 'Family', type: 'text' },

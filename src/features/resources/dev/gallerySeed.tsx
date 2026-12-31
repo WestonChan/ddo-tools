@@ -103,7 +103,6 @@ function effectDetailFor(
     slug: effect.slug,
     name: effect.name,
     kind: effect.kind ?? 'effect',
-    category: effect.bonusType,
     verbose_name_template: effect.verboseName ?? null,
     description_template: effect.description,
     wiki_url: null,
@@ -155,9 +154,12 @@ function galleryEffectDetails(): ApiEffectDetail[] {
   )
   for (const effect of effects) {
     const detail = details.get(effect.slug)!
-    for (const { statName, statSlug, group, bonusType, scale } of effect.bonuses) {
+    for (const { statName, statSlug, statCategory, group, bonusType, scale } of effect.bonuses) {
       if (statSlug && !details.has(statSlug))
-        details.set(statSlug, effectDetailFor({ slug: statSlug, name: statName, kind: 'stat' }, 0))
+        details.set(statSlug, {
+          ...effectDetailFor({ slug: statSlug, name: statName, kind: 'stat' }, 0),
+          category: statCategory,
+        })
       if (group && !details.has(group.slug))
         details.set(group.slug, effectDetailFor({ ...group, kind: 'group' }, 0))
       const rule = { amount_from: 1, scale, rounding: 'down', bonus_type: bonusType }

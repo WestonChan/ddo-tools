@@ -68,7 +68,7 @@ export function useBonusDetailDefinition({
     ...(effect ? matchingDamageExpressions(effect, modifiers) : []),
   ]
   const facts = {
-    type: effect?.bonusType ?? enhancement?.type ?? detail?.category,
+    bonusType: effect?.bonusType ?? enhancement?.type,
     value: displayedValue,
     tier: tier && [tier.group, `Step ${tier.rank}${stepCountLabel}`],
   }

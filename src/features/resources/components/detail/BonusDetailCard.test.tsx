@@ -18,6 +18,7 @@ import ringResponse from '../../queries/fixtures/item-adversion.json'
 import type { ApiEffectDetail, ApiItemDetail, ServedEffect } from '../../../../lib/api'
 import { apiFixture, effectDetailFixture } from '../../../../test/apiFixture'
 import { GalleryQueryClient } from '../../dev/GalleryQueryClient'
+import statResponse from '../../queries/fixtures/effect-abjuration-focus.json'
 import groupResponse from '../../queries/fixtures/effect-charisma-skills.json'
 import mightyResponse from '../../queries/fixtures/effects-page-mighty.json'
 import { effectVocabularyQueryOptions } from '../../queries/itemFilterVocabularies'
@@ -37,7 +38,7 @@ afterEach(() => {
 const groupDetail = effectDetailFixture(apiFixture(groupResponse))
 const matchedAlias = mightyResponse.effects[0].matched_alias
 
-function renderWithGroupDetail(
+function renderWithEffectDetail(
   card: ReactNode,
   detail: ApiEffectDetail = groupDetail,
 ): HTMLElement {
@@ -84,7 +85,7 @@ it.each([
   'agrees on the pane icon and W for $kind with page $href (case %#)',
   async ({ kind, name, href, pane, hover, detail }) => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
-    const container = renderWithGroupDetail(
+    const container = renderWithEffectDetail(
       <HoverCardProvider>
         {pane}
         <WikiCardAnchor kind={kind}>{hover}</WikiCardAnchor>
@@ -108,7 +109,7 @@ it.each([
 )
 
 it('names the matched alias once in the pane and in the hover card', () => {
-  const container = renderWithGroupDetail(
+  const container = renderWithEffectDetail(
     <>
       <BonusDetailCard detailSlug={groupDetail.slug} matchedAlias={matchedAlias} />
       <BonusHoverCard detailSlug={groupDetail.slug} matchedAlias={matchedAlias} />
@@ -126,9 +127,17 @@ for (const [variant, Card] of [
   ['pane', BonusDetailCard],
   ['hover', BonusHoverCard],
 ] as const) {
+  it(`omits Type and the category for a stat opened by slug in the ${variant}`, () => {
+    const stat = effectDetailFixture(apiFixture(statResponse))
+    const container = renderWithEffectDetail(<Card detailSlug={stat.slug} />, stat)
+    expect(container.querySelector('.detail-card__name')).toHaveTextContent(stat.name)
+    expect(screen.queryByText('Type')).toBeNull()
+    expect(container).not.toHaveTextContent(statResponse.category)
+  })
+
   it(`links the group, each member and the single stat once in the ${variant}`, () => {
     const effect = toEffect(command as ServedEffect, 0)
-    const container = renderWithGroupDetail(<Card effect={effect} />)
+    const container = renderWithEffectDetail(<Card effect={effect} />)
     const stats = container.querySelector('[data-section-key="granted-stats"]')!
     const names = [
       command.bonuses[0].group!.name,
@@ -141,7 +150,7 @@ for (const [variant, Card] of [
   })
 
   it(`links every referenced filter target in the ${variant}`, () => {
-    const container = renderWithGroupDetail(<Card detailSlug={groupDetail.slug} />)
+    const container = renderWithEffectDetail(<Card detailSlug={groupDetail.slug} />)
     const stats = container.querySelector('[data-section-key="granted-stats"]')!
     expect(
       [...stats.querySelectorAll('[data-toggles-card]')].map((name) => name.textContent),
@@ -168,7 +177,7 @@ for (const [variant, Card] of [
       } as ServedEffect,
       0,
     )
-    const container = renderWithGroupDetail(<Card effect={effect} />)
+    const container = renderWithEffectDetail(<Card effect={effect} />)
     const rows = [...container.querySelectorAll('.resources-effect-ungrouped-bonus')]
     expect(rows.map((row) => row.querySelectorAll('[tabindex="0"]').length)).toEqual([0, 0, 1, 1])
     expect(rows[0]).toHaveTextContent('CharismaInsight+2')
@@ -208,7 +217,9 @@ it('lists each stat of a group with its bonus type in the pane and in the hover 
 })
 
 it.each([undefined, null])('adds nothing when the matched alias is %s', (absentAlias) => {
-  renderWithGroupDetail(<BonusHoverCard detailSlug={groupDetail.slug} matchedAlias={absentAlias} />)
+  renderWithEffectDetail(
+    <BonusHoverCard detailSlug={groupDetail.slug} matchedAlias={absentAlias} />,
+  )
   expect(screen.getByText(groupDetail.name)).toBeInTheDocument()
   expect(screen.queryByText('Also called')).toBeNull()
 })
