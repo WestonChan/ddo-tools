@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   createMemoryHistory,
+  type HistoryState,
   Link,
   type RegisteredRouter,
   RouterProvider,
@@ -323,6 +324,52 @@ it.each([true, false])(
       await waitFor(() => expect(search()).toHaveValue('rings'))
       await waitFor(() => expect(ledger().scrollTop).toBe(133))
     }
+  },
+)
+
+it.each([
+  { searchQuery: 'new', isReducer: false },
+  { searchQuery: 'new', isReducer: true },
+  { searchQuery: 'old', isReducer: false },
+  { searchQuery: 'old', isReducer: true },
+])(
+  'lands on $searchQuery beside the item with copied state (reducer $isReducer)',
+  async ({ searchQuery, isReducer }) => {
+    const { router, history } = await openList(itemPath + '?q=old')
+    const title = await heading(ring.name)
+    const visit = history.location.state.listVisitId
+    expect(visit).toBeDefined()
+    scrollList(125)
+    await act(() =>
+      router.navigate({
+        ...itemListLink({ searchQuery }),
+        state: isReducer
+          ? (previous: HistoryState) => ({ ...previous, source: 'from card' })
+          : true,
+      }),
+    )
+    expect(history.location.href).toBe(itemPath + '?q=' + searchQuery)
+    await waitFor(() => expect(search()).toHaveValue(searchQuery))
+    expect(await heading(ring.name)).toBe(title)
+    expect(ledger().scrollTop).toBe(0)
+    if (isReducer) expect(history.location.state).toMatchObject({ source: 'from card' })
+    const destination = history.location.state.listVisitId
+    if (searchQuery === 'old') {
+      expect(history.length).toBe(1)
+      expect(destination).toBe(visit)
+      return
+    }
+    expect(history.length).toBe(2)
+    expect(destination).toBeDefined()
+    expect(destination).not.toBe(visit)
+    act(() => history.back())
+    await waitFor(() => expect(search()).toHaveValue('old'))
+    expect(history.location.state.listVisitId).toBe(visit)
+    await waitFor(() => expect(ledger().scrollTop).toBe(125))
+    act(() => history.forward())
+    await waitFor(() => expect(search()).toHaveValue('new'))
+    expect(history.location.state.listVisitId).toBe(destination)
+    expect(await heading(ring.name)).toBe(title)
   },
 )
 

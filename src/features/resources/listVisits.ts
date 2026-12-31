@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import { useRouter, type HistoryState, type RegisteredRouter } from '@tanstack/react-router'
 import { addressSearchString, parsedAddressSearch } from '../../lib/addressSearch'
-import { attachListLanding } from '../../lib/listVisitHistory'
+import { attachListLanding, listAddressWriteState } from '../../lib/listVisitHistory'
 import type { ListAddress } from './filters/listAddress'
 
 const SEARCH_WRITE_INTERVAL_MS = 500
@@ -86,7 +86,7 @@ function createVisits<List extends { searchQuery: string }>(
       to: pathname,
       search,
       hash,
-      state: { ...state, listVisitId: visitId },
+      state: listAddressWriteState(state, visitId),
       replace: true,
       resetScroll: false,
     })
