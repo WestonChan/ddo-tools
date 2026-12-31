@@ -55,6 +55,11 @@ interface ListPages<List> {
   pageAt: (router: RegisteredRouter, pathname: string) => string | null | undefined
 }
 
+interface ListVisitHooks {
+  useListVisit: () => string | null
+  useListLanding: (heldItemState: () => HistoryState | undefined) => void
+}
+
 interface ListVisits {
   attach: () => () => void
   subscribe: (listener: () => void) => () => void
@@ -145,7 +150,9 @@ function createVisits<List extends { searchQuery: string }>(
   return { attach, subscribe, snapshot: () => (isAttached ? visitId : null) }
 }
 
-export function createListVisitHooks<List extends { searchQuery: string }>(pages: ListPages<List>) {
+export function createListVisitHooks<List extends { searchQuery: string }>(
+  pages: ListPages<List>,
+): ListVisitHooks {
   const visitsByRouter = new WeakMap<RegisteredRouter, ListVisits>()
   function useListVisit(): string | null {
     const router = useRouter()
