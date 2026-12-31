@@ -234,8 +234,8 @@ it('shows a captured text-only effect name and keeps its prose on hover', () => 
 it.each([
   toEffect(
     apiFixture(blueChoices)
-      .augments.flatMap((gem) => gem.effects)
-      .find((effect) => effect.effect.slug === capturedRiposteDetail.slug) as ServedEffect,
+      .augments.flatMap((gem) => gem.effects as ServedEffect[])
+      .find((effect) => effect.effect?.slug === capturedRiposteDetail.slug)!,
     0,
   ),
   toEffect(capturedTextOnlyItem.effects[0] as ServedEffect, 0),
