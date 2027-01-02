@@ -43,16 +43,12 @@ function reportFailure(error: CopyError, outcome: 'older-data' | 'from-memory'):
   tellPage({ kind: 'copy-failure', problem: error.problem, detail: error.message, outcome })
 }
 
-async function openPair(pair: VerifiedPair): Promise<void> {
+function openPair(pair: VerifiedPair): Promise<void> {
+  const failedFiles = filesKey(pair.description)
   tellPage({ kind: 'opening' })
-  try {
-    answerQuestionsWith(await openedApi(pair))
-  } catch (error) {
-    throw new CopyError('would-not-open', errorText(error), {
-      cause: error,
-      failedFiles: filesKey(pair.description),
-    })
-  }
+  return openedApi(pair).then(answerQuestionsWith, (error: unknown) => {
+    throw new CopyError('would-not-open', errorText(error), { cause: error, failedFiles })
+  })
 }
 
 function reportOpened(
@@ -113,7 +109,9 @@ async function openStoredPair(attempts: OpeningAttempts): Promise<'memory' | 'st
       continue
     }
     try {
-      await openPair(pair)
+      const opening = openPair(pair)
+      pair = null
+      await opening
     } catch (error) {
       if (!(error instanceof CopyError)) throw error
       attempts.lastFailure = error
