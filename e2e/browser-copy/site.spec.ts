@@ -332,13 +332,13 @@ test('a silent opening lets the visitor try again', async ({ page, published }) 
 for (const loss of ['worker stopped', 'answer too slow']) {
   test(`Retry recovers after two lost copies: ${loss}`, async ({ page }) => {
     await page.clock.install()
-    const stopped = loss === 'worker stopped'
+    const hasStopped = loss === 'worker stopped'
     await changeWorkers(
       page,
       `self.addEventListener('message', event => {
         event.stopImmediatePropagation()
         self.hasQuestion = true
-        ${stopped ? "throw new Error('Worker stopped')" : ''}
+        ${hasStopped ? "throw new Error('Worker stopped')" : ''}
       });`,
       2,
     )
@@ -347,14 +347,14 @@ for (const loss of ['worker stopped', 'answer too slow']) {
     await page.goto('/resources/items')
     for (const index of [0, 1]) {
       await expect.poll(() => workers.length).toBeGreaterThan(index)
-      if (!stopped) {
+      if (!hasStopped) {
         await expect.poll(() => workers[index].evaluate('self.hasQuestion')).toBe(true)
         await page.clock.runFor(60_000)
       }
     }
     await expect(page.getByText('The game data stopped working.')).toBeVisible()
     expect(await reportedAnswerer(page)).toContain(
-      stopped
+      hasStopped
         ? 'the background script that holds the copy stopped'
         : 'the copy took too long to answer',
     )
