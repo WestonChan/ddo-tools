@@ -139,6 +139,8 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
       epicLevel: null,
       isRaid: true,
       items: [],
+      augments: [],
+      vendorOffers: [],
     },
     {
       slug: gallerySlug('long-raid'),
@@ -149,6 +151,8 @@ export function seedGalleryFilterVocabularies(queryClient: QueryClient): void {
       epicLevel: null,
       isRaid: true,
       items: [],
+      augments: [],
+      vendorOffers: [],
     },
   ]
   queryClient.setQueryData(

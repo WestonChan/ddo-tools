@@ -131,6 +131,42 @@ it('gives the full view every entry, and the brief view the first ones and then 
   expect(briefView.mock.lastCall?.[0].entries).toEqual(entries.slice(2))
 })
 
+it('keeps folds with their linked headings when sections share a table key', () => {
+  const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const card = (names: string[]): JSX.Element => (
+    <StructuredDetailCard
+      variant="hover"
+      kicker="Quest"
+      name="Quest"
+      facts={[]}
+      sections={names.map((name) =>
+        detailCardSection({
+          key: 'offers',
+          instanceKey: name,
+          heading: <a href={`#${name}`}>{name}</a>,
+          entries: [name + ' first', name + ' last'],
+          FullView: TextRows,
+          briefEntryLimit: 1,
+        }),
+      )}
+    />
+  )
+  const { container, rerender } = render(card(['East', 'West']))
+  fireEvent.click(screen.getAllByRole('button', { name: '+1 more' })[0])
+  expect(screen.queryByText('West last')).toBeNull()
+  rerender(card(['North', 'East', 'West']))
+  expect(container.querySelectorAll('[data-section-key="offers"]')).toHaveLength(3)
+  expect(screen.getByRole('link', { name: 'East' })).toBeInTheDocument()
+  expect(screen.getByText('East last')).toBeInTheDocument()
+  expect(screen.queryByText('North last')).toBeNull()
+  fireEvent.click(screen.getAllByRole('button', { name: '+1 more' })[1])
+  rerender(card(['West', 'East']))
+  expect(screen.getByText('West last')).toBeInTheDocument()
+  expect(screen.getByText('East last')).toBeInTheDocument()
+  expect(errors).not.toHaveBeenCalled()
+  errors.mockRestore()
+})
+
 it.each([
   { heading: 'Pieces', entryCount: 4, isFolded: true },
   { heading: undefined, entryCount: 4, isFolded: true },

@@ -36,6 +36,7 @@ import {
 import { countLabel } from '../components/detail/countLabel'
 import { CARD_SECTIONS } from '../components/detail/cardSections'
 
+import type { QuestDetail } from '../queries/quests'
 import type { SourceDetail } from '../queries/sources'
 import type { NoteKind } from '../queries/notes'
 import {
@@ -673,6 +674,11 @@ describe('gallery specimens', () => {
           : [],
       ),
     ]
+    for (const [, vendor] of client.getQueriesData<SourceDetail>({
+      queryKey: ['sources', 'vendor'],
+    })) {
+      references.push({ kind: 'vendor', slug: vendor!.slug, price: [] })
+    }
     for (const reference of references) {
       const owner = client.getQueryData<SourceDetail>(
         sourceDetailQueryOptions(reference.kind, reference.slug!).queryKey,
@@ -681,6 +687,7 @@ describe('gallery specimens', () => {
       const lines = [
         ...reference.price,
         ...owner.items.flatMap((item) => item.price),
+        ...owner.augments.flatMap((augment) => augment.price),
         ...owner.recipes.flatMap((recipe) => recipe.costLines),
       ]
       for (const line of lines) {
@@ -1115,16 +1122,40 @@ describe('gallery queries', () => {
         ),
       ),
     ).toBe(true)
-    for (const item of GALLERY_ITEMS) {
-      for (const quest of item.quests) {
-        const detail = queryClient.getQueryData<{
-          items: {
-            slug: Slug
-          }[]
-        }>(questDetailQueryOptions(quest.slug).queryKey)
-        for (const piece of detail?.items ?? []) requireItem(piece)
+    const quests = queryClient.getQueriesData<QuestDetail>({ queryKey: ['quests', 'detail'] })
+    const sources = queryClient.getQueriesData<SourceDetail>({ queryKey: ['sources'] })
+    const places = [...quests, ...sources].map(([, detail]) => detail!)
+    for (const place of places) {
+      for (const item of place.items) requireItem(item)
+      for (const augment of place.augments)
+        require('augment', augmentDetailQueryOptions(augment.slug).queryKey)
+      for (const { vendor, items, augments } of place.vendorOffers) {
+        const key = sourceDetailQueryOptions('vendor', vendor.slug).queryKey
+        require('vendor', key)
+        const seller = queryClient.getQueryData<SourceDetail>(key)
+        const location = 'kind' in place ? seller?.event : seller?.quest
+        expect(location).toEqual({ slug: place.slug, name: place.name })
+        expect(seller?.items).toEqual(items)
+        expect(seller?.augments).toEqual(augments)
+      }
+      if ('kind' in place && place.kind === 'vendor') {
+        if (place.quest) require('vendor quest', questDetailQueryOptions(place.quest.slug).queryKey)
+        if (place.event)
+          require('vendor event', sourceDetailQueryOptions('event', place.event.slug).queryKey)
+      }
+      if ('kind' in place && place.kind === 'event') {
+        for (const kind of ['items', 'augments'] as const) {
+          const products = new Set(place[kind].map((product) => product.slug))
+          for (const seller of place.vendorOffers)
+            for (const row of seller[kind]) products.add(row.slug)
+          expect(kind === 'items' ? place.itemCount : place.augmentCount).toBe(products.size)
+        }
       }
     }
+    expect(quests.some(([, quest]) => quest!.vendorOffers.length > 1)).toBe(true)
+    expect(
+      sources.some(([, source]) => source!.kind === 'event' && source!.vendorOffers.length > 0),
+    ).toBe(true)
     const targets = queryClient
       .getQueriesData<ApiEffectDetail>({ queryKey: ['effects', 'detail'] })
       .flatMap(([, detail]) => detail?.bonuses ?? [])

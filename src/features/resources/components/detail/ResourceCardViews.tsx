@@ -65,7 +65,7 @@ export function ListRowsView({
     <div className="resources-hover-rows resources-linked-items">
       {entries.map((row, index) => (
         <CardListRow
-          key={'slug' in row.card ? row.card.kind + '-' + row.card.slug : index}
+          key={'slug' in row.card ? `${row.card.kind}-${row.card.slug}-${index}` : index}
           {...row}
         />
       ))}

@@ -171,7 +171,7 @@ test('a translated body models Safari’s shifted fixed box for a hover card bes
   )
   await page.route(
     (url) => url.pathname === `/v1/quests/${raid.slug}`,
-    (route) => route.fulfill({ json: { ...raid, items: [] } }),
+    (route) => route.fulfill({ json: { ...raid, items: [], augments: [] } }),
   )
   await page.goto('/resources/items')
   const button = page.getByRole('button', { name: 'Raid', exact: true })

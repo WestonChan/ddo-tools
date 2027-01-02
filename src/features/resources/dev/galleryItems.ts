@@ -47,6 +47,8 @@ import tierThree from '../queries/fixtures/augments-legendary-greensteel-equipme
 import escalation from '../queries/fixtures/set-escalation.json'
 import ethereal from '../queries/fixtures/set-ethereal.json'
 import { toSetDetail, type SetDetail } from '../queries/sets'
+import type { QuestDetail } from '../queries/quests'
+import type { VendorOffers, SourceItem, SourceAugment } from '../queries/placeLoot'
 import type { SourceDetail, ItemListDefinition, ItemRuleDefinition } from '../queries/sources'
 import type { SocketPicks, SocketPick } from '../components/detail/socketPicks'
 export function gallerySlug(text: string): Slug {
@@ -1149,6 +1151,8 @@ const GALLERY_CHEST_TEXT_ITEMS: readonly Item[] = [
     ],
   }),
 )
+const festival = itemSource('event', 'Event reward', 'gallery-festival', 'Gallery Festival')
+
 export const GALLERY_ITEMS: readonly Item[] = [
   ...GALLERY_SLOT_EXAMPLES.map((example) => example.item),
   FILLED_SOCKET_ITEM,
@@ -1516,7 +1520,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
       itemSource('challengePack', 'Challenge rewards', null, 'Gallery Challenge', {
         isRareLoot: true,
       }),
-      itemSource('event', 'Event reward', 'gallery-festival', 'Gallery Festival'),
+      festival,
       itemSource('starter', null, null, 'Starting gear'),
     ],
   }),
@@ -1858,6 +1862,95 @@ export function galleryItemBySlug(slug: Slug): Item {
   if (!item) throw new Error(`Unknown gallery item: ${slug}`)
   return item
 }
+const galleryDust = createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 2)
+function galleryOfferItem(item: Item, price: CostLine): SourceItem {
+  return {
+    slug: item.slug,
+    name: item.name,
+    slot: item.equipmentSlot,
+    minimumLevel: item.minimumLevel,
+    isRareLoot: false,
+    chest: null,
+    tier: null,
+    price: [price],
+  }
+}
+function galleryLootAugment({ slug, name, minimumLevel }: AugmentDetail): SourceAugment {
+  return { slug, name, minimumLevel, isRareLoot: false, chest: null, price: [] }
+}
+
+const [sharedItem] = GALLERY_ITEMS
+const questOffers: VendorOffers[] = [
+  {
+    vendor: { slug: gallerySlug('hollow-smith'), name: 'Hollow Smith' },
+    items: GALLERY_ITEMS.slice(0, 5).map((item) => galleryOfferItem(item, galleryDust)),
+    augments: [{ ...galleryLootAugment(GALLERY_AUGMENTS[2]), price: [galleryDust] }],
+  },
+  {
+    vendor: { slug: gallerySlug('relic-exchange'), name: 'Relic Exchange' },
+    items: [
+      galleryOfferItem(
+        sharedItem,
+        createCostLine('item_list', GALLERY_ITEM_LIST.slug, GALLERY_ITEM_LIST.name, 3),
+      ),
+    ],
+    augments: [],
+  },
+]
+const festivalOffers: VendorOffers[] = [
+  {
+    vendor: { slug: gallerySlug('festival-trader'), name: 'Festival Trader' },
+    items: GALLERY_ITEMS.slice(0, 2).map((item) => galleryOfferItem(item, galleryDust)),
+    augments: [],
+  },
+]
+
+export const GALLERY_SELLER_QUEST: QuestDetail = {
+  slug: gallerySlug('hollow-market'),
+  name: 'The Hollow Market',
+  pack: 'Gallery Pack',
+  patron: null,
+  level: 12,
+  epicLevel: null,
+  isRaid: false,
+  items: [
+    {
+      slug: sharedItem.slug,
+      name: sharedItem.name,
+      slot: sharedItem.equipmentSlot,
+      minimumLevel: sharedItem.minimumLevel,
+    },
+  ],
+  augments: GALLERY_AUGMENTS.slice(0, 2).map(({ slug, name, minimumLevel }) => ({
+    slug,
+    name,
+    minimumLevel,
+  })),
+  vendorOffers: questOffers,
+}
+
+export const GALLERY_PLACE_VENDORS: SourceDetail[] = [
+  ...questOffers.map((offers) => ({
+    ...offers,
+    quest: { slug: GALLERY_SELLER_QUEST.slug, name: GALLERY_SELLER_QUEST.name },
+    event: null,
+  })),
+  ...festivalOffers.map((offers) => ({
+    ...offers,
+    event: { slug: festival.slug!, name: festival.name },
+    quest: null,
+  })),
+].map(({ vendor, items, augments, quest, event }) => ({
+  ...gallerySourceDetail('vendor', vendor.slug, vendor.name),
+  quest,
+  event,
+  items,
+  augments,
+  itemLists: items.some((item) => item.price.some((line) => line.kind === 'item_list'))
+    ? [GALLERY_ITEM_LIST]
+    : [],
+}))
+
 export function gallerySourceDetail(
   kind: SourceDetail['kind'],
   slug: Slug,
@@ -1869,26 +1962,47 @@ export function gallerySourceDetail(
     )
     return source ? [{ item, source }] : []
   })
+  const isFestival = kind === 'event' && slug === festival.slug
+  const isPack = kind === 'adventurePack' && slug === gallerySlug('gallery-pack')
+  const vendorOffers = isFestival ? festivalOffers : []
+  const augments = isFestival
+    ? GALLERY_AUGMENTS.slice(0, 2).map(galleryLootAugment)
+    : isPack
+      ? [{ ...galleryLootAugment(GALLERY_AUGMENTS[0]), chest: 'end chest', isRareLoot: true }]
+      : []
+  const items = carriers.map(({ item, source }) => ({
+    slug: item.slug,
+    name: item.name,
+    slot: item.equipmentSlot,
+    minimumLevel: item.minimumLevel,
+    isRareLoot: source.isRareLoot,
+    chest: source.chest,
+    price: source.price,
+    tier: null,
+    pack: null,
+  }))
+  function eventCount(collection: 'items' | 'augments'): number | null {
+    if (kind !== 'event') return null
+    const given = collection === 'items' ? items : augments
+    const sold = vendorOffers.flatMap((offer) => offer[collection])
+    return new Set([...given, ...sold].map((product) => product.slug)).size
+  }
   return {
     kind,
     slug,
     name,
+    items,
+    augments,
+    vendorOffers,
+    itemCount: eventCount('items'),
+    augmentCount: eventCount('augments'),
     pack: kind === 'questChain' ? 'Gallery Pack' : null,
     isFreeToPlay: kind === 'adventurePack' ? false : null,
+    quest: null,
+    event: null,
     npc: kind === 'vendor' ? 'Raam Lukress' : null,
     location: kind === 'vendor' ? 'Blue Water Inn' : null,
     ingredientCount: kind === 'craftingSystem' ? 4 : null,
-    items: carriers.map(({ item, source }) => ({
-      slug: item.slug,
-      name: item.name,
-      slot: item.equipmentSlot,
-      minimumLevel: item.minimumLevel,
-      isRareLoot: source.isRareLoot,
-      chest: source.chest,
-      price: source.price,
-      tier: null,
-      pack: null,
-    })),
     quests:
       kind === 'questChain' || kind === 'saga'
         ? [{ slug: gallerySlug('delvers-hollow'), name: "Delver's Hollow", level: 12 }]

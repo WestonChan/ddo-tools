@@ -1,7 +1,8 @@
 import { useOpenItemFromCard, type OpenItem } from './useOpenItemFromCard'
 
-import type { CardReference } from './cardReferences'
-import type { ReactNode } from 'react'
+import type { QuestDetail } from '../../queries/quests'
+import type { CardReference, ItemDefinitionOwner } from './cardReferences'
+import type { ComponentProps, ReactNode } from 'react'
 
 import { apiDetailPath, type Slug } from '../../../../lib/api'
 import { ApiErrorNotice } from '../../../../components'
@@ -12,6 +13,8 @@ import { damageExpression } from './structuredRows'
 import { useItemDetailDefinition } from './ItemDetailCard'
 import { useItemCardContent } from './useItemCardContent'
 
+import type { CardSections } from './cardSections'
+import type { CardListRow } from './CardListRow'
 import type { ResourceDefinition } from './ResourceCard'
 import type { CardFacts } from './cardFacts'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
@@ -72,6 +75,43 @@ function augmentFacts(augment: NonNullable<ReturnType<typeof useAugment>['data']
   return { minimumLevel: augment.minimumLevel, slots: augment.slots }
 }
 
+function itemRow(
+  item: QuestDetail['items'][number],
+  onOpenItem: OpenItem,
+  owner: ItemDefinitionOwner | null = null,
+): ComponentProps<typeof CardListRow> {
+  return { ...item, owner, card: { kind: 'item', slug: item.slug, onOpenItem } }
+}
+
+function augmentRow(
+  augment: QuestDetail['augments'][number],
+  onOpenItem: OpenItem,
+  owner: ItemDefinitionOwner | null = null,
+): ComponentProps<typeof CardListRow> {
+  return { ...augment, owner, onOpenItem, card: { kind: 'augment', slug: augment.slug } }
+}
+
+function lootSections(
+  loot: Pick<QuestDetail, 'items' | 'augments' | 'vendorOffers'>,
+  openItem: OpenItem,
+  owner: ItemDefinitionOwner | null = null,
+): CardSections {
+  return {
+    items: loot.items.map((item) => itemRow(item, openItem, owner)),
+    augments: loot.augments.map((augment) => augmentRow(augment, openItem, owner)),
+    'vendor-offers': loot.vendorOffers.map(({ vendor, items, augments }) => {
+      const seller = { kind: 'vendor' as const, slug: vendor.slug }
+      return {
+        vendor: { ...seller, name: vendor.name, onOpenItem: openItem },
+        rows: [
+          ...items.map((item) => itemRow(item, openItem, seller)),
+          ...augments.map((augment) => augmentRow(augment, openItem, seller)),
+        ],
+      }
+    }),
+  }
+}
+
 export function useQuestDetailDefinition({
   questSlug,
   onOpenItem,
@@ -99,20 +139,12 @@ export function useQuestDetailDefinition({
       ),
     })
   const quest = questQuery.data
-  const uniqueItems = [...new Map(quest.items.map((item) => [item.slug, item])).values()]
-  const facts = questFacts(quest)
-  const sections = {
-    items: uniqueItems.map((item) => ({
-      ...item,
-      card: { kind: 'item' as const, slug: item.slug, onOpenItem: openItem },
-    })),
-  }
   return {
     kind: 'quest',
     itemsHeading: 'Drops here',
     name: quest.name,
-    facts,
-    sections,
+    facts: questFacts(quest),
+    sections: lootSections(quest, openItem),
   }
 }
 
@@ -210,11 +242,7 @@ export function useSourceDetailDefinition(props: SourceDetailCardProps): Resourc
             card: { ...definition, owner, onOpenItem: openItem },
           }))
         : [],
-    items: source.items.map((item) => ({
-      ...item,
-      owner,
-      card: { kind: 'item' as const, slug: item.slug, onOpenItem: openItem },
-    })),
+    ...lootSections(source, openItem, owner),
     recipes: source.recipes.map((recipe) => ({
       recipe,
       owner,
@@ -223,14 +251,17 @@ export function useSourceDetailDefinition(props: SourceDetailCardProps): Resourc
   }
   return {
     kind: source.kind,
-    itemsHeading: source.kind === 'questChain' || source.kind === 'saga' ? 'Rewards' : 'Items',
+    itemsHeading:
+      source.kind === 'event' || source.kind === 'questChain' || source.kind === 'saga'
+        ? 'Rewards'
+        : 'Items',
     name: source.name,
-    facts: sourceFacts(source),
+    facts: sourceFacts(source, props.onOpenItem),
     sections,
   }
 }
 
-function sourceFacts(source: SourceDetail): CardFacts {
+function sourceFacts(source: SourceDetail, onOpenItem?: OpenItem): CardFacts {
   switch (source.kind) {
     case 'adventurePack':
       return {
@@ -242,9 +273,14 @@ function sourceFacts(source: SourceDetail): CardFacts {
     case 'craftingSystem':
       return { pack: source.pack, npc: source.npc, ingredients: source.ingredientCount }
     case 'vendor':
-      return { pack: source.pack, location: source.location }
+      return {
+        pack: source.pack,
+        quest: source.quest ? [{ kind: 'quest', ...source.quest, onOpenItem }] : null,
+        event: source.event ? [{ kind: 'event', ...source.event, onOpenItem }] : null,
+        location: source.location,
+      }
     case 'event':
-      return { items: source.items.length }
+      return { items: source.itemCount, augments: source.augmentCount || null }
   }
 }
 
@@ -278,15 +314,8 @@ export function useSetDetailDefinition({
   const facts = setFacts(set.items.length + set.augments.length, set.tiers.length)
   const sections = {
     'set-bonuses': setTiers(set.tiers, set.name),
-    items: set.items.map((item) => ({
-      ...item,
-      card: { kind: 'item' as const, slug: item.slug, onOpenItem: openItem },
-    })),
-    augments: set.augments.map(({ slug, name, minimumLevel }) => ({
-      name,
-      minimumLevel,
-      card: { kind: 'augment' as const, slug },
-    })),
+    items: set.items.map((item) => itemRow(item, openItem)),
+    augments: set.augments.map((augment) => augmentRow(augment, openItem)),
   }
   return {
     kind: 'set',

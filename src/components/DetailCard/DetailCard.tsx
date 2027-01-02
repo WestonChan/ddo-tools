@@ -82,7 +82,11 @@ export function StructuredDetailCard({
           {sections
             .filter((section) => section.entries.length > 0)
             .map((section) => (
-              <DetailCardSection key={section.key} section={section} variant={variant} />
+              <DetailCardSection
+                key={JSON.stringify([section.key, section.instanceKey])}
+                section={section}
+                variant={variant}
+              />
             ))}
           {cardFooter}
           {footer}

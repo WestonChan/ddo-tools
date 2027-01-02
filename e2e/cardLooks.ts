@@ -130,7 +130,7 @@ export const CARD_LOOKS: Record<CardPiece, CardLook> = {
       '.augment-slot-symbol--dino': { background: 'var(--stone-500)' },
     },
   },
-  'section-heading': { ...eyebrow, bottom: hairline },
+  'section-heading': { ...eyebrow, bottom: hairline, link: 'inherit' },
   'fold-action': {
     only: 'hover',
     size: 'label',

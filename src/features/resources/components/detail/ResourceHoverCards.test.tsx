@@ -17,7 +17,6 @@ import {
 } from './ResourceCard'
 import { sourceNameCard } from './referenceCards'
 import { ReferenceName } from './ReferenceName'
-import type { ApiCraftingSystemDetail, ApiVendorDetail } from '../../../../lib/api'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -31,7 +30,11 @@ import {
   type ApiAugment,
   type ApiAugmentDetail,
   type ServedEffect,
+  type ApiCraftingSystemDetail,
+  type ApiVendorDetail,
   type ApiItemDetail,
+  type ApiEventDetail,
+  type ApiQuestDetail,
   type ApiSetDetail,
 } from '../../../../lib/api'
 import { apiFixture, effectDetailFixture } from '../../../../test/apiFixture'
@@ -52,6 +55,13 @@ import sagaResponse from '../../queries/fixtures/saga-the-haunting-of-saltmarsh.
 import craftingSystemResponse from '../../queries/fixtures/crafting-system-slave-lords-crafting.json'
 import vendorResponse from '../../../../test/fixtures/vendor-morten-edgewright.json'
 import stepsVendorResponse from '../../queries/fixtures/vendor-steps-obliss.json'
+import { toQuestDetail } from '../../queries/quests'
+import relicResponse from '../../queries/fixtures/quest-a-relic-of-a-sovereign-past.json'
+import anniversaryResponse from '../../queries/fixtures/event-anniversary-party.json'
+import galriasResponse from '../../queries/fixtures/vendor-galrias-the-smith.json'
+import ruinsResponse from '../../queries/fixtures/quest-ruins-of-myth-drannor.json'
+import vecnaResponse from '../../queries/fixtures/adventure-pack-vecna-unleashed.json'
+import snowpeaksResponse from '../../queries/fixtures/event-snowpeaks-festival.json'
 import eventResponse from '../../queries/fixtures/event-treasure-of-crystal-cove.json'
 import blueChoices from '../../queries/fixtures/augments-picker-blue.json'
 import augmentResponse from '../../queries/fixtures/augment-martial--shocking-burst-stunning-10-heightened-awareness-4.json'
@@ -87,6 +97,44 @@ const saga = apiFixture(sagaResponse)
 const craftingSystem = apiFixture(craftingSystemResponse)
 const vendor = apiFixture(vendorResponse)
 const stepsVendor = apiFixture(stepsVendorResponse)
+const ruins = apiFixture(ruinsResponse)
+const snowpeaks = apiFixture(snowpeaksResponse)
+const vecna = apiFixture(vecnaResponse)
+const relic = apiFixture(relicResponse) as ApiQuestDetail
+const anniversary = apiFixture(anniversaryResponse) as ApiEventDetail
+const galrias = apiFixture(galriasResponse) as ApiVendorDetail
+const exchange = anniversary.items.find((row) => row.vendor)!
+const listOffer = stepsVendor.items[0]
+const stepsQuest: ApiQuestDetail = {
+  ...ruins,
+  slug: gallerySlug('list-prices'),
+  items: [
+    {
+      ...listOffer,
+      loot_type: null,
+      chest: null,
+      vendor: { slug: stepsVendor.slug, name: stepsVendor.name },
+    } as ApiQuestDetail['items'][number],
+  ],
+  augments: [
+    {
+      ...ruins.augments[0],
+      loot_type: null,
+      vendor: { slug: stepsVendor.slug, name: stepsVendor.name },
+      price: (stepsVendor as ApiVendorDetail).items[0].price,
+    },
+  ],
+}
+const twoVendorQuest: ApiQuestDetail = {
+  ...relic,
+  slug: gallerySlug('two-vendors'),
+  items: [
+    ...relic.items,
+    ...relic.items
+      .filter((item) => item.vendor)
+      .map((item) => ({ ...item, vendor: exchange.vendor!, price: exchange.price })),
+  ],
+}
 const event = apiFixture(eventResponse)
 const augment = apiFixture(augmentResponse)
 const capturedAugment = apiFixture(capturedAugmentResponse)
@@ -124,6 +172,33 @@ function cardForVariant(
     ['pane', pane],
     ['hover', hover],
   ]).get(variant)!
+}
+
+function questForSlug(slug: Slug): ReturnType<typeof toQuestDetail> {
+  const captured = [ruins, relic, stepsQuest, twoVendorQuest].find((quest) => quest.slug === slug)
+  if (captured) return toQuestDetail(captured)
+  const item = {
+    slug: slugFromPathSegment('test-11')!,
+    name: 'Storm Blade',
+    slot: 'Main Hand',
+    minimum_level: 20,
+    price: [],
+    vendor: null,
+    is_rare: false,
+    loot_type: 'chest',
+    chest: 'end chest',
+  }
+  return toQuestDetail({
+    slug,
+    name: 'The Storm',
+    pack: 'Storm Pack',
+    patron: 'House Storm',
+    level: slug === slugFromPathSegment('epic-only') ? null : 10,
+    epic_level: 30,
+    is_raid: true,
+    items: [item, { ...item, chest: 'other chest' }],
+    augments: [],
+  })
 }
 
 const navigateMock = vi.fn()
@@ -195,7 +270,7 @@ vi.mock('../../queries/useItems', () => ({
             modifiers: augment.modifiers,
           })),
   }),
-  useSourceDetail: (kind: import('../../queries/sources').SourceDetailKind) =>
+  useSourceDetail: (kind: import('../../queries/sources').SourceDetailKind, slug: Slug) =>
     ({
       adventurePack: () => ({
         isPending: pendingHoverKind === 'source',
@@ -226,11 +301,17 @@ vi.mock('../../queries/useItems', () => ({
       }),
       vendor: () => ({
         isPending: pendingHoverKind === 'source',
-        data: pendingHoverKind === 'source' ? undefined : toVendor(vendor as ApiVendorDetail),
+        data:
+          pendingHoverKind === 'source'
+            ? undefined
+            : toVendor(slug === galrias.slug ? galrias : (vendor as ApiVendorDetail)),
       }),
       event: () => ({
         isPending: pendingHoverKind === 'source',
-        data: pendingHoverKind === 'source' ? undefined : toEvent(event),
+        data:
+          pendingHoverKind === 'source'
+            ? undefined
+            : toEvent(slug === anniversary.slug ? anniversary : event),
       }),
     })[kind](),
   useQuest: (slug: Slug) => ({
@@ -241,31 +322,7 @@ vi.mock('../../queries/useItems', () => ({
         : null,
     refetch: vi.fn(),
     data:
-      failedHoverKind === 'quest' || pendingHoverKind === 'quest'
-        ? undefined
-        : {
-            slug,
-            name: 'The Storm',
-            pack: 'Storm Pack',
-            patron: 'House Storm',
-            level: slug === slugFromPathSegment('epic-only') ? null : 10,
-            epicLevel: 30,
-            isRaid: true,
-            items: [
-              {
-                slug: slugFromPathSegment('test-11')!,
-                name: 'Storm Blade',
-                slot: 'Main Hand',
-                minimumLevel: 20,
-              },
-              {
-                slug: slugFromPathSegment('test-11')!,
-                name: 'Storm Blade',
-                slot: 'Main Hand',
-                minimumLevel: 20,
-              },
-            ],
-          },
+      failedHoverKind === 'quest' || pendingHoverKind === 'quest' ? undefined : questForSlug(slug),
   }),
   useEffectDetail: () => ({
     isPending: pendingHoverKind === 'effect',
@@ -807,6 +864,241 @@ it('shows a quest’s pack, raid flag, and unique loot item, then opens that ite
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
+it.each(['pane', 'hover'] as const)(
+  'matches each Galrias offer and its price on both %s cards',
+  (variant) => {
+    const source = toVendor(galrias)
+    const vendorView = render(
+      cardForVariant(
+        variant,
+        <SourceDetailCard source={source} />,
+        <SourceHoverCard source={source} />,
+      ),
+    )
+    const prices = expandedRows('Items').map((row) => row.textContent)
+    expect(prices).toHaveLength(galrias.items.length)
+    vendorView.unmount()
+    render(
+      cardForVariant(
+        variant,
+        <QuestDetailCard questSlug={relic.slug} />,
+        <QuestHoverCard questSlug={relic.slug} />,
+      ),
+    )
+    expect(expandedRows(galrias.name).map((row) => row.textContent)).toEqual(prices)
+    expect(expandedRows('Drops here').map((row) => cardNameIn(row).textContent)).toEqual(
+      relic.items.filter((row) => !row.vendor).map((row) => row.name),
+    )
+  },
+)
+
+function checkItemOpener(
+  dialog: HTMLElement,
+  item: { slug: Slug; name: string },
+  onOpenItem: OpenItem,
+): void {
+  fireEvent.click(within(dialog).getByRole('button', { name: item.name }))
+  expect(onOpenItem).toHaveBeenCalledExactlyOnceWith(item.slug, item.name)
+  expect(navigateMock).not.toHaveBeenCalled()
+}
+
+for (const variant of ['pane', 'hover'] as const) {
+  it.each([
+    { kind: 'quest', label: 'Quest', absent: 'Event', vendor: galrias, place: relic },
+    {
+      kind: 'event',
+      label: 'Event',
+      absent: 'Quest',
+      vendor: {
+        ...galrias,
+        ...exchange.vendor!,
+        quest: null,
+        event: { slug: anniversary.slug, name: anniversary.name },
+      },
+      place: anniversary,
+    },
+  ])(
+    `links the $kind location on the ${variant} vendor card and opens its item with the caller`,
+    ({ kind, label, absent, vendor, place }) => {
+      vi.useFakeTimers()
+      const source = toVendor(vendor)
+      const onOpenItem = vi.fn()
+      navigateMock.mockClear()
+      render(
+        <HoverCardProvider>
+          {cardForVariant(
+            variant,
+            <SourceDetailCard source={source} onOpenItem={onOpenItem} />,
+            <SourceHoverCard source={source} onOpenItem={onOpenItem} />,
+          )}
+        </HoverCardProvider>,
+      )
+      expect(screen.queryByText(absent)).toBeNull()
+      const fact = screen.getByText(label).parentElement!
+      fireEvent.click(within(fact).getByRole('button', { name: place.name }))
+      const dialog = screen.getByRole('dialog')
+      expect(dialog).toHaveAttribute('data-kind', kind)
+      expect(dialog.querySelector('.detail-card__name')).toHaveTextContent(place.name)
+      const item = place.items.find((row) => !row.vendor)!
+      checkItemOpener(dialog, item, onOpenItem)
+    },
+  )
+}
+
+it('shows neither place for Steps Obliss', () => {
+  render(<SourceDetailCard source={toVendor(stepsVendor as ApiVendorDetail)} />)
+  expect(screen.queryByText('Event')).toBeNull()
+  expect(screen.queryByText('Quest')).toBeNull()
+})
+
+it('opens the vendor from the heading over quest offers', () => {
+  vi.useFakeTimers()
+  const onOpenItem = vi.fn()
+  navigateMock.mockClear()
+  render(
+    <HoverCardProvider>
+      <QuestDetailCard questSlug={relic.slug} onOpenItem={onOpenItem} />
+    </HoverCardProvider>,
+  )
+  const heading = screen.getByRole('heading', { name: galrias.name })
+  fireEvent.click(within(heading).getByRole('button'))
+  const dialog = screen.getByRole('dialog')
+  expect(dialog).toHaveAttribute('data-kind', 'vendor')
+  expect(dialog.querySelector('.detail-card__name')).toHaveTextContent(galrias.name)
+  checkItemOpener(dialog, galrias.items[0], onOpenItem)
+})
+
+it('keeps both vendor folds independent on a quest hover card without duplicate keys', () => {
+  const errors = vi.spyOn(console, 'error')
+  render(<QuestHoverCard questSlug={twoVendorQuest.slug} />)
+  const [smith, trader] = [galrias.name, exchange.vendor!.name].map((name) =>
+    within(screen.getByRole('heading', { name }).closest('section')!),
+  )
+  const item = galrias.items[5]
+  fireEvent.click(smith.getByRole('button', { name: /more$/ }))
+  expect(smith.getByText(item.name)).toBeVisible()
+  expect(trader.queryByText(item.name)).toBeNull()
+  fireEvent.click(trader.getByRole('button', { name: /more$/ }))
+  expect(trader.getByText(item.name)).toBeVisible()
+  fireEvent.click(smith.getByRole('button', { name: 'Show less' }))
+  expect(smith.queryByText(item.name)).toBeNull()
+  expect(trader.getByText(item.name)).toBeVisible()
+  expect(errors).not.toHaveBeenCalled()
+  errors.mockRestore()
+})
+
+it.each([false, true])(
+  'counts distinct Anniversary rewards and folds each list with a shared item: %s',
+  (isShared) => {
+    const rewards = anniversary.items.filter((row) => !row.vendor)
+    const items = [...anniversary.items]
+    if (isShared) items.push({ ...rewards[0], vendor: exchange.vendor, price: exchange.price })
+    const sold = items.filter((row) => row.vendor)
+    const source = toEvent({ ...anniversary, items })
+    const { container } = render(<SourceHoverCard source={source} />)
+    expect(container.querySelector('.detail-card__facts')).toHaveTextContent(
+      `Items${anniversary.item_count}`,
+    )
+    const slugs = new Set(
+      [...source.items, ...source.vendorOffers.flatMap((offer) => offer.items)].map(
+        (row) => row.slug,
+      ),
+    )
+    for (const [heading, rows] of [
+      ['Rewards', rewards],
+      [exchange.vendor!.name, sold],
+    ] as const) {
+      const section = screen.getByRole('heading', { name: heading }).closest('section')!
+      expect(section.querySelectorAll('.resources-source-item-row')).toHaveLength(5)
+      expect(
+        within(section).getByRole('button', { name: `+${rows.length - 5} more` }),
+      ).toBeVisible()
+      expect(
+        expandedRows(heading).map((row) => cardNameIn(row.firstElementChild!).textContent),
+      ).toEqual(rows.map((row) => row.name))
+    }
+    expect(slugs.size).toBe(anniversary.item_count)
+  },
+)
+
+function expandedRows(heading: string): Element[] {
+  const section = screen.getByRole('heading', { name: heading }).closest('section')!
+  const more = within(section).queryByRole('button', { name: /^\+\d+ more$/ })
+  if (more) fireEvent.click(more)
+  return [...section.querySelectorAll('.resources-source-item-row')]
+}
+
+for (const variant of ['pane', 'hover'] as const) {
+  const quest = cardForVariant(
+    variant,
+    <QuestDetailCard questSlug={ruins.slug} />,
+    <QuestHoverCard questSlug={ruins.slug} />,
+  )
+  it(`a quest's drops show only gear slot and ML in the ${variant} card`, () => {
+    expect(ruins.items.some((item) => item.chest)).toBe(true)
+    expect(ruins.items.some((item) => item.is_rare)).toBe(true)
+    render(quest)
+    expect(expandedRows('Drops here').map((row) => row.textContent)).toEqual(
+      ruins.items.map((item) => `${item.name}${item.slot}, ML ${item.minimum_level}`),
+    )
+  })
+  it(`a quest's augments show only name and ML in the ${variant} card`, () => {
+    expect(ruins.augments.some((item) => item.chest)).toBe(true)
+    expect(ruins.augments.some((item) => item.is_rare)).toBe(true)
+    render(quest)
+    expect(expandedRows('Augments').map((row) => row.textContent)).toEqual(
+      ruins.augments.map((item) => `${item.name}ML ${item.min_level}`),
+    )
+  })
+  it(`lists Snowpeaks augments and both counts in the ${variant} card`, () => {
+    const source = toEvent(snowpeaks)
+    const { container } = render(
+      cardForVariant(
+        variant,
+        <SourceDetailCard source={source} />,
+        <SourceHoverCard source={source} />,
+      ),
+    )
+    expect(pieceNames('Augments')).toEqual(snowpeaks.augments.map((row) => row.name))
+    expect(container.querySelector('.detail-card__facts')).toHaveTextContent(
+      `Items${snowpeaks.item_count}Augments${snowpeaks.augment_count}`,
+    )
+  })
+  it(`lists every Vecna augment with level and chest in the ${variant} card`, () => {
+    const source = toAdventurePack(vecna)
+    render(
+      cardForVariant(
+        variant,
+        <SourceDetailCard source={source} />,
+        <SourceHoverCard source={source} />,
+      ),
+    )
+    expect(expandedRows('Augments').map((row) => row.textContent)).toEqual(
+      vecna.augments.map((row) => `${row.name}ML ${row.min_level}, Any end chest`),
+    )
+  })
+}
+
+it('keeps separate pack rows for two chests without repeating keys', () => {
+  const errors = vi.spyOn(console, 'error')
+  const first = adventurePack.items[0]
+  const source = toAdventurePack({
+    ...adventurePack,
+    items: [first, { ...first, chest: 'other chest' }],
+  })
+  render(<SourceDetailCard source={source} />)
+  expect(pieceNames('Items')).toEqual([first.name, first.name])
+  expect(expandedRows('Items')[1]).toHaveTextContent('Other chest')
+  expect(errors).not.toHaveBeenCalled()
+  errors.mockRestore()
+})
+
+it('keeps a zero item count and omits empty augment headings and counts', () => {
+  render(<SourceDetailCard source={toEvent({ ...event, items: [], item_count: 0 })} />)
+  expect(screen.getByText('Items').parentElement).toHaveTextContent('Items0')
+  expect(screen.queryByText('Augments')).toBeNull()
+})
+
 function pieceNames(heading: 'Items' | 'Augments'): (string | null)[] {
   const section = screen.getByRole('heading', { name: heading }).closest('section')!
   return [...section.querySelectorAll('.resources-source-item-row')].map(
@@ -1115,7 +1407,7 @@ it.each([
         <SourceHoverCard source={toEvent(event)} />,
       ),
     ['Items'],
-    ['Items'],
+    ['Rewards'],
   ],
 ] as const)(
   'keeps the %s section and fact contract in both variants',
@@ -1379,6 +1671,14 @@ it('opens one bonus card contract from an item table and an augment row', () => 
 const [acceptedItems] = toVendor(stepsVendor as ApiVendorDetail).itemLists
 const ITEM_LISTS: { place: string; heading: string; cards: CardPair }[] = [
   {
+    place: 'a quest vendor',
+    heading: galrias.name,
+    cards: {
+      pane: (onOpenItem) => <QuestDetailCard questSlug={relic.slug} onOpenItem={onOpenItem} />,
+      hover: (onOpenItem) => <QuestHoverCard questSlug={relic.slug} onOpenItem={onOpenItem} />,
+    },
+  },
+  {
     place: 'a quest',
     heading: 'Drops here',
     cards: {
@@ -1393,7 +1693,8 @@ const ITEM_LISTS: { place: string; heading: string; cards: CardPair }[] = [
   ...[
     { place: 'a pack', heading: 'Items', source: toAdventurePack(adventurePack) },
     { place: 'a vendor', heading: 'Items', source: toVendor(stepsVendor as ApiVendorDetail) },
-    { place: 'an event', heading: 'Items', source: toEvent(event) },
+    { place: 'an event', heading: 'Rewards', source: toEvent(event) },
+    { place: 'an event vendor', heading: exchange.vendor!.name, source: toEvent(anniversary) },
     { place: 'a quest chain', heading: 'Rewards', source: toQuestChain(questChain) },
     { place: 'a saga', heading: 'Rewards', source: toSaga(saga) },
   ].map(({ source, ...list }) => ({
@@ -1477,34 +1778,79 @@ it.each(
   },
 )
 
-it('opens the Steps Obliss list price from the cached owner without fetching', () => {
-  vi.useFakeTimers()
-  const source = toVendor(stepsVendor as ApiVendorDetail)
-  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
-  client.setQueryData(['sources', 'vendor', source.slug], source)
-  const fetchQuery = vi.spyOn(client, 'fetchQuery')
-  const onOpenItem = vi.fn()
-  const { container } = render(
-    <QueryClientProvider client={client}>
-      <HoverCardProvider>
-        <SourceDetailCard source={source} onOpenItem={onOpenItem} />
-      </HoverCardProvider>
-    </QueryClientProvider>,
-  )
-  const price = container.querySelector('.cost-line__name .resources-hover-anchor')
-  expect(price).toBeInTheDocument()
-  const line = stepsVendor.items[0].price[0]
-  const list = stepsVendor.item_lists.find((list) => list.slug === line.slug)!
-  fireEvent.mouseEnter(price!)
-  act(() => vi.advanceTimersByTime(120))
-  const card = screen.getByRole('dialog')
-  expect(card).toHaveAttribute('data-kind', 'itemList')
-  expect(card.querySelector('.detail-card__name')).toHaveTextContent(list.name)
-  expect(fetchQuery).not.toHaveBeenCalled()
-  const [member] = list.items
-  fireEvent.click(within(card).getByRole('button', { name: member.name }))
-  expect(onOpenItem).toHaveBeenCalledWith(member.slug, member.name)
-})
+it.each([
+  { place: 'vendor item', isVendor: true, isAugment: false },
+  { place: 'vendor augment', isVendor: true, isAugment: true },
+  { place: 'quest item', isVendor: false, isAugment: false },
+  { place: 'quest augment', isVendor: false, isAugment: true },
+])(
+  'opens the Steps Obliss list price on a $place from the cached owner without fetching',
+  ({ isVendor, isAugment }) => {
+    vi.useFakeTimers()
+    const { slug, name, family, is_rare: isRare } = snowpeaks.augments[0]
+    const source = toVendor({
+      ...(stepsVendor as ApiVendorDetail),
+      augment_count: 1,
+      augments: [
+        {
+          slug,
+          name,
+          family,
+          is_rare: isRare,
+          min_level: null,
+          price: stepsQuest.augments[0].price,
+        },
+      ],
+    })
+    const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
+    client.setQueryData(['sources', 'vendor', source.slug], source)
+    const fetchQuery = vi.spyOn(client, 'fetchQuery')
+    const onOpenItem = vi.fn()
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <HoverCardProvider>
+          {isVendor ? (
+            <SourceDetailCard source={source} onOpenItem={onOpenItem} />
+          ) : (
+            <QuestDetailCard questSlug={stepsQuest.slug} onOpenItem={onOpenItem} />
+          )}
+        </HoverCardProvider>
+      </QueryClientProvider>,
+    )
+    const key = isVendor ? (isAugment ? 'augments' : 'items') : 'vendor-offers'
+    const rows = container.querySelectorAll(
+      `[data-section-key="${key}"] .resources-source-item-row`,
+    )
+    if (isVendor && isAugment) {
+      expect(screen.getByRole('heading', { name: 'Augments' })).toBeVisible()
+      expect([...rows].map((row) => cardNameIn(row.firstElementChild!).textContent)).toEqual([name])
+      expect(rows[0].querySelector('[data-card-piece="list-facts"]')).toBeNull()
+    }
+    if (!isVendor) {
+      expect(screen.queryByText('Drops here')).toBeNull()
+      expect(screen.queryByText('Augments')).toBeNull()
+      expect([...rows].map((row) => cardNameIn(row.firstElementChild!).textContent)).toEqual([
+        listOffer.name,
+        stepsQuest.augments[0].name,
+      ])
+    }
+    const price = rows[!isVendor && isAugment ? 1 : 0].querySelector(
+      '.cost-line__name .resources-hover-anchor',
+    )
+    expect(price).toBeInTheDocument()
+    const line = stepsVendor.items[0].price[0]
+    const list = stepsVendor.item_lists.find((list) => list.slug === line.slug)!
+    fireEvent.mouseEnter(price!)
+    act(() => vi.advanceTimersByTime(120))
+    const card = screen.getByRole('dialog')
+    expect(card).toHaveAttribute('data-kind', 'itemList')
+    expect(card.querySelector('.detail-card__name')).toHaveTextContent(list.name)
+    expect(fetchQuery).not.toHaveBeenCalled()
+    const [member] = list.items
+    fireEvent.click(within(card).getByRole('button', { name: member.name }))
+    expect(onOpenItem).toHaveBeenCalledWith(member.slug, member.name)
+  },
+)
 
 it.each(['pane', 'hover'] as const)(
   'opens each accepted list once outside the item buttons in the %s vendor card',

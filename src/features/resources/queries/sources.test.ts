@@ -9,6 +9,8 @@ import craftingSystemResponse from './fixtures/crafting-system-slave-lords-craft
 import stoneOfChangeResponse from './fixtures/crafting-system-stone-of-change.json'
 import stepsOblissResponse from './fixtures/vendor-steps-obliss.json'
 import vendorResponse from '../../../test/fixtures/vendor-morten-edgewright.json'
+import vecnaResponse from './fixtures/adventure-pack-vecna-unleashed.json'
+import snowpeaksResponse from './fixtures/event-snowpeaks-festival.json'
 import eventResponse from './fixtures/event-treasure-of-crystal-cove.json'
 import {
   toAdventurePack,
@@ -45,6 +47,42 @@ const definitionSources = [
 afterEach(() => vi.restoreAllMocks())
 
 describe('captured source detail responses', () => {
+  const snowpeaks = apiFixture(snowpeaksResponse)
+  const vecna = apiFixture(vecnaResponse)
+  for (const { response, detail } of [
+    { response: snowpeaks, detail: toEvent(snowpeaks) },
+    { response: vecna, detail: toAdventurePack(vecna) },
+  ]) {
+    it(`maps every augment of ${response.name} in served order`, () => {
+      expect(detail.augments).toEqual(
+        response.augments.map((augment) => ({
+          slug: augment.slug,
+          name: augment.name,
+          minimumLevel: augment.min_level,
+          isRareLoot: augment.is_rare,
+          chest: 'chest' in augment ? augment.chest : null,
+          price: [],
+        })),
+      )
+    })
+  }
+  it.each(['augments', 'item_count', 'augment_count'] as const)(
+    'rejects missing event %s',
+    (field) => {
+      expect(() => toEvent({ ...snowpeaks, [field]: undefined })).toThrow(
+        `/v1/events/${snowpeaks.slug}: ${field}`,
+      )
+    },
+  )
+  it('rejects missing pack and vendor augment lists', () => {
+    expect(() => toAdventurePack(Object.assign({ ...vecna }, { augments: undefined }))).toThrow(
+      `/v1/adventure-packs/${vecna.slug}: augments`,
+    )
+    expect(() => toVendor(Object.assign({ ...vendor }, { augments: undefined }))).toThrow(
+      `/v1/vendors/${vendor.slug}: augments`,
+    )
+  })
+
   for (const { response, map } of definitionSources) {
     it(`maps every list and rule owned by ${response.name}`, () => {
       const source = map(response)

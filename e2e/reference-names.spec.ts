@@ -2,9 +2,13 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 
 async function openSpecimen(page: Page, title: string): Promise<Locator> {
   await page.goto('/dev/components')
+  return specimenPane(page, title)
+}
+
+async function specimenPane(page: Page, title: string): Promise<Locator> {
   const pane = page
     .locator('.component-gallery__specimen')
-    .filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+    .filter({ has: page.locator(`.component-gallery__specimen-title:text-is("${title}")`) })
     .locator('.detail-card--pane')
   await pane.waitFor()
   return pane
@@ -23,13 +27,18 @@ async function checkCard(page: Page, link: Locator, kind: string): Promise<void>
   await expect(card).toHaveCount(0)
 }
 
-test('Makes links open item, augment and upgraded item cards without fetching', async ({
-  page,
-}) => {
+function apiRequests(page: Page): string[] {
   const requests: string[] = []
   page.on('request', (request) => {
     if (new URL(request.url()).pathname.startsWith('/v1/')) requests.push(request.url())
   })
+  return requests
+}
+
+test('Makes links open item, augment and upgraded item cards without fetching', async ({
+  page,
+}) => {
+  const requests = apiRequests(page)
   const recipes = await openSpecimen(page, 'Recipe outputs and costs')
   for (const [title, kind] of [
     ['Gallery Mixed Costs Recipe', 'item'],
@@ -43,6 +52,39 @@ test('Makes links open item, augment and upgraded item cards without fetching', 
   }
   expect(requests).toEqual([])
 })
+
+test('quest offers open the vendor, price list and augment without fetching', async ({ page }) => {
+  const requests = apiRequests(page)
+  const quest = await openSpecimen(page, 'Quest with sellers card')
+  const offers = quest.locator('[data-section-key="vendor-offers"]')
+  await expect(offers).toHaveCount(2)
+  await checkCard(page, offers.last().locator('h3 .resources-hover-anchor'), 'vendor')
+  await checkCard(
+    page,
+    offers.last().locator('.cost-line__name .resources-hover-anchor'),
+    'itemList',
+  )
+  await checkCard(
+    page,
+    offers.first().locator('[data-card-piece="list-name"] .resources-hover-anchor').last(),
+    'augment',
+  )
+  expect(requests).toEqual([])
+})
+
+test('vendor locations open their quest or event without fetching', async ({ page }) => {
+  const requests = apiRequests(page)
+  await page.goto('/dev/components')
+  for (const [title, kind] of [
+    ['Vendor in a quest card', 'quest'],
+    ['Vendor at an event card', 'event'],
+  ]) {
+    const vendor = await specimenPane(page, title)
+    await checkCard(page, vendor.locator('.detail-card__fact .resources-hover-anchor'), kind)
+  }
+  expect(requests).toEqual([])
+})
+
 test('vendor prices open their list, rule and item cards', async ({ page }) => {
   const pane = await openSpecimen(page, 'Vendor accepted items')
   const prices = pane.locator('[data-section-key="items"] .cost-line__name .resources-hover-anchor')
@@ -52,10 +94,7 @@ test('vendor prices open their list, rule and item cards', async ({ page }) => {
 })
 
 test('a stat opens its own card from the gallery without fetching', async ({ page }) => {
-  const requests: string[] = []
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname.startsWith('/v1/')) requests.push(request.url())
-  })
+  const requests = apiRequests(page)
   const pane = await openSpecimen(page, 'Stats by slug card')
   const stats = pane.locator('[data-section-key="granted-stats"]')
   const name = stats.getByText('Sonic Spell Power', { exact: true })

@@ -2,6 +2,7 @@ import type { JSX } from 'react'
 import { CostLineList, SeparatedFacts } from '../../../../components'
 import { CardLevel } from './CardLevel'
 import type { CostLine } from '../../../../lib/costLine'
+import type { OpenItem } from './useOpenItemFromCard'
 import type { CardReference, ItemDefinitionOwner } from './cardReferences'
 import { ReferenceName } from './ReferenceName'
 import { resourceCostLines } from './resourceCostLines'
@@ -12,6 +13,7 @@ export function CardListRow({
   name,
   card,
   owner = null,
+  onOpenItem,
   slot,
   minimumLevel,
   level,
@@ -24,6 +26,7 @@ export function CardListRow({
 }: {
   name: string
   card: CardReference
+  onOpenItem?: OpenItem
   owner?: ItemDefinitionOwner | null
   slot?: string
   minimumLevel?: number | null
@@ -36,7 +39,7 @@ export function CardListRow({
   price?: readonly CostLine[]
 }): JSX.Element {
   const item = card.kind === 'item' ? card : null
-  const open = item?.onOpenItem
+  const open = item?.onOpenItem ?? onOpenItem
   const facts = [
     slot?.trim(),
     minimumLevel != null && <CardLevel minimumLevel={minimumLevel} />,

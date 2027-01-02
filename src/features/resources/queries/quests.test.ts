@@ -1,5 +1,7 @@
 import { expect, it, vi } from 'vitest'
 import { slugFromPathSegment } from '../../../lib/api'
+import { apiFixture } from '../../../test/apiFixture'
+import ruinsResponse from './fixtures/quest-ruins-of-myth-drannor.json'
 import { fetchQuest, toQuestDetail } from './quests'
 
 it('reports a missing quest item list with its path and field', async () => {
@@ -16,7 +18,6 @@ it('reports a missing quest item list with its path and field', async () => {
 it('maps quest loot to the resource domain shape', () => {
   const quest = toQuestDetail({
     slug: slugFromPathSegment('the-storm')!,
-
     name: 'The Storm',
     pack: 'Storm Pack',
     is_raid: true,
@@ -27,11 +28,10 @@ it('maps quest loot to the resource domain shape', () => {
       {
         slug: slugFromPathSegment('test-11')!,
         name: 'Storm Blade',
-
         slot: 'Main Hand',
         minimum_level: 20,
         loot_type: 'chest',
-        is_rare: false,
+        is_rare: true,
         chest: 'end chest',
         price: [],
         vendor: null,
@@ -49,4 +49,18 @@ it('maps quest loot to the resource domain shape', () => {
     slot: 'Main Hand',
     minimumLevel: 20,
   })
+})
+
+const ruins = apiFixture(ruinsResponse)
+
+it('maps every quest augment in served order without chest or rarity', () => {
+  expect(toQuestDetail(ruins).augments).toEqual(
+    ruins.augments.map(({ slug, name, min_level }) => ({ slug, name, minimumLevel: min_level })),
+  )
+})
+
+it('rejects a missing quest augment list', () => {
+  expect(() => toQuestDetail(Object.assign({ ...ruins }, { augments: undefined }))).toThrow(
+    `/v1/quests/${ruins.slug}: augments`,
+  )
 })
