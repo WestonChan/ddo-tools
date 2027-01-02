@@ -98,7 +98,9 @@ it('claims delivery only after a matching 2xx response from Sentry', () => {
   render(<ApiErrorNotice error={error} path="/v1/items" onRetry={vi.fn()} />)
   expect(screen.getByRole('link')).toBeVisible()
   const on = vi.fn()
-  vi.mocked(Sentry.getClient).mockReturnValueOnce({ on } as unknown as Sentry.Client)
+  vi.mocked(Sentry.getClient).mockReturnValueOnce({ on } as unknown as NonNullable<
+    ReturnType<typeof Sentry.getClient>
+  >)
   const stop = reportAnswererToSentry()
   try {
     reportCopyFailure(error, 'message')
