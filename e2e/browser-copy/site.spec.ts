@@ -160,6 +160,55 @@ test('the built site loads copy startup with the page', () => {
   )
 })
 
+const interruptedDownloads = [
+  {
+    name: 'the description is malformed',
+    file: 'latest.json',
+    body: Buffer.from('{'),
+    heading: 'The game data stopped working.',
+    reported: 'the description of the published copy could not be read',
+  },
+  {
+    name: 'the download stops',
+    file: firstPair.description.database.file,
+    body: Buffer.from('x'),
+    heading: 'The game data could not be downloaded.',
+    reported: 'the download of the copy stopped',
+  },
+  {
+    name: 'the download is damaged',
+    file: firstPair.description.database.file,
+    body: damagedDatabase,
+    heading: 'The game data could not be downloaded.',
+    reported: 'the downloaded copy did not match its description',
+  },
+]
+
+for (const { name, file, body } of interruptedDownloads) {
+  test(`recovers when ${name} once`, async ({ page, published }) => {
+    published.serveOnceInstead(file, body)
+    await page.goto('/resources/items')
+    await expect.poll(() => published.requestCount(file), { timeout: 10_000 }).toBe(2)
+    await expectItemNamed(page, 'Plate from the first copy')
+  })
+}
+
+test('recovers when the description is unreachable once', async ({ page, context, published }) => {
+  await context.route('**/latest.json', (route) => route.abort(), { times: 1 })
+  await page.goto('/resources/items')
+  await expect.poll(() => published.requestCount('latest.json'), { timeout: 10_000 }).toBe(1)
+  await expectItemNamed(page, 'Plate from the first copy')
+})
+
+test('recovers when a file disappears once', async ({ page, published }) => {
+  const workers: Worker[] = []
+  page.on('worker', (worker) => workers.push(worker))
+  published.serveOnceInstead('latest.json', Buffer.from(JSON.stringify(newerPair.description)))
+  await answersFrom(page, 'Plate from the first copy')
+  expect(published.requestCount('latest.json')).toBe(2)
+  expect(workers).toHaveLength(2)
+})
+
 const CASES_WITHOUT_COPY: {
   name: string
   heading: string
@@ -201,13 +250,19 @@ const CASES_WITHOUT_COPY: {
     prepare: ({ published }) =>
       published.publish(pairNaming('Unreadable plate', { answerShapes: 'f'.repeat(64) })),
   },
-  {
-    heading: 'The game data could not be downloaded.',
-    name: 'the download is damaged',
-    reported: 'the downloaded copy did not match its description',
-    prepare: ({ published }) =>
-      published.serveOnceInstead(firstPair.description.database.file, damagedDatabase),
-  },
+  ...interruptedDownloads.map(({ name, heading, reported, file, body }) => ({
+    name,
+    heading,
+    reported,
+    prepare: ({ page }: { page: Page }) =>
+      page
+        .context()
+        .route(
+          '**/' + file,
+          (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, body }),
+          { times: 2 },
+        ),
+  })),
   {
     heading: 'The game data stopped working.',
     name: 'the copy does not open',
@@ -234,25 +289,12 @@ const CASES_WITHOUT_COPY: {
       ),
   },
   {
-    name: 'the description is malformed',
-    heading: 'The game data stopped working.',
-    reported: 'the description of the published copy could not be read',
-    prepare: ({ published }) => published.serveOnceInstead('latest.json', Buffer.from('{')),
-  },
-  {
     name: 'the format changed',
     heading: 'The site has been updated.',
     button: 'Reload',
     reported: 'the published copy is in a format',
     prepare: ({ published }) =>
       published.serveOnceInstead('latest.json', Buffer.from('{"format":2}')),
-  },
-  {
-    name: 'the download stops',
-    heading: 'The game data could not be downloaded.',
-    reported: 'the download of the copy stopped',
-    prepare: ({ published }) =>
-      published.serveOnceInstead(firstPair.description.database.file, Buffer.from('x')),
   },
   {
     name: 'a file is missing',
@@ -275,7 +317,7 @@ for (const { name, reported, heading, button = 'Retry', prepare } of CASES_WITHO
     await prepare({ page, published })
     await page.goto('/resources/items')
     const notice = page.getByRole('status').filter({ hasText: heading })
-    await expect(notice).toBeVisible()
+    await expect(notice).toBeVisible({ timeout: 10_000 })
     expect(await reportedAnswerer(page)).toContain(`from nowhere, because ${reported}`)
     if (button === 'none') {
       await expect(notice.getByRole('button')).toHaveCount(0)
@@ -290,11 +332,14 @@ for (const { name, reported, heading, button = 'Retry', prepare } of CASES_WITHO
   })
 }
 
-test('Retry opens the same files after a transient opening failure', async ({
-  page,
-  published,
-}) => {
+test('recovers when opening fails once without downloading again', async ({ page, published }) => {
   await changeWorkers(page, "URL.createObjectURL = () => {throw new Error('Cannot open now')};")
+  await answersFrom(page, 'Plate from the first copy')
+  expect(published.requestCount(firstPair.description.api.file)).toBe(1)
+})
+
+test('Retry opens the same files after two opening failures', async ({ page, published }) => {
+  await changeWorkers(page, "URL.createObjectURL = () => {throw new Error('Cannot open now')};", 2)
   await page.goto('/resources/items')
   await expect(page.getByText('The game data stopped working.')).toBeVisible()
   expect(await reportedAnswerer(page)).toContain('Cannot open now')
@@ -322,6 +367,9 @@ test('a silent opening lets the visitor try again', async ({ page, published }) 
   const release = published.holdBack('latest.json')
   await page.goto('/resources/items')
   await expect.poll(() => published.requestCount('latest.json')).toBe(1)
+  await page.clock.fastForward(31_000)
+  await expect.poll(() => published.requestCount('latest.json')).toBe(2)
+  await expect(page.getByText('The game data stopped working.')).toHaveCount(0)
   await page.clock.fastForward(31_000)
   await expect(page.getByText('The game data stopped working.')).toBeVisible()
   expect(await reportedAnswerer(page)).toContain('the copy took too long to open')

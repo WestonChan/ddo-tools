@@ -3,7 +3,13 @@ import type { AnswerSource } from '../api/answerSource'
 import { resetPersistedStateForTests } from '../persistedState'
 import { StandInCopyWorker } from '../../test/standInCopyWorker'
 import type { CopyProblem } from './copyProblems'
-import { currentAnswerer, reportAnswerer, subscribeToAnswerer } from './copyReport'
+import {
+  currentAnswerer,
+  reportAnswerer,
+  subscribeToAnswerer,
+  reportCopyFailure,
+  subscribeToCopyFailures,
+} from './copyReport'
 import { startBrowserCopy } from './startBrowserCopy'
 
 vi.mock('./storedCopy', () => ({ forgetRefusedDownloads: vi.fn() }))
@@ -45,15 +51,14 @@ async function expectCopyProblem(
   problem: CopyProblem,
   detail: string,
 ): Promise<void> {
-  const answer = await source
-  await expect(answer('https://site.example/v1/items', {}, () => true)).rejects.toMatchObject({
-    problem,
-  })
-  expect(currentAnswerer()).toEqual({
-    kind: 'no-copy',
-    problem,
-    detail: expect.stringContaining(detail),
-  })
+  const reported = vi.fn()
+  const stop = subscribeToCopyFailures(reported)
+  await source.catch((error) => reportCopyFailure(error, 'message'))
+  stop()
+  expect(reported).toHaveBeenCalledWith(
+    expect.objectContaining({ problem, detail: expect.stringContaining(detail) }),
+  )
+  expect(currentAnswerer().kind).not.toBe('no-copy')
   expect(startedWorkers.every(({ isTerminated }) => isTerminated)).toBe(true)
   expect(onCopyLost).not.toHaveBeenCalled()
 }
@@ -162,13 +167,16 @@ it.each<{ name: string; fail: (worker: StandInCopyWorker) => void }>([
     {},
     () => true,
   )
+  const reported = vi.fn()
+  const stop = subscribeToCopyFailures(reported)
+  onCopyLost.mockImplementationOnce((error) => reportCopyFailure(error, 'second-try'))
   fail(startedWorkers[0])
+  stop()
   await expect(request).rejects.toMatchObject({ name: 'CopyError' })
-  expect(currentAnswerer()).toMatchObject({
-    kind: 'no-copy',
-    detail: expect.stringContaining('/v1/items'),
-  })
-  expect(JSON.stringify(currentAnswerer())).not.toMatch(/my.search|limit=/)
+  expect(reported).toHaveBeenCalledWith(
+    expect.objectContaining({ detail: expect.stringContaining('/v1/items') }),
+  )
+  expect(JSON.stringify(reported.mock.calls)).not.toMatch(/my.search|limit=/)
 })
 
 it('never puts a query string of an opening that failed into a report', async () => {
@@ -192,7 +200,7 @@ it('goes on naming the open copy when the worker tells of another download', asy
 it('waits as long as something arrives, and 30 seconds after the last sign', async () => {
   const source = start()
   let hasSettled = false
-  void source.then(() => {
+  void source.catch(() => {
     hasSettled = true
   })
   for (let receivedBytes = 1; receivedBytes <= 10; receivedBytes++) {
@@ -215,11 +223,9 @@ it('refuses requests when an open copy fails, and says that the copy was lost', 
   await expect(answered).rejects.toMatchObject({ problem: 'worker-stopped' })
   expect(onCopyLost).toHaveBeenCalledOnce()
   expect(startedWorkers[0].isTerminated).toBe(true)
-  expect(currentAnswerer()).toEqual({
-    kind: 'no-copy',
-    problem: 'worker-stopped',
-    detail: 'out of memory',
-  })
+  expect(onCopyLost).toHaveBeenCalledWith(
+    expect.objectContaining({ problem: 'worker-stopped', message: 'out of memory' }),
+  )
 })
 
 it('waits for a click after the browser closed a page whose copy was opening', async () => {
@@ -246,7 +252,7 @@ it.each<{
     name: 'does not open',
     fail: (worker, source) => {
       worker.tellPage({ kind: 'not-opened', problem: 'would-not-open', detail: 'RuntimeError' })
-      return source
+      return expect(source).rejects.toMatchObject({ problem: 'would-not-open' })
     },
   },
   {

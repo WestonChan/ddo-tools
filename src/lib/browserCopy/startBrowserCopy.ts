@@ -2,8 +2,8 @@ import type { AnswerSource } from '../api/answerSource'
 import { answersFromCopy } from './copyAnswers'
 import type { CopyVersion, MessageFromCopy } from './copyMessages'
 import { CopyError, errorText } from './copyProblems'
-import { reportAnswerer, reportCopyFailure } from './copyReport'
-import { startCopyWorker } from './copyWorker'
+import { reportAnswerer } from './copyReport'
+import { startCopyWorker, type CopyAttempt } from './copyWorker'
 import { clearClosedPageMark, hasClosedPageMark, markCopyAsRunning } from './runningMark'
 import { forgetRefusedDownloads } from './storedCopy'
 
@@ -21,9 +21,11 @@ const NEEDED_BROWSER_FEATURES: Record<string, () => unknown> = {
 
 export async function startBrowserCopy({
   onCopyLost,
+  attempt = 'first',
   wasRequested = false,
 }: {
   onCopyLost: (error: CopyError) => void
+  attempt?: CopyAttempt
   wasRequested?: boolean
 }): Promise<AnswerSource> {
   try {
@@ -31,19 +33,14 @@ export async function startBrowserCopy({
     else if (hasClosedPageMark()) throw new CopyError('page-was-closed', 'Waiting for a click')
     requireBrowserFeatures()
     if (wasRequested) await forgetRefusedDownloads()
-    const { worker, version, stop } = await openedCopy()
+    const { worker, version, stop } = await openedCopy(attempt)
     reportAnswerer({ kind: 'copy', version })
     return answersFromCopy(worker, (error) => {
       stop()
-      reportAnswerer({ kind: 'no-copy', problem: error.problem, detail: error.message })
       onCopyLost(error)
     })
   } catch (error) {
-    const failure =
-      error instanceof CopyError ? error : new CopyError('worker-stopped', errorText(error))
-    reportCopyFailure(failure, 'message')
-    reportAnswerer({ kind: 'no-copy', problem: failure.problem, detail: failure.message })
-    return () => Promise.reject(failure)
+    throw error instanceof CopyError ? error : new CopyError('worker-stopped', errorText(error))
   }
 }
 
@@ -70,10 +67,10 @@ interface OpenedCopy {
   stop: () => void
 }
 
-async function openedCopy(): Promise<OpenedCopy> {
+async function openedCopy(attempt: CopyAttempt): Promise<OpenedCopy> {
   let worker: Worker
   try {
-    worker = startCopyWorker()
+    worker = startCopyWorker(attempt)
   } catch (error) {
     throw new CopyError('code-not-loaded', errorText(error))
   }

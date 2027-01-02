@@ -13,9 +13,11 @@ export function publishedAddress(file: string): string {
   return PUBLISHED_COPY_ADDRESS + file
 }
 
-export async function fetchPublishedDescription(): Promise<PairDescription> {
+export async function fetchPublishedDescription(
+  cache: 'no-cache' | 'reload' = 'no-cache',
+): Promise<PairDescription> {
   const answer = await untilStalled('copy-unreachable', async (signal) => {
-    const response = await fetch(publishedAddress('latest.json'), { cache: 'no-cache', signal })
+    const response = await fetch(publishedAddress('latest.json'), { cache, signal })
     if (!response.ok) throw new Error(`latest.json answered ${response.status}`)
     return response.text()
   })
@@ -35,9 +37,10 @@ function parsedJson(text: string): unknown {
 export async function downloadPublishedFile(
   published: PublishedFile,
   countReceivedBytes: (byteCount: number) => void,
+  cache: 'no-store' | 'reload' = 'no-store',
 ): Promise<VerifiedFile> {
   const contents = await untilStalled('download-stopped', async (signal, noteArrival) => {
-    const response = await fetch(publishedAddress(published.file), { cache: 'no-store', signal })
+    const response = await fetch(publishedAddress(published.file), { cache, signal })
     if (response.status === 404) throw new CopyError('file-missing', `${published.file} is gone`)
     if (!response.ok || !response.body) {
       throw new Error(`${published.file} answered ${response.status}`)

@@ -19,6 +19,8 @@ import {
 } from './storedCopy'
 import type { VerifiedPair } from './verifiedFile'
 
+const isSecondTry = self.name === 'retry' || self.name === 'reload'
+const shouldReload = self.name === 'reload'
 const DOWNLOAD_LOCK = 'browser-copy-download'
 
 type ShowProgress = (progress: DownloadProgress) => void
@@ -56,6 +58,7 @@ async function readStoredPair(description: PairDescription): Promise<VerifiedPai
 
 async function openStoredPair(attempts: OpeningAttempts): Promise<boolean> {
   const { next, current } = await readStoredPairs()
+  let failedNext: PairDescription | null = null
   for (const description of [next, current]) {
     if (!description || attempts.filesThatDidNotOpen.has(filesKey(description))) continue
     let pair: VerifiedPair | null
@@ -77,9 +80,13 @@ async function openStoredPair(attempts: OpeningAttempts): Promise<boolean> {
     } catch (error) {
       attempts.lastFailure = errorText(error)
       attempts.filesThatDidNotOpen.add(filesKey(description))
-      await setPairThatNeverOpenedAside(description, attempts.lastFailure).catch(() => undefined)
+      if (isSecondTry)
+        await setPairThatNeverOpenedAside(description, attempts.lastFailure).catch(() => undefined)
+      else if (description === next) failedNext = description
       continue
     }
+    if (failedNext && attempts.lastFailure)
+      await setPairThatNeverOpenedAside(failedNext, attempts.lastFailure).catch(() => undefined)
     await keepOpenedPair(description).catch(() => undefined)
     const { api_commit: apiCommit, dataset } = description
     tellPage({ kind: 'opened', version: { apiCommit, builtAt: dataset.built_at } })
@@ -103,11 +110,13 @@ async function downloadPair(
     progressInOtherTabs.postMessage({ receivedBytes, totalBytes })
   }
   if (totalBytes > 0) countReceivedBytes(0)
+  const cache = shouldReload ? 'reload' : 'no-store'
   return {
     description,
-    api: storedApi ?? (await downloadPublishedFile(description.api, countReceivedBytes)),
+    api: storedApi ?? (await downloadPublishedFile(description.api, countReceivedBytes, cache)),
     database:
-      storedDatabase ?? (await downloadPublishedFile(description.database, countReceivedBytes)),
+      storedDatabase ??
+      (await downloadPublishedFile(description.database, countReceivedBytes, cache)),
   }
 }
 
@@ -115,7 +124,7 @@ async function storeDescribedPair(
   attempts: OpeningAttempts,
   showProgress: ShowProgress,
 ): Promise<void> {
-  const description = await fetchPublishedDescription()
+  const description = await fetchPublishedDescription(shouldReload ? 'reload' : 'no-cache')
   const files = filesKey(description)
   const pairs = await readStoredPairs()
   const readFailure = attempts.readFailuresByFiles.get(files) ?? null
@@ -143,12 +152,7 @@ async function storePublishedPair(
   progressInOtherTabs.onmessage = ({ data }: MessageEvent<DownloadProgress>) => showProgress(data)
   await navigator.locks.request(DOWNLOAD_LOCK, async () => {
     progressInOtherTabs.onmessage = null
-    try {
-      await storeDescribedPair(attempts, showProgress)
-    } catch (error) {
-      if (!(error instanceof CopyError && error.problem === 'file-missing')) throw error
-      await storeDescribedPair(attempts, showProgress)
-    }
+    await storeDescribedPair(attempts, showProgress)
   })
 }
 

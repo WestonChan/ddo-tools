@@ -54,17 +54,20 @@ async function changeWorkerScope(context: BrowserContext, script: string): Promi
   })
 }
 
-async function startCopy(page: Page): Promise<void> {
+async function startCopy(page: Page, isSecondTry = false): Promise<void> {
   if (!page.url().endsWith('/')) await page.goto('/')
-  await page.evaluate(async (modulePath) => {
-    const copyWindow = window as unknown as CopyWindow
-    const { startCopyWorker } = (await import(modulePath)) as typeof copyWorkerModule
-    copyWindow.messagesFromCopy = []
-    copyWindow.copyWorker = startCopyWorker()
-    copyWindow.copyWorker.addEventListener('message', ({ data }) => {
-      copyWindow.messagesFromCopy.push(data as MessageFromCopy)
-    })
-  }, COPY_WORKER_MODULE)
+  await page.evaluate(
+    async ({ modulePath, isSecondTry }) => {
+      const copyWindow = window as unknown as CopyWindow
+      const { startCopyWorker } = (await import(modulePath)) as typeof copyWorkerModule
+      copyWindow.messagesFromCopy = []
+      copyWindow.copyWorker = startCopyWorker(isSecondTry ? 'retry' : 'first')
+      copyWindow.copyWorker.addEventListener('message', ({ data }) => {
+        copyWindow.messagesFromCopy.push(data as MessageFromCopy)
+      })
+    },
+    { modulePath: COPY_WORKER_MODULE, isSecondTry },
+  )
 }
 
 async function openedCopy(page: Page): Promise<OpenedCopy> {
@@ -355,18 +358,7 @@ for (const { name, contents, problem } of [
   })
 }
 
-test('a file that is gone makes the description be read again, once', async ({ page, context }) => {
-  const site = await publishedSite(context, newerPair)
-  const earlierDescription = Buffer.from(JSON.stringify(firstPair.description))
-  site.serveOnceInstead('latest.json', earlierDescription)
-  expect((await openCopy(page)).outcome).toEqual(opened(newerPair))
-  expect(site.requestCount('latest.json')).toBe(2)
-})
-
-test('a file that stays gone is reported after the second description', async ({
-  page,
-  context,
-}) => {
+test('a file that stays gone is reported after one description', async ({ page, context }) => {
   const site = await publishedSite(context, {
     description: firstPair.description,
     contentsByFile: new Map(),
@@ -375,7 +367,7 @@ test('a file that stays gone is reported after the second description', async ({
     kind: 'not-opened',
     problem: 'file-missing',
   })
-  expect(site.requestCount('latest.json')).toBe(2)
+  expect(site.requestCount('latest.json')).toBe(1)
 })
 
 for (const [damage, contents] of [
@@ -425,6 +417,22 @@ test('a newer pair that will not open leaves the working one, and is not tried a
   await expectWorkingPairAlone()
 })
 
+test('a first pair survives one failed opening and opens in the second worker without a download', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, firstPair)
+  await changeWorkerScope(context, FAIL_FIRST_OPENING)
+  expect((await openCopy(page)).outcome).toEqual(failedForLackOfMemory)
+  expect(await storedFiles(page)).toEqual(filesOf(firstPair))
+  await context.unroute(COPY_WORKER_ADDRESS)
+  site.forgetRequests()
+  await startCopy(page, true)
+  expect((await openedCopy(page)).outcome).toEqual(opened(firstPair))
+  await expectUpdateCheckToEnd(page, site)
+  expect(site.requestedFiles).toEqual(['latest.json'])
+})
+
 test('a first pair that will not open says why, and is not downloaded again', async ({
   page,
   context,
@@ -436,6 +444,11 @@ test('a first pair that will not open says why, and is not downloaded again', as
     detail: expect.stringContaining('The stand-in copy does not open'),
   }
   expect((await openCopy(page)).outcome).toEqual(wouldNotOpen)
+  expect(await storedFiles(page)).toEqual(filesOf(unopenablePair))
+  site.forgetRequests()
+  await startCopy(page, true)
+  expect((await openedCopy(page)).outcome).toEqual(wouldNotOpen)
+  expect(site.requestCount(unopenablePair.description.api.file)).toBe(0)
   expect(await storedFiles(page)).toEqual([])
   site.forgetRequests()
   expect((await reopenCopy(page)).outcome).toEqual(wouldNotOpen)

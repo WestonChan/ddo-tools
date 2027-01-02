@@ -36,6 +36,16 @@ function problemOf(download: Promise<unknown>): Promise<CopyProblem | 'none'> {
   )
 }
 
+it('bypasses the cache for the description and files on retry', async () => {
+  const request = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json(latest))
+    .mockResolvedValueOnce(new Response('', { status: 404 }))
+  await fetchPublishedDescription('reload')
+  await problemOf(downloadPublishedFile(latest.api, vi.fn(), 'reload'))
+  expect(request.mock.calls.map(([, options]) => options?.cache)).toEqual(['reload', 'reload'])
+})
+
 describe('downloadPublishedFile', () => {
   it('gives up after 20 seconds without a byte, however long the bytes before took', async () => {
     const sendBytes = answerSlowly()
