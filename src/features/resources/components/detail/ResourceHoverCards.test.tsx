@@ -52,6 +52,10 @@ import sagaResponse from '../../queries/fixtures/saga-the-haunting-of-saltmarsh.
 import craftingSystemResponse from '../../queries/fixtures/crafting-system-slave-lords-crafting.json'
 import vendorResponse from '../../../../test/fixtures/vendor-morten-edgewright.json'
 import stepsVendorResponse from '../../queries/fixtures/vendor-steps-obliss.json'
+import { toQuestDetail } from '../../queries/quests'
+import ruinsResponse from '../../queries/fixtures/quest-ruins-of-myth-drannor.json'
+import vecnaResponse from '../../queries/fixtures/adventure-pack-vecna-unleashed.json'
+import snowpeaksResponse from '../../queries/fixtures/event-snowpeaks-festival.json'
 import eventResponse from '../../queries/fixtures/event-treasure-of-crystal-cove.json'
 import blueChoices from '../../queries/fixtures/augments-picker-blue.json'
 import augmentResponse from '../../queries/fixtures/augment-martial--shocking-burst-stunning-10-heightened-awareness-4.json'
@@ -87,6 +91,9 @@ const saga = apiFixture(sagaResponse)
 const craftingSystem = apiFixture(craftingSystemResponse)
 const vendor = apiFixture(vendorResponse)
 const stepsVendor = apiFixture(stepsVendorResponse)
+const ruins = apiFixture(ruinsResponse)
+const snowpeaks = apiFixture(snowpeaksResponse)
+const vecna = apiFixture(vecnaResponse)
 const event = apiFixture(eventResponse)
 const augment = apiFixture(augmentResponse)
 const capturedAugment = apiFixture(capturedAugmentResponse)
@@ -243,29 +250,32 @@ vi.mock('../../queries/useItems', () => ({
     data:
       failedHoverKind === 'quest' || pendingHoverKind === 'quest'
         ? undefined
-        : {
-            slug,
-            name: 'The Storm',
-            pack: 'Storm Pack',
-            patron: 'House Storm',
-            level: slug === slugFromPathSegment('epic-only') ? null : 10,
-            epicLevel: 30,
-            isRaid: true,
-            items: [
-              {
-                slug: slugFromPathSegment('test-11')!,
-                name: 'Storm Blade',
-                slot: 'Main Hand',
-                minimumLevel: 20,
-              },
-              {
-                slug: slugFromPathSegment('test-11')!,
-                name: 'Storm Blade',
-                slot: 'Main Hand',
-                minimumLevel: 20,
-              },
-            ],
-          },
+        : slug === ruins.slug
+          ? toQuestDetail(ruins)
+          : {
+              slug,
+              name: 'The Storm',
+              augments: [],
+              pack: 'Storm Pack',
+              patron: 'House Storm',
+              level: slug === slugFromPathSegment('epic-only') ? null : 10,
+              epicLevel: 30,
+              isRaid: true,
+              items: [
+                {
+                  slug: slugFromPathSegment('test-11')!,
+                  name: 'Storm Blade',
+                  slot: 'Main Hand',
+                  minimumLevel: 20,
+                },
+                {
+                  slug: slugFromPathSegment('test-11')!,
+                  name: 'Storm Blade',
+                  slot: 'Main Hand',
+                  minimumLevel: 20,
+                },
+              ],
+            },
   }),
   useEffectDetail: () => ({
     isPending: pendingHoverKind === 'effect',
@@ -805,6 +815,84 @@ it('shows a quest’s pack, raid flag, and unique loot item, then opens that ite
   fireEvent.click(within(card).getByRole('button', { name: /Storm Blade/ }))
   expect(openItem).toHaveBeenCalledWith('test-11', 'Storm Blade')
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+function expandedRows(heading: string): Element[] {
+  const section = screen.getByRole('heading', { name: heading }).closest('section')!
+  const more = within(section).queryByRole('button', { name: /^\+\d+ more$/ })
+  if (more) fireEvent.click(more)
+  return [...section.querySelectorAll('.resources-source-item-row')]
+}
+
+for (const variant of ['pane', 'hover'] as const) {
+  const quest = cardForVariant(
+    variant,
+    <QuestDetailCard questSlug={ruins.slug} />,
+    <QuestHoverCard questSlug={ruins.slug} />,
+  )
+  it(`a quest's drops show only gear slot and ML in the ${variant} card`, () => {
+    expect(ruins.items.some((item) => item.chest)).toBe(true)
+    expect(ruins.items.some((item) => item.is_rare)).toBe(true)
+    render(quest)
+    expect(expandedRows('Drops here').map((row) => row.textContent)).toEqual(
+      ruins.items.map((item) => `${item.name}${item.slot}, ML ${item.minimum_level}`),
+    )
+  })
+  it(`a quest's augments show only name and ML in the ${variant} card`, () => {
+    expect(ruins.augments.some((item) => item.chest)).toBe(true)
+    expect(ruins.augments.some((item) => item.is_rare)).toBe(true)
+    render(quest)
+    expect(expandedRows('Augments').map((row) => row.textContent)).toEqual(
+      ruins.augments.map((item) => `${item.name}ML ${item.min_level}`),
+    )
+  })
+  it(`lists Snowpeaks augments and both counts in the ${variant} card`, () => {
+    const source = toEvent(snowpeaks)
+    const { container } = render(
+      cardForVariant(
+        variant,
+        <SourceDetailCard source={source} />,
+        <SourceHoverCard source={source} />,
+      ),
+    )
+    expect(pieceNames('Augments')).toEqual(snowpeaks.augments.map((row) => row.name))
+    expect(container.querySelector('.detail-card__facts')).toHaveTextContent(
+      `Items${snowpeaks.item_count}Augments${snowpeaks.augment_count}`,
+    )
+  })
+  it(`lists every Vecna augment with level and chest in the ${variant} card`, () => {
+    const source = toAdventurePack(vecna)
+    render(
+      cardForVariant(
+        variant,
+        <SourceDetailCard source={source} />,
+        <SourceHoverCard source={source} />,
+      ),
+    )
+    expect(expandedRows('Augments').map((row) => row.textContent)).toEqual(
+      vecna.augments.map((row) => `${row.name}ML ${row.min_level}, Any end chest`),
+    )
+  })
+}
+
+it('keeps separate pack rows for two chests without repeating keys', () => {
+  const errors = vi.spyOn(console, 'error')
+  const first = adventurePack.items[0]
+  const source = toAdventurePack({
+    ...adventurePack,
+    items: [first, { ...first, chest: 'other chest' }],
+  })
+  render(<SourceDetailCard source={source} />)
+  expect(pieceNames('Items')).toEqual([first.name, first.name])
+  expect(expandedRows('Items')[1]).toHaveTextContent('Other chest')
+  expect(errors).not.toHaveBeenCalled()
+  errors.mockRestore()
+})
+
+it('keeps a zero item count and omits empty augment headings and counts', () => {
+  render(<SourceDetailCard source={toEvent({ ...event, items: [], item_count: 0 })} />)
+  expect(screen.getByText('Items').parentElement).toHaveTextContent('Items0')
+  expect(screen.queryByText('Augments')).toBeNull()
 })
 
 function pieceNames(heading: 'Items' | 'Augments'): (string | null)[] {

@@ -1,7 +1,8 @@
 import { useOpenItemFromCard, type OpenItem } from './useOpenItemFromCard'
 
-import type { CardReference } from './cardReferences'
-import type { ReactNode } from 'react'
+import type { QuestDetail } from '../../queries/quests'
+import type { CardReference, ItemDefinitionOwner } from './cardReferences'
+import type { ComponentProps, ReactNode } from 'react'
 
 import { apiDetailPath, type Slug } from '../../../../lib/api'
 import { ApiErrorNotice } from '../../../../components'
@@ -12,6 +13,7 @@ import { damageExpression } from './structuredRows'
 import { useItemDetailDefinition } from './ItemDetailCard'
 import { useItemCardContent } from './useItemCardContent'
 
+import type { CardListRow } from './CardListRow'
 import type { ResourceDefinition } from './ResourceCard'
 import type { CardFacts } from './cardFacts'
 import { resourceStatusDefinition } from './resourceStatusDefinition'
@@ -72,6 +74,21 @@ function augmentFacts(augment: NonNullable<ReturnType<typeof useAugment>['data']
   return { minimumLevel: augment.minimumLevel, slots: augment.slots }
 }
 
+function itemRow(
+  item: QuestDetail['items'][number],
+  onOpenItem: OpenItem,
+  owner: ItemDefinitionOwner | null = null,
+): ComponentProps<typeof CardListRow> {
+  return { ...item, owner, card: { kind: 'item', slug: item.slug, onOpenItem } }
+}
+
+function augmentRow(
+  augment: QuestDetail['augments'][number],
+  owner: ItemDefinitionOwner | null = null,
+): ComponentProps<typeof CardListRow> {
+  return { ...augment, owner, card: { kind: 'augment', slug: augment.slug } }
+}
+
 export function useQuestDetailDefinition({
   questSlug,
   onOpenItem,
@@ -102,10 +119,8 @@ export function useQuestDetailDefinition({
   const uniqueItems = [...new Map(quest.items.map((item) => [item.slug, item])).values()]
   const facts = questFacts(quest)
   const sections = {
-    items: uniqueItems.map((item) => ({
-      ...item,
-      card: { kind: 'item' as const, slug: item.slug, onOpenItem: openItem },
-    })),
+    items: uniqueItems.map((item) => itemRow(item, openItem)),
+    augments: quest.augments.map((augment) => augmentRow(augment)),
   }
   return {
     kind: 'quest',
@@ -210,11 +225,8 @@ export function useSourceDetailDefinition(props: SourceDetailCardProps): Resourc
             card: { ...definition, owner, onOpenItem: openItem },
           }))
         : [],
-    items: source.items.map((item) => ({
-      ...item,
-      owner,
-      card: { kind: 'item' as const, slug: item.slug, onOpenItem: openItem },
-    })),
+    items: source.items.map((item) => itemRow(item, openItem, owner)),
+    augments: source.augments.map((augment) => augmentRow(augment, owner)),
     recipes: source.recipes.map((recipe) => ({
       recipe,
       owner,
@@ -244,7 +256,7 @@ function sourceFacts(source: SourceDetail): CardFacts {
     case 'vendor':
       return { pack: source.pack, location: source.location }
     case 'event':
-      return { items: source.items.length }
+      return { items: source.itemCount, augments: source.augmentCount || null }
   }
 }
 
@@ -278,15 +290,8 @@ export function useSetDetailDefinition({
   const facts = setFacts(set.items.length + set.augments.length, set.tiers.length)
   const sections = {
     'set-bonuses': setTiers(set.tiers, set.name),
-    items: set.items.map((item) => ({
-      ...item,
-      card: { kind: 'item' as const, slug: item.slug, onOpenItem: openItem },
-    })),
-    augments: set.augments.map(({ slug, name, minimumLevel }) => ({
-      name,
-      minimumLevel,
-      card: { kind: 'augment' as const, slug },
-    })),
+    items: set.items.map((item) => itemRow(item, openItem)),
+    augments: set.augments.map((augment) => augmentRow(augment)),
   }
   return {
     kind: 'set',

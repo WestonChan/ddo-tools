@@ -33,6 +33,7 @@ export const CARD_FACTS = {
   pieces: { label: 'Pieces', type: 'number' },
   bonusTiers: { label: 'Bonus tiers', type: 'number' },
   items: { label: 'Items', type: 'number' },
+  augments: { label: 'Augments', type: 'number' },
   requires: { label: 'Requires', type: 'text' },
   matches: { label: 'Matches', type: 'number' },
 } as const

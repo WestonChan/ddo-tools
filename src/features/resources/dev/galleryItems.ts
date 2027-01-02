@@ -1869,10 +1869,25 @@ export function gallerySourceDetail(
     )
     return source ? [{ item, source }] : []
   })
+  const isFestival = kind === 'event' && slug === gallerySlug('gallery-festival')
+  const isPack = kind === 'adventurePack' && slug === gallerySlug('gallery-pack')
+  const augments = GALLERY_AUGMENTS.slice(0, isFestival ? 2 : isPack ? 1 : 0).map(
+    ({ slug, name, minimumLevel }) => ({
+      slug,
+      name,
+      minimumLevel,
+      isRareLoot: isPack,
+      chest: isPack ? 'end chest' : null,
+      price: [],
+    }),
+  )
   return {
     kind,
     slug,
     name,
+    augments,
+    itemCount: kind === 'event' ? carriers.length : null,
+    augmentCount: kind === 'event' ? augments.length : null,
     pack: kind === 'questChain' ? 'Gallery Pack' : null,
     isFreeToPlay: kind === 'adventurePack' ? false : null,
     npc: kind === 'vendor' ? 'Raam Lukress' : null,

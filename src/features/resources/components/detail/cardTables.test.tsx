@@ -35,6 +35,7 @@ it('keeps header facts and sections in reading order', () => {
       'pieces',
       'bonusTiers',
       'items',
+      'augments',
       'requires',
       'matches',
     ])

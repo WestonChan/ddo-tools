@@ -8,6 +8,9 @@ import {
   type ApiQuestDetail,
 } from '../../../lib/api'
 
+import { sourceItems, sourceAugments } from './placeLoot'
+import type { AugmentSummary } from './items'
+
 export interface QuestDetail {
   slug: Slug
   name: string
@@ -16,6 +19,7 @@ export interface QuestDetail {
   level: number | null
   epicLevel: number | null
   isRaid: boolean
+  augments: Pick<AugmentSummary, 'slug' | 'name' | 'minimumLevel'>[]
   items: Array<{ slug: Slug; name: string; slot: string; minimumLevel: number | null }>
 }
 
@@ -23,7 +27,12 @@ export function toQuestDetail(
   apiQuest: ApiQuestDetail,
   path = apiResponseDiagnosticPath('quests', apiQuest?.slug),
 ): QuestDetail {
-  assertApiResponseFields(apiQuest, path, { slug: 'string', name: 'string', items: 'array' })
+  assertApiResponseFields(apiQuest, path, {
+    slug: 'string',
+    name: 'string',
+    items: 'array',
+    augments: 'array',
+  })
   return {
     slug: apiQuest.slug,
     name: apiQuest.name,
@@ -32,11 +41,16 @@ export function toQuestDetail(
     level: apiQuest.level,
     epicLevel: apiQuest.epic_level,
     isRaid: apiQuest.is_raid,
-    items: apiQuest.items.map((item) => ({
-      slug: item.slug,
-      name: item.name,
-      slot: item.slot,
-      minimumLevel: item.minimum_level,
+    items: sourceItems(apiQuest.items, path).map(({ slug, name, slot, minimumLevel }) => ({
+      slug,
+      name,
+      slot,
+      minimumLevel,
+    })),
+    augments: sourceAugments(apiQuest.augments, path).map(({ slug, name, minimumLevel }) => ({
+      slug,
+      name,
+      minimumLevel,
     })),
   }
 }

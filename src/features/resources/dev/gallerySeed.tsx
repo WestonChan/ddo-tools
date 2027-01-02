@@ -186,6 +186,7 @@ function questDetailFor(quest: Item['quests'][number]): QuestDetail {
     level: quest.level,
     epicLevel: quest.epicLevel,
     isRaid: quest.isRaid,
+    augments: [],
     items: GALLERY_ITEMS.filter((item) =>
       item.quests.some((candidate) => candidate.slug === quest.slug),
     ).map((item) => ({

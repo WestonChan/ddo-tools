@@ -498,7 +498,7 @@ export interface ApiSourceItem {
   tier?: string | null
 }
 
-interface ApiSourceAugment {
+export interface ApiSourceAugment {
   slug: Slug
   name: string
   family: string

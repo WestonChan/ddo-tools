@@ -7,7 +7,6 @@ import {
   fetchApiJson,
   fetchValidatedApiJson,
   responseErrorMessage,
-  type ApiSourceItem,
   type ApiSourceQuest,
   type ApiAdventurePackDetail,
   type ApiQuestSeriesDetail,
@@ -17,21 +16,9 @@ import {
   type ApiItemListDefinition,
   type ApiItemRuleDefinition,
 } from '../../../lib/api'
-import type { CostLine } from '../../../lib/costLine'
+import { sourceItems, sourceAugments, type SourceItem, type SourceAugment } from './placeLoot'
 import { toEntityReference, type EntityReference } from './entityReferences'
-import { toCostLine } from './costLines'
 import { toCraftingSystemRecipe, type Recipe } from './recipes'
-
-export interface SourceItem {
-  slug: Slug
-  name: string
-  slot: string
-  minimumLevel: number | null
-  isRareLoot: boolean
-  chest: string | null
-  price: CostLine[]
-  tier: string | null
-}
 
 export interface SourceQuest {
   slug: Slug
@@ -65,7 +52,10 @@ export interface SourceDetail {
   npc: string | null
   location: string | null
   ingredientCount: number | null
+  itemCount: number | null
+  augmentCount: number | null
   items: SourceItem[]
+  augments: SourceAugment[]
   quests: SourceQuest[]
   recipes: Recipe[]
   itemLists: ItemListDefinition[]
@@ -82,27 +72,15 @@ function sourceDetail(kind: SourceDetailKind, slug: Slug, name: string): SourceD
     npc: null,
     location: null,
     ingredientCount: null,
+    itemCount: null,
+    augmentCount: null,
     items: [],
+    augments: [],
     quests: [],
     recipes: [],
     itemLists: [],
     itemRules: [],
   }
-}
-
-function sourceItems(items: ApiSourceItem[], path: string, collection = 'items'): SourceItem[] {
-  return items.map((item, itemIndex) => ({
-    slug: item.slug,
-    name: item.name,
-    slot: item.slot,
-    minimumLevel: item.minimum_level ?? null,
-    isRareLoot: item.is_rare ?? false,
-    chest: item.chest ?? null,
-    price: (item.price ?? []).map((line, lineIndex) =>
-      toCostLine(line, path, `${collection}[${itemIndex}].price[${lineIndex}].`),
-    ),
-    tier: item.tier ?? null,
-  }))
 }
 
 function sourceQuests(quests: ApiSourceQuest[]): SourceQuest[] {
@@ -174,11 +152,17 @@ export function toAdventurePack(
   response: ApiAdventurePackDetail,
   path = apiResponseDiagnosticPath('adventure-packs', response?.slug),
 ): SourceDetail {
-  assertApiResponseFields(response, path, { slug: 'string', name: 'string', items: 'array' })
+  assertApiResponseFields(response, path, {
+    slug: 'string',
+    name: 'string',
+    items: 'array',
+    augments: 'array',
+  })
   return {
     ...sourceDetail('adventurePack', response.slug, response.name),
     isFreeToPlay: response.is_free_to_play,
     items: sourceItems(response.items, path),
+    augments: sourceAugments(response.augments, path),
   }
 }
 
@@ -239,13 +223,19 @@ export function toVendor(
   response: ApiVendorDetail,
   path = apiResponseDiagnosticPath('vendors', response?.slug),
 ): SourceDetail {
-  assertApiResponseFields(response, path, { slug: 'string', name: 'string', items: 'array' })
+  assertApiResponseFields(response, path, {
+    slug: 'string',
+    name: 'string',
+    items: 'array',
+    augments: 'array',
+  })
   return {
     ...sourceDetail('vendor', response.slug, response.name),
     ...sourceItemDefinitions(response, path),
     pack: nullableApiName(response.pack ?? null, path, 'pack'),
     location: response.location,
     items: sourceItems(response.items, path),
+    augments: sourceAugments(response.augments, path),
   }
 }
 
@@ -253,10 +243,20 @@ export function toEvent(
   response: ApiEventDetail,
   path = apiResponseDiagnosticPath('events', response?.slug),
 ): SourceDetail {
-  assertApiResponseFields(response, path, { slug: 'string', name: 'string', items: 'array' })
+  assertApiResponseFields(response, path, {
+    slug: 'string',
+    name: 'string',
+    items: 'array',
+    augments: 'array',
+    item_count: 'number',
+    augment_count: 'number',
+  })
   return {
     ...sourceDetail('event', response.slug, response.name),
+    itemCount: response.item_count,
+    augmentCount: response.augment_count,
     items: sourceItems(response.items, path),
+    augments: sourceAugments(response.augments, path),
   }
 }
 
