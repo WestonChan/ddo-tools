@@ -45,7 +45,12 @@ it('keeps page and request queries and fragments out of every Sentry envelope', 
   )
   const sheet = document.createElement('style')
   link.setAttribute('style', 'background:url(/inline.png?q=Ring;inlineMarker);color:#abc')
-  document.body.append(link, style, sheet)
+  const root = document.createElement('div')
+  root.id = 'root'
+  const shell = document.createElement('div')
+  shell.className = 'app-shell'
+  root.append(shell)
+  document.body.append(link, style, sheet, root)
   sheet.sheet!.insertRule('.d{background:url("/d.png?q=Ring;sheetMarker");color:#def}')
   await fetch(link.href)
 
@@ -54,7 +59,10 @@ it('keeps page and request queries and fragments out of every Sentry envelope', 
   const replay =
     Sentry.getClient()?.getIntegrationByName<ReturnType<typeof Sentry.replayIntegration>>('Replay')
   expect(replay?.getReplayId()).toBeTruthy()
-  sheet.sheet!.insertRule('.e{background:url("/e.png?q=Ring;ruleMarker");color:#fed}')
+  shell.click()
+  sheet.sheet!.insertRule(
+    '.e{background:url("/e.png?q=Ring;ruleMarker");color:#fed;clip-path:url(#clip)}',
+  )
   link.setAttribute('style', 'background:url(/changed.png?q=Ring;changedMarker);color:#bbb')
   history.pushState(null, '', nextPage)
   const requestFinished = new Promise<void>((resolve) => {
@@ -103,6 +111,8 @@ it('keeps page and request queries and fragments out of every Sentry envelope', 
   expect(events.some((body) => body.includes('"message":"Try again? See #42"'))).toBe(true)
   expect(events.join('\n')).toContain('"category":"fetch"')
   expect(events.join('\n')).toContain('"category":"navigation"')
+  expect(events.join('\n')).toContain('"category":"ui.click"')
+  expect(events.join('\n')).toContain('div#root > div.app-shell')
 
   const spans = envelopes.filter((body) => body.includes('"type":"span"')).join('\n')
   expect(spans).toContain('search items')
@@ -122,7 +132,9 @@ it('keeps page and request queries and fragments out of every Sentry envelope', 
   expect(recording).toContain('resource.fetch')
   expect(recording).toContain('"category":"search"')
 
-  expect(recording).toContain(JSON.stringify('.e{background:url("/e.png");color:#fed}'))
+  expect(recording).toContain(
+    JSON.stringify('.e{background:url("/e.png");color:#fed;clip-path:url(#clip)}'),
+  )
   expect(recording).toContain('"isStyle":true')
   expect(recording).toContain('"_cssText":')
   expect(recording).toContain(minifiedCss.replace('/x.png', location.origin + '/x.png'))
