@@ -614,7 +614,7 @@ test('hover cards align links, leave keyboard rows visible, and clear tall row a
             })),
           }
         : path === `/v1/quests/${capturedNecklace.quests[0].slug}`
-          ? { ...capturedNecklace.quests[0], items: [] }
+          ? { ...capturedNecklace.quests[0], items: [], augments: [] }
           : (item ?? [])
     await route.fulfill({
       status: 200,
