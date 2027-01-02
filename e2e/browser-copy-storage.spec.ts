@@ -821,6 +821,15 @@ for (const { fault, breakNextPair } of [
     await leaveNoRoom(page)
     expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
     await expectUpdateCheckToEnd(page, site)
+    await expect
+      .poll(async () => (await openedCopy(page)).messages)
+      .toContainEqual(
+        expect.objectContaining({
+          kind: 'copy-failure',
+          problem: 'no-room',
+          outcome: 'older-data',
+        }),
+      )
     expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
     expect(await commitAnsweredBy(page)).toBe('first')
   })

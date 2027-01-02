@@ -87,6 +87,10 @@ async function readStoredPair(description: PairDescription): Promise<VerifiedPai
 async function openStoredPair(attempts: OpeningAttempts): Promise<'memory' | 'stored' | null> {
   const { next, current } = await readStoredPairs()
   let failedNext: PairDescription | null = null
+  const storageFailures: CopyError[] = []
+  const recordFailure = (error: unknown): void => {
+    storageFailures.push(storageFailure(error))
+  }
   for (const description of [next, current]) {
     if (!description || attempts.filesThatDidNotOpen.has(filesKey(description))) continue
     let pair: VerifiedPair | null
@@ -99,7 +103,7 @@ async function openStoredPair(attempts: OpeningAttempts): Promise<'memory' | 'st
     }
     if (!pair) {
       attempts.filesNotAsDescribed.add(filesKey(description))
-      await dropStoredPair(description).catch(() => undefined)
+      await dropStoredPair(description).catch(recordFailure)
       continue
     }
     try {
@@ -109,7 +113,7 @@ async function openStoredPair(attempts: OpeningAttempts): Promise<'memory' | 'st
       attempts.lastFailure = error
       attempts.filesThatDidNotOpen.add(filesKey(description))
       if (isSecondTry)
-        await setPairThatNeverOpenedAside(description, error.message).catch(() => undefined)
+        await setPairThatNeverOpenedAside(description, error.message).catch(recordFailure)
       else if (description === next) failedNext = description
       continue
     }
@@ -117,9 +121,10 @@ async function openStoredPair(attempts: OpeningAttempts): Promise<'memory' | 'st
       reportFailure(attempts.lastFailure, 'older-data')
       if (failedNext)
         await setPairThatNeverOpenedAside(failedNext, attempts.lastFailure.message).catch(
-          () => undefined,
+          recordFailure,
         )
     }
+    for (const failure of storageFailures) reportFailure(failure, 'older-data')
     try {
       await keepOpenedPair(description)
       reportOpened(description, false)
