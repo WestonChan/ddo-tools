@@ -306,7 +306,8 @@ describe('reportAnswererToSentry', () => {
     }
     expect(captureMessageSpy).toHaveBeenCalledTimes(2)
     for (const [message, options] of captureMessageSpy.mock.calls) {
-      if (typeof options !== 'object') throw new Error('Missing event options')
+      if (typeof options !== 'object' || !('fingerprint' in options))
+        throw new Error('Missing event options')
       const event = { message, fingerprint: options.fingerprint }
       expect(
         filter.processEvent!(event, {}, {} as NonNullable<ReturnType<typeof Sentry.getClient>>),
