@@ -18,7 +18,17 @@ describe('urlWithoutQueryOrFragment', () => {
     )
   })
 
-  it('falls back to a simple split when URL parsing fails', () => {
+  it.each([
+    ['Error:/v1/items?q=x', 'Error:/v1/items'],
+    ['mailto:a@b.c?subject=x', 'mailto:a@b.c'],
+    ['blob:https://ddo-tools.com/id#x', 'blob:https://ddo-tools.com/id'],
+    ['https://EXAMPLE.org:443/a/../b?q=x', 'https://EXAMPLE.org:443/a/../b'],
+  ])('leaves the prefix of %s exactly as written', (address, prefix) => {
+    expect(textWithoutUrlDetails(address)).toBe(prefix)
+    expect(urlWithoutQueryOrFragment(address)).toBe(prefix)
+  })
+
+  it('removes the suffix from relative addresses', () => {
     expect(urlWithoutQueryOrFragment('not-a-url?a=1#x')).toBe('not-a-url')
   })
 })
