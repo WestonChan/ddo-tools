@@ -125,6 +125,16 @@ const stepsQuest: ApiQuestDetail = {
     },
   ],
 }
+const twoVendorQuest: ApiQuestDetail = {
+  ...relic,
+  slug: gallerySlug('two-vendors'),
+  items: [
+    ...relic.items,
+    ...relic.items
+      .filter((item) => item.vendor)
+      .map((item) => ({ ...item, vendor: exchange.vendor!, price: exchange.price! })),
+  ],
+}
 const event = apiFixture(eventResponse)
 const augment = apiFixture(augmentResponse)
 const capturedAugment = apiFixture(capturedAugmentResponse)
@@ -165,7 +175,7 @@ function cardForVariant(
 }
 
 function questForSlug(slug: Slug): ReturnType<typeof toQuestDetail> {
-  const captured = [ruins, relic, stepsQuest].find((quest) => quest.slug === slug)
+  const captured = [ruins, relic, stepsQuest, twoVendorQuest].find((quest) => quest.slug === slug)
   if (captured) return toQuestDetail(captured)
   const item = {
     slug: slugFromPathSegment('test-11')!,
@@ -915,9 +925,11 @@ it('shows neither place for Steps Obliss', () => {
 
 it('opens the vendor from the heading over quest offers', () => {
   vi.useFakeTimers()
+  const onOpenItem = vi.fn()
+  navigateMock.mockClear()
   render(
     <HoverCardProvider>
-      <QuestDetailCard questSlug={relic.slug} />
+      <QuestDetailCard questSlug={relic.slug} onOpenItem={onOpenItem} />
     </HoverCardProvider>,
   )
   const heading = screen.getByRole('heading', { name: galrias.name })
@@ -925,6 +937,29 @@ it('opens the vendor from the heading over quest offers', () => {
   const dialog = screen.getByRole('dialog')
   expect(dialog).toHaveAttribute('data-kind', 'vendor')
   expect(dialog.querySelector('.detail-card__name')).toHaveTextContent(galrias.name)
+  const [item] = galrias.items
+  fireEvent.click(within(dialog).getByRole('button', { name: item.name }))
+  expect(onOpenItem).toHaveBeenCalledExactlyOnceWith(item.slug, item.name)
+  expect(navigateMock).not.toHaveBeenCalled()
+})
+
+it('keeps both vendor folds independent on a quest hover card without duplicate keys', () => {
+  const errors = vi.spyOn(console, 'error')
+  render(<QuestHoverCard questSlug={twoVendorQuest.slug} />)
+  const [smith, trader] = [galrias.name, exchange.vendor!.name].map((name) =>
+    within(screen.getByRole('heading', { name }).closest('section')!),
+  )
+  const item = galrias.items[5]
+  fireEvent.click(smith.getByRole('button', { name: /more$/ }))
+  expect(smith.getByText(item.name)).toBeVisible()
+  expect(trader.queryByText(item.name)).toBeNull()
+  fireEvent.click(trader.getByRole('button', { name: /more$/ }))
+  expect(trader.getByText(item.name)).toBeVisible()
+  fireEvent.click(smith.getByRole('button', { name: 'Show less' }))
+  expect(smith.queryByText(item.name)).toBeNull()
+  expect(trader.getByText(item.name)).toBeVisible()
+  expect(errors).not.toHaveBeenCalled()
+  errors.mockRestore()
 })
 
 it.each([false, true])(
