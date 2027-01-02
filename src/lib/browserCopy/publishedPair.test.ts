@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { capturedRejection } from '../../test/capturedAnswer'
 import { browserCopyDescription as latest } from '../../test/browserCopyDescription'
 import published from './fixtures/earlierPair.json'
 import type { CopyProblem } from './copyProblems'
@@ -41,7 +42,9 @@ it.each([
   ['storage', 'no-store'],
   ['reload', 'reload'],
 ] as const)('fetches files for %s with %s', async (destination, cache) => {
-  const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 404 }))
+  const request = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(capturedRejection('src/lib/api/fixtures/missing-item.json'))
   await problemOf(downloadPublishedFile(latest.api, vi.fn(), destination))
   expect(request).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ cache }))
 })
@@ -50,7 +53,7 @@ it('bypasses the cache for the description and files on retry', async () => {
   const request = vi
     .spyOn(globalThis, 'fetch')
     .mockResolvedValueOnce(Response.json(latest))
-    .mockResolvedValueOnce(new Response('', { status: 404 }))
+    .mockResolvedValueOnce(capturedRejection('src/lib/api/fixtures/missing-item.json'))
   await fetchPublishedDescription('reload')
   await problemOf(downloadPublishedFile(latest.api, vi.fn(), 'reload'))
   expect(request.mock.calls.map(([, options]) => options?.cache)).toEqual(['reload', 'reload'])
