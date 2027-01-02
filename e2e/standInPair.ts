@@ -31,10 +31,7 @@ export function answersFromCaptures(captureFiles: string[]): StandInAnswer[] {
   })
 }
 
-function answerTo(
-  pathAndQuery: string,
-  answers: StandInAnswer[],
-): StandInAnswer | undefined {
+function answerTo(pathAndQuery: string, answers: StandInAnswer[]): StandInAnswer | undefined {
   const parse = (address: string): URL => new URL(address, 'https://stand-in.invalid')
   const asked = parse(pathAndQuery)
   return answers.find(({ path }) => {
