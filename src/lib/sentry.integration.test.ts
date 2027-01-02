@@ -26,11 +26,27 @@ it('keeps page and request queries and fragments out of every Sentry envelope', 
   captureFetch.toString = () => 'function fetch() { [native code] }'
   vi.stubGlobal('fetch', captureFetch)
 
-  history.replaceState(null, '', '/resources/items?q=firstPageMarker#firstFragmentMarker')
+  const punctuation = ";{}(),'"
+  const firstPage = '/resources/items?q=Ring;LinkedMarker#firstFragmentMarker'
+  const nextPage = '/resources/items?q=Ring' + punctuation + 'nextPageMarker#nextFragmentMarker'
+  const request =
+    apiUrl('/v1/items', { q: 'Ring' }) +
+    punctuation +
+    'nextRequestMarker&limit=10#requestFragmentMarker'
+  history.replaceState(null, '', firstPage)
   const link = document.createElement('a')
-  link.href = apiUrl('/v1/items', { q: 'firstRequestMarker' })
+  link.href = apiUrl('/v1/items', { q: 'Ring' }) + punctuation + 'firstRequestMarker'
   link.dataset.label = 'café'
-  document.body.append(link)
+  const style = document.createElement('style')
+  const minifiedCss = '.a{background:url(/x.png)}.b{color:#fff}'
+  style.append(
+    document.createTextNode(minifiedCss),
+    document.createTextNode('.c{background:url("/c.png?q=Ring;cssMarker")}'),
+  )
+  const sheet = document.createElement('style')
+  link.setAttribute('style', 'background:url(/inline.png?q=Ring;inlineMarker);color:#abc')
+  document.body.append(link, style, sheet)
+  sheet.sheet!.insertRule('.d{background:url("/d.png?q=Ring;sheetMarker");color:#def}')
   await fetch(link.href)
 
   initializeSentry()
@@ -38,23 +54,28 @@ it('keeps page and request queries and fragments out of every Sentry envelope', 
   const replay =
     Sentry.getClient()?.getIntegrationByName<ReturnType<typeof Sentry.replayIntegration>>('Replay')
   expect(replay?.getReplayId()).toBeTruthy()
-  history.pushState(null, '', '/resources/items?q=nextPageMarker#nextFragmentMarker')
+  sheet.sheet!.insertRule('.e{background:url("/e.png?q=Ring;ruleMarker");color:#fed}')
+  history.pushState(null, '', nextPage)
   const requestFinished = new Promise<void>((resolve) => {
     Sentry.getClient()?.on('spanEnd', (span) => {
       if (Sentry.spanToJSON(span).attributes['sentry.op'] === 'http.client') resolve()
     })
   })
   await Sentry.startSpan({ name: 'search items' }, async () => {
-    await fetch(
-      apiUrl('/v1/items', { q: 'nextRequestMarker', limit: 10 }) + '#requestFragmentMarker',
-    )
+    await fetch(request)
   })
   await requestFinished
+  Sentry.addBreadcrumb({
+    category: 'search',
+    data: { rule: request, attributes: { style: nextPage } },
+  })
   Sentry.captureException(new Error('Search failed'))
   Sentry.captureMessage('Try again? See #42', {
     extra: {
       links: [
         location.href,
+        nextPage,
+        request,
         '/v1/items?q=' + encodeURIComponent("before(inside)'afterMarker"),
         'GET /v1/items?other=nestedMarker after navigation',
         'items?other=relativeMarker',
@@ -66,6 +87,7 @@ it('keeps page and request queries and fragments out of every Sentry envelope', 
       ],
       [link.href]: 'linked',
       style: 'color:#fff',
+      _cssText: '/v1/items?q=Ring;extraMarker',
       diagnostic: "Failed at '/v1/items?q=quotedMarker' (https://example.org/a?x=anotherMarker)",
     },
   })
@@ -97,6 +119,15 @@ it('keeps page and request queries and fragments out of every Sentry envelope', 
   expect(recording).toContain('"href":"' + location.origin + '/resources/items')
   expect(recording).toContain('"href":"' + apiUrl('/v1/items'))
   expect(recording).toContain('resource.fetch')
+  expect(recording).toContain('"category":"search"')
+
+  expect(recording).toContain(JSON.stringify('.e{background:url("/e.png");color:#fed}'))
+  expect(recording).toContain('"isStyle":true')
+  expect(recording).toContain('"_cssText":')
+  expect(recording).toContain(minifiedCss.replace('/x.png', location.origin + '/x.png'))
+  expect(recording).toContain('/d.png')
+  expect(recording).toContain('/c.png')
+  expect(recording).toContain('/inline.png);color:#abc')
 
   expect(sent.match(/\w*Marker|\?q=|\?other=|limit=10|\/empty[?#]/g)).toBeNull()
   expect(sent).toContain('color:#fff')

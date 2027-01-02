@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { textWithoutUrlDetails, urlWithoutQueryOrFragment } from './urlWithoutQueryOrFragment'
+import {
+  cssWithoutUrlDetails,
+  textWithoutUrlDetails,
+  urlWithoutQueryOrFragment,
+} from './urlWithoutQueryOrFragment'
 
 describe('urlWithoutQueryOrFragment', () => {
   it('keeps origin + pathname, strips query and hash', () => {
@@ -33,22 +37,43 @@ describe('urlWithoutQueryOrFragment', () => {
   })
 })
 
-describe('textWithoutUrlDetails', () => {
+describe('cssWithoutUrlDetails', () => {
   it.each([
     '.a{background:url(/x.png)}.b{color:#fff}',
     '.a{background:url(/x.png);color:#fff}',
     '.a{background:url(/x.png),#fff}',
     '.a{background:url(/x.png),linear-gradient(#fff,#000)}',
   ])('preserves minified CSS in replay snapshots: %s', (css) => {
-    expect(textWithoutUrlDetails(css)).toBe(css)
+    expect(cssWithoutUrlDetails(css)).toBe(css)
   })
 
   it.each([';color:#fff', ',#fff', ',url(/b.png)'])(
     'keeps the CSS following an address with a query: %s',
     (following) => {
-      expect(textWithoutUrlDetails(`.a{background:url(/x.png?q=privateMarker)${following}}`)).toBe(
+      expect(cssWithoutUrlDetails(`.a{background:url(/x.png?q=privateMarker)${following}}`)).toBe(
         `.a{background:url(/x.png)${following}}`,
       )
+    },
+  )
+
+  it('only cuts URL contents in CSS, including quoted and escaped parentheses', () => {
+    const css = String.raw`.a{background:url( "/a.png?q=Ring;{}(),'cssMarker" ),url('/b.png#icon'),URL(/c?q=x\)cssMarker);color:#fff}`
+    expect(cssWithoutUrlDetails(css)).toBe(
+      `.a{background:url( "/a.png" ),url('/b.png'),URL(/c);color:#fff}`,
+    )
+  })
+})
+
+describe('textWithoutUrlDetails', () => {
+  it.each([';', '{', '}', '(', ')', ',', "'", '),', ";{}(),'"])(
+    'keeps %s inside the private suffix',
+    (punctuation) => {
+      for (const delimiter of ['?', '#']) {
+        const address = '/resources/items' + delimiter + 'q=Ring' + punctuation + 'privateMarker'
+        expect(textWithoutUrlDetails('GET ' + address + ' failed')).toBe(
+          'GET /resources/items failed',
+        )
+      }
     },
   )
 

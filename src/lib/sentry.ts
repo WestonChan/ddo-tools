@@ -5,7 +5,8 @@ import {
   subscribeToAnswerer,
   type GameDataAnswerer,
 } from './browserCopy/copyReport'
-import { textWithoutUrlDetails } from './urlWithoutQueryOrFragment'
+import { isRecord } from './isRecord'
+import { cssWithoutUrlDetails, textWithoutUrlDetails } from './urlWithoutQueryOrFragment'
 
 const identifyingFieldNamesToDeny = ['forwarded', '-ip', 'remote-', 'via', '-user']
 
@@ -24,15 +25,50 @@ const restrictiveDataCollection = {
   graphQL: { document: false, variables: false },
 } satisfies Sentry.BrowserOptions['dataCollection']
 
-function jsonWithoutUrlDetails(json: string): unknown {
-  return JSON.parse(json, (key, field: unknown) => {
-    if (key === 'url.query' || key === 'url.fragment' || key === 'query_string') return undefined
-    if (typeof field === 'string') return textWithoutUrlDetails(field)
-    if (!field || typeof field !== 'object' || Array.isArray(field)) return field
-    return Object.fromEntries(
-      Object.entries(field).map(([name, content]) => [textWithoutUrlDetails(name), content]),
-    )
-  })
+const RRWEB_FULL_SNAPSHOT = 2
+const RRWEB_INCREMENTAL_SNAPSHOT = 3
+
+type FieldContext = 'envelope' | 'recording' | 'snapshot' | 'attributes' | 'css'
+
+function fieldContext(
+  context: FieldContext,
+  parent: Record<string, unknown>,
+  key: string,
+): FieldContext {
+  if (context === 'envelope' || context === 'css') return context
+  if (context === 'recording') {
+    const isSnapshot =
+      parent.type === RRWEB_FULL_SNAPSHOT || parent.type === RRWEB_INCREMENTAL_SNAPSHOT
+    return key === 'data' && isSnapshot ? 'snapshot' : 'envelope'
+  }
+  if (context === 'attributes') {
+    return key === '_cssText' || key === 'style' ? 'css' : 'envelope'
+  }
+  if (key === 'attributes') return 'attributes'
+  if (key === 'textContent' && parent.isStyle === true) return 'css'
+  if (key === 'rule' || key === 'replace' || key === 'replaceSync') return 'css'
+  if (key === 'value' && typeof parent.property === 'string') return 'css'
+  return 'snapshot'
+}
+
+function fieldWithoutUrlDetails(field: unknown, context: FieldContext): unknown {
+  if (typeof field === 'string') {
+    return context === 'css' ? cssWithoutUrlDetails(field) : textWithoutUrlDetails(field)
+  }
+  if (Array.isArray(field)) return field.map((entry) => fieldWithoutUrlDetails(entry, context))
+  if (!isRecord(field)) return field
+  return Object.fromEntries(
+    Object.entries(field)
+      .filter(([key]) => key !== 'url.query' && key !== 'url.fragment' && key !== 'query_string')
+      .map(([key, content]) => [
+        textWithoutUrlDetails(key),
+        fieldWithoutUrlDetails(content, fieldContext(context, field, key)),
+      ]),
+  )
+}
+
+function envelopePartWithoutUrlDetails(part: unknown): unknown {
+  return fieldWithoutUrlDetails(JSON.parse(JSON.stringify(part)), 'envelope')
 }
 
 const createPrivateTransport: NonNullable<Sentry.BrowserOptions['transport']> = (options) => {
@@ -42,29 +78,26 @@ const createPrivateTransport: NonNullable<Sentry.BrowserOptions['transport']> = 
     async send(envelope) {
       const [headers, items] = envelope
       const cleanItems = items.map(([itemHeaders, payload]) => {
-        const cleanHeaders = jsonWithoutUrlDetails(
-          JSON.stringify(itemHeaders),
-        ) as typeof itemHeaders
+        const cleanHeaders = envelopePartWithoutUrlDetails(itemHeaders) as typeof itemHeaders
         if (payload instanceof Uint8Array) {
           throw new Error('Cannot check binary Sentry data for private URLs')
         }
         if (typeof payload !== 'string') {
-          return [cleanHeaders, jsonWithoutUrlDetails(JSON.stringify(payload))]
+          return [cleanHeaders, envelopePartWithoutUrlDetails(payload)]
         }
         const body =
           itemHeaders.type === 'replay_recording'
             ? payload
                 .split('\n')
-                .map((line) => JSON.stringify(jsonWithoutUrlDetails(line)))
+                .map((line) =>
+                  JSON.stringify(fieldWithoutUrlDetails(JSON.parse(line), 'recording')),
+                )
                 .join('\n')
             : textWithoutUrlDetails(payload)
         cleanHeaders.length = new TextEncoder().encode(body).length
         return [cleanHeaders, body]
       })
-      return transport.send([
-        jsonWithoutUrlDetails(JSON.stringify(headers)),
-        cleanItems,
-      ] as typeof envelope)
+      return transport.send([envelopePartWithoutUrlDetails(headers), cleanItems] as typeof envelope)
     },
   }
 }
