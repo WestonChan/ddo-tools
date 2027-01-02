@@ -486,28 +486,41 @@ export interface ApiAdventurePack {
   released: string | null
 }
 
-export interface ApiSourceItem {
-  slug: Slug
-  name: string
+interface ApiSourceItem extends ApiEntityReference {
   slot: string
-  minimum_level?: number | null
-  is_rare?: boolean
+  minimum_level: number | null
+  is_rare: boolean
+  loot_type?: string | null
   chest?: string | null
-  price?: ApiCostLine[]
-  vendor?: ApiEntityReference | null
   tier?: string | null
 }
 
-export interface ApiSourceAugment {
-  slug: Slug
-  name: string
+interface ApiSourceAugment extends ApiEntityReference {
   family: string
   min_level: number | null
   is_rare: boolean
   loot_type?: string | null
   chest?: string | null
-  price?: ApiCostLine[]
+}
+
+interface ApiReward {
+  price?: never
+  vendor?: never
+}
+
+interface ApiVendorOffer {
+  price: ApiCostLine[]
+  vendor?: never
+}
+
+interface ApiPlaceOffer {
+  price: ApiCostLine[]
   vendor?: ApiEntityReference | null
+}
+
+interface ApiSourceLoot<Offer> {
+  items: Array<ApiSourceItem & Offer>
+  augments: Array<ApiSourceAugment & Offer>
 }
 
 export interface ApiSourceQuest {
@@ -516,14 +529,12 @@ export interface ApiSourceQuest {
   level: number | null
 }
 
-export interface ApiAdventurePackDetail {
+export interface ApiAdventurePackDetail extends ApiSourceLoot<ApiReward> {
   slug: Slug
   name: string
   is_free_to_play: boolean
   update: string | null
   released: string | null
-  items: ApiSourceItem[]
-  augments: ApiSourceAugment[]
 }
 
 export interface ApiQuestSeriesDetail {
@@ -531,7 +542,7 @@ export interface ApiQuestSeriesDetail {
   name: string
   pack?: ApiName | null
   quests: ApiSourceQuest[]
-  rewards: ApiSourceItem[]
+  rewards: Array<ApiSourceItem & ApiReward>
 }
 
 export interface ApiItemListDefinition {
@@ -578,7 +589,7 @@ export interface ApiCraftingSystemRecipe {
   unlocks: unknown[]
 }
 
-export interface ApiVendorDetail {
+export interface ApiVendorDetail extends ApiSourceLoot<ApiVendorOffer> {
   slug: Slug
   name: string
   pack?: ApiName | null
@@ -589,17 +600,13 @@ export interface ApiVendorDetail {
   augment_count: number
   item_lists: ApiItemListDefinition[]
   item_rules: ApiItemRuleDefinition[]
-  items: ApiSourceItem[]
-  augments: ApiSourceAugment[]
 }
 
-export interface ApiEventDetail {
+export interface ApiEventDetail extends ApiSourceLoot<ApiPlaceOffer> {
   slug: Slug
   name: string
   item_count: number
   augment_count: number
-  items: ApiSourceItem[]
-  augments: ApiSourceAugment[]
 }
 
 export interface ApiEquipmentSlot {
@@ -737,7 +744,7 @@ export interface ApiSetDetail {
   augments: Array<ApiEntityReference & { min_level: number | null }>
 }
 
-export interface ApiQuestDetail {
+export interface ApiQuestDetail extends ApiSourceLoot<ApiPlaceOffer> {
   slug: Slug
   name: string
   pack: ApiName | null
@@ -745,18 +752,6 @@ export interface ApiQuestDetail {
   level: number | null
   epic_level: number | null
   is_raid: boolean
-  items: Array<{
-    slug: Slug
-    name: string
-    slot: string
-    minimum_level: number | null
-    loot_type: string | null
-    is_rare: boolean
-    chest: string | null
-    price: ApiCostLine[]
-    vendor: ApiEntityReference | null
-  }>
-  augments: ApiSourceAugment[]
 }
 
 export interface ApiOptionalBuff {

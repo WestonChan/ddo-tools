@@ -1,9 +1,10 @@
-import { expect, it } from 'vitest'
+import { expect, expectTypeOf, it } from 'vitest'
 import type { ApiEventDetail, ApiQuestDetail } from '../../../lib/api'
 import { apiFixture } from '../../../test/apiFixture'
 import relicResponse from './fixtures/quest-a-relic-of-a-sovereign-past.json'
 import anniversaryResponse from './fixtures/event-anniversary-party.json'
 import ruinsResponse from './fixtures/quest-ruins-of-myth-drannor.json'
+import { sourceItems, sourceAugments } from './placeLoot'
 import { toQuestDetail } from './quests'
 import { toEvent } from './sources'
 
@@ -12,6 +13,15 @@ const anniversary = apiFixture(anniversaryResponse) as ApiEventDetail
 const ruins = apiFixture(ruinsResponse)
 const smithOffer = relic.items.find((item) => item.vendor)!
 const exchangeOffer = anniversary.items.find((item) => item.vendor)!
+
+it('requires quest and event rows to pass through the vendor split', () => {
+  type DirectItems = Parameters<typeof sourceItems>[0]
+  type DirectAugments = Parameters<typeof sourceAugments>[0]
+  expectTypeOf<ApiQuestDetail['items']>().not.toExtend<DirectItems>()
+  expectTypeOf<ApiQuestDetail['augments']>().not.toExtend<DirectAugments>()
+  expectTypeOf<ApiEventDetail['items']>().not.toExtend<DirectItems>()
+  expectTypeOf<ApiEventDetail['augments']>().not.toExtend<DirectAugments>()
+})
 
 for (const { response, detail } of [
   { response: relic, detail: toQuestDetail(relic) },
@@ -29,7 +39,7 @@ for (const { response, detail } of [
     expect(offers.items.map(({ slug, price }) => ({ slug, price }))).toEqual(
       sold.map(({ slug, price }) => ({
         slug,
-        price: price!.map(({ kind, name, slug, quantity }) => ({ kind, name, slug, quantity })),
+        price: price.map(({ kind, name, slug, quantity }) => ({ kind, name, slug, quantity })),
       })),
     )
   })
@@ -41,7 +51,7 @@ it('keeps one drop and each vendor price for a shared item and augment in vendor
   const vendors = [exchangeOffer, smithOffer]
   const offers = vendors.map(({ vendor, price }) => ({
     vendor: vendor!,
-    price: price!,
+    price,
     chest: null,
     loot_type: null,
   }))

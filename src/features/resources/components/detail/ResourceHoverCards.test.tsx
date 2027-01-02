@@ -132,7 +132,7 @@ const twoVendorQuest: ApiQuestDetail = {
     ...relic.items,
     ...relic.items
       .filter((item) => item.vendor)
-      .map((item) => ({ ...item, vendor: exchange.vendor!, price: exchange.price! })),
+      .map((item) => ({ ...item, vendor: exchange.vendor!, price: exchange.price })),
   ],
 }
 const event = apiFixture(eventResponse)
@@ -1787,11 +1787,12 @@ it.each([
   'opens the Steps Obliss list price on a $place from the cached owner without fetching',
   ({ isVendor, isAugment }) => {
     vi.useFakeTimers()
+    const { slug, name, family, is_rare } = snowpeaks.augments[0]
     const source = toVendor({
       ...(stepsVendor as ApiVendorDetail),
       augment_count: 1,
       augments: [
-        { ...snowpeaks.augments[0], min_level: null, price: stepsQuest.augments[0].price },
+        { slug, name, family, is_rare, min_level: null, price: stepsQuest.augments[0].price },
       ],
     })
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
@@ -1815,9 +1816,7 @@ it.each([
     )
     if (isVendor && isAugment) {
       expect(screen.getByRole('heading', { name: 'Augments' })).toBeVisible()
-      expect([...rows].map((row) => cardNameIn(row.firstElementChild!).textContent)).toEqual([
-        snowpeaks.augments[0].name,
-      ])
+      expect([...rows].map((row) => cardNameIn(row.firstElementChild!).textContent)).toEqual([name])
       expect(rows[0].querySelector('[data-card-piece="list-facts"]')).toBeNull()
     }
     if (!isVendor) {

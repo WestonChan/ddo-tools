@@ -1,7 +1,18 @@
-import type { ApiSourceItem, ApiSourceAugment, Slug } from '../../../lib/api'
+import type {
+  ApiAdventurePackDetail,
+  ApiEntityReference,
+  ApiEventDetail,
+  ApiQuestDetail,
+  ApiVendorDetail,
+  Slug,
+} from '../../../lib/api'
 import type { CostLine } from '../../../lib/costLine'
 import { toEntityReference, type EntityReference } from './entityReferences'
 import { toCostLine } from './costLines'
+
+type DirectSource = ApiVendorDetail | ApiAdventurePackDetail
+type Place = ApiQuestDetail | ApiEventDetail
+type Source = DirectSource | Place
 
 interface SourceProduct {
   slug: Slug
@@ -20,7 +31,7 @@ export interface SourceItem extends SourceProduct {
 export type SourceAugment = SourceProduct
 
 function sourceProduct(
-  row: ApiSourceItem | ApiSourceAugment,
+  row: Source['items'][number] | Source['augments'][number],
   path: string,
   prefix: string,
 ): SourceProduct {
@@ -36,19 +47,23 @@ function sourceProduct(
   }
 }
 
+function sourceItem(item: Source['items'][number], path: string, prefix: string): SourceItem {
+  return {
+    ...sourceProduct(item, path, prefix),
+    slot: item.slot,
+    tier: item.tier ?? null,
+  }
+}
+
 export function sourceItems(
-  items: ApiSourceItem[],
+  items: DirectSource['items'],
   path: string,
   collection = 'items',
 ): SourceItem[] {
-  return items.map((item, index) => ({
-    ...sourceProduct(item, path, `${collection}[${index}]`),
-    slot: item.slot,
-    tier: item.tier ?? null,
-  }))
+  return items.map((item, index) => sourceItem(item, path, `${collection}[${index}]`))
 }
 
-export function sourceAugments(augments: ApiSourceAugment[], path: string): SourceAugment[] {
+export function sourceAugments(augments: DirectSource['augments'], path: string): SourceAugment[] {
   return augments.map((augment, index) => sourceProduct(augment, path, `augments[${index}]`))
 }
 
@@ -65,15 +80,12 @@ function uniqueProducts<Row extends SourceProduct>(rows: Row[]): Row[] {
   return [...new Map(rows.map((row) => [row.slug, row])).values()]
 }
 
-export function placeLoot(
-  response: { items: ApiSourceItem[]; augments: ApiSourceAugment[] },
-  path: string,
-): Loot & { vendorOffers: VendorOffers[] } {
+export function placeLoot(response: Place, path: string): Loot & { vendorOffers: VendorOffers[] } {
   const given: Loot = { items: [], augments: [] }
   const offersByVendor = new Map<Slug, VendorOffers>()
-  function destination(row: ApiSourceItem | ApiSourceAugment, prefix: string): Loot {
-    if (!row.vendor) return given
-    const vendor = toEntityReference(row.vendor, path, `${prefix}.vendor.`)
+  function destination(reference: ApiEntityReference | null | undefined, prefix: string): Loot {
+    if (!reference) return given
+    const vendor = toEntityReference(reference, path, `${prefix}.vendor.`)
     let offers = offersByVendor.get(vendor.slug)
     if (!offers) {
       offers = { vendor, items: [], augments: [] }
@@ -81,11 +93,13 @@ export function placeLoot(
     }
     return offers
   }
-  for (const [index, item] of sourceItems(response.items, path).entries()) {
-    destination(response.items[index], `items[${index}]`).items.push(item)
+  for (const [index, item] of response.items.entries()) {
+    const prefix = `items[${index}]`
+    destination(item.vendor, prefix).items.push(sourceItem(item, path, prefix))
   }
-  for (const [index, augment] of sourceAugments(response.augments, path).entries()) {
-    destination(response.augments[index], `augments[${index}]`).augments.push(augment)
+  for (const [index, augment] of response.augments.entries()) {
+    const prefix = `augments[${index}]`
+    destination(augment.vendor, prefix).augments.push(sourceProduct(augment, path, prefix))
   }
   const vendorOffers = [...offersByVendor.values()].sort((left, right) =>
     left.vendor.name.localeCompare(right.vendor.name),
