@@ -1787,12 +1787,19 @@ it.each([
   'opens the Steps Obliss list price on a $place from the cached owner without fetching',
   ({ isVendor, isAugment }) => {
     vi.useFakeTimers()
-    const { slug, name, family, is_rare } = snowpeaks.augments[0]
+    const { slug, name, family, is_rare: isRare } = snowpeaks.augments[0]
     const source = toVendor({
       ...(stepsVendor as ApiVendorDetail),
       augment_count: 1,
       augments: [
-        { slug, name, family, is_rare, min_level: null, price: stepsQuest.augments[0].price },
+        {
+          slug,
+          name,
+          family,
+          is_rare: isRare,
+          min_level: null,
+          price: stepsQuest.augments[0].price,
+        },
       ],
     })
     const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
