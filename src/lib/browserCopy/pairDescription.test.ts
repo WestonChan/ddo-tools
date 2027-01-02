@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { browserCopyDescription as latest } from '../../test/browserCopyDescription'
 import beforeItemSearch from './fixtures/beforeItemSearch.json'
-import { readPairDescription } from './pairDescription'
+import published from './fixtures/earlierPair.json'
+import { readPairDescription, readPublishedDescription } from './pairDescription'
 
 function withField(path: string, value: unknown): unknown {
   const changed: unknown = structuredClone(latest)
@@ -14,6 +15,34 @@ function withField(path: string, value: unknown): unknown {
   ;(owner as Record<string, unknown>)[lastFieldName] = value
   return changed
 }
+
+describe('readPublishedDescription', () => {
+  const [earlier] = published.earlier_pairs
+
+  it('reads the first compatible pair across shapes and formats', () => {
+    expect(readPublishedDescription(published, published.answer_shapes).description).toEqual(
+      published,
+    )
+    expect(readPublishedDescription(published).description).toEqual(earlier)
+    expect(
+      readPublishedDescription({ format: 2, earlier_pairs: [null, published, earlier, latest] })
+        .description,
+    ).toEqual(earlier)
+    expect(
+      readPublishedDescription({ ...latest, earlier_pairs: [earlier] }).description?.api_commit,
+    ).toBe(latest.api_commit)
+  })
+
+  it('keeps the top refusal if nothing fits', () => {
+    for (const top of [beforeItemSearch, { format: 2 }, {}, null]) {
+      for (const earlier_pairs of [[], [null, { format: 3 }], 'unknown', undefined]) {
+        expect(readPublishedDescription({ ...top, earlier_pairs })).toEqual(
+          readPairDescription(top),
+        )
+      }
+    }
+  })
+})
 
 describe('readPairDescription', () => {
   it('reads the description with the current API answers', () => {

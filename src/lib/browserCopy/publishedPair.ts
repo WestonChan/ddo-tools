@@ -1,5 +1,9 @@
 import { CopyError, errorText, type CopyProblem } from './copyProblems'
-import { readPairDescription, type PairDescription, type PublishedFile } from './pairDescription'
+import {
+  readPublishedDescription,
+  type PairDescription,
+  type PublishedFile,
+} from './pairDescription'
 import { PUBLISHED_COPY_ADDRESS } from './readableCopy'
 import { verifiedFile, type VerifiedFile } from './verifiedFile'
 
@@ -15,7 +19,7 @@ export async function fetchPublishedDescription(): Promise<PairDescription> {
     if (!response.ok) throw new Error(`latest.json answered ${response.status}`)
     return response.text()
   })
-  const { description, refusal } = readPairDescription(parsedJson(answer))
+  const { description, refusal } = readPublishedDescription(parsedJson(answer))
   if (description) return description
   throw new CopyError(refusal, `The published description was ${answer.slice(0, 200)}`)
 }

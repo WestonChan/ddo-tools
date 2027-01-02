@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import published from '../src/lib/browserCopy/fixtures/earlierPair.json' with { type: 'json' }
 import { checkApi, checkPublishedCopy } from './api-preflight.mjs'
 
 test('accepts a compatible API and reports its identity; rejects old, malformed and failed APIs', async (context) => {
@@ -38,6 +39,7 @@ test('names the address that answered with a page instead of JSON', async (conte
 test('accepts a published copy with answers this site reads; refuses other shapes and failures', async (context) => {
   const address = 'http://example.test/browser-api/'
   const description = {
+    ...published.earlier_pairs[0],
     answer_shapes: 'ours',
     api_commit: '18e528f',
     dataset: { built_at: '2026-12-25T02:32:35Z' },
@@ -50,6 +52,10 @@ test('accepts a published copy with answers this site reads; refuses other shape
   assert.deepEqual(await checkPublishedCopy(address, 'ours'), description)
   await assert.rejects(checkPublishedCopy(address, 'theirs'), /ours.*theirs/s)
   await assert.rejects(checkPublishedCopy(address, 'ours', 'different-build'), /commit/i)
+  answer = () => Response.json(published)
+  const [earlier] = published.earlier_pairs
+  assert.deepEqual(await checkPublishedCopy(address, earlier.answer_shapes, 'first'), earlier)
+  await assert.rejects(checkPublishedCopy(address, earlier.answer_shapes, 'second'), /commit/i)
   answer = () => new Response('', { status: 503 })
   await assert.rejects(checkPublishedCopy(address, 'ours'), /503/)
   answer = () => new Response('<!doctype html>')

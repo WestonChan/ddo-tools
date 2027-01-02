@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "answer_shapes": "2222222222222222222222222222222222222222222222222222222222222222",
+  "api": {
+    "file": "api-2222222222222222.bin",
+    "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "bytes": 20,
+    "unpacked_bytes": 40
+  },
+  "database": {
+    "file": "database-2222222222222222.bin",
+    "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "bytes": 30,
+    "unpacked_bytes": 60
+  },
+  "api_commit": "second",
+  "schema_version": 58,
+  "dataset": {
+    "built_at": "2027-01-03T10:00:00Z",
+    "upstream_sha": "abc"
+  },
+  "earlier_pairs": [
+    {
+      "format": 1,
+      "answer_shapes": "0d848c95347ba176c4d58ef34327173916f2d72e08a332c202639c6127e5f14e",
+      "api": {
+        "file": "api-1111111111111111.bin",
+        "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 20,
+        "unpacked_bytes": 40
+      },
+      "database": {
+        "file": "database-1111111111111111.bin",
+        "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "bytes": 30,
+        "unpacked_bytes": 60
+      },
+      "api_commit": "first",
+      "schema_version": 57,
+      "dataset": {
+        "built_at": "2027-01-02T00:31:59Z",
+        "upstream_sha": "abc"
+      },
+      "replaced_at": "2027-01-03T10:20:00.000Z"
+    }
+  ],
+  "kept_files": []
+}

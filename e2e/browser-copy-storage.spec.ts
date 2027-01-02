@@ -261,6 +261,20 @@ test('a pair for another release of the site is not downloaded, and the stored o
   expect(await commitAnsweredBy(page)).toBe('first')
 })
 
+test('a first visit downloads the readable earlier pair and a later visit reuses it', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, pairOfOtherRelease)
+  site.publish(pairOfOtherRelease, [firstPair])
+  expect((await openCopy(page)).outcome).toEqual(opened(firstPair))
+  expect(site.requestedFiles.sort()).toEqual([...filesOf(firstPair), 'latest.json'].sort())
+  site.forgetRequests()
+  expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+  await expectUpdateCheckToEnd(page, site)
+  expect(site.requestedFiles).toEqual(['latest.json'])
+})
+
 test('with nothing stored, a pair for another release of the site is refused', async ({
   page,
   context,

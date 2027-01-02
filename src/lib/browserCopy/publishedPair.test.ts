@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { browserCopyDescription as latest } from '../../test/browserCopyDescription'
+import published from './fixtures/earlierPair.json'
 import type { CopyProblem } from './copyProblems'
 import { downloadPublishedFile, fetchPublishedDescription } from './publishedPair'
 
@@ -62,6 +63,11 @@ describe('downloadPublishedFile', () => {
 })
 
 describe('fetchPublishedDescription', () => {
+  it('selects an earlier pair from the published file', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(published))
+    expect(await fetchPublishedDescription()).toEqual(published.earlier_pairs[0])
+  })
+
   it('asks the host whether its description is still current', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(latest))
     expect(await fetchPublishedDescription()).toEqual(latest)
