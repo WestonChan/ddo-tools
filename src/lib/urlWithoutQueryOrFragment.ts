@@ -7,7 +7,7 @@ export function textWithoutUrlDetails(text: string): string {
   return text.replace(/[^\s"<>]+/g, (word) => {
     const prefix = urlWithoutQueryOrFragment(word)
     if (prefix === word) return word
-    if (!prefix.includes('/') && !/\?\S/.test(word) && !/^[\w.-]+#/.test(word)) return word
+    if (!prefix.includes('/') && !/\?\S/.test(word)) return word
     if (word.startsWith("'") && word.endsWith("'")) return prefix + "'"
     if (word.startsWith('(') && word.endsWith(')')) return prefix + ')'
     return prefix
@@ -19,6 +19,7 @@ const CSS_URL = /\burl\(\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|((?:\\.|[^
 export function cssWithoutUrlDetails(css: string): string {
   return css.replace(CSS_URL, (reference, doubleQuoted, singleQuoted, unquoted) => {
     const url = doubleQuoted ?? singleQuoted ?? unquoted
+    if (url.startsWith('#')) return reference
     return reference.replace(url, () => urlWithoutQueryOrFragment(url))
   })
 }

@@ -38,6 +38,13 @@ describe('urlWithoutQueryOrFragment', () => {
 })
 
 describe('cssWithoutUrlDetails', () => {
+  it('keeps same-document SVG references and strips suffixes on external references', () => {
+    const local = `fill:url(#g);clip-path:url("#clip");filter:url( '#shadow' )`
+    expect(cssWithoutUrlDetails(local + ';mask:url(/icons.svg#mask)')).toBe(
+      local + ';mask:url(/icons.svg)',
+    )
+  })
+
   it.each([
     '.a{background:url(/x.png)}.b{color:#fff}',
     '.a{background:url(/x.png);color:#fff}',
@@ -65,6 +72,13 @@ describe('cssWithoutUrlDetails', () => {
 })
 
 describe('textWithoutUrlDetails', () => {
+  it('keeps selector ids while removing address queries and fragments', () => {
+    const selector = 'div#root > div > div.app-shell > button#search'
+    expect(textWithoutUrlDetails(selector + ' /items#section items?q=ring#results')).toBe(
+      selector + ' /items items',
+    )
+  })
+
   it.each([';', '{', '}', '(', ')', ',', "'", '),', ";{}(),'"])(
     'keeps %s inside the private suffix',
     (punctuation) => {
