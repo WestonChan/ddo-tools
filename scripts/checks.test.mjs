@@ -19,14 +19,26 @@ const nodeCheck = (name, script, dependsOn = []) => ({
   dependsOn,
 })
 
-function isProcessRunning(pid) {
+function processState(pid) {
   const { error, stdout } = spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], {
     encoding: 'utf8',
   })
   if (error) throw error
-  const processState = stdout.trim()
-  const isAwaitingReap = processState.startsWith('Z')
-  return processState !== '' && !isAwaitingReap
+  return stdout.trim()
+}
+
+function isProcessRunning(pid) {
+  const state = processState(pid)
+  return state !== '' && !state.startsWith('Z')
+}
+
+function killIfRunning(pid) {
+  if (!pid || !isProcessRunning(pid)) return
+  try {
+    process.kill(pid, 'SIGKILL')
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error
+  }
 }
 
 async function hasProcessStoppedWithin(limitMs, pid) {
@@ -106,15 +118,7 @@ test(
     const out = await temporaryReport(context)
     const controller = new AbortController()
     let descendantPid
-    context.after(() => {
-      if (descendantPid) {
-        try {
-          process.kill(descendantPid, 'SIGKILL')
-        } catch (error) {
-          if (error.code !== 'ESRCH') throw error
-        }
-      }
-    })
+    context.after(() => killIfRunning(descendantPid))
     const descendant =
       'process.on("SIGTERM", () => {}); console.log(process.pid); setInterval(() => {}, 1000)'
     const pending = verifyChecks({
@@ -149,6 +153,65 @@ test(
     )
   },
 )
+
+for (const hasLiveSibling of [false, true]) {
+  test(
+    hasLiveSibling
+      ? 'cancellation waits for a live descendant beside a zombie before forcing it to stop'
+      : 'cancellation returns promptly when only a zombie remains',
+    { skip: process.platform === 'win32' },
+    async (context) => {
+      const out = await temporaryReport(context)
+      const controller = new AbortController()
+      const script = `
+        if (fork // die $!) { sleep 30; exit }
+        my $zombie = fork // die $!;
+        exit unless $zombie;
+        my $sibling = 0;
+        if (shift) {
+          $SIG{TERM} = 'IGNORE';
+          $sibling = fork // die $!;
+          unless ($sibling) { sleep 30; exit }
+        }
+        POSIX::setsid() or die $!;
+        $| = 1;
+        print "$$ $zombie $sibling\\n";
+        sleep 30;
+      `
+      const pending = verifyChecks({
+        root: process.cwd(),
+        out,
+        signal: controller.signal,
+        checks: [
+          { name: 'tree', command: ['perl', '-MPOSIX', '-e', script, hasLiveSibling ? '1' : '0'] },
+        ],
+      })
+      const [parentPid, zombiePid, siblingPid] = await context.waitFor(async () => {
+        const output = await readFile(join(out, 'tree.log'), 'utf8')
+        assert.match(output, /^\d+ \d+ \d+\n$/)
+        return output.trim().split(' ').map(Number)
+      })
+      context.after(() => {
+        killIfRunning(parentPid)
+        killIfRunning(siblingPid)
+      })
+      await context.waitFor(() => assert.match(processState(zombiePid), /^Z/))
+      if (hasLiveSibling) assert.ok(isProcessRunning(siblingPid))
+      const started = Date.now()
+      controller.abort()
+      const report = await pending
+      const elapsedMs = Date.now() - started
+      assert.equal(report.checks[0].status, 'cancelled')
+      assert.match(processState(zombiePid), /^Z/)
+      if (hasLiveSibling) {
+        assert.ok(elapsedMs >= 5000, `forced termination after ${elapsedMs} ms`)
+        assert.ok(await hasProcessStoppedWithin(1000, siblingPid))
+      } else {
+        assert.ok(elapsedMs < 2000, `cancellation took ${elapsedMs} ms`)
+      }
+    },
+  )
+}
 
 test('the browser option runs every browser suite of package.json as a check of its own', async () => {
   const { scripts } = JSON.parse(await readFile('package.json', 'utf8'))

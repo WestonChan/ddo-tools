@@ -1,23 +1,34 @@
-import { spawn, execFileSync } from 'node:child_process'
+import { spawn, spawnSync, execFileSync } from 'node:child_process'
 import { open, mkdir, writeFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 
 async function stopProcessTree(child) {
   if (!child.pid) return
+  const hasTreeEnded = () => {
+    if (process.platform === 'win32') return false
+    const { status, stdout } = spawnSync('ps', ['-A', '-o', 'pgid=', '-o', 'stat='], {
+      encoding: 'utf8',
+    })
+    if (status !== 0) return false
+    return stdout.split('\n').every((line) => {
+      const [groupId, state] = line.trim().split(/\s+/)
+      return Number(groupId) !== child.pid || state?.startsWith('Z')
+    })
+  }
   const signalTree = (signalName) => {
     try {
       if (process.platform === 'win32') return child.kill(signalName)
       process.kill(-child.pid, signalName)
       return true
     } catch (error) {
-      if (error.code !== 'ESRCH') throw error
-      return false
+      if (error.code === 'ESRCH' || (error.code === 'EPERM' && hasTreeEnded())) return false
+      throw error
     }
   }
   if (!signalTree('SIGTERM')) return
   const deadline = Date.now() + 5000
-  while (signalTree(0)) {
+  while (signalTree(0) && !hasTreeEnded()) {
     if (Date.now() >= deadline) {
       signalTree('SIGKILL')
       return
