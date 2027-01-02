@@ -8,16 +8,9 @@ import { CharacterProvider } from './features/character'
 import { router } from './router'
 import { captureBoundaryError, initializeSentry, reportAnswererToSentry } from './lib/sentry'
 import { persistNormalizedAccent, restoreAccent } from './lib/accent'
-import {
-  answerFromServer,
-  chooseAnswerSource,
-  shouldRetryQuery,
-  startAnswerSource,
-  type AnswerSource,
-} from './lib/api'
+import { shouldRetryQuery, startAnswerSource } from './lib/api'
+import { chooseCopySource } from './lib/browserCopy/copySource'
 import { CopyQueryClient } from './lib/browserCopy/CopyQueryClient'
-import { errorText } from './lib/browserCopy/copyProblems'
-import { reportAnswerer } from './lib/browserCopy/copyReport'
 import { loadAppFonts } from './lib/appFonts'
 import { reloadOnStaleChunk } from './lib/staleChunkReload'
 import { StartupFontGate } from './app/StartupFontGate'
@@ -41,21 +34,8 @@ const queryClient = new CopyQueryClient({
   },
 })
 
-async function startCopySource(): Promise<AnswerSource> {
-  try {
-    const { startBrowserCopy } = await import('./lib/browserCopy/startBrowserCopy')
-    return await startBrowserCopy({
-      answerWithoutCopy: answerFromServer,
-      onCopyLost: () => void queryClient.resetQueries(),
-    })
-  } catch (error) {
-    reportAnswerer({ kind: 'server', problem: 'code-not-loaded', detail: errorText(error) })
-    return answerFromServer
-  }
-}
-
 if (!import.meta.env.VITE_API_URL) {
-  chooseAnswerSource(startCopySource)
+  chooseCopySource(queryClient)
   void fontsReady.finally(startAnswerSource)
 }
 
