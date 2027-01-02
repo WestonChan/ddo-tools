@@ -33,8 +33,11 @@ it('maps quest loot to the resource domain shape', () => {
         loot_type: 'chest',
         is_rare: false,
         chest: 'end chest',
+        price: [],
+        vendor: null,
       },
     ],
+    augments: [],
   })
   expect(quest.isRaid).toBe(true)
   expect(quest.level).toBe(10)

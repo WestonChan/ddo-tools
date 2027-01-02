@@ -246,7 +246,7 @@ describe('ItemPicker Raid hover cards', () => {
     'opens the quest card with pack %s and caches only the hovered raid',
     async (pack) => {
       const raid = { ...capturedRaid, pack }
-      const questDetail: ApiQuestDetail = { ...raid, items: [] }
+      const questDetail: ApiQuestDetail = { ...raid, items: [], augments: [] }
       const detailPath = `/v1/quests/${raid.slug}`
       const detailRequests: string[] = []
       vi.spyOn(globalThis, 'fetch').mockImplementation((request) => {

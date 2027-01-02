@@ -1748,13 +1748,13 @@ describe('ItemDetailCard sources beyond quests', () => {
     expect(rowDescriptorText(container)).toEqual(['Challenge rewards'])
     expect(container.querySelector('.resources-item-source-rare')).toHaveTextContent('Rare')
   })
-  it('lists a vendor as Sold by with its location and cost', () => {
+  it('lists a vendor with its location and cost', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
       sourcesBeyondQuests: [
         itemSource({
           kind: 'vendor',
-          lootLabel: 'Sold by',
+          lootLabel: 'Vendor',
           key: 'vendor-test-1',
           name: 'Morten Edgewright',
           vendorLocation: 'The Harbor',
@@ -1764,17 +1764,17 @@ describe('ItemDetailCard sources beyond quests', () => {
         }),
       ],
     })
-    expect(rowDescriptorText(container)).toEqual(['Sold by, The Harbor'])
+    expect(rowDescriptorText(container)).toEqual(['Vendor, The Harbor'])
     expect(container.querySelector('.cost-line')).toHaveTextContent('50 × Token')
   })
-  it('lists a vendor with no location or cost as Sold by alone', () => {
+  it('lists a vendor with no location or cost by its label alone', () => {
     const { container } = renderItemDetailCard({
       ...plainItem,
       sourcesBeyondQuests: [
-        itemSource({ kind: 'vendor', lootLabel: 'Sold by', key: 'vendor-test-1', name: 'Morten' }),
+        itemSource({ kind: 'vendor', lootLabel: 'Vendor', key: 'vendor-test-1', name: 'Morten' }),
       ],
     })
-    expect(rowDescriptorText(container)).toEqual(['Sold by'])
+    expect(rowDescriptorText(container)).toEqual(['Vendor'])
   })
   it('lists an event as Event reward', () => {
     const { container } = renderItemDetailCard({
@@ -2410,7 +2410,7 @@ it.each(pricedItems)(
         price.closest('.resources-item-source-row')?.querySelector('span:empty') ?? null,
       ).toBeNull()
       const details = price.closest('.resources-item-source-row')!
-      expect(details.textContent!.indexOf('Sold by')).toBeLessThan(
+      expect(details.textContent!.indexOf('Vendor')).toBeLessThan(
         details.textContent!.indexOf(firstLabel),
       )
       detailsByCard.push(

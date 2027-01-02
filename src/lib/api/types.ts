@@ -296,6 +296,8 @@ export interface ApiItemVendor {
   slug: Slug
   name: string
   location: string | null
+  quest: ApiEntityReference | null
+  event: ApiEntityReference | null
   price: ApiCostLine[]
   is_rare: boolean
   wiki_url: string | null
@@ -333,6 +335,9 @@ export interface ApiItemSource {
   is_rare: boolean
   tier: string | null
   character_level: number | null
+  location: string | null
+  quest: ApiEntityReference | null
+  event: ApiEntityReference | null
   price: ApiCostLine[]
   wiki_url: string | null
   recipes?: ApiCraftingRecipeEntry[]
@@ -489,7 +494,20 @@ export interface ApiSourceItem {
   is_rare?: boolean
   chest?: string | null
   price?: ApiCostLine[]
+  vendor?: ApiEntityReference | null
   tier?: string | null
+}
+
+interface ApiSourceAugment {
+  slug: Slug
+  name: string
+  family: string
+  min_level: number | null
+  is_rare: boolean
+  loot_type?: string | null
+  chest?: string | null
+  price?: ApiCostLine[]
+  vendor?: ApiEntityReference | null
 }
 
 export interface ApiSourceQuest {
@@ -505,6 +523,7 @@ export interface ApiAdventurePackDetail {
   update: string | null
   released: string | null
   items: ApiSourceItem[]
+  augments: ApiSourceAugment[]
 }
 
 export interface ApiQuestSeriesDetail {
@@ -563,16 +582,24 @@ export interface ApiVendorDetail {
   slug: Slug
   name: string
   pack?: ApiName | null
+  quest: ApiEntityReference | null
+  event: ApiEntityReference | null
   location: string | null
+  item_count: number
+  augment_count: number
   item_lists: ApiItemListDefinition[]
   item_rules: ApiItemRuleDefinition[]
   items: ApiSourceItem[]
+  augments: ApiSourceAugment[]
 }
 
 export interface ApiEventDetail {
   slug: Slug
   name: string
+  item_count: number
+  augment_count: number
   items: ApiSourceItem[]
+  augments: ApiSourceAugment[]
 }
 
 export interface ApiEquipmentSlot {
@@ -723,10 +750,13 @@ export interface ApiQuestDetail {
     name: string
     slot: string
     minimum_level: number | null
-    loot_type: string
+    loot_type: string | null
     is_rare: boolean
     chest: string | null
+    price: ApiCostLine[]
+    vendor: ApiEntityReference | null
   }>
+  augments: ApiSourceAugment[]
 }
 
 export interface ApiOptionalBuff {

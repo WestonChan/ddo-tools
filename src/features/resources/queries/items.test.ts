@@ -625,6 +625,8 @@ describe('mappers', () => {
           slug: slugFromPathSegment('test-1')!,
           name: 'Morten Edgewright',
           location: 'The Harbor',
+          quest: null,
+          event: null,
           price: pricedItem.vendors[0].price as ApiCostLine[],
           is_rare: false,
           wiki_url: null,
@@ -737,6 +739,9 @@ describe('mappers', () => {
       loot_label: lootLabel,
       tier: null,
       character_level: null,
+      location: null,
+      quest: null,
+      event: null,
       price: [],
       wiki_url: null,
     }

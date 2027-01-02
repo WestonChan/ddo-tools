@@ -1490,7 +1490,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
   ...GALLERY_CHEST_TEXT_ITEMS,
   galleryItem('vendor-and-crafted', 'Gallery Vendor And Crafted', {
     sourcesBeyondQuests: [
-      itemSource('vendor', 'Sold by', 'gallery-merchant', 'Raam Lukress', {
+      itemSource('vendor', 'Vendor', 'gallery-merchant', 'Raam Lukress', {
         vendorLocation: 'Blue Water Inn',
         price: [
           createCostLine(
@@ -1522,7 +1522,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
   }),
   galleryItem('plain-costs', 'Gallery Plain Prices', {
     sourcesBeyondQuests: [
-      itemSource('vendor', 'Sold by', 'gallery-merchant', 'Raam Lukress', {
+      itemSource('vendor', 'Vendor', 'gallery-merchant', 'Raam Lukress', {
         price: [
           createCostLine('ingredient', gallerySlug('dust'), 'Gallery Dust', 1),
           createCostLine('vendor_currency', gallerySlug('tokens'), 'Gallery Tokens', 10),
@@ -1532,14 +1532,14 @@ export const GALLERY_ITEMS: readonly Item[] = [
   }),
   galleryItem('three-line-price', 'Gallery Folded Price', {
     sourcesBeyondQuests: [
-      itemSource('vendor', 'Sold by', 'gallery-merchant', 'Raam Lukress', {
+      itemSource('vendor', 'Vendor', 'gallery-merchant', 'Raam Lukress', {
         price: GALLERY_MIXED_COSTS.slice(0, 3),
       }),
     ],
   }),
   galleryItem('mixed-costs', 'Gallery Weapon With Mixed Prices and a Long Item Name', {
     sourcesBeyondQuests: [
-      itemSource('vendor', 'Sold by', 'gallery-merchant', 'Raam Lukress', {
+      itemSource('vendor', 'Vendor', 'gallery-merchant', 'Raam Lukress', {
         price: GALLERY_MIXED_COSTS,
       }),
     ],

@@ -255,17 +255,17 @@ describe.each([
     [
       'one the item lacks',
       wisdomDiplomacy,
-      '+2 Festive Wisdom and 8 more, Diamond of Diplomacy and 8 more',
+      '+2 Festive Wisdom and 8 more, Sapphire of Good Luck + 1: Diplomacy and 13 more',
     ],
     [
       'two the item lacks',
       strengthDiplomacy,
-      '+2 Festive Wisdom and 8 more, Globe of Imperial Blood: Strength, Diamond of Diplomacy and 7 more',
+      '+2 Festive Wisdom and 8 more, Globe of Imperial Blood: Strength, Sapphire of Good Luck + 1: Diplomacy and 12 more',
     ],
     [
       'one the search names too',
       sharedChoice,
-      'Diamond of Diplomacy and 2 more, Globe of Imperial Blood: Strength and 7 more',
+      'Sapphire of Good Luck + 1: Diplomacy, Globe of Imperial Blood: Strength and 12 more',
     ],
   ] as const)(
     'names the choices that met the filters when every filter must match (%s)',

@@ -139,7 +139,7 @@ export const manifest = {
   'src/features/resources/queries/fixtures/search-chieftain-strength-diplomacy.json':
     '/v1/items?slug=chieftain&q=chieftain%20wisdom&bonus=Strength&bonus=Diplomacy&bonus_match=all&include_color_augments=true&view=full&limit=1',
   'src/features/resources/queries/fixtures/search-chieftain-shared-choice.json':
-    '/v1/items?slug=chieftain&q=chieftain%20diplomacy&bonus=Strength&bonus=Diplomacy&bonus_match=all&include_color_augments=true&view=full&limit=1',
+    '/v1/items?slug=chieftain&q=chieftain%20good%20luck%201&bonus=Strength&bonus=Diplomacy&bonus_match=all&include_color_augments=true&view=full&limit=1',
   'src/features/resources/queries/fixtures/items-match-slave-lords-sorcery.json':
     '/v1/items?slug=legendary-symbol-of-the-slave-lords&bonus=Constitution&set=Legendary%20Slavelords%20Sorcery&include_set_bonuses=true&include_crafting=true&view=full&limit=1',
   'src/features/resources/queries/fixtures/data-build-search-linked.json':

@@ -4,7 +4,7 @@
       "AdventurePacksDetailResponse": {
         "properties": {
           "augments": {
-            "items": { "$ref": "#/components/schemas/QuestsDetailResponseAugmentsEntry" },
+            "items": { "$ref": "#/components/schemas/AdventurePacksDetailResponseAugmentsEntry" },
             "type": "array"
           },
           "id": { "format": "int64", "type": "integer" },
@@ -25,6 +25,20 @@
           }
         },
         "required": ["augments", "id", "slug", "is_free_to_play", "items", "name"],
+        "type": "object"
+      },
+      "AdventurePacksDetailResponseAugmentsEntry": {
+        "properties": {
+          "chest": { "type": ["string", "null"] },
+          "family": { "type": "string" },
+          "id": { "format": "int64", "type": "integer" },
+          "is_rare": { "type": "boolean" },
+          "loot_type": { "type": "string" },
+          "min_level": { "format": "int64", "type": "integer" },
+          "name": { "type": "string" },
+          "slug": { "type": "string", "x-entity-kinds": ["augments"] }
+        },
+        "required": ["family", "id", "slug", "is_rare", "loot_type", "min_level", "name"],
         "type": "object"
       },
       "AdventurePacksDetailResponseItemsEntry": {
@@ -371,7 +385,7 @@
           "is_raid": { "type": "boolean" },
           "is_rare": { "type": "boolean" },
           "level": { "format": "int64", "type": "integer" },
-          "loot_type": { "type": "string" },
+          "loot_type": { "type": ["string", "null"] },
           "name": { "type": "string" },
           "pack": {
             "oneOf": [
@@ -401,7 +415,6 @@
           "is_raid",
           "is_rare",
           "level",
-          "loot_type",
           "name"
         ],
         "type": "object"
@@ -2314,6 +2327,11 @@
       },
       "EventsDetailResponse": {
         "properties": {
+          "augment_count": { "format": "int64", "type": "integer" },
+          "augments": {
+            "items": { "$ref": "#/components/schemas/EventsDetailResponseAugmentsEntry" },
+            "type": "array"
+          },
           "id": { "format": "int64", "type": "integer" },
           "item_count": { "format": "int64", "type": "integer" },
           "items": {
@@ -2324,7 +2342,38 @@
           "slug": { "type": "string", "x-entity-kinds": ["events"] },
           "wiki_url": { "type": "string" }
         },
-        "required": ["id", "slug", "item_count", "items", "name", "wiki_url"],
+        "required": [
+          "augment_count",
+          "augments",
+          "id",
+          "slug",
+          "item_count",
+          "items",
+          "name",
+          "wiki_url"
+        ],
+        "type": "object"
+      },
+      "EventsDetailResponseAugmentsEntry": {
+        "properties": {
+          "family": { "type": "string" },
+          "id": { "format": "int64", "type": "integer" },
+          "is_rare": { "type": "boolean" },
+          "min_level": { "format": "int64", "type": "integer" },
+          "name": { "type": "string" },
+          "price": { "items": { "$ref": "#/components/schemas/CostLine" }, "type": "array" },
+          "slug": { "type": "string", "x-entity-kinds": ["augments"] },
+          "vendor": {
+            "oneOf": [
+              {
+                "allOf": [{ "$ref": "#/components/schemas/EntityReference" }],
+                "x-entity-kinds": ["vendors"]
+              },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["price", "family", "id", "slug", "is_rare", "min_level", "name"],
         "type": "object"
       },
       "EventsDetailResponseItemsEntry": {
@@ -2333,10 +2382,20 @@
           "is_rare": { "type": "boolean" },
           "minimum_level": { "format": "int64", "type": "integer" },
           "name": { "type": "string" },
+          "price": { "items": { "$ref": "#/components/schemas/CostLine" }, "type": "array" },
           "slot": { "type": "string" },
-          "slug": { "type": "string", "x-entity-kinds": ["items"] }
+          "slug": { "type": "string", "x-entity-kinds": ["items"] },
+          "vendor": {
+            "oneOf": [
+              {
+                "allOf": [{ "$ref": "#/components/schemas/EntityReference" }],
+                "x-entity-kinds": ["vendors"]
+              },
+              { "type": "null" }
+            ]
+          }
         },
-        "required": ["id", "slug", "is_rare", "minimum_level", "name", "slot"],
+        "required": ["price", "id", "slug", "is_rare", "minimum_level", "name", "slot"],
         "type": "object"
       },
       "EventsPageResponse": {
@@ -2354,13 +2413,14 @@
       },
       "EventsPageResponseEventsEntry": {
         "properties": {
+          "augment_count": { "format": "int64", "type": "integer" },
           "id": { "format": "int64", "type": "integer" },
           "item_count": { "format": "int64", "type": "integer" },
           "name": { "type": "string" },
           "slug": { "type": "string", "x-entity-kinds": ["events"] },
           "wiki_url": { "type": "string" }
         },
-        "required": ["id", "slug", "item_count", "name", "wiki_url"],
+        "required": ["augment_count", "id", "slug", "item_count", "name", "wiki_url"],
         "type": "object"
       },
       "FeatsDetailResponse": {
@@ -3647,7 +3707,7 @@
           "is_raid": { "type": "boolean" },
           "is_rare": { "type": "boolean" },
           "level": { "format": "int64", "type": "integer" },
-          "loot_type": { "type": "string" },
+          "loot_type": { "type": ["string", "null"] },
           "name": { "type": "string" },
           "pack": {
             "oneOf": [
@@ -3677,7 +3737,6 @@
           "is_raid",
           "is_rare",
           "level",
-          "loot_type",
           "name"
         ],
         "type": "object"
@@ -3711,15 +3770,33 @@
       },
       "ItemsDetailResponseVendorsEntry": {
         "properties": {
+          "event": {
+            "oneOf": [
+              {
+                "allOf": [{ "$ref": "#/components/schemas/EntityReference" }],
+                "x-entity-kinds": ["events"]
+              },
+              { "type": "null" }
+            ]
+          },
           "id": { "format": "int64", "type": "integer" },
           "is_rare": { "type": "boolean" },
-          "location": { "type": "string" },
+          "location": { "type": ["string", "null"] },
           "name": { "type": "string" },
           "price": { "items": { "$ref": "#/components/schemas/CostLine" }, "type": "array" },
+          "quest": {
+            "oneOf": [
+              {
+                "allOf": [{ "$ref": "#/components/schemas/EntityReference" }],
+                "x-entity-kinds": ["quests"]
+              },
+              { "type": "null" }
+            ]
+          },
           "slug": { "type": "string", "x-entity-kinds": ["vendors"] },
           "wiki_url": { "type": "string" }
         },
-        "required": ["price", "id", "slug", "is_rare", "location", "name", "wiki_url"],
+        "required": ["price", "id", "slug", "is_rare", "name", "wiki_url"],
         "type": "object"
       },
       "ItemsDetailResponseWeapon": {
@@ -4084,6 +4161,15 @@
         "properties": {
           "character_level": { "format": "int64", "type": ["integer", "null"] },
           "chest": { "type": ["string", "null"] },
+          "event": {
+            "oneOf": [
+              {
+                "allOf": [{ "$ref": "#/components/schemas/EntityReference" }],
+                "x-entity-kinds": ["events"]
+              },
+              { "type": "null" }
+            ]
+          },
           "id": { "format": "int64", "type": ["integer", "null"] },
           "is_rare": { "type": "boolean" },
           "kind": {
@@ -4100,6 +4186,7 @@
             ],
             "type": "string"
           },
+          "location": { "type": ["string", "null"] },
           "loot_label": { "type": ["string", "null"] },
           "loot_type": { "type": ["string", "null"] },
           "name": { "type": "string" },
@@ -4108,6 +4195,15 @@
             "oneOf": [{ "type": "null" }, { "type": "string" }]
           },
           "price": { "items": { "$ref": "#/components/schemas/CostLine" }, "type": "array" },
+          "quest": {
+            "oneOf": [
+              {
+                "allOf": [{ "$ref": "#/components/schemas/EntityReference" }],
+                "x-entity-kinds": ["quests"]
+              },
+              { "type": "null" }
+            ]
+          },
           "recipes": {
             "description": "Recipes in this crafting system that make the item or augment; empty on other source kinds or when no recipe is linked.",
             "items": {
@@ -4612,7 +4708,7 @@
           "is_free_to_play": { "type": "boolean" },
           "is_raid": { "type": "boolean" },
           "items": {
-            "items": { "$ref": "#/components/schemas/AdventurePacksDetailResponseItemsEntry" },
+            "items": { "$ref": "#/components/schemas/QuestsDetailResponseItemsEntry" },
             "type": "array"
           },
           "legendary_level": { "format": "int64", "type": ["integer", "null"] },
@@ -4670,12 +4766,46 @@
           "family": { "type": "string" },
           "id": { "format": "int64", "type": "integer" },
           "is_rare": { "type": "boolean" },
-          "loot_type": { "type": "string" },
+          "loot_type": { "type": ["string", "null"] },
           "min_level": { "format": "int64", "type": "integer" },
           "name": { "type": "string" },
-          "slug": { "type": "string", "x-entity-kinds": ["augments"] }
+          "price": { "items": { "$ref": "#/components/schemas/CostLine" }, "type": "array" },
+          "slug": { "type": "string", "x-entity-kinds": ["augments"] },
+          "vendor": {
+            "oneOf": [
+              {
+                "allOf": [{ "$ref": "#/components/schemas/EntityReference" }],
+                "x-entity-kinds": ["vendors"]
+              },
+              { "type": "null" }
+            ]
+          }
         },
-        "required": ["family", "id", "slug", "is_rare", "loot_type", "min_level", "name"],
+        "required": ["price", "family", "id", "slug", "is_rare", "min_level", "name"],
+        "type": "object"
+      },
+      "QuestsDetailResponseItemsEntry": {
+        "properties": {
+          "chest": { "type": ["string", "null"] },
+          "id": { "format": "int64", "type": "integer" },
+          "is_rare": { "type": "boolean" },
+          "loot_type": { "type": ["string", "null"] },
+          "minimum_level": { "format": "int64", "type": "integer" },
+          "name": { "type": "string" },
+          "price": { "items": { "$ref": "#/components/schemas/CostLine" }, "type": "array" },
+          "slot": { "type": "string" },
+          "slug": { "type": "string", "x-entity-kinds": ["items"] },
+          "vendor": {
+            "oneOf": [
+              {
+                "allOf": [{ "$ref": "#/components/schemas/EntityReference" }],
+                "x-entity-kinds": ["vendors"]
+              },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["price", "id", "slug", "is_rare", "minimum_level", "name", "slot"],
         "type": "object"
       },
       "QuestsDetailResponseQuestChainsEntry": {
@@ -5775,6 +5905,20 @@
       },
       "VendorsDetailResponse": {
         "properties": {
+          "augment_count": { "format": "int64", "type": "integer" },
+          "augments": {
+            "items": { "$ref": "#/components/schemas/VendorsDetailResponseAugmentsEntry" },
+            "type": "array"
+          },
+          "event": {
+            "oneOf": [
+              {
+                "allOf": [{ "$ref": "#/components/schemas/EntityReference" }],
+                "x-entity-kinds": ["events"]
+              },
+              { "type": "null" }
+            ]
+          },
           "id": { "format": "int64", "type": "integer" },
           "item_count": { "format": "int64", "type": "integer" },
           "item_lists": {
@@ -5853,7 +5997,7 @@
             "items": { "$ref": "#/components/schemas/VendorsDetailResponseItemsEntry" },
             "type": "array"
           },
-          "location": { "type": "string" },
+          "location": { "type": ["string", "null"] },
           "name": { "type": "string" },
           "pack": {
             "oneOf": [
@@ -5864,20 +6008,43 @@
               { "type": "null" }
             ]
           },
+          "quest": {
+            "oneOf": [
+              {
+                "allOf": [{ "$ref": "#/components/schemas/EntityReference" }],
+                "x-entity-kinds": ["quests"]
+              },
+              { "type": "null" }
+            ]
+          },
           "slug": { "type": "string", "x-entity-kinds": ["vendors"] },
           "wiki_url": { "type": "string" }
         },
         "required": [
+          "augment_count",
+          "augments",
           "id",
           "slug",
           "item_count",
           "items",
           "item_lists",
           "item_rules",
-          "location",
           "name",
           "wiki_url"
         ],
+        "type": "object"
+      },
+      "VendorsDetailResponseAugmentsEntry": {
+        "properties": {
+          "family": { "type": "string" },
+          "id": { "format": "int64", "type": "integer" },
+          "is_rare": { "type": "boolean" },
+          "min_level": { "format": "int64", "type": "integer" },
+          "name": { "type": "string" },
+          "price": { "items": { "$ref": "#/components/schemas/CostLine" }, "type": "array" },
+          "slug": { "type": "string", "x-entity-kinds": ["augments"] }
+        },
+        "required": ["price", "family", "id", "slug", "is_rare", "min_level", "name"],
         "type": "object"
       },
       "VendorsDetailResponseItemsEntry": {
@@ -5908,9 +6075,19 @@
       },
       "VendorsPageResponseVendorsEntry": {
         "properties": {
+          "augment_count": { "format": "int64", "type": "integer" },
+          "event": {
+            "oneOf": [
+              {
+                "allOf": [{ "$ref": "#/components/schemas/EntityReference" }],
+                "x-entity-kinds": ["events"]
+              },
+              { "type": "null" }
+            ]
+          },
           "id": { "format": "int64", "type": "integer" },
           "item_count": { "format": "int64", "type": "integer" },
-          "location": { "type": "string" },
+          "location": { "type": ["string", "null"] },
           "name": { "type": "string" },
           "pack": {
             "oneOf": [
@@ -5921,10 +6098,19 @@
               { "type": "null" }
             ]
           },
+          "quest": {
+            "oneOf": [
+              {
+                "allOf": [{ "$ref": "#/components/schemas/EntityReference" }],
+                "x-entity-kinds": ["quests"]
+              },
+              { "type": "null" }
+            ]
+          },
           "slug": { "type": "string", "x-entity-kinds": ["vendors"] },
           "wiki_url": { "type": "string" }
         },
-        "required": ["id", "slug", "item_count", "location", "name", "wiki_url"],
+        "required": ["augment_count", "id", "slug", "item_count", "name", "wiki_url"],
         "type": "object"
       },
       "VersionDatasetResponse": {
@@ -6978,14 +7164,17 @@
                     {
                       "character_level": null,
                       "chest": "end chest",
+                      "event": null,
                       "id": 7826289367013418,
                       "is_rare": false,
                       "kind": "quest",
+                      "location": null,
                       "loot_label": null,
                       "loot_type": "chest",
                       "name": "Secrets of the Red Wizards",
                       "no_recipe_reason": null,
                       "price": [],
+                      "quest": null,
                       "recipes": [],
                       "slug": "secrets-of-the-red-wizards",
                       "tier": null,
@@ -6994,14 +7183,17 @@
                     {
                       "character_level": null,
                       "chest": "optional chest",
+                      "event": null,
                       "id": 4866425253067675,
                       "is_rare": false,
                       "kind": "quest",
+                      "location": null,
                       "loot_label": null,
                       "loot_type": "chest",
                       "name": "The Covered Culvert",
                       "no_recipe_reason": null,
                       "price": [],
+                      "quest": null,
                       "recipes": [],
                       "slug": "the-covered-culvert",
                       "tier": null,
@@ -7010,14 +7202,17 @@
                     {
                       "character_level": null,
                       "chest": "end chest",
+                      "event": null,
                       "id": 2107131191139952,
                       "is_rare": false,
                       "kind": "quest",
+                      "location": null,
                       "loot_label": null,
                       "loot_type": "chest",
                       "name": "The Darkness and the Light",
                       "no_recipe_reason": null,
                       "price": [],
+                      "quest": null,
                       "recipes": [],
                       "slug": "the-darkness-and-the-light",
                       "tier": null,
@@ -10698,7 +10893,7 @@
     },
     "/v1/events": {
       "get": {
-        "description": "Lists events and the number of items each rewards.",
+        "description": "Lists events and the numbers of items and augments each rewards.",
         "operationId": "events",
         "parameters": [
           {
@@ -10723,7 +10918,7 @@
             "schema": { "format": "int64", "type": "integer" }
           },
           {
-            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, slug, id, item_count, wiki_url.",
+            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, slug, id, item_count, augment_count, wiki_url.",
             "explode": true,
             "in": "query",
             "name": "sort",
@@ -10739,6 +10934,7 @@
                 "example": {
                   "events": [
                     {
+                      "augment_count": 0,
                       "id": 1861359294942961,
                       "item_count": 6,
                       "name": "Anniversary Card Collection",
@@ -10746,13 +10942,15 @@
                       "wiki_url": "https://ddowiki.com/page/Anniversary_Card_Collection"
                     },
                     {
+                      "augment_count": 0,
                       "id": 7930593421219634,
-                      "item_count": 115,
+                      "item_count": 223,
                       "name": "Anniversary Party",
                       "slug": "anniversary-party",
                       "wiki_url": "https://ddowiki.com/page/Party_Favor_Turn_In"
                     },
                     {
+                      "augment_count": 0,
                       "id": 8482041676051323,
                       "item_count": 4,
                       "name": "Invasion Tokens",
@@ -10762,7 +10960,7 @@
                   ],
                   "limit": 100,
                   "offset": 0,
-                  "total": 9
+                  "total": 8
                 },
                 "schema": { "$ref": "#/components/schemas/EventsPageResponse" }
               }
@@ -10782,7 +10980,7 @@
     },
     "/v1/events/{slug}": {
       "get": {
-        "description": "Returns an event with its page and rewarded items.",
+        "description": "Returns an event with its rewards and vendor offers.",
         "operationId": "event_detail",
         "parameters": [
           {
@@ -10798,6 +10996,8 @@
             "content": {
               "application/json": {
                 "example": {
+                  "augment_count": 0,
+                  "augments": [],
                   "id": 8961972439086940,
                   "item_count": 158,
                   "items": [
@@ -10806,24 +11006,30 @@
                       "is_rare": false,
                       "minimum_level": 1,
                       "name": "Admiral's Tricorne",
+                      "price": [],
                       "slot": "Head",
-                      "slug": "admirals-tricorne"
+                      "slug": "admirals-tricorne",
+                      "vendor": null
                     },
                     {
                       "id": 408542816349026,
                       "is_rare": false,
                       "minimum_level": 12,
                       "name": "Brawling Gloves (level 12)",
+                      "price": [],
                       "slot": "Hands",
-                      "slug": "brawling-gloves-level-12"
+                      "slug": "brawling-gloves-level-12",
+                      "vendor": null
                     },
                     {
                       "id": 404144769836182,
                       "is_rare": false,
                       "minimum_level": 16,
                       "name": "Brawling Gloves (level 16)",
+                      "price": [],
                       "slot": "Hands",
-                      "slug": "brawling-gloves-level-16"
+                      "slug": "brawling-gloves-level-16",
+                      "vendor": null
                     }
                   ],
                   "name": "Treasure of Crystal Cove",
@@ -12052,7 +12258,7 @@
             }
           },
           {
-            "description": "Repeat current or redirected slugs or numeric ids from /v1/quests to match their item drops; omitted applies no filter.",
+            "description": "Repeat current or redirected slugs or numeric ids from /v1/quests to match their item drops and vendor offers; omitted applies no filter.",
             "explode": true,
             "in": "query",
             "name": "quest",
@@ -12516,14 +12722,17 @@
                             {
                               "character_level": null,
                               "chest": "valgrim forge-bound's chest",
+                              "event": null,
                               "id": 5370347279111863,
                               "is_rare": false,
                               "kind": "quest",
+                              "location": null,
                               "loot_label": null,
                               "loot_type": "chest",
                               "name": "Chains of Flame",
                               "no_recipe_reason": null,
                               "price": [],
+                              "quest": null,
                               "recipes": [],
                               "slug": "chains-of-flame",
                               "tier": null,
@@ -12532,14 +12741,17 @@
                             {
                               "character_level": null,
                               "chest": null,
+                              "event": null,
                               "id": 7386339488196715,
                               "is_rare": false,
                               "kind": "quest",
+                              "location": null,
                               "loot_label": "Raid",
                               "loot_type": "raid",
                               "name": "Zawabi's Revenge",
                               "no_recipe_reason": null,
                               "price": [],
+                              "quest": null,
                               "recipes": [],
                               "slug": "zawabis-revenge",
                               "tier": null,
@@ -12772,14 +12984,17 @@
                             {
                               "character_level": null,
                               "chest": "end chest",
+                              "event": null,
                               "id": 6022778267697502,
                               "is_rare": false,
                               "kind": "quest",
+                              "location": null,
                               "loot_label": null,
                               "loot_type": "chest",
                               "name": "The Hobgoblin Horde",
                               "no_recipe_reason": null,
                               "price": [],
+                              "quest": null,
                               "recipes": [],
                               "slug": "the-hobgoblin-horde",
                               "tier": null,
@@ -13427,14 +13642,17 @@
                         {
                           "character_level": null,
                           "chest": "end chest",
+                          "event": null,
                           "id": 1037314677748664,
                           "is_rare": false,
                           "kind": "quest",
+                          "location": null,
                           "loot_label": null,
                           "loot_type": "chest",
                           "name": "Friends in Low Places",
                           "no_recipe_reason": null,
                           "price": [],
+                          "quest": null,
                           "recipes": [],
                           "slug": "friends-in-low-places",
                           "tier": null,
@@ -13443,14 +13661,17 @@
                         {
                           "character_level": null,
                           "chest": null,
+                          "event": null,
                           "id": 3230735725381711,
                           "is_rare": false,
                           "kind": "quest_chain",
+                          "location": null,
                           "loot_label": "Chain end reward",
                           "loot_type": null,
                           "name": "Shadow Over Wheloon",
                           "no_recipe_reason": null,
                           "price": [],
+                          "quest": null,
                           "recipes": [],
                           "slug": "shadow-over-wheloon",
                           "tier": null,
@@ -13586,14 +13807,17 @@
                         {
                           "character_level": null,
                           "chest": null,
+                          "event": null,
                           "id": 1381755449138499,
                           "is_rare": false,
                           "kind": "crafting_system",
+                          "location": null,
                           "loot_label": "Crafted at",
                           "loot_type": null,
                           "name": "Sealed Altar",
                           "no_recipe_reason": null,
                           "price": [],
+                          "quest": null,
                           "recipes": [
                             {
                               "consumed_outputs": null,
@@ -14422,40 +14646,157 @@
           "200": {
             "content": {
               "application/json": {
-                "example": {
-                  "augments": [],
-                  "bestowed_by": "Auto-bestowed",
-                  "difficulties": ["casual", "normal", "hard"],
-                  "epic_level": null,
-                  "epic_name": null,
-                  "favor": 3,
-                  "flagging": null,
-                  "id": 6370271940477599,
-                  "is_challenge": false,
-                  "is_free_to_play": true,
-                  "is_raid": false,
-                  "items": [],
-                  "legendary_level": null,
-                  "level": 4,
-                  "max_level": null,
-                  "name": "Venn's Trail: Venn's Fate",
-                  "pack": { "id": 952029399312418, "name": "Free to Play", "slug": "free-to-play" },
-                  "patron": {
-                    "id": 892114177307667,
-                    "name": "The Coin Lords",
-                    "slug": "the-coin-lords"
-                  },
-                  "quest_chains": [
-                    {
-                      "id": 4406248643734309,
-                      "name": "The Lost Seekers",
-                      "slug": "the-lost-seekers",
-                      "wiki_url": "https://ddowiki.com/page/The_Lost_Seekers"
+                "examples": {
+                  "chain": {
+                    "summary": "chain",
+                    "value": {
+                      "augments": [],
+                      "bestowed_by": "Auto-bestowed",
+                      "difficulties": ["casual", "normal", "hard"],
+                      "epic_level": null,
+                      "epic_name": null,
+                      "favor": 3,
+                      "flagging": null,
+                      "id": 6370271940477599,
+                      "is_challenge": false,
+                      "is_free_to_play": true,
+                      "is_raid": false,
+                      "items": [],
+                      "legendary_level": null,
+                      "level": 4,
+                      "max_level": null,
+                      "name": "Venn's Trail: Venn's Fate",
+                      "pack": {
+                        "id": 952029399312418,
+                        "name": "Free to Play",
+                        "slug": "free-to-play"
+                      },
+                      "patron": {
+                        "id": 892114177307667,
+                        "name": "The Coin Lords",
+                        "slug": "the-coin-lords"
+                      },
+                      "quest_chains": [
+                        {
+                          "id": 4406248643734309,
+                          "name": "The Lost Seekers",
+                          "slug": "the-lost-seekers",
+                          "wiki_url": "https://ddowiki.com/page/The_Lost_Seekers"
+                        }
+                      ],
+                      "sagas": [],
+                      "slug": "venns-trail-venns-fate",
+                      "zone": "Clan Tunnelworm Prison"
                     }
-                  ],
-                  "sagas": [],
-                  "slug": "venns-trail-venns-fate",
-                  "zone": "Clan Tunnelworm Prison"
+                  },
+                  "offer": {
+                    "summary": "offer",
+                    "value": {
+                      "augments": [],
+                      "bestowed_by": "Sir Kinze MacDunnam",
+                      "difficulties": ["normal", "hard", "elite"],
+                      "epic_level": null,
+                      "epic_name": null,
+                      "favor": 7,
+                      "flagging": null,
+                      "id": 8989260295570324,
+                      "is_challenge": false,
+                      "is_free_to_play": true,
+                      "is_raid": false,
+                      "items": [
+                        {
+                          "chest": null,
+                          "id": 4500569302868515,
+                          "is_rare": false,
+                          "loot_type": null,
+                          "minimum_level": 8,
+                          "name": "Nightforge Aegis",
+                          "price": [
+                            {
+                              "id": 7088986700492201,
+                              "kind": "ingredient",
+                              "name": "Adamantine Ore",
+                              "quantity": 15,
+                              "slug": "adamantine-ore"
+                            }
+                          ],
+                          "slot": "Off Hand",
+                          "slug": "nightforge-aegis",
+                          "vendor": {
+                            "id": 4114116978014389,
+                            "name": "Galrias the Smith",
+                            "slug": "galrias-the-smith"
+                          }
+                        },
+                        {
+                          "chest": null,
+                          "id": 983287587726259,
+                          "is_rare": false,
+                          "loot_type": null,
+                          "minimum_level": 9,
+                          "name": "Nightforge Armbands",
+                          "price": [
+                            {
+                              "id": 7088986700492201,
+                              "kind": "ingredient",
+                              "name": "Adamantine Ore",
+                              "quantity": 10,
+                              "slug": "adamantine-ore"
+                            }
+                          ],
+                          "slot": "Wrists",
+                          "slug": "nightforge-armbands",
+                          "vendor": {
+                            "id": 4114116978014389,
+                            "name": "Galrias the Smith",
+                            "slug": "galrias-the-smith"
+                          }
+                        },
+                        {
+                          "chest": null,
+                          "id": 444362253161381,
+                          "is_rare": false,
+                          "loot_type": null,
+                          "minimum_level": 8,
+                          "name": "Nightforge Avenger Blade",
+                          "price": [
+                            {
+                              "id": 7088986700492201,
+                              "kind": "ingredient",
+                              "name": "Adamantine Ore",
+                              "quantity": 10,
+                              "slug": "adamantine-ore"
+                            }
+                          ],
+                          "slot": "Main Hand",
+                          "slug": "nightforge-avenger-blade",
+                          "vendor": {
+                            "id": 4114116978014389,
+                            "name": "Galrias the Smith",
+                            "slug": "galrias-the-smith"
+                          }
+                        }
+                      ],
+                      "legendary_level": null,
+                      "level": 12,
+                      "max_level": null,
+                      "name": "A Relic of a Sovereign Past",
+                      "pack": {
+                        "id": 952029399312418,
+                        "name": "Free to Play",
+                        "slug": "free-to-play"
+                      },
+                      "patron": {
+                        "id": 819901337432274,
+                        "name": "House Deneith",
+                        "slug": "house-deneith"
+                      },
+                      "quest_chains": [],
+                      "sagas": [],
+                      "slug": "a-relic-of-a-sovereign-past",
+                      "zone": "Black Anvil Mines"
+                    }
+                  }
                 },
                 "schema": { "$ref": "#/components/schemas/QuestsDetailResponse" }
               }
@@ -16743,7 +17084,7 @@
     },
     "/v1/vendors": {
       "get": {
-        "description": "Lists vendors and the number of items each offers.",
+        "description": "Lists vendors and the numbers of items and augments each offers.",
         "operationId": "vendors",
         "parameters": [
           {
@@ -16768,7 +17109,7 @@
             "schema": { "format": "int64", "type": "integer" }
           },
           {
-            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, slug, id, pack, location, item_count, wiki_url.",
+            "description": "Repeat `sort` in priority order; prefix `-` for descending; nulls sort last; an invalid field returns 400; Allowed fields: name, slug, id, pack, location, quest, event, item_count, augment_count, wiki_url.",
             "explode": true,
             "in": "query",
             "name": "sort",
@@ -16784,9 +17125,11 @@
                 "example": {
                   "limit": 100,
                   "offset": 0,
-                  "total": 13,
+                  "total": 15,
                   "vendors": [
                     {
+                      "augment_count": 0,
+                      "event": null,
                       "id": 6282501597749984,
                       "item_count": 6,
                       "location": "Necropolis, Upper",
@@ -16796,19 +17139,25 @@
                         "name": "The Necropolis, Part 4",
                         "slug": "the-necropolis-part-4"
                       },
+                      "quest": null,
                       "slug": "balkar-aislin",
                       "wiki_url": "https://ddowiki.com/page/Balkar_Aislin"
                     },
                     {
+                      "augment_count": 0,
+                      "event": null,
                       "id": 4883768010778096,
                       "item_count": 0,
                       "location": "Hall of Heroes, Eberron",
                       "name": "Barston Gelminedes",
                       "pack": null,
+                      "quest": null,
                       "slug": "barston-gelminedes",
                       "wiki_url": "https://ddowiki.com/page/Barston_Gelminedes"
                     },
                     {
+                      "augment_count": 0,
+                      "event": null,
                       "id": 6871069916304344,
                       "item_count": 80,
                       "location": "Saltmarsh, alongside the building and around the corner when you zone in to the wilderness",
@@ -16818,6 +17167,7 @@
                         "name": "Sinister Secret of Saltmarsh",
                         "slug": "sinister-secret-of-saltmarsh"
                       },
+                      "quest": null,
                       "slug": "captain-xendros",
                       "wiki_url": "https://ddowiki.com/page/Captain_Xendros"
                     }
@@ -16841,7 +17191,7 @@
     },
     "/v1/vendors/{slug}": {
       "get": {
-        "description": "Returns a vendor and its offered items with structured prices and the item lists and rules those prices use.",
+        "description": "Returns a vendor and its offered items and augments with structured prices and the item lists and rules those prices use.",
         "operationId": "vendor_detail",
         "parameters": [
           {
@@ -16857,6 +17207,9 @@
             "content": {
               "application/json": {
                 "example": {
+                  "augment_count": 0,
+                  "augments": [],
+                  "event": null,
                   "id": 6234245124529164,
                   "item_count": 181,
                   "item_lists": [],
@@ -16921,6 +17274,7 @@
                     "name": "Keep on the Borderlands",
                     "slug": "keep-on-the-borderlands"
                   },
+                  "quest": null,
                   "slug": "morten-edgewright",
                   "wiki_url": "https://ddowiki.com/page/Morten_Edgewright"
                 },
@@ -16952,7 +17306,7 @@
                 "example": {
                   "api_commit": "9dd551f2c0b1e8c4a7d6f5e4b3a2c1d0e9f8a7b6",
                   "counts": {
-                    "augment_effects": 2349,
+                    "augment_effects": 2355,
                     "augments": 2270,
                     "challenge_rewards": 20,
                     "classes": 28,
@@ -16963,13 +17317,13 @@
                     "crafting_stations": 97,
                     "crafting_system_sources": 1855,
                     "crafting_systems": 53,
-                    "effect_bonuses": 723,
-                    "effects": 2320,
+                    "effect_bonuses": 760,
+                    "effects": 2321,
                     "enhancement_trees": 114,
                     "enhancements": 3233,
-                    "event_items": 572,
-                    "events": 9,
-                    "feat_effects": 930,
+                    "event_items": 464,
+                    "events": 8,
+                    "feat_effects": 938,
                     "feats": 1021,
                     "filigrees": 445,
                     "guild_buffs": 37,
@@ -16983,7 +17337,7 @@
                     "quest_augment_loot": 592,
                     "quest_chain_rewards": 244,
                     "quest_chains": 43,
-                    "quest_loot": 4948,
+                    "quest_loot": 4935,
                     "quests": 607,
                     "races": 30,
                     "requirements": 9864,
@@ -16992,22 +17346,22 @@
                     "sentient_gems": 14,
                     "set_bonus_tier_effects": 990,
                     "set_bonuses": 328,
-                    "socket_option_effects": 1057,
+                    "socket_option_effects": 1058,
                     "socket_option_sets": 528,
                     "sources": 9543,
                     "spells": 710,
                     "starter_items": 172,
-                    "vendor_items": 585,
-                    "vendors": 13,
+                    "vendor_items": 706,
+                    "vendors": 15,
                     "wiki_augments": 4,
                     "wiki_items": 137,
                     "wiki_quests": 4
                   },
                   "dataset": {
-                    "built_at": "2026-12-30T06:48:34Z",
+                    "built_at": "2027-01-01T05:50:27Z",
                     "upstream_sha": "61ae590068a4df2a311235ca1ec811751f99b3e6"
                   },
-                  "schema_version": 55
+                  "schema_version": 57
                 },
                 "schema": { "$ref": "#/components/schemas/VersionReport" }
               }

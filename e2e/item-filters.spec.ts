@@ -488,6 +488,7 @@ const questDetail: ApiQuestDetail = {
   pack: { ...raid.pack, slug: slugFromPathSegment(raid.pack.slug)! },
   patron: { ...raid.patron, slug: slugFromPathSegment(raid.patron.slug)! },
   items: [],
+  augments: [],
 }
 
 test('Raid rows show only the name and cache the quest card after two hovers at 1440px', async ({
