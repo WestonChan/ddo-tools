@@ -1,5 +1,4 @@
 import type { DownloadProgress, MessageFromCopy, QuestionForCopy } from './copyMessages'
-import { COPY_RULES } from './copyRules'
 import { CopyError, errorText } from './copyProblems'
 import { openedApi, type GameDataApi } from './openedApi'
 import type { PairDescription } from './pairDescription'
@@ -13,6 +12,7 @@ import {
   dropStoredPair,
   filesKey,
   forgetRefusedDownloads,
+  StorageError,
   storageFailure,
   hasFilesOf,
   isSameVersion,
@@ -34,7 +34,7 @@ type ShowProgress = (progress: DownloadProgress) => void
 
 interface OpeningAttempts {
   filesThatDidNotOpen: Set<string>
-  unreadableFiles: Set<string>
+  readFailuresByFiles: Map<string, CopyError>
   filesNotAsDescribed: Set<string>
   lastFailure: CopyError | null
 }
@@ -100,7 +100,7 @@ async function openStoredPair(attempts: OpeningAttempts): Promise<'memory' | 'st
       pair = await readStoredPair(description)
     } catch (error) {
       attempts.lastFailure = storageFailure(error)
-      attempts.unreadableFiles.add(filesKey(description))
+      attempts.readFailuresByFiles.set(filesKey(description), attempts.lastFailure)
       continue
     }
     if (!pair) {
@@ -145,10 +145,14 @@ async function downloadPair(
   showProgress: ShowProgress,
   destination: 'memory' | 'storage',
 ): Promise<VerifiedPair> {
+  const readFailed = (error: unknown): null => {
+    reportFailure(storageFailure(error), 'from-memory')
+    return null
+  }
   const storedApi =
-    destination === 'memory' ? null : await readStoredFile(description.api).catch(() => null)
+    destination === 'memory' ? null : await readStoredFile(description.api).catch(readFailed)
   const storedDatabase =
-    destination === 'memory' ? null : await readStoredFile(description.database).catch(() => null)
+    destination === 'memory' ? null : await readStoredFile(description.database).catch(readFailed)
   const totalBytes =
     (storedApi ? 0 : description.api.bytes) + (storedDatabase ? 0 : description.database.bytes)
   let receivedBytes = 0
@@ -186,7 +190,7 @@ async function downloadUpdate(
   const files = filesKey(description)
   const pairs = await readStoredPairs()
   const areFilesUsable =
-    !attempts.unreadableFiles.has(files) && !attempts.filesNotAsDescribed.has(files)
+    !attempts.readFailuresByFiles.has(files) && !attempts.filesNotAsDescribed.has(files)
   if (
     areFilesUsable &&
     [pairs.current, pairs.next].some((stored) => stored && isSameVersion(stored, description))
@@ -197,7 +201,7 @@ async function downloadUpdate(
     : downloadRefusal(pairs, description)
   if (refusal !== null) {
     if (hasOpenCopy) return
-    throw new CopyError('would-not-open', refusal)
+    throw attempts.readFailuresByFiles.get(files) ?? new CopyError('would-not-open', refusal)
   }
   if (areFilesUsable && hasFilesOf(pairs, description)) {
     await renameStoredPair(description)
@@ -222,7 +226,10 @@ async function preparePublishedPair(
   try {
     downloaded = await downloadUpdate(attempts, description, hasOpenCopy, showProgress)
     if (!downloaded) return
-    await storeNextPair(downloaded)
+    await storeNextPair(
+      downloaded,
+      attempts.readFailuresByFiles.get(filesKey(description))?.message,
+    )
     if (hasOpenCopy) return
     const stored = await readStoredPair(description)
     if (stored) return { pair: stored, isInMemory: false }
@@ -230,7 +237,7 @@ async function preparePublishedPair(
   } catch (error) {
     if (hasOpenCopy) throw error
     const failure = storageFailure(error)
-    if (!downloaded && COPY_RULES[failure.problem].secondTry !== 'memory') throw failure
+    if (!downloaded && !(failure instanceof StorageError)) throw failure
     reportFailure(failure, 'from-memory')
     return {
       pair: downloaded ?? (await downloadPair(description, showProgress, 'memory')),
@@ -243,6 +250,8 @@ async function shareDownload(
   attempts: OpeningAttempts,
   hasOpenCopy: boolean,
 ): Promise<PreparedPair | undefined> {
+  if (!globalThis.BroadcastChannel)
+    throw new StorageError('storage-refused', 'BroadcastChannel unavailable')
   const channel = new BroadcastChannel(DOWNLOAD_LOCK)
   const waiting = new AbortController()
   let timeout: ReturnType<typeof setTimeout> | undefined
@@ -278,7 +287,7 @@ async function shareDownload(
 async function openCopy(): Promise<void> {
   const attempts: OpeningAttempts = {
     filesThatDidNotOpen: new Set(),
-    unreadableFiles: new Set(),
+    readFailuresByFiles: new Map(),
     filesNotAsDescribed: new Set(),
     lastFailure: null,
   }
@@ -299,7 +308,7 @@ async function openCopy(): Promise<void> {
     const failure = storageFailure(error)
     if (hasOpenCopy) return reportFailure(failure, 'older-data')
     if (attempts.lastFailure?.failedFiles) throw attempts.lastFailure
-    if (COPY_RULES[failure.problem].secondTry !== 'memory') throw failure
+    if (!(failure instanceof StorageError)) throw failure
     reportFailure(failure, 'from-memory')
     prepared = {
       pair: await downloadPair(await publishedDescription(), showDownload, 'memory'),

@@ -613,12 +613,15 @@ test('a browser of the build’s oldest targets stores and opens the copy', asyn
   expect((await openCopy(page)).outcome).toEqual(opened(firstPair))
 })
 
-const unreadableFiles = (isReadableAfter: 'the first read' | 'a new download' | 'never'): string =>
+const unreadableFiles = (
+  isReadableAfter: 'the first read' | 'a new download' | 'never',
+  suffix = '.bin',
+): string =>
   `let isUnreadable = true
   const match = Cache.prototype.match
   Cache.prototype.match = async function (address, ...options) {
     const response = await match.call(this,address,...options)
-    if (!response || !isUnreadable || !address.endsWith('.bin')) return response
+    if (!response || !isUnreadable || !address.endsWith('${suffix}')) return response
     isUnreadable = ${isReadableAfter !== 'the first read'}
     response.arrayBuffer=()=>Promise.reject(new DOMException('The file could not be read', 'NotReadableError'))
     return response
@@ -673,6 +676,56 @@ test('an older opening failure cannot hide a verified download that storage lose
   expect((await reopenCopy(page)).outcome).toEqual(inMemory(newerPair))
   expect(await commitAnsweredBy(page)).toBe('newer')
   expect(site.requestedFiles).toEqual(['latest.json', newerPair.description.database.file])
+})
+
+test('an unreadable update beside working data costs just one replacement download', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, firstPair)
+  await openCopy(page)
+  site.publish(newerPair)
+  await reopenCopy(page)
+  await expectUpdateCheckToEnd(page, site)
+  await changeWorkerScope(context, unreadableFiles('never', newerPair.description.database.file))
+  site.forgetRequests()
+  for (const count of [1, 2, 3]) {
+    expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+    await expectUpdateCheckToEnd(page, site)
+    expect(site.requestCount('latest.json')).toBe(count)
+    expect(site.requestCount(newerPair.description.database.file)).toBe(1)
+  }
+  expect((await openedCopy(page)).messages).toContainEqual(
+    expect.objectContaining({
+      kind: 'copy-failure',
+      problem: 'would-not-open',
+      outcome: 'older-data',
+      detail: expect.stringContaining('NotReadableError'),
+    }),
+  )
+  await context.unroute(COPY_WORKER_ADDRESS)
+  expect((await reopenCopy(page)).outcome).toEqual(opened(newerPair))
+})
+
+test('an unexpected storage error is reported while the verified pair opens in memory', async ({
+  page,
+  context,
+}) => {
+  await publishedSite(context, firstPair)
+  await changeWorkerScope(
+    context,
+    "Cache.prototype.put = () => {throw new Error('unexpected write error')}",
+  )
+  const { messages, outcome } = await openCopy(page)
+  expect(outcome).toEqual(inMemory(firstPair))
+  expect(messages).toContainEqual(
+    expect.objectContaining({
+      kind: 'copy-failure',
+      problem: 'would-not-open',
+      outcome: 'from-memory',
+      detail: expect.stringContaining('unexpected write error'),
+    }),
+  )
 })
 
 test('one failed read of a stored file costs no download', async ({ page, context }) => {

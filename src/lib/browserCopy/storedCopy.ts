@@ -48,12 +48,20 @@ function incompressibleBytes(byteCount: number): Blob {
   return new Blob(Array.from({ length: repeatCount }, () => randomBytes)).slice(0, byteCount)
 }
 
-export async function storeNextPair({ description, api, database }: VerifiedPair): Promise<void> {
+export async function storeNextPair(
+  { description, api, database }: VerifiedPair,
+  replacedReadFailure: string | undefined,
+): Promise<void> {
   await withStoredFiles('exclusive', async (cache) => {
     await cache.put(publishedAddress(description.api.file), new Response(api))
     await cache.put(publishedAddress(description.database.file), new Response(database))
     const pairs = { ...(await readRecords(cache)), next: description }
-    await writeRecords(cache, pairs)
+    await writeRecords(
+      cache,
+      replacedReadFailure === undefined
+        ? pairs
+        : withRefusedDownload(pairs, description, replacedReadFailure),
+    )
   })
 }
 
@@ -94,6 +102,7 @@ function withRefusedDownload(
   description: PairDescription,
   detail: string,
 ): StoredPairs {
+  if (downloadRefusal(pairs, description) !== null) return pairs
   const refusedDownload = { files: filesKey(description), detail }
   return { ...pairs, refusedDownloads: [...pairs.refusedDownloads, refusedDownload] }
 }
@@ -140,6 +149,8 @@ async function withStoredFiles<Result>(
   work: (cache: Cache) => Promise<Result>,
 ): Promise<Result> {
   try {
+    if (!navigator.locks || !globalThis.caches)
+      throw new StorageError('storage-refused', 'Cache Storage or Web Locks unavailable')
     return await navigator.locks.request(STORED_FILES_LOCK, { mode }, async () =>
       work(await caches.open(CACHE_NAME)),
     )
@@ -148,12 +159,18 @@ async function withStoredFiles<Result>(
   }
 }
 
+export class StorageError extends CopyError {}
+
 export function storageFailure(error: unknown): CopyError {
   if (error instanceof CopyError) return error
-  const isRoomLacking = error instanceof Error && error.name === 'QuotaExceededError'
-  return new CopyError(isRoomLacking ? 'no-room' : 'storage-refused', errorText(error), {
-    cause: error,
-  })
+  const name = error instanceof Error ? error.name : ''
+  const problem =
+    name === 'QuotaExceededError'
+      ? 'no-room'
+      : name === 'SecurityError' || name === 'NotAllowedError'
+        ? 'storage-refused'
+        : 'would-not-open'
+  return new StorageError(problem, errorText(error), { cause: error })
 }
 
 export async function forgetRefusedDownloads(): Promise<void> {
