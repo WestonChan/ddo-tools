@@ -315,14 +315,16 @@ async function openCopy(): Promise<void> {
       isInMemory: true,
     }
   }
-  const { description } = prepared.pair
-  const { isInMemory } = prepared
   if (attempts.lastFailure) reportFailure(attempts.lastFailure, 'from-memory')
-  const opening = openPair(prepared.pair)
-  prepared = undefined
-  await opening
-  if (isInMemory) reportOpened(description, true)
-  else await finishStoredOpening(description)
+  return openPreparedPair(prepared)
+}
+
+function openPreparedPair({ pair, isInMemory }: PreparedPair): Promise<void> {
+  const { description } = pair
+  return openPair(pair).then(async () => {
+    if (isInMemory) reportOpened(description, true)
+    else await finishStoredOpening(description)
+  })
 }
 
 openCopy().catch((error: unknown) =>
