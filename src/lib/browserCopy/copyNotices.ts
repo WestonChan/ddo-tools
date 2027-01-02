@@ -11,7 +11,7 @@ const retry = { action: 'restart', label: 'Retry' } as const
 const reload = { action: 'reload', label: 'Reload' } as const
 const download = {
   heading: 'The game data could not be downloaded.',
-  hint: 'Check your connection.',
+  hint: 'Check your connection, then retry.',
   button: retry,
   canReport: false,
 }
@@ -23,7 +23,7 @@ const mismatch = {
 }
 const stopped = {
   heading: 'The game data stopped working.',
-  hint: '',
+  hint: 'Retry starts it again. If it keeps happening, report it.',
   button: retry,
   canReport: true,
 }
@@ -37,13 +37,13 @@ export const COPY_NOTICES: Record<CopyProblem, CopyNotice> = {
   },
   'storage-refused': {
     heading: 'This browser does not let the site keep its game data.',
-    hint: 'Leave private browsing or allow storage for this site.',
+    hint: 'Leave private browsing, or allow storage for this site, then retry.',
     button: retry,
     canReport: false,
   },
   'no-room': {
     heading: 'There is too little free space for the game data.',
-    hint: 'Free some space.',
+    hint: 'Free some space on this device, then retry.',
     button: retry,
     canReport: false,
   },
@@ -53,13 +53,12 @@ export const COPY_NOTICES: Record<CopyProblem, CopyNotice> = {
   'file-missing': download,
   'code-not-loaded': {
     ...download,
-    hint: 'Check your connection. The site may have been updated.',
+    hint: 'The site may have been updated. Check your connection, then reload.',
     button: reload,
   },
   'page-was-closed': {
-    heading:
-      'The browser closed this page while the game data was open, perhaps for lack of memory.',
-    hint: 'Close other tabs or apps first.',
+    heading: 'The browser closed this page while the game data was open.',
+    hint: 'It may have run out of memory. Close other tabs or apps, then open the game data again.',
     button: { action: 'restart', label: 'Open the game data again' },
     canReport: false,
   },

@@ -4,13 +4,22 @@ import { COPY_PROBLEM_CAUSES, CopyError, type CopyProblem } from '../lib/browser
 import { CopyProblemNotice } from './CopyProblemNotice'
 import { ApiErrorNotice } from './ApiErrorNotice'
 
-const download = ['The game data could not be downloaded.', 'Check your connection.', 'Retry']
+const download = [
+  'The game data could not be downloaded.',
+  'Check your connection, then retry.',
+  'Retry',
+]
 const mismatch = [
   'This page and the published game data do not match.',
   'One of them was updated. Reload the page. If that does not help, try again in a few minutes.',
   'Reload',
 ]
-const stopped = ['The game data stopped working.', '', 'Retry', 'Report a bug']
+const stopped = [
+  'The game data stopped working.',
+  'Retry starts it again. If it keeps happening, report it.',
+  'Retry',
+  'Report a bug',
+]
 const expected: Record<CopyProblem, string[]> = {
   'unsupported-browser': [
     'This browser cannot open the game data.',
@@ -18,22 +27,26 @@ const expected: Record<CopyProblem, string[]> = {
   ],
   'storage-refused': [
     'This browser does not let the site keep its game data.',
-    'Leave private browsing or allow storage for this site.',
+    'Leave private browsing, or allow storage for this site, then retry.',
     'Retry',
   ],
-  'no-room': ['There is too little free space for the game data.', 'Free some space.', 'Retry'],
+  'no-room': [
+    'There is too little free space for the game data.',
+    'Free some space on this device, then retry.',
+    'Retry',
+  ],
   'copy-unreachable': download,
   'download-damaged': download,
   'file-missing': download,
   'download-stopped': download,
   'code-not-loaded': [
     download[0],
-    'Check your connection. The site may have been updated.',
+    'The site may have been updated. Check your connection, then reload.',
     'Reload',
   ],
   'page-was-closed': [
-    'The browser closed this page while the game data was open, perhaps for lack of memory.',
-    'Close other tabs or apps first.',
+    'The browser closed this page while the game data was open.',
+    'It may have run out of memory. Close other tabs or apps, then open the game data again.',
     'Open the game data again',
   ],
   'other-answer-shapes': mismatch,
@@ -51,7 +64,7 @@ it.each(Object.keys(COPY_PROBLEM_CAUSES) as CopyProblem[])(
   (problem) => {
     render(
       <ApiErrorNotice
-        error={new CopyError(problem, 'failed /v1/items?q=private')}
+        error={new CopyError(problem, 'failed /v1/items?q=visitorsearch')}
         heading="Caller heading"
         path="/v1/items"
         onRetry={vi.fn()}
@@ -70,7 +83,7 @@ it.each(Object.keys(COPY_PROBLEM_CAUSES) as CopyProblem[])(
     if (link) {
       const body = new URL(notice.getByRole('link').getAttribute('href')!).searchParams.get('body')
       expect(body).toContain('**Game data:**')
-      expect(body).not.toMatch(/API base URL|private/)
+      expect(body).not.toMatch(/API base URL|visitorsearch/)
     }
   },
 )
