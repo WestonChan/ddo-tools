@@ -45,7 +45,7 @@ model now:
 8. **Upgrade choices and recipes.** Where a slot's recipe group has recipes, each choice an item offers is linked to the recipe that makes it for that item, or records why none is known (ddo-data#112). Groups with no recipes yet, such as Essence Crafting's, have neither. Items share sets of choices, so a link names the item, not the set.
 
 Not yet built:
-- per-system tier properties and values (ddo-data#67 to #69 and #71);
+- the rest of the per-system work, including tier properties beyond Thunder-Forged's (ddo-data#67 to #69 and #71);
 - ingredient sources (ddo-data#83);
 - persisted Gear choices and the broader crafting workflow (ddo-tools#86, ddo-tools#141).
 
@@ -92,7 +92,7 @@ enough to model how crafting works for each system; no per-system tables.
   materializes.
 - 📋 **D-CS10 — Cannith folds in last** (Phase 4h, ddo-data#71). The `crafting_enchantments`
   trio this decision described no longer exists; Cannith arrives on the shared model in
-  ddo-data#71. Its prefix, suffix and extra slots exist but offer no options yet.
+  ddo-data#71. Its prefix, suffix and extra slots offer augments, but have no recipes yet.
 - ✅ **D-CS11 — A slot offers its own choices; recipes price them** (ddo-data#105).
   - A crafting slot's choices are its own option set's options, or the augments that fit it.
   - A recipe in the slot's group prices a choice and never adds one.
@@ -131,12 +131,14 @@ enough to model how crafting works for each system; no per-system tables.
 3. **Fountain of Necrotic Might + epic altars + Vaults** (ddo-data#69) — deterministic upgrades
    (D-CS5).
 4. ✅ Thunder-Forged, Alchemical, the rest (ddo-data#70). ddo-data#165 gave the remaining
-   systems their stat lines. A test in ddo-data (`crates/ddo-etl/tests/crafting_choice_lines/`)
-   checks every system to make sure each crafting choice serves the lines, set or slot it gives
-   under the name the game prints, or is listed with a reason.
+   systems their stat lines. Every crafting choice serves the lines, set or slot it gives,
+   under the name the game prints, or is listed with a reason. A test in ddo-data
+   (`crates/ddo-etl/tests/crafting_choice_lines/`) checks every system for a choice that gives
+   nothing and has no listed reason, and checks that each socket option
+   serves the names it prints.
 5. Cannith fold-in (D-CS10, ddo-data#71).
 
-- ✅ Phase 4h — A tier's base properties belong to the recipe group (ddo-data#66). Every option in the group shares them. Thunder-Forged is the only system whose recipe groups carry effect lines so far (ddo-data#70). Its Tier 1, 2 and 3 groups give an off-hand Orb Bonus of +10, +11 and +12 respectively while blocking (reader R14, ddo-data#46). The Tier 0 orb itself carries +9. Its recipe group and the Blinding Fear option give no Orb Bonus.
+- ✅ Phase 4h — A tier's base properties belong to the recipe group (ddo-data#66). Every option in the group shares them. Thunder-Forged is the only system whose recipe groups carry effect lines so far (ddo-data#70). Its Tier 1, 2 and 3 groups give an off-hand Orb Bonus of +10, +11 and +12 respectively while blocking (reader R14, ddo-data#46). The Tier 0 orb itself carries +9. The Tier 0 recipe group and the Blinding Fear option give none.
 
 ## ⚠ Still open (deliberately)
 
