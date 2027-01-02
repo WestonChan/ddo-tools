@@ -1,10 +1,5 @@
 export function urlWithoutQueryOrFragment(url: string): string {
-  try {
-    const parsedUrl = new URL(url)
-    return parsedUrl.origin + parsedUrl.pathname
-  } catch {
-    return url.split(/[?#]/, 1)[0] ?? url
-  }
+  return url.split(/[?#]/, 1)[0] ?? url
 }
 
 function wordWithoutUrlDetails(word: string): string {
