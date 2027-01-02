@@ -23,6 +23,7 @@ import './index.css'
 import './components/SharedControlFocus.css'
 
 initializeSentry()
+reportAnswererToSentry()
 reloadOnStaleChunk()
 restoreAccent()
 persistNormalizedAccent()
@@ -45,8 +46,6 @@ if (import.meta.env.VITE_API_URL) {
   chooseCopySource(queryClient)
   void fontsReady.finally(startAnswerSource)
 }
-
-reportAnswererToSentry()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

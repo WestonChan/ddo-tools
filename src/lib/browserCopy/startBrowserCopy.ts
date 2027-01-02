@@ -23,7 +23,7 @@ export async function startBrowserCopy({
   onCopyLost,
   wasRequested = false,
 }: {
-  onCopyLost: () => void
+  onCopyLost: (error: CopyError) => void
   wasRequested?: boolean
 }): Promise<AnswerSource> {
   try {
@@ -35,13 +35,14 @@ export async function startBrowserCopy({
     reportAnswerer({ kind: 'copy', version })
     return answersFromCopy(worker, (error) => {
       stop()
-      reportCopyFailure(error)
-      onCopyLost()
+      reportAnswerer({ kind: 'no-copy', problem: error.problem, detail: error.message })
+      onCopyLost(error)
     })
   } catch (error) {
     const failure =
       error instanceof CopyError ? error : new CopyError('worker-stopped', errorText(error))
-    reportCopyFailure(failure)
+    reportCopyFailure(failure, 'message')
+    reportAnswerer({ kind: 'no-copy', problem: failure.problem, detail: failure.message })
     return () => Promise.reject(failure)
   }
 }

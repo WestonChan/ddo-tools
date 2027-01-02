@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Sentry from '@sentry/react'
-import { reportAnswerer } from './browserCopy/copyReport'
-import { startBrowserCopy } from './browserCopy/startBrowserCopy'
+import { COPY_PROBLEM_CAUSES, CopyError, type CopyProblem } from './browserCopy/copyProblems'
+import { reportAnswerer, reportCopyFailure } from './browserCopy/copyReport'
 import {
   captureBoundaryError,
   initializeSentry,
@@ -59,27 +59,10 @@ describe('initializeSentry', () => {
     'http://localhost:5173/',
     'https://vercel.app.example.com/',
     'https://notvercel.app/',
-  ])('reports a browser without WebAssembly on %s', async (url) => {
+  ])('initializes error reporting on %s', async (url) => {
     vi.stubGlobal('location', new URL(url))
-    vi.stubGlobal('WebAssembly', undefined)
-    vi.mocked(Sentry.captureMessage).mockClear()
     initializeSentry()
     expect(sentryInitSpy).toHaveBeenCalledOnce()
-    const stopReporting = reportAnswererToSentry()
-    try {
-      await startBrowserCopy({ onCopyLost: vi.fn() })
-      expect(Sentry.captureMessage).toHaveBeenCalledExactlyOnceWith(
-        'The game data copy failed because this browser lacks something the copy needs',
-        {
-          level: 'warning',
-          tags: { copy_problem: 'unsupported-browser' },
-          extra: { detail: expect.stringContaining('WebAssembly') },
-        },
-      )
-    } finally {
-      stopReporting()
-      reportAnswerer({ kind: 'chosen-api' })
-    }
   })
 
   it('starts from the restrictive data collection baseline, never the permissive default', () => {
@@ -283,6 +266,7 @@ describe('reportAnswererToSentry', () => {
 
   afterEach(() => {
     stopReporting()
+    vi.restoreAllMocks()
     reportAnswerer({ kind: 'chosen-api' })
   })
 
@@ -293,31 +277,61 @@ describe('reportAnswererToSentry', () => {
     expect(captureMessageSpy).not.toHaveBeenCalled()
   })
 
-  it('sends one event for a copy that fails, with its reason', () => {
-    reportAnswerer({ kind: 'opening-copy', download: null })
-    reportAnswerer({
-      kind: 'no-copy',
-      problem: 'would-not-open',
-      detail: 'RuntimeError: unreachable',
-    })
-    expect(setTagSpy).toHaveBeenLastCalledWith('game_data_from', 'no-copy')
-    expect(captureMessageSpy).toHaveBeenCalledExactlyOnceWith(
-      'The game data copy failed because the copy did not open',
-      {
-        level: 'warning',
-        tags: { copy_problem: 'would-not-open' },
-        extra: { detail: 'RuntimeError: unreachable' },
-      },
-    )
-  })
-
-  it.each(['copy-unreachable', 'download-stopped', 'code-not-loaded'] as const)(
-    'sends nothing for a lost connection: %s',
+  it.each(Object.keys(COPY_PROBLEM_CAUSES) as CopyProblem[])(
+    'reports %s according to its rule',
     (problem) => {
-      reportAnswerer({ kind: 'no-copy', problem, detail: 'TypeError: Failed to fetch' })
-      expect(captureMessageSpy).not.toHaveBeenCalled()
+      const outcome =
+        problem === 'no-room' || problem === 'storage-refused' ? 'from-memory' : 'message'
+      reportCopyFailure(new CopyError(problem, 'at /v1/items?q=visitorsearch'), outcome)
+      if (problem === 'unsupported-browser' || problem === 'storage-refused') {
+        expect(captureMessageSpy).not.toHaveBeenCalled()
+        return
+      }
+      expect(captureMessageSpy).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(outcome), {
+        level: 'error',
+        fingerprint: ['game-data-copy', problem],
+        tags: { copy_problem: problem, copy_outcome: outcome },
+        extra: { detail: 'at /v1/items' },
+      })
     },
   )
+
+  it('passes both outcomes through the real duplicate filter once despite ten retries', async () => {
+    const actual = await vi.importActual<typeof Sentry>('@sentry/react')
+    const filter = actual.dedupeIntegration()
+    const failure = new CopyError('worker-stopped', 'failed')
+    for (let click = 0; click <= 10; click++) {
+      reportCopyFailure(failure, 'second-try')
+      reportCopyFailure(failure, 'message')
+    }
+    expect(captureMessageSpy).toHaveBeenCalledTimes(2)
+    for (const [message, options] of captureMessageSpy.mock.calls) {
+      const event = { message, ...options }
+      expect(filter.processEvent!(event, {}, {} as Sentry.Client)).toBe(event)
+    }
+  })
+
+  it('drops connection failures offline and sends other causes once when online', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    for (const problem of [
+      'copy-unreachable',
+      'download-stopped',
+      'code-not-loaded',
+      'worker-stopped',
+      'worker-stopped',
+    ] as const)
+      reportCopyFailure(new CopyError(problem, 'offline'), 'message')
+    expect(captureMessageSpy).not.toHaveBeenCalled()
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true)
+    window.dispatchEvent(new Event('online'))
+    window.dispatchEvent(new Event('online'))
+    expect(captureMessageSpy).toHaveBeenCalledExactlyOnceWith(
+      expect.any(String),
+      expect.objectContaining({
+        tags: { copy_problem: 'worker-stopped', copy_outcome: 'message' },
+      }),
+    )
+  })
 
   it('never lets a broken Sentry stop the site', () => {
     captureMessageSpy.mockImplementation(() => {
@@ -327,7 +341,7 @@ describe('reportAnswererToSentry', () => {
       throw new Error('Sentry broken')
     })
     expect(() =>
-      reportAnswerer({ kind: 'no-copy', problem: 'would-not-open', detail: 'RuntimeError' }),
+      reportCopyFailure(new CopyError('would-not-open', 'RuntimeError'), 'message'),
     ).not.toThrow()
   })
 })

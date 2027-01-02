@@ -1,7 +1,8 @@
 import { chooseAnswerSource, startAnswerSource } from '../api'
 import type { CopyQueryClient } from './CopyQueryClient'
 import { startBrowserCopy } from './startBrowserCopy'
-import { currentAnswerer, reportAnswerer } from './copyReport'
+import type { CopyError } from './copyProblems'
+import { currentAnswerer, reportAnswerer, reportCopyFailure } from './copyReport'
 
 let restartOnClick: () => void = () => {}
 
@@ -12,7 +13,8 @@ export function restartCopy(): void {
 export function chooseCopySource(queryClient: CopyQueryClient): () => void {
   let hasRestartedAfterLoss = false
 
-  function restartAfterLoss(): void {
+  function restartAfterLoss(error: CopyError): void {
+    reportCopyFailure(error, hasRestartedAfterLoss ? 'message' : 'second-try')
     if (hasRestartedAfterLoss) return
     hasRestartedAfterLoss = true
     restart(false)

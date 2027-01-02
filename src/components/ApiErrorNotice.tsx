@@ -1,6 +1,7 @@
-import type { JSX, ReactNode } from 'react'
+import { useSyncExternalStore, type JSX, type ReactNode } from 'react'
 import { API_BASE_URL, apiErrorDescription } from '../lib/api'
 import { CopyError } from '../lib/browserCopy/copyProblems'
+import { subscribeToAnswerer, wasCopyReported } from '../lib/browserCopy/copyReport'
 import { restartCopy } from '../lib/browserCopy/copySource'
 import { CopyProblemNotice } from './CopyProblemNotice'
 import { githubIssueUrls } from '../lib/githubIssue'
@@ -25,11 +26,15 @@ export function ApiErrorNotice({
   heading,
   isCompact = false,
 }: ApiErrorNoticeProps): JSX.Element {
+  const wasReported = useSyncExternalStore(
+    subscribeToAnswerer,
+    () => error instanceof CopyError && wasCopyReported(error.problem),
+  )
   if (error instanceof CopyError)
     return (
       <CopyProblemNotice
         problem={error.problem}
-        wasReported={false}
+        wasReported={wasReported}
         restart={restartCopy}
         onRetry={onRetry}
         additionalActions={additionalActions}

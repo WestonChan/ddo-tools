@@ -31,8 +31,35 @@ export function reportAnswerer(nextAnswerer: GameDataAnswerer): void {
   listeners.forEach((listener) => listener())
 }
 
-export function reportCopyFailure(error: CopyError): void {
-  reportAnswerer({ kind: 'no-copy', problem: error.problem, detail: error.message })
+export interface CopyFailure {
+  problem: CopyProblem
+  detail: string
+  outcome: 'second-try' | 'message' | 'older-data' | 'from-memory'
+}
+
+const failureListeners = new Set<(failure: CopyFailure) => void>()
+const reportedProblems = new Set<CopyProblem>()
+
+export function reportCopyFailure(error: CopyError, outcome: CopyFailure['outcome']): void {
+  const failure = { problem: error.problem, detail: textWithoutUrlDetails(error.message), outcome }
+  failureListeners.forEach((listener) => listener(failure))
+}
+
+export function subscribeToCopyFailures(listener: (failure: CopyFailure) => void): () => void {
+  failureListeners.add(listener)
+  return () => {
+    failureListeners.delete(listener)
+  }
+}
+
+export function confirmCopyReport(problem: CopyProblem): void {
+  if (reportedProblems.has(problem)) return
+  reportedProblems.add(problem)
+  listeners.forEach((listener) => listener())
+}
+
+export function wasCopyReported(problem: CopyProblem): boolean {
+  return reportedProblems.has(problem)
 }
 
 export function subscribeToAnswerer(listener: () => void): () => void {

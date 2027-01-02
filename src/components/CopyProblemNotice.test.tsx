@@ -1,4 +1,7 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import * as Sentry from '@sentry/react'
+import { reportAnswererToSentry } from '../lib/sentry'
+import { reportCopyFailure } from '../lib/browserCopy/copyReport'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { COPY_PROBLEM_CAUSES, CopyError, type CopyProblem } from '../lib/browserCopy/copyProblems'
 import { CopyProblemNotice } from './CopyProblemNotice'
@@ -85,6 +88,35 @@ it('keeps Retry in place and removes the report link after confirmation', () => 
   expect(screen.getByText('We have been told about it.')).toBeVisible()
   expect(screen.getByRole('button')).toBe(retry)
   expect(screen.queryByRole('link')).toBeNull()
+})
+
+it('claims delivery only after a matching 2xx response from Sentry', () => {
+  const error = new CopyError('answer-failed', 'boom')
+  const stopWithoutClient = reportAnswererToSentry()
+  reportCopyFailure(error, 'message')
+  stopWithoutClient()
+  render(<ApiErrorNotice error={error} path="/v1/items" onRetry={vi.fn()} />)
+  expect(screen.getByRole('link')).toBeVisible()
+  const on = vi.fn()
+  vi.mocked(Sentry.getClient).mockReturnValueOnce({ on } as unknown as Sentry.Client)
+  const stop = reportAnswererToSentry()
+  try {
+    reportCopyFailure(error, 'message')
+    expect(on).toHaveBeenCalledWith('afterSendEvent', expect.any(Function))
+    const delivered = on.mock.calls[0][1]
+    const tags = { copy_problem: error.problem }
+    for (const response of [{ statusCode: 429 }, {}, undefined]) {
+      act(() => delivered({ tags }, response))
+      expect(screen.getByRole('link')).toBeVisible()
+    }
+    act(() => delivered({ tags: { copy_problem: 'worker-stopped' } }, { statusCode: 200 }))
+    expect(screen.getByRole('link')).toBeVisible()
+    act(() => delivered({ tags }, { statusCode: 200 }))
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.getByText('We have been told about it.')).toBeVisible()
+  } finally {
+    stop()
+  }
 })
 
 it('restarts before returning focus to the caller and keeps its extra actions', () => {
