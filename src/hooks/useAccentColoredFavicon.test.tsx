@@ -1,5 +1,7 @@
-import { render, cleanup } from '@testing-library/react'
+import { StrictMode } from 'react'
+import { render, cleanup, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
+import { ACCENT_PRESETS, applyAccent } from '../lib/accent'
 import { useAccentColoredFavicon } from './useAccentColoredFavicon'
 
 function AccentColoredFaviconHarness(): null {
@@ -11,27 +13,35 @@ function queryFaviconLink(): HTMLLinkElement | null {
   return document.querySelector<HTMLLinkElement>('link[rel="icon"]')
 }
 
+function expectFaviconFill(link: HTMLLinkElement, color: string): void {
+  expect(link.href.startsWith('data:image/svg+xml,')).toBe(true)
+  expect(decodeURIComponent(new URL(link.href).pathname)).toContain(`fill="${color}"`)
+}
+
 describe('useAccentColoredFavicon', () => {
   beforeEach(() => {
     document.querySelectorAll('link[rel="icon"]').forEach((el) => el.remove())
-    document.documentElement.style.removeProperty('--accent')
+    document.documentElement.removeAttribute('style')
   })
 
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
   })
 
-  it('creates a <link rel="icon"> with a blob: href on mount', () => {
+  it('creates a <link rel="icon"> with the default accent when --accent is absent', () => {
     expect(queryFaviconLink()).toBeNull()
     render(<AccentColoredFaviconHarness />)
 
     const link = queryFaviconLink()
     expect(link).not.toBeNull()
     expect(link!.type).toBe('image/svg+xml')
-    expect(link!.href.startsWith('blob:')).toBe(true)
+    expectFaviconFill(link!, ACCENT_PRESETS[0].ramp[400])
   })
 
   it('reuses the existing <link rel="icon"> if one is present in the head', () => {
+    const preset = ACCENT_PRESETS[1]
+    applyAccent(preset.name)
     const existingFaviconLink = document.createElement('link')
     existingFaviconLink.rel = 'icon'
     existingFaviconLink.type = 'image/svg+xml'
@@ -40,32 +50,30 @@ describe('useAccentColoredFavicon', () => {
 
     render(<AccentColoredFaviconHarness />)
 
-    const faviconLinks = document.querySelectorAll('link[rel="icon"]')
-    expect(faviconLinks.length).toBe(1)
-    expect((faviconLinks[0] as HTMLLinkElement).href.startsWith('blob:')).toBe(true)
+    expect(document.querySelectorAll('link[rel="icon"]')).toHaveLength(1)
+    expect(queryFaviconLink()).toBe(existingFaviconLink)
+    expectFaviconFill(existingFaviconLink, preset.ramp[400])
   })
 
-  it('regenerates the favicon when documentElement.style changes', async () => {
-    render(<AccentColoredFaviconHarness />)
-    const initialHref = queryFaviconLink()!.href
+  it('redraws the accent in StrictMode without revoking any favicon URL', async () => {
+    const revokeObjectUrl = vi.spyOn(URL, 'revokeObjectURL')
+    const { unmount } = render(
+      <StrictMode>
+        <AccentColoredFaviconHarness />
+      </StrictMode>,
+    )
+    const link = queryFaviconLink()!
+    const initialHref = link.href
 
-    document.documentElement.style.setProperty('--accent', '#ff0000')
+    const preset = ACCENT_PRESETS[1]
+    applyAccent(preset.name)
+    expect(getComputedStyle(document.documentElement).getPropertyValue('--accent')).toBe(
+      preset.ramp[400],
+    )
+    await waitFor(() => expect(link.href).not.toBe(initialHref))
+    unmount()
 
-    await new Promise((resolve) => setTimeout(resolve, 0))
-
-    const updatedHref = queryFaviconLink()!.href
-    expect(updatedHref).not.toBe(initialHref)
-    expect(updatedHref.startsWith('blob:')).toBe(true)
-  })
-
-  it('revokes the previous blob URL on swap to avoid leaks', async () => {
-    const revokeObjectUrlSpy = vi.spyOn(URL, 'revokeObjectURL')
-    render(<AccentColoredFaviconHarness />)
-
-    document.documentElement.style.setProperty('--accent', '#00ff00')
-    await new Promise((resolve) => setTimeout(resolve, 0))
-
-    expect(revokeObjectUrlSpy).toHaveBeenCalled()
-    revokeObjectUrlSpy.mockRestore()
+    expect(revokeObjectUrl).not.toHaveBeenCalled()
+    expectFaviconFill(link, preset.ramp[400])
   })
 })
