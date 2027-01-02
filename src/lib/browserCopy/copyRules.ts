@@ -34,10 +34,11 @@ export const COPY_RULES: Record<CopyProblem, CopyRule> = {
 interface CopyMessage {
   heading: string
   hint: string
+  reportedHint?: string
   button: 'Retry' | 'Reload' | 'Try again' | null
 }
 
-export const COPY_MESSAGES: Record<CopyRule['message'], CopyMessage> = {
+export const COPY_MESSAGES = {
   download: {
     heading: 'The game data could not be downloaded.',
     hint: 'Check your connection, then retry.',
@@ -46,6 +47,7 @@ export const COPY_MESSAGES: Record<CopyRule['message'], CopyMessage> = {
   stopped: {
     heading: 'The game data stopped working.',
     hint: 'If it keeps happening, report it.',
+    reportedHint: 'We have been told about it.',
     button: 'Retry',
   },
   'keeps-closing': {
@@ -63,4 +65,4 @@ export const COPY_MESSAGES: Record<CopyRule['message'], CopyMessage> = {
     hint: 'Update it, or use a current Chrome, Edge, Firefox or Safari.',
     button: null,
   },
-}
+} satisfies Record<CopyRule['message'], CopyMessage>

@@ -39,7 +39,7 @@ export function CopyProblemNotice({
   return (
     <StatusNotice
       heading={heading}
-      hint={message === 'stopped' && wasReported ? 'We have been told about it.' : hint}
+      hint={message === 'stopped' && wasReported ? COPY_MESSAGES.stopped.reportedHint : hint}
       isCompact={isCompact}
       actions={
         (button || reportUrl || additionalActions) && (
