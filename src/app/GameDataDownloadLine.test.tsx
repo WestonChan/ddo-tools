@@ -6,7 +6,7 @@ import { reportAnswerer, type GameDataAnswerer } from '../lib/browserCopy/copyRe
 import { GameDataDownloadLine } from './GameDataDownloadLine'
 
 afterEach(() => {
-  act(() => reportAnswerer({ kind: 'server', problem: null, detail: null }))
+  act(() => reportAnswerer({ kind: 'chosen-api' }))
 })
 
 let finishQuery: () => void = () => {}

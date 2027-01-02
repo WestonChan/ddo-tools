@@ -1,19 +1,20 @@
 import { textWithoutUrlDetails } from '../urlWithoutQueryOrFragment'
 import type { CopyVersion, DownloadProgress } from './copyMessages'
-import { COPY_PROBLEM_CAUSES, type CopyProblem } from './copyProblems'
+import { COPY_PROBLEM_CAUSES, type CopyError, type CopyProblem } from './copyProblems'
 
 const COMMIT_SHOWN_LENGTH = 7
 const DATE_SHOWN_LENGTH = 10
 const DETAIL_SHOWN_MAX_LENGTH = 200
 
 export type GameDataAnswerer =
-  | { kind: 'server'; problem: CopyProblem | null; detail: string | null }
+  | { kind: 'chosen-api' }
+  | { kind: 'no-copy'; problem: CopyProblem; detail: string }
   | { kind: 'opening-copy'; download: DownloadProgress | null }
   | { kind: 'copy'; version: CopyVersion }
 
 const listeners = new Set<() => void>()
 
-let answerer: GameDataAnswerer = { kind: 'server', problem: null, detail: null }
+let answerer: GameDataAnswerer = { kind: 'chosen-api' }
 
 export function currentAnswerer(): GameDataAnswerer {
   return answerer
@@ -21,13 +22,17 @@ export function currentAnswerer(): GameDataAnswerer {
 
 export function reportAnswerer(nextAnswerer: GameDataAnswerer): void {
   answerer =
-    nextAnswerer.kind === 'server'
+    nextAnswerer.kind === 'no-copy'
       ? {
           ...nextAnswerer,
-          detail: nextAnswerer.detail && textWithoutUrlDetails(nextAnswerer.detail),
+          detail: textWithoutUrlDetails(nextAnswerer.detail),
         }
       : nextAnswerer
   listeners.forEach((listener) => listener())
+}
+
+export function reportCopyFailure(error: CopyError): void {
+  reportAnswerer({ kind: 'no-copy', problem: error.problem, detail: error.message })
 }
 
 export function subscribeToAnswerer(listener: () => void): () => void {
@@ -45,9 +50,10 @@ export function currentAnswererText(): string {
     }
     case 'opening-copy':
       return 'from nowhere yet, the copy in this browser was still being opened'
-    case 'server': {
-      if (!answerer.problem) return 'from the server'
-      const cause = `from the server, because ${COPY_PROBLEM_CAUSES[answerer.problem]}`
+    case 'chosen-api':
+      return 'from the API this site was built with'
+    case 'no-copy': {
+      const cause = `from nowhere, because ${COPY_PROBLEM_CAUSES[answerer.problem]}`
       return answerer.detail
         ? `${cause} (${answerer.detail.slice(0, DETAIL_SHOWN_MAX_LENGTH)})`
         : cause

@@ -2,9 +2,9 @@ import type { AnswerSource } from '../api/answerSource'
 import { answersFromCopy } from './copyAnswers'
 import type { CopyVersion, MessageFromCopy } from './copyMessages'
 import { CopyError, errorText } from './copyProblems'
-import { reportAnswerer } from './copyReport'
+import { reportAnswerer, reportCopyFailure } from './copyReport'
 import { startCopyWorker } from './copyWorker'
-import { markCopyAsRunning, takeClosedPageMark } from './runningMark'
+import { clearClosedPageMark, hasClosedPageMark, markCopyAsRunning } from './runningMark'
 
 const OPENING_SILENCE_LIMIT_MS = 30_000
 
@@ -19,49 +19,42 @@ const NEEDED_BROWSER_FEATURES: Record<string, () => unknown> = {
 }
 
 export async function startBrowserCopy({
-  answerWithoutCopy,
   onCopyLost,
+  wasRequested = false,
 }: {
-  answerWithoutCopy: AnswerSource
   onCopyLost: () => void
+  wasRequested?: boolean
 }): Promise<AnswerSource> {
-  reportAnswerer({ kind: 'opening-copy', download: null })
   try {
-    refuseAfterClosedPage()
+    if (wasRequested) clearClosedPageMark()
+    else if (hasClosedPageMark()) throw new CopyError('page-was-closed', 'Waiting for a click')
     requireBrowserFeatures()
     const { worker, version, stop } = await openedCopy()
     reportAnswerer({ kind: 'copy', version })
-    return answersFromCopy(worker, {
-      answerWithoutCopy,
-      onFailure: (error) => {
-        stop()
-        reportServerAnswers(error)
-        onCopyLost()
-      },
+    return answersFromCopy(worker, (error) => {
+      stop()
+      reportCopyFailure(error)
+      onCopyLost()
     })
   } catch (error) {
-    reportServerAnswers(error)
-    return answerWithoutCopy
-  }
-}
-
-function reportServerAnswers(error: unknown): void {
-  reportAnswerer({
-    kind: 'server',
-    problem: error instanceof CopyError ? error.problem : 'worker-stopped',
-    detail: errorText(error),
-  })
-}
-
-function refuseAfterClosedPage(): void {
-  if (takeClosedPageMark()) {
-    throw new CopyError('page-was-closed', 'The next visit tries the copy again')
+    const failure =
+      error instanceof CopyError ? error : new CopyError('worker-stopped', errorText(error))
+    reportCopyFailure(failure)
+    return () => Promise.reject(failure)
   }
 }
 
 function requireBrowserFeatures(): void {
   const missingFeatures = Object.entries(NEEDED_BROWSER_FEATURES)
-    .filter(([, feature]) => !feature())
+    .filter(([, feature]) => {
+      try {
+        return !feature()
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'SecurityError')
+          throw new CopyError('storage-refused', errorText(error))
+        throw error
+      }
+    })
     .map(([featureName]) => featureName)
   if (missingFeatures.length > 0) {
     throw new CopyError('unsupported-browser', missingFeatures.join(', '))

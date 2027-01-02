@@ -1,3 +1,4 @@
+import { CopyError } from '../browserCopy/copyProblems'
 import { currentAnswerRequest, SERVER_TIMEOUT_MS } from './answerSource'
 import type { ApiPage, ApiQueryParameters } from './types'
 
@@ -118,7 +119,7 @@ export async function fetchApiJson<T>(
       })
     }
   } catch (err) {
-    if (err instanceof ApiError) throw err
+    if (err instanceof ApiError || err instanceof CopyError) throw err
     if (isTimeout(err)) {
       throw new ApiError(
         API_TIMEOUT_ERROR,

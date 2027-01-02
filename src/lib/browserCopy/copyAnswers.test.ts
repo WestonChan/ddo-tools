@@ -5,7 +5,6 @@ import { answersFromCopy } from './copyAnswers'
 import type { CopyError } from './copyProblems'
 
 const SITE = 'https://site.example'
-const answerWithoutCopy = vi.fn<AnswerSource>()
 const onFailure = vi.fn<(error: CopyError) => void>()
 
 let worker: StandInCopyWorker
@@ -13,10 +12,9 @@ let answerFromCopy: AnswerSource
 
 beforeEach(() => {
   vi.useFakeTimers()
-  answerWithoutCopy.mockReset().mockImplementation((url) => Promise.resolve(Response.json({ url })))
   onFailure.mockReset()
   worker = new StandInCopyWorker()
-  answerFromCopy = answersFromCopy(worker as unknown as Worker, { answerWithoutCopy, onFailure })
+  answerFromCopy = answersFromCopy(worker as unknown as Worker, onFailure)
 })
 
 afterEach(() => {
@@ -50,7 +48,6 @@ describe('the answers', () => {
     expect((await missing).status).toBe(404)
     expect(onFailure).not.toHaveBeenCalled()
     expect(await (await missing).text()).toBe('{"error":"not found"}')
-    expect(answerWithoutCopy).not.toHaveBeenCalled()
   })
 
   it('follow a renamed slug to its new address', async () => {
@@ -161,22 +158,25 @@ describe('a copy that fails', () => {
       problem: 'worker-stopped',
       detail: 'out of memory',
     },
-  ])('and $name leaves every request to the server', async ({ fail, problem, detail }) => {
-    const running = ask('/v1/running?limit=50')
-    const waiting = ask('/v1/waiting', { isOnScreen: isOffScreen })
-    fail()
-    expect(onFailure).toHaveBeenCalledOnce()
-    expect(onFailure.mock.calls[0][0]).toMatchObject({
-      problem,
-      message: detail,
-    })
-    expect(await (await running).json()).toEqual({ url: `${SITE}/v1/running?limit=50` })
-    expect(await (await waiting).json()).toEqual({ url: `${SITE}/v1/waiting` })
-    expect(await (await ask('/v1/later')).json()).toEqual({ url: `${SITE}/v1/later` })
-    expect(askedPaths()).toEqual(['/v1/running?limit=50'])
+  ])(
+    'and $name rejects every request with the same copy problem',
+    async ({ fail, problem, detail }) => {
+      const running = ask('/v1/running?limit=50')
+      const waiting = ask('/v1/waiting', { isOnScreen: isOffScreen })
+      fail()
+      expect(onFailure).toHaveBeenCalledOnce()
+      expect(onFailure.mock.calls[0][0]).toMatchObject({
+        problem,
+        message: detail,
+      })
+      for (const request of [running, waiting, ask('/v1/later')]) {
+        await expect(request).rejects.toBe(onFailure.mock.calls[0][0])
+      }
+      expect(askedPaths()).toEqual(['/v1/running?limit=50'])
 
-    worker.stop('again')
-    vi.advanceTimersByTime(60_000)
-    expect(onFailure).toHaveBeenCalledOnce()
-  })
+      worker.stop('again')
+      vi.advanceTimersByTime(60_000)
+      expect(onFailure).toHaveBeenCalledOnce()
+    },
+  )
 })

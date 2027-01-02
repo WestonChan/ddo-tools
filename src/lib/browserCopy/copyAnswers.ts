@@ -7,7 +7,6 @@ const REDIRECT_LIMIT = 5
 
 interface PendingRequest {
   url: string
-  request: RequestInit
   isAnswerOnScreen: () => boolean
   copyUrl: URL
   redirectCount: number
@@ -17,21 +16,17 @@ interface PendingRequest {
 
 interface AskedQuestion {
   pendingRequest: PendingRequest
-  questionNumber: number
   limitTimer: ReturnType<typeof setInterval>
 }
 
 export function answersFromCopy(
   worker: Worker,
-  {
-    answerWithoutCopy,
-    onFailure,
-  }: { answerWithoutCopy: AnswerSource; onFailure: (error: CopyError) => void },
+  onFailure: (error: CopyError) => void,
 ): AnswerSource {
   let waitingRequests: PendingRequest[] = []
   let askedQuestion: AskedQuestion | null = null
   let questionCount = 0
-  let hasFailed = false
+  let failure: CopyError | null = null
 
   function askNext(): void {
     if (askedQuestion || waitingRequests.length === 0) return
@@ -47,9 +42,9 @@ export function answersFromCopy(
     let elapsedSeconds = 0
     const limitTimer = setInterval(() => {
       if (++elapsedSeconds >= ANSWER_LIMIT_SECONDS)
-        leaveToServer(new CopyError('answer-too-slow', pathname))
+        rejectRequests(new CopyError('answer-too-slow', pathname))
     }, 1_000)
-    askedQuestion = { pendingRequest, questionNumber, limitTimer }
+    askedQuestion = { pendingRequest, limitTimer }
     worker.postMessage({
       questionNumber,
       pathAndQuery: pathname + search,
@@ -86,33 +81,31 @@ export function answersFromCopy(
     askNext()
   }
 
-  function leaveToServer(error: CopyError): void {
-    if (hasFailed) return
-    hasFailed = true
+  function rejectRequests(error: CopyError): void {
+    if (failure) return
+    failure = error
     const unansweredRequests = [...takeAskedRequest(), ...waitingRequests]
     waitingRequests = []
     onFailure(error)
-    for (const { url, request, isAnswerOnScreen, answer } of unansweredRequests) {
-      answer(answerWithoutCopy(url, request, isAnswerOnScreen))
-    }
+    for (const request of unansweredRequests) request.reject(error)
   }
 
   worker.addEventListener('message', ({ data }: MessageEvent<MessageFromCopy>) => {
-    if (hasFailed) return
+    if (failure) return
     if (data.kind === 'answered') passOnAnswer(data)
-    if (data.kind === 'could-not-answer') leaveToServer(new CopyError('answer-failed', data.detail))
+    if (data.kind === 'could-not-answer')
+      rejectRequests(new CopyError('answer-failed', data.detail))
   })
   worker.addEventListener('error', (event) => {
     event.preventDefault()
-    leaveToServer(new CopyError('worker-stopped', event.message))
+    rejectRequests(new CopyError('worker-stopped', event.message))
   })
 
-  return (url, request, isAnswerOnScreen) => {
-    if (hasFailed) return answerWithoutCopy(url, request, isAnswerOnScreen)
+  return (url, _request, isAnswerOnScreen) => {
+    if (failure) return Promise.reject(failure)
     return new Promise((answer, reject) => {
       const pendingRequest: PendingRequest = {
         url,
-        request,
         isAnswerOnScreen,
         copyUrl: new URL(url),
         redirectCount: 0,

@@ -1,5 +1,8 @@
 import type { JSX, ReactNode } from 'react'
 import { API_BASE_URL, apiErrorDescription } from '../lib/api'
+import { CopyError } from '../lib/browserCopy/copyProblems'
+import { restartCopy } from '../lib/browserCopy/copySource'
+import { CopyProblemNotice } from './CopyProblemNotice'
 import { githubIssueUrls } from '../lib/githubIssue'
 import { StatusNotice } from './StatusNotice'
 
@@ -22,6 +25,16 @@ export function ApiErrorNotice({
   heading,
   isCompact = false,
 }: ApiErrorNoticeProps): JSX.Element {
+  if (error instanceof CopyError)
+    return (
+      <CopyProblemNotice
+        problem={error.problem}
+        restart={restartCopy}
+        onRetry={onRetry}
+        additionalActions={additionalActions}
+        isCompact={isCompact}
+      />
+    )
   const description = apiErrorDescription(error, { missingResourceName })
   const reportedError = error instanceof Error ? error : new Error(String(error))
   const reportUrl = description.canReport

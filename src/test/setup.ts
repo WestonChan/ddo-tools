@@ -1,5 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { beforeEach, vi } from 'vitest'
+import { answerFromServer, chooseAnswerSource } from '../lib/api/answerSource'
 import { resetPersistedStateForTests } from '../lib/persistedState'
 
 vi.mock('@sentry/react', () => ({
@@ -88,6 +89,7 @@ if (typeof globalThis.IntersectionObserver === 'undefined') {
 }
 
 beforeEach(() => {
+  chooseAnswerSource(() => answerFromServer)
   localStorage.clear()
   sessionStorage.clear()
   resetPersistedStateForTests()

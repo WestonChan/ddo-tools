@@ -199,13 +199,16 @@ export function reportAnswererToSentry(): () => void {
     try {
       if (answerer.kind !== taggedKind) Sentry.setTag('game_data_from', answerer.kind)
       taggedKind = answerer.kind
-      if (answerer.kind !== 'server' || !answerer.problem) return
+      if (answerer.kind !== 'no-copy') return
       if (LOST_CONNECTION_PROBLEMS.includes(answerer.problem)) return
-      Sentry.captureMessage(`The server answers because ${COPY_PROBLEM_CAUSES[answerer.problem]}`, {
-        level: 'warning',
-        tags: { copy_problem: answerer.problem },
-        extra: { detail: answerer.detail },
-      })
+      Sentry.captureMessage(
+        `The game data copy failed because ${COPY_PROBLEM_CAUSES[answerer.problem]}`,
+        {
+          level: 'warning',
+          tags: { copy_problem: answerer.problem },
+          extra: { detail: answerer.detail },
+        },
+      )
     } catch {}
   }
   sendAnswerer()

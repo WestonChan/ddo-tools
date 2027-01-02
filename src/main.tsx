@@ -8,7 +8,12 @@ import { CharacterProvider } from './features/character'
 import { router } from './router'
 import { captureBoundaryError, initializeSentry, reportAnswererToSentry } from './lib/sentry'
 import { persistNormalizedAccent, restoreAccent } from './lib/accent'
-import { shouldRetryQuery, startAnswerSource } from './lib/api'
+import {
+  answerFromServer,
+  chooseAnswerSource,
+  shouldRetryQuery,
+  startAnswerSource,
+} from './lib/api'
 import { chooseCopySource } from './lib/browserCopy/copySource'
 import { CopyQueryClient } from './lib/browserCopy/CopyQueryClient'
 import { loadAppFonts } from './lib/appFonts'
@@ -18,7 +23,6 @@ import './index.css'
 import './components/SharedControlFocus.css'
 
 initializeSentry()
-reportAnswererToSentry()
 reloadOnStaleChunk()
 restoreAccent()
 persistNormalizedAccent()
@@ -27,6 +31,7 @@ const fontsReady = loadAppFonts()
 const queryClient = new CopyQueryClient({
   defaultOptions: {
     queries: {
+      networkMode: import.meta.env.VITE_API_URL ? 'online' : 'always',
       staleTime: Infinity,
       refetchOnWindowFocus: false,
       retry: shouldRetryQuery,
@@ -34,10 +39,14 @@ const queryClient = new CopyQueryClient({
   },
 })
 
-if (!import.meta.env.VITE_API_URL) {
+if (import.meta.env.VITE_API_URL) {
+  chooseAnswerSource(() => answerFromServer)
+} else {
   chooseCopySource(queryClient)
   void fontsReady.finally(startAnswerSource)
 }
+
+reportAnswererToSentry()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

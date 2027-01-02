@@ -1,21 +1,48 @@
-import { answerFromServer, chooseAnswerSource, type AnswerSource } from '../api'
+import { chooseAnswerSource, startAnswerSource, type AnswerSource } from '../api'
 import type { CopyQueryClient } from './CopyQueryClient'
-import { errorText } from './copyProblems'
-import { reportAnswerer } from './copyReport'
+import { CopyError, errorText } from './copyProblems'
+import { currentAnswerer, reportAnswerer, reportCopyFailure } from './copyReport'
 
-export function chooseCopySource(queryClient: CopyQueryClient): void {
-  chooseAnswerSource(startCopySource)
+let restartOnClick: () => void = () => {}
 
-  async function startCopySource(): Promise<AnswerSource> {
+export function restartCopy(): void {
+  restartOnClick()
+}
+
+export function chooseCopySource(queryClient: CopyQueryClient): () => void {
+  async function startCopySource(wasRequested = false): Promise<AnswerSource> {
     try {
       const { startBrowserCopy } = await import('./startBrowserCopy')
-      return await startBrowserCopy({
-        answerWithoutCopy: answerFromServer,
-        onCopyLost: () => void queryClient.resetQueries(),
-      })
+      return await startBrowserCopy({ wasRequested, onCopyLost: () => {} })
     } catch (error) {
-      reportAnswerer({ kind: 'server', problem: 'code-not-loaded', detail: errorText(error) })
-      return answerFromServer
+      const failure = new CopyError('code-not-loaded', errorText(error))
+      reportCopyFailure(failure)
+      return () => Promise.reject(failure)
     }
   }
+
+  function choose(wasRequested: boolean): void {
+    chooseAnswerSource(() => startCopySource(wasRequested))
+    reportAnswerer({ kind: 'opening-copy', download: null })
+  }
+
+  function restart(wasRequested: boolean): void {
+    if (currentAnswerer().kind !== 'no-copy') return
+    choose(wasRequested)
+    void startAnswerSource()
+    void queryClient.resetQueries()
+  }
+
+  const reconnect = (): void => {
+    const answerer = currentAnswerer()
+    if (
+      answerer.kind === 'no-copy' &&
+      (answerer.problem === 'copy-unreachable' || answerer.problem === 'download-stopped')
+    )
+      restart(false)
+  }
+  choose(false)
+  restartOnClick = () => restart(true)
+  window.addEventListener('online', reconnect)
+  return () => window.removeEventListener('online', reconnect)
 }

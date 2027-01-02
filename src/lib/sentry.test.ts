@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as Sentry from '@sentry/react'
-import { answerFromServer } from './api'
 import { reportAnswerer } from './browserCopy/copyReport'
 import { startBrowserCopy } from './browserCopy/startBrowserCopy'
 import {
@@ -68,13 +67,9 @@ describe('initializeSentry', () => {
     expect(sentryInitSpy).toHaveBeenCalledOnce()
     const stopReporting = reportAnswererToSentry()
     try {
-      const source = await startBrowserCopy({
-        answerWithoutCopy: answerFromServer,
-        onCopyLost: vi.fn(),
-      })
-      expect(source).toBe(answerFromServer)
+      await startBrowserCopy({ onCopyLost: vi.fn() })
       expect(Sentry.captureMessage).toHaveBeenCalledExactlyOnceWith(
-        'The server answers because this browser lacks something the copy needs',
+        'The game data copy failed because this browser lacks something the copy needs',
         {
           level: 'warning',
           tags: { copy_problem: 'unsupported-browser' },
@@ -83,7 +78,7 @@ describe('initializeSentry', () => {
       )
     } finally {
       stopReporting()
-      reportAnswerer({ kind: 'server', problem: null, detail: null })
+      reportAnswerer({ kind: 'chosen-api' })
     }
   })
 
@@ -288,11 +283,11 @@ describe('reportAnswererToSentry', () => {
 
   afterEach(() => {
     stopReporting()
-    reportAnswerer({ kind: 'server', problem: null, detail: null })
+    reportAnswerer({ kind: 'chosen-api' })
   })
 
   it('tags later events with who answers, from the start and after each change', () => {
-    expect(setTagSpy.mock.calls).toEqual([['game_data_from', 'server']])
+    expect(setTagSpy.mock.calls).toEqual([['game_data_from', 'chosen-api']])
     reportAnswerer({ kind: 'copy', version: { apiCommit: '18e528f', builtAt: '2026-12-25' } })
     expect(setTagSpy).toHaveBeenLastCalledWith('game_data_from', 'copy')
     expect(captureMessageSpy).not.toHaveBeenCalled()
@@ -301,13 +296,13 @@ describe('reportAnswererToSentry', () => {
   it('sends one event for a copy that fails, with its reason', () => {
     reportAnswerer({ kind: 'opening-copy', download: null })
     reportAnswerer({
-      kind: 'server',
+      kind: 'no-copy',
       problem: 'would-not-open',
       detail: 'RuntimeError: unreachable',
     })
-    expect(setTagSpy).toHaveBeenLastCalledWith('game_data_from', 'server')
+    expect(setTagSpy).toHaveBeenLastCalledWith('game_data_from', 'no-copy')
     expect(captureMessageSpy).toHaveBeenCalledExactlyOnceWith(
-      'The server answers because the copy did not open',
+      'The game data copy failed because the copy did not open',
       {
         level: 'warning',
         tags: { copy_problem: 'would-not-open' },
@@ -319,7 +314,7 @@ describe('reportAnswererToSentry', () => {
   it.each(['copy-unreachable', 'download-stopped', 'code-not-loaded'] as const)(
     'sends nothing for a lost connection: %s',
     (problem) => {
-      reportAnswerer({ kind: 'server', problem, detail: 'TypeError: Failed to fetch' })
+      reportAnswerer({ kind: 'no-copy', problem, detail: 'TypeError: Failed to fetch' })
       expect(captureMessageSpy).not.toHaveBeenCalled()
     },
   )
@@ -332,7 +327,7 @@ describe('reportAnswererToSentry', () => {
       throw new Error('Sentry broken')
     })
     expect(() =>
-      reportAnswerer({ kind: 'server', problem: 'would-not-open', detail: 'RuntimeError' }),
+      reportAnswerer({ kind: 'no-copy', problem: 'would-not-open', detail: 'RuntimeError' }),
     ).not.toThrow()
   })
 })

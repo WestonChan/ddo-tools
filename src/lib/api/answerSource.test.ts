@@ -1,3 +1,4 @@
+import { CopyError } from '../browserCopy/copyProblems'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { capturedRejection } from '../../test/capturedAnswer'
 import {
@@ -38,6 +39,18 @@ async function apiErrorOf(request: Promise<unknown>): Promise<ApiError> {
 }
 
 describe('fetchApiJson with a chosen answer source', () => {
+  it('refuses before any source is chosen without fetching', async () => {
+    refuseServerRequests()
+    vi.resetModules()
+    const client = await import('./client')
+    await expect(client.fetchApiJson('/v1/items')).rejects.toThrow()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+  it('passes on the copy problem itself', async () => {
+    const failure = new CopyError('no-room', 'Quota')
+    chooseAnswerSource(() => () => Promise.reject(failure))
+    await expect(fetchApiJson('/v1/items')).rejects.toBe(failure)
+  })
   it('asks the chosen source, and not the server, for the same address and headers', async () => {
     refuseServerRequests()
     const answerSource = vi.fn<AnswerSource>(() => Promise.resolve(Response.json({ total: 3 })))

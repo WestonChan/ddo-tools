@@ -6,7 +6,6 @@ import {
   type QueryObserverOptions,
 } from '@tanstack/react-query'
 import { requestAnswersFor } from '../api/answerSource'
-import { currentAnswerer } from './copyReport'
 
 export class CopyQueryClient extends QueryClient {
   override defaultQueryOptions<
@@ -46,7 +45,6 @@ export class CopyQueryClient extends QueryClient {
     const isOnScreen = (): boolean => this.getQueryCache().get(queryHash)?.isActive() ?? false
     return {
       ...defaults,
-      networkMode: currentAnswerer().kind === 'server' ? 'online' : 'always',
       queryFn: (context) => requestAnswersFor(isOnScreen, () => queryFn(context)),
     }
   }

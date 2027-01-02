@@ -31,7 +31,7 @@ export function answersFromCaptures(captureFiles: string[]): StandInAnswer[] {
   })
 }
 
-export function answerTo(
+function answerTo(
   pathAndQuery: string,
   answers: StandInAnswer[],
 ): StandInAnswer | undefined {

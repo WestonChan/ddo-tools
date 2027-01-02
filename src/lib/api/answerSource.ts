@@ -10,7 +10,8 @@ export const SERVER_TIMEOUT_MS = 30_000
 export const answerFromServer: AnswerSource = (url, request) =>
   fetch(url, { ...request, signal: AbortSignal.timeout(SERVER_TIMEOUT_MS) })
 
-let startChosenSource: () => AnswerSource | Promise<AnswerSource> = () => answerFromServer
+let startChosenSource: () => AnswerSource | Promise<AnswerSource> = () => () =>
+  Promise.reject(new Error('No game data source was chosen'))
 let startedSource: AnswerSource | Promise<AnswerSource> | null = null
 let isRequestedAnswerOnScreen = (): boolean => false
 

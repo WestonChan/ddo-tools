@@ -2,7 +2,6 @@ import { expect, test as base, type Locator, type Page } from '@playwright/test'
 import capturedArmor from '../../src/features/resources/queries/fixtures/item-beholder-plate-armor.json' with { type: 'json' }
 import { answersNaming, pairNaming } from './namedPairs'
 import {
-  answerTo,
   expectUpdateCheckToEnd,
   PublishedSite,
   standInPair,
@@ -13,9 +12,6 @@ const ITEM_ADDRESS = `/resources/items/${capturedArmor.slug}`
 
 const firstPair = pairNaming('Plate from the first copy', { apiCommit: 'first' })
 const newerPair = pairNaming('Plate from the newer copy')
-const SERVER_ITEM_NAME = 'Plate from the server'
-const serverAnswers = answersNaming(SERVER_ITEM_NAME)
-
 const test = base.extend<{ published: PublishedSite; serverRequests: string[] }>({
   published: [
     async ({ context }, provideFixture) => {
@@ -29,12 +25,11 @@ const test = base.extend<{ published: PublishedSite; serverRequests: string[] }>
     async ({ context }, provideFixture) => {
       const serverRequests: string[] = []
       await context.route('**/v1/**', async (route) => {
-        const { pathname, search } = new URL(route.request().url())
-        serverRequests.push(pathname + search)
-        const { body } = answerTo(pathname + search, serverAnswers)!
-        await route.fulfill({ status: 200, contentType: 'application/json', body })
+        serverRequests.push(route.request().url())
+        await route.abort()
       })
       await provideFixture(serverRequests)
+      expect(serverRequests).toEqual([])
     },
     { auto: true },
   ],
@@ -67,7 +62,6 @@ async function answersFrom(page: Page, itemName: string): Promise<void> {
 test('a first visit waits for the copy, a later one downloads nothing', async ({
   page,
   published,
-  serverRequests,
 }) => {
   const releaseDatabase = published.holdBack(firstPair.description.database.file)
   await page.goto('/resources/items')
@@ -84,7 +78,6 @@ test('a first visit waits for the copy, a later one downloads nothing', async ({
   expect(await reportedAnswerer(page)).toContain('from the copy in this browser, commit first')
   await page.goto(ITEM_ADDRESS)
   await expect(openItemNamed(page, 'Plate from the first copy')).toBeVisible()
-  expect(serverRequests).toEqual([])
 })
 
 test('a page that needs no game data gets the copy ready too', async ({ page, published }) => {
@@ -97,7 +90,6 @@ test('a page that needs no game data gets the copy ready too', async ({ page, pu
 test('a newer copy is used from the next visit, and one visit never mixes the two', async ({
   page,
   published,
-  serverRequests,
 }) => {
   await answersFrom(page, 'Plate from the first copy')
   published.publish(newerPair)
@@ -109,14 +101,12 @@ test('a newer copy is used from the next visit, and one visit never mixes the tw
   releaseNewer()
   await expectUpdateCheckToEnd(page, published)
   await answersFrom(page, 'Plate from the newer copy')
-  expect(serverRequests).toEqual([])
 })
 
 test('a stored copy keeps answering when the browser is offline', async ({
   page,
   context,
   published,
-  serverRequests,
 }) => {
   await answersFrom(page, 'Plate from the first copy')
   published.isReachable = false
@@ -124,31 +114,6 @@ test('a stored copy keeps answering when the browser is offline', async ({
   await context.setOffline(true)
   await page.getByRole('searchbox', { name: 'Search items', exact: true }).fill('nothing')
   await expect(page.getByRole('row', { name: /Plate from/ })).toHaveCount(0)
-  expect(serverRequests).toEqual([])
-})
-
-test('a search without a connection to the server is answered when the connection returns', async ({
-  page,
-  context,
-  published,
-  serverRequests,
-}) => {
-  published.isReachable = false
-  await page.clock.install()
-  await answersFrom(page, SERVER_ITEM_NAME)
-  await context.setOffline(true)
-  await page.route('**/v1/**', (route) => route.abort('internetdisconnected'))
-  await page.getByRole('searchbox', { name: 'Search items', exact: true }).fill('nothing')
-  for (let retryWait = 0; retryWait < 10; retryWait++) await page.clock.runFor(1_000)
-  await expect(page.getByText(/^0 results$/)).toHaveCount(0)
-  await page.unroute('**/v1/**')
-  serverRequests.length = 0
-
-  await context.setOffline(false)
-  await page.clock.resume()
-  await expect(page.getByText(/^0 results$/)).toBeVisible()
-  expect(serverRequests).toHaveLength(1)
-  expect(serverRequests[0]).toContain('q=nothing')
 })
 
 test('a first visit that reached nothing is answered when the connection returns', async ({
@@ -157,55 +122,64 @@ test('a first visit that reached nothing is answered when the connection returns
   published,
 }) => {
   published.isReachable = false
-  await page.route('**/v1/**', (route) => route.abort('internetdisconnected'))
   await page.goto('/resources/items')
-  await expect(page.getByText('Could not reach the game-data service.')).toBeVisible({
-    timeout: 15_000,
-  })
+  await expect(page.getByText('The game data could not be downloaded.')).toBeVisible()
   await context.setOffline(true)
-  await page.unroute('**/v1/**')
+  published.isReachable = true
   await context.setOffline(false)
-  await expectItemNamed(page, SERVER_ITEM_NAME)
+  await expectItemNamed(page, 'Plate from the first copy')
 })
 
 test('two tabs opened at once both answer from one download', async ({
   page,
   context,
   published,
-  serverRequests,
 }) => {
   const secondTab = await context.newPage()
   await Promise.all([page, secondTab].map((tab) => answersFrom(tab, 'Plate from the first copy')))
   expect(published.requestCount(firstPair.description.database.file)).toBe(1)
-  expect(serverRequests).toEqual([])
 })
 
 const damagedDatabase = Buffer.alloc(firstPair.description.database.bytes, 'x')
 
+async function changeFirstWorker(page: Page, script: string): Promise<void> {
+  await page.route(
+    '**/assets/browserCopy.worker-*.js',
+    async (route) => {
+      const response = await route.fetch()
+      await route.fulfill({ response, body: `${script}\n${await response.text()}` })
+    },
+    { times: 1 },
+  )
+}
+
 const CASES_WITHOUT_COPY: {
   name: string
+  heading: string
+  button?: 'Reload' | 'none'
   reported: string
-  prepare: (visit: { page: Page; published: PublishedSite }) => Promise<void> | void
+  prepare: (visit: { page: Page; published: PublishedSite }) => Promise<unknown> | void
 }[] = [
   {
+    heading: 'This browser cannot open the game data.',
+    button: 'none',
     name: 'the browser lacks something it needs',
     reported: 'this browser lacks something the copy needs (DecompressionStream)',
     prepare: ({ page }) =>
       page.addInitScript(() => Reflect.deleteProperty(window, 'DecompressionStream')),
   },
   {
+    heading: 'There is too little free space for the game data.',
     name: 'the browser has too little room',
     reported: 'this browser had too little room to keep the copy',
-    prepare: async ({ page }) => {
-      await page.goto('/404')
-      const devtools = await page.context().newCDPSession(page)
-      await devtools.send('Storage.overrideQuotaForOrigin', {
-        origin: new URL(page.url()).origin,
-        quotaSize: 1,
-      })
-    },
+    prepare: ({ page }) =>
+      changeFirstWorker(
+        page,
+        "Cache.prototype.put = async () => {throw new DOMException('Full','QuotaExceededError')};",
+      ),
   },
   {
+    heading: 'The game data could not be downloaded.',
     name: 'GitHub Pages cannot be reached',
     reported: 'the published copy could not be reached',
     prepare: ({ published }) => {
@@ -213,41 +187,112 @@ const CASES_WITHOUT_COPY: {
     },
   },
   {
+    heading: 'This page and the published game data do not match.',
+    button: 'Reload',
     name: 'the published copy is for another release',
     reported: 'the published copy gives answers this version of the site was not written for',
     prepare: ({ published }) =>
       published.publish(pairNaming('Unreadable plate', { answerShapes: 'f'.repeat(64) })),
   },
   {
+    heading: 'The game data could not be downloaded.',
     name: 'the download is damaged',
     reported: 'the downloaded copy did not match its description',
     prepare: ({ published }) =>
       published.serveOnceInstead(firstPair.description.database.file, damagedDatabase),
   },
   {
+    heading: 'The game data stopped working.',
     name: 'the copy does not open',
     reported: 'the copy did not open (Error: The stand-in copy does not open)',
     prepare: ({ published }) =>
       published.publish(pairNaming('Closed plate', { apiModule: UNOPENABLE_API_MODULE })),
   },
   {
+    heading: 'The game data could not be downloaded.',
+    button: 'Reload',
     name: 'its script does not load',
     reported: 'the part of the site that opens the copy did not load',
     prepare: ({ page }) =>
       page.route('**/assets/startBrowserCopy-*.js', (route) => route.abort('failed')),
   },
+  {
+    name: 'storage is refused',
+    heading: 'This browser does not let the site keep its game data.',
+    reported: 'this browser did not let the site store the copy',
+    prepare: ({ page }) =>
+      changeFirstWorker(
+        page,
+        "CacheStorage.prototype.open = async () => {throw new DOMException('Blocked','SecurityError')};",
+      ),
+  },
+  {
+    name: 'the description is malformed',
+    heading: 'The game data stopped working.',
+    reported: 'the description of the published copy could not be read',
+    prepare: ({ published }) => published.serveOnceInstead('latest.json', Buffer.from('{')),
+  },
+  {
+    name: 'the format changed',
+    heading: 'This page and the published game data do not match.',
+    button: 'Reload',
+    reported: 'the published copy is in a format',
+    prepare: ({ published }) =>
+      published.serveOnceInstead('latest.json', Buffer.from('{"format":2}')),
+  },
+  {
+    name: 'the download stops',
+    heading: 'The game data could not be downloaded.',
+    reported: 'the download of the copy stopped',
+    prepare: ({ published }) =>
+      published.serveOnceInstead(firstPair.description.database.file, Buffer.from('x')),
+  },
+  {
+    name: 'a file is missing',
+    heading: 'The game data could not be downloaded.',
+    reported: 'a file of the published copy was missing',
+    prepare: ({ published }) => {
+      const incomplete = pairNaming('Missing')
+      incomplete.contentsByFile.delete(incomplete.description.database.file)
+      published.publish(incomplete)
+    },
+  },
 ]
 
-for (const { name, reported, prepare } of CASES_WITHOUT_COPY) {
-  test(`the server answers, and a bug report says why, when ${name}`, async ({
-    page,
-    published,
-  }) => {
+for (const { name, reported, heading, button = 'Retry', prepare } of CASES_WITHOUT_COPY) {
+  test(`explains when ${name}`, async ({ page, published }) => {
     await prepare({ page, published })
-    await answersFrom(page, SERVER_ITEM_NAME)
-    expect(await reportedAnswerer(page)).toContain(`from the server, because ${reported}`)
+    await page.goto('/resources/items')
+    const notice = page.getByRole('status').filter({ hasText: heading })
+    await expect(notice).toBeVisible()
+    expect(await reportedAnswerer(page)).toContain(`from nowhere, because ${reported}`)
+    if (button === 'none') {
+      await expect(notice.getByRole('button')).toHaveCount(0)
+      return
+    }
+    published.isReachable = true
+    published.publish(firstPair)
+    await page.unroute('**/assets/startBrowserCopy-*.js')
+    const visits: string[] = []
+    page.on('framenavigated', (frame) => visits.push(frame.url()))
+    await notice.getByRole('button', { name: button, exact: true }).click()
+    await expectItemNamed(page, 'Plate from the first copy')
+    expect(visits).toHaveLength(button === 'Reload' ? 1 : 0)
   })
 }
+
+test('a silent opening lets the visitor try again', async ({ page, published }) => {
+  await page.clock.install()
+  const release = published.holdBack('latest.json')
+  await page.goto('/resources/items')
+  await expect.poll(() => published.requestCount('latest.json')).toBe(1)
+  await page.clock.fastForward(31_000)
+  await expect(page.getByText('The game data stopped working.')).toBeVisible()
+  expect(await reportedAnswerer(page)).toContain('the copy took too long to open')
+  release()
+  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await expectItemNamed(page, 'Plate from the first copy')
+})
 
 test('a 500 costs only the item detail and leaves the list', async ({ page, published }) => {
   const answers = answersNaming('Plate from the copy')
@@ -262,7 +307,7 @@ test('a 500 costs only the item detail and leaves the list', async ({ page, publ
   await expectItemNamed(page, 'Plate from the copy')
 })
 
-test('a copy that fails half-way leaves the whole visit to the server', async ({
+test('a copy that fails half-way shows Retry and keeps the list until the click', async ({
   page,
   published,
 }) => {
@@ -271,29 +316,19 @@ test('a copy that fails half-way leaves the whole visit to the server', async ({
   )
   published.publish(standInPair({ apiCommit: 'failing', answers: listAnswers }))
   await answersFrom(page, 'Plate from the failing copy')
+  published.publish(newerPair)
+  published.forgetRequests()
+  await answersFrom(page, 'Plate from the failing copy')
+  await expectUpdateCheckToEnd(page, published)
   await page.getByRole('row', { name: /Plate from/ }).click()
-  await expect(openItemNamed(page, SERVER_ITEM_NAME)).toBeVisible()
-  await expectItemNamed(page, SERVER_ITEM_NAME)
-  await expect(page.getByText('Plate from the failing copy')).toHaveCount(0)
+  const details = page.getByRole('region', { name: 'Item details', exact: true })
+  await expect(details.getByText('The game data stopped working.')).toBeVisible()
+  await expectItemNamed(page, 'Plate from the failing copy')
   expect(await reportedAnswerer(page)).toContain('because the copy failed while answering')
-})
-
-test('with neither the copy nor the server, a page says so and can retry', async ({
-  page,
-  published,
-}) => {
-  published.isReachable = false
-  let isServerReachable = false
-  await page.route('**/v1/**', (route) =>
-    isServerReachable ? route.fallback() : route.abort('failed'),
-  )
-  await page.goto('/resources/items')
-  await expect(page.getByText('Could not reach the game-data service.')).toBeVisible({
-    timeout: 15_000,
-  })
-  isServerReachable = true
-  await page.getByRole('button', { name: 'Retry', exact: true }).click()
-  await expectItemNamed(page, SERVER_ITEM_NAME)
+  await details.getByRole('button', { name: 'Retry', exact: true }).click()
+  await expect(openItemNamed(page, 'Plate from the newer copy')).toBeVisible()
+  await expectItemNamed(page, 'Plate from the newer copy')
+  await expect(page.getByText('Plate from the failing copy')).toHaveCount(0)
 })
 
 for (const { width, address, awaited } of [

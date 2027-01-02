@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { resetPersistedStateForTests } from '../persistedState'
-import { markCopyAsRunning, takeClosedPageMark } from './runningMark'
+import { markCopyAsRunning, hasClosedPageMark } from './runningMark'
 
 let stopMarking: () => void = () => {}
 
@@ -16,14 +16,14 @@ function showPage(visibilityState: DocumentVisibilityState): void {
 
 function wasClosedAsTheNextPageSeesIt(): boolean {
   resetPersistedStateForTests()
-  return takeClosedPageMark()
+  return hasClosedPageMark()
 }
 
-it('tells the next page once that the browser closed one whose copy was running', () => {
-  expect(takeClosedPageMark()).toBe(false)
+it('tells every following page that the browser closed one whose copy was running', () => {
+  expect(hasClosedPageMark()).toBe(false)
   stopMarking = markCopyAsRunning()
   expect(wasClosedAsTheNextPageSeesIt()).toBe(true)
-  expect(wasClosedAsTheNextPageSeesIt()).toBe(false)
+  expect(wasClosedAsTheNextPageSeesIt()).toBe(true)
 })
 
 it.each<{ name: string; leave: () => void }>([
