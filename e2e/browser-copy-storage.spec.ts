@@ -478,6 +478,17 @@ test('a first pair that will not open says why, and is not downloaded again', as
   expect(site.requestedFiles).toEqual(['latest.json'])
 })
 
+async function expectWaitingTab(secondTab: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      secondTab.evaluate(async () => {
+        const { pending = [] } = await navigator.locks.query()
+        return pending.length
+      }),
+    )
+    .toBe(1)
+}
+
 test('two tabs opened at once download one copy, and both show it arriving', async ({
   page,
   context,
@@ -488,14 +499,7 @@ test('two tabs opened at once download one copy, and both show it arriving', asy
   await startCopy(page)
   await expect.poll(() => site.requestCount(databaseFile)).toBe(1)
   await startCopy(secondTab)
-  await expect
-    .poll(() =>
-      secondTab.evaluate(async () => {
-        const { pending = [] } = await navigator.locks.query()
-        return pending.length
-      }),
-    )
-    .toBe(1)
+  await expectWaitingTab(secondTab)
   releaseDatabase()
   expect((await openedCopy(page)).outcome).toEqual(opened(firstPair))
   const secondCopy = await openedCopy(secondTab)
@@ -505,6 +509,84 @@ test('two tabs opened at once download one copy, and both show it arriving', asy
   expect(site.requestCount(firstPair.description.api.file)).toBe(1)
   expect(await commitAnsweredBy(page)).toBe('first')
   expect(await commitAnsweredBy(secondTab)).toBe('first')
+})
+
+test('a waiting tab sees a memory download before the next file arrives', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, firstPair)
+  const { api, database } = firstPair.description
+  const releaseApi = site.holdBack(api.file)
+  const releaseDatabase = site.holdBack(database.file)
+  await page.goto('/')
+  await leaveNoRoom(page)
+  await startCopy(page)
+  await expect.poll(() => site.requestCount(api.file)).toBe(1)
+  const second = await context.newPage()
+  await startCopy(second)
+  await expectWaitingTab(second)
+  releaseApi()
+  await expect
+    .poll(() => second.evaluate(() => (window as unknown as CopyWindow).messagesFromCopy))
+    .toContainEqual({
+      kind: 'downloading',
+      isInMemory: true,
+      receivedBytes: api.bytes,
+      totalBytes: api.bytes + database.bytes,
+    })
+  releaseDatabase()
+  for (const tab of [page, second])
+    expect((await openedCopy(tab)).outcome).toEqual(inMemory(firstPair))
+})
+
+test('a tab makes its own download when another never releases the lock', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(60000)
+  const site = await publishedSite(context, firstPair)
+  await page.goto('/')
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        void navigator.locks.request('browser-copy-download', () => {
+          resolve()
+          return new Promise(() => {})
+        })
+      }),
+  )
+  const second = await context.newPage()
+  await startCopy(second)
+  await expectWaitingTab(second)
+  await expect.poll(() => site.requestCount('latest.json'), { timeout: 25000 }).toBe(1)
+  const { messages, outcome } = await openedCopy(second)
+  expect(outcome).toEqual(opened(firstPair))
+  expect(messages.filter((message) => message.kind === 'copy-failure')).toEqual([])
+})
+
+test('another tab can open while the first tab is still unpacking', async ({ page, context }) => {
+  const site = await publishedSite(context, firstPair)
+  await changeWorkerScope(
+    context,
+    `
+    Blob.prototype.stream=function(){
+      return new ReadableStream({start(){}})
+    }`,
+  )
+  await startCopy(page)
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as CopyWindow).messagesFromCopy))
+    .toContainEqual({ kind: 'opening' })
+  await context.unroute(COPY_WORKER_ADDRESS)
+  await expect
+    .poll(() =>
+      page.evaluate(async () => (await navigator.locks.query()).held?.map((lock) => lock.name)),
+    )
+    .not.toContain('browser-copy-download')
+  const second = await context.newPage()
+  expect((await openCopy(second)).outcome).toEqual(opened(firstPair))
+  expect(site.requestCount(databaseFile)).toBe(1)
 })
 
 test('a tab opened while another downloads a newer copy answers from the stored one', async ({
@@ -568,6 +650,29 @@ test('an interrupted download and one failed opening leave the files for the nex
   expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
   await expectUpdateCheckToEnd(page, site)
   expect(site.requestedFiles).toEqual(['latest.json'])
+})
+
+test('an older opening failure cannot hide a verified download that storage loses', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, firstPair)
+  await openCopy(page)
+  site.forgetRequests()
+  site.publish(newerPair)
+  await changeWorkerScope(
+    context,
+    FAIL_FIRST_OPENING +
+      `
+    const match = Cache.prototype.match
+    Cache.prototype.match = function(address,...options) {
+      if (address.endsWith('/${newerPair.description.database.file}')) return Promise.resolve(undefined)
+      return match.call(this,address,...options)
+    }`,
+  )
+  expect((await reopenCopy(page)).outcome).toEqual(inMemory(newerPair))
+  expect(await commitAnsweredBy(page)).toBe('newer')
+  expect(site.requestedFiles).toEqual(['latest.json', newerPair.description.database.file])
 })
 
 test('one failed read of a stored file costs no download', async ({ page, context }) => {

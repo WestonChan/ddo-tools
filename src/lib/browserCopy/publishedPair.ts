@@ -7,7 +7,7 @@ import {
 import { PUBLISHED_COPY_ADDRESS } from './readableCopy'
 import { verifiedFile, type VerifiedFile } from './verifiedFile'
 
-const STALLED_DOWNLOAD_LIMIT_MS = 20_000
+export const STALLED_DOWNLOAD_LIMIT_MS = 20_000
 
 export function publishedAddress(file: string): string {
   return PUBLISHED_COPY_ADDRESS + file

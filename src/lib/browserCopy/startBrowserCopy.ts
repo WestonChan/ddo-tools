@@ -91,7 +91,7 @@ async function openedCopy(attempt: CopyAttempt): Promise<OpenedCopy> {
               download: { receivedBytes, totalBytes, isInMemory },
             })
           }
-          if (data.kind === 'opening') {
+          if (data.kind === 'opening' || data.kind === 'checking') {
             reportAnswerer({ kind: 'opening-copy', download: null })
           }
           if (data.kind === 'opened') resolve({ worker, version: data.version, stop })

@@ -14,6 +14,7 @@ export interface DownloadProgress {
 
 export type MessageFromCopy =
   | ({ kind: 'downloading' } & DownloadProgress)
+  | { kind: 'checking' }
   | { kind: 'opening' }
   | {
       kind: 'copy-failure'

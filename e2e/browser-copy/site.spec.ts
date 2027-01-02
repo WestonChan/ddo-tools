@@ -141,6 +141,37 @@ test('two tabs opened at once both answer from one download', async ({
   expect(published.requestCount(firstPair.description.database.file)).toBe(1)
 })
 
+test('both tabs report their own stalled connections and recover on reconnect', async ({
+  page,
+  context,
+  published,
+}) => {
+  test.setTimeout(110_000)
+  const release = published.holdBack('latest.json')
+  await page.goto('/resources/items')
+  await expect.poll(() => published.requestCount('latest.json')).toBe(1)
+  const second = await context.newPage()
+  await second.goto('/resources/items')
+  await expect
+    .poll(() =>
+      second.evaluate(async () =>
+        (await navigator.locks.query()).pending?.map((lock) => lock.name),
+      ),
+    )
+    .toContain('browser-copy-download')
+  for (const tab of [page, second]) {
+    await expect(tab.getByRole('button', { name: 'Retry', exact: true })).toBeVisible({
+      timeout: 90_000,
+    })
+    await expect(tab.getByText('The game data could not be downloaded.')).toBeVisible()
+  }
+  expect(published.requestCount('latest.json')).toBe(4)
+  await context.setOffline(true)
+  release()
+  await context.setOffline(false)
+  for (const tab of [page, second]) await expectItemNamed(tab, 'Plate from the first copy')
+})
+
 const damagedDatabase = Buffer.alloc(firstPair.description.database.bytes, 'x')
 
 async function changeWorkers(page: Page, script: string, times = 1): Promise<void> {
