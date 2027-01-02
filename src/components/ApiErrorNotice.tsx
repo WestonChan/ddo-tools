@@ -29,6 +29,7 @@ export function ApiErrorNotice({
     return (
       <CopyProblemNotice
         problem={error.problem}
+        wasReported={false}
         restart={restartCopy}
         onRetry={onRetry}
         additionalActions={additionalActions}

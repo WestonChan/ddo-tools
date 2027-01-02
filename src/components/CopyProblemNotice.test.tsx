@@ -10,13 +10,13 @@ const download = [
   'Retry',
 ]
 const mismatch = [
-  'This page and the published game data do not match.',
-  'One of them was updated. Reload the page. If that does not help, try again in a few minutes.',
+  'The site has been updated.',
+  'Reload the page to get the game data. If that does not help, try again in a few minutes.',
   'Reload',
 ]
 const stopped = [
   'The game data stopped working.',
-  'Retry starts it again. If it keeps happening, report it.',
+  'If it keeps happening, report it.',
   'Retry',
   'Report a bug',
 ]
@@ -25,29 +25,17 @@ const expected: Record<CopyProblem, string[]> = {
     'This browser cannot open the game data.',
     'Update it, or use a current Chrome, Edge, Firefox or Safari.',
   ],
-  'storage-refused': [
-    'This browser does not let the site keep its game data.',
-    'Leave private browsing, or allow storage for this site, then retry.',
-    'Retry',
-  ],
-  'no-room': [
-    'There is too little free space for the game data.',
-    'Free some space on this device, then retry.',
-    'Retry',
-  ],
+  'storage-refused': stopped,
+  'no-room': stopped,
   'copy-unreachable': download,
   'download-damaged': download,
   'file-missing': download,
   'download-stopped': download,
-  'code-not-loaded': [
-    download[0],
-    'The site may have been updated. Check your connection, then reload.',
-    'Reload',
-  ],
+  'code-not-loaded': mismatch,
   'page-was-closed': [
-    'The browser closed this page while the game data was open.',
-    'It may have run out of memory. Close other tabs or apps, then open the game data again.',
-    'Open the game data again',
+    'This page keeps closing while it loads the game data.',
+    'Your device may be short of memory. Close other tabs or apps, then try again.',
+    'Try again',
   ],
   'other-answer-shapes': mismatch,
   'unknown-format': mismatch,
@@ -88,12 +76,24 @@ it.each(Object.keys(COPY_PROBLEM_CAUSES) as CopyProblem[])(
   },
 )
 
+it('keeps Retry in place and removes the report link after confirmation', () => {
+  const props = { problem: 'would-not-open', restart: vi.fn() } as const
+  const { rerender } = render(<CopyProblemNotice {...props} wasReported={false} />)
+  const retry = screen.getByRole('button', { name: 'Retry' })
+  expect(screen.getByRole('link')).toBeVisible()
+  rerender(<CopyProblemNotice {...props} wasReported />)
+  expect(screen.getByText('We have been told about it.')).toBeVisible()
+  expect(screen.getByRole('button')).toBe(retry)
+  expect(screen.queryByRole('link')).toBeNull()
+})
+
 it('restarts before returning focus to the caller and keeps its extra actions', () => {
   const restart = vi.fn()
   const onRetry = vi.fn()
   render(
     <CopyProblemNotice
       problem="no-room"
+      wasReported={false}
       restart={restart}
       onRetry={onRetry}
       additionalActions={<button type="button">Dismiss</button>}

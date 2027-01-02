@@ -1,10 +1,11 @@
 import type { JSX, ReactNode } from 'react'
-import { COPY_NOTICES } from '../lib/browserCopy/copyNotices'
+import { COPY_MESSAGES, COPY_RULES } from '../lib/browserCopy/copyRules'
 import type { CopyProblem } from '../lib/browserCopy/copyProblems'
 import { githubIssueUrls } from '../lib/githubIssue'
 import { StatusNotice } from './StatusNotice'
 
 interface CopyProblemNoticeProps {
+  wasReported: boolean
   problem: CopyProblem
   restart: () => void
   onRetry?: () => void
@@ -13,20 +14,23 @@ interface CopyProblemNoticeProps {
 }
 
 export function CopyProblemNotice({
+  wasReported,
   problem,
   restart,
   onRetry,
   additionalActions,
   isCompact,
 }: CopyProblemNoticeProps): JSX.Element {
-  const { heading, hint, button, canReport } = COPY_NOTICES[problem]
-  const reportUrl = canReport
-    ? githubIssueUrls(new Error(heading), 'bug', `Game data error: ${problem}`, undefined, [
-        `**Site version:** ${__APP_VERSION__}`,
-      ]).newIssueUrl
-    : null
+  const { message } = COPY_RULES[problem]
+  const { heading, hint, button } = COPY_MESSAGES[message]
+  const reportUrl =
+    message === 'stopped' && !wasReported
+      ? githubIssueUrls(new Error(heading), 'bug', `Game data error: ${problem}`, undefined, [
+          `**Site version:** ${__APP_VERSION__}`,
+        ]).newIssueUrl
+      : null
   function tryAgain(): void {
-    if (button?.action === 'reload') window.location.reload()
+    if (message === 'reload') window.location.reload()
     else {
       restart()
       onRetry?.()
@@ -35,14 +39,14 @@ export function CopyProblemNotice({
   return (
     <StatusNotice
       heading={heading}
-      hint={hint}
+      hint={message === 'stopped' && wasReported ? 'We have been told about it.' : hint}
       isCompact={isCompact}
       actions={
         (button || reportUrl || additionalActions) && (
           <>
             {button && (
               <button type="button" className="btn-primary-sm" onClick={tryAgain}>
-                {button.label}
+                {button}
               </button>
             )}
             {reportUrl && (

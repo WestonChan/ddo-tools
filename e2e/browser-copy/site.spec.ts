@@ -176,7 +176,7 @@ const CASES_WITHOUT_COPY: {
       page.addInitScript(() => Reflect.deleteProperty(window, 'DecompressionStream')),
   },
   {
-    heading: 'There is too little free space for the game data.',
+    heading: 'The game data stopped working.',
     name: 'the browser has too little room',
     reported: 'this browser had too little room to keep the copy',
     prepare: ({ page }) =>
@@ -194,7 +194,7 @@ const CASES_WITHOUT_COPY: {
     },
   },
   {
-    heading: 'This page and the published game data do not match.',
+    heading: 'The site has been updated.',
     button: 'Reload',
     name: 'the published copy is for another release',
     reported: 'the published copy gives answers this version of the site was not written for',
@@ -217,7 +217,7 @@ const CASES_WITHOUT_COPY: {
   },
   {
     name: 'the worker script does not load',
-    heading: 'The game data could not be downloaded.',
+    heading: 'The site has been updated.',
     button: 'Reload',
     reported: 'the part of the site that opens the copy did not load',
     prepare: ({ page }) =>
@@ -225,7 +225,7 @@ const CASES_WITHOUT_COPY: {
   },
   {
     name: 'storage is refused',
-    heading: 'This browser does not let the site keep its game data.',
+    heading: 'The game data stopped working.',
     reported: 'this browser did not let the site store the copy',
     prepare: ({ page }) =>
       changeWorkers(
@@ -241,7 +241,7 @@ const CASES_WITHOUT_COPY: {
   },
   {
     name: 'the format changed',
-    heading: 'This page and the published game data do not match.',
+    heading: 'The site has been updated.',
     button: 'Reload',
     reported: 'the published copy is in a format',
     prepare: ({ published }) =>

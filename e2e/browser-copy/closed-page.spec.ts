@@ -51,12 +51,12 @@ test('after the browser closed the page only a click starts the copy', async ({
           .value,
       )
     if (firstVisit !== undefined) await expect.poll(visit).not.toBe(firstVisit)
-    await expect.poll(() => shownText(devtools)).toContain('The browser closed this page')
+    await expect.poll(() => shownText(devtools)).toContain('This page keeps closing')
     expect(await shownText(devtools)).not.toContain(NAME_FROM_COPY)
     firstVisit = await visit()
   }
   await devtools.send('Runtime.evaluate', {
-    expression: `Array.from(document.querySelectorAll('button')).find(button=>button.textContent==='Open the game data again').click()`,
+    expression: `Array.from(document.querySelectorAll('button')).find(button=>button.textContent==='Try again').click()`,
   })
   await expect.poll(() => shownText(devtools)).toContain(NAME_FROM_COPY)
   expect(requests).toEqual([])
