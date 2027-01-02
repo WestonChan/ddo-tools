@@ -218,12 +218,27 @@ test('note space goes to marked names first without moving the baseline or chang
         const title = textBounds(name)
         const label = textBounds(source)
         const names = suffix && textBounds(suffix)
-        const mark = note.querySelector('mark')!
-        const doesFit = names
-          ? names.width >= names.textWidth - 0.5
-          : mark.getBoundingClientRect().right <= source.getBoundingClientRect().right
         const room = summary.getBoundingClientRect().right - name.getBoundingClientRect().right
         const gap = source.getBoundingClientRect().left - name.getBoundingClientRect().right
+        const firstReason = note.querySelector('.resources-item-reason')!
+        const part = firstReason.lastElementChild!
+        const edge = Math.min(
+          part.getBoundingClientRect().right,
+          note.getBoundingClientRect().right,
+        )
+        const range = document.createRange()
+        range.selectNodeContents(part)
+        let doesFit = range.getBoundingClientRect().right <= edge + 0.5
+        const mark = part.querySelector('mark:last-of-type')
+        if (!doesFit && !part.classList.contains('resources-item-reason-names') && mark) {
+          const markRight = mark.getBoundingClientRect().right
+          const ellipsis = document.createElement('span')
+          ellipsis.textContent = '…'
+          part.append(ellipsis)
+          const ellipsisWidth = ellipsis.getBoundingClientRect().width
+          ellipsis.remove()
+          doesFit = markRight + ellipsisWidth <= edge
+        }
         note.style.display = 'none'
         const plainHeight = row.getBoundingClientRect().height
         const plainWidth = name.getBoundingClientRect().width
