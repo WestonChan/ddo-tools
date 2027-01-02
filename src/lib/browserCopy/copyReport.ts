@@ -1,5 +1,5 @@
 import { textWithoutUrlDetails } from '../urlWithoutQueryOrFragment'
-import type { CopyVersion, DownloadProgress } from './copyMessages'
+import type { CopyRecovery, CopyVersion, DownloadProgress } from './copyMessages'
 import { COPY_PROBLEM_CAUSES, type CopyError, type CopyProblem } from './copyProblems'
 
 const COMMIT_SHOWN_LENGTH = 7
@@ -34,7 +34,7 @@ export function reportAnswerer(nextAnswerer: GameDataAnswerer): void {
 export interface CopyFailure {
   problem: CopyProblem
   detail: string
-  outcome: 'second-try' | 'message' | 'older-data' | 'from-memory'
+  outcome: 'second-try' | 'message' | CopyRecovery
 }
 
 const failureListeners = new Set<(failure: CopyFailure) => void>()

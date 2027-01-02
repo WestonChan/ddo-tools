@@ -1,4 +1,9 @@
-import type { DownloadProgress, MessageFromCopy, QuestionForCopy } from './copyMessages'
+import type {
+  CopyRecovery,
+  DownloadProgress,
+  MessageFromCopy,
+  QuestionForCopy,
+} from './copyMessages'
 import { CopyError, errorText } from './copyProblems'
 import { openedApi, type GameDataApi } from './openedApi'
 import type { PairDescription } from './pairDescription'
@@ -36,10 +41,11 @@ interface OpeningAttempts {
   filesThatDidNotOpen: Set<string>
   readFailuresByFiles: Map<string, CopyError>
   filesNotAsDescribed: Set<string>
-  lastFailure: CopyError | null
+  failedOpening?: CopyError
+  failures: CopyError[]
 }
 
-function reportFailure(error: CopyError, outcome: 'older-data' | 'from-memory'): void {
+function reportFailure(error: CopyError, outcome: CopyRecovery): void {
   tellPage({ kind: 'copy-failure', problem: error.problem, detail: error.message, outcome })
 }
 
@@ -89,9 +95,8 @@ async function readStoredPair(description: PairDescription): Promise<VerifiedPai
 
 async function openStoredPair(attempts: OpeningAttempts): Promise<'memory' | 'stored' | null> {
   const { next, current } = await readStoredPairs()
-  const storageFailures: CopyError[] = []
   const recordFailure = (error: unknown): void => {
-    storageFailures.push(storageFailure(error))
+    attempts.failures.push(storageFailure(error))
   }
   for (const description of [next, current]) {
     if (!description || attempts.filesThatDidNotOpen.has(filesKey(description))) continue
@@ -99,8 +104,9 @@ async function openStoredPair(attempts: OpeningAttempts): Promise<'memory' | 'st
     try {
       pair = await readStoredPair(description)
     } catch (error) {
-      attempts.lastFailure = storageFailure(error)
-      attempts.readFailuresByFiles.set(filesKey(description), attempts.lastFailure)
+      const failure = storageFailure(error)
+      attempts.failures.push(failure)
+      attempts.readFailuresByFiles.set(filesKey(description), failure)
       continue
     }
     if (!pair) {
@@ -114,15 +120,16 @@ async function openStoredPair(attempts: OpeningAttempts): Promise<'memory' | 'st
       await opening
     } catch (error) {
       if (!(error instanceof CopyError)) throw error
-      attempts.lastFailure = error
+      attempts.failedOpening = error
+      attempts.failures.push(error)
       attempts.filesThatDidNotOpen.add(filesKey(description))
       if (canTryAgain && description === next && current) throw error
       if (self.name === filesKey(description))
         await setPairThatNeverOpenedAside(description, error.message).catch(recordFailure)
       continue
     }
-    if (attempts.lastFailure) reportFailure(attempts.lastFailure, 'older-data')
-    for (const failure of storageFailures) reportFailure(failure, 'older-data')
+    const outcome = next && description === current ? 'older-data' : 'from-storage'
+    for (const failure of attempts.failures) reportFailure(failure, outcome)
     return finishStoredOpening(description)
   }
   return null
@@ -133,8 +140,8 @@ async function finishStoredOpening(description: PairDescription): Promise<'memor
     await keepOpenedPair(description)
     reportOpened(description, false)
   } catch (error) {
-    reportFailure(storageFailure(error), 'from-memory')
-    reportOpened(description, true)
+    reportFailure(storageFailure(error), 'from-storage')
+    reportOpened(description, false)
     return 'memory'
   }
   return 'stored'
@@ -206,7 +213,8 @@ async function downloadUpdate(
     const failure = storageFailure(error)
     if (attempts.readFailuresByFiles.get(files)?.problem !== failure.problem) {
       attempts.readFailuresByFiles.set(files, failure)
-      reportFailure(failure, hasOpenCopy ? 'older-data' : 'from-memory')
+      if (hasOpenCopy) reportFailure(failure, 'older-data')
+      else attempts.failures.push(failure)
     }
     return null
   }
@@ -238,7 +246,7 @@ async function preparePublishedPair(
     if (hasOpenCopy) return
     const stored = await readStoredPair(description)
     if (stored) return { pair: stored, isInMemory: false }
-    throw new CopyError('would-not-open', 'The stored files were gone or damaged')
+    throw new StorageError('storage-failed', 'The stored files were gone or damaged')
   } catch (error) {
     if (hasOpenCopy) throw error
     const failure = storageFailure(error)
@@ -282,6 +290,9 @@ async function shareDownload(
     return await navigator.locks.request(DOWNLOAD_LOCK, { signal: waiting.signal }, prepare)
   } catch (error) {
     if (!waiting.signal.aborted) throw error
+    const failure = new StorageError('storage-failed', `Timed out waiting for ${DOWNLOAD_LOCK}`)
+    if (hasOpenCopy) reportFailure(failure, 'older-data')
+    else attempts.failures.push(failure)
     return await prepare()
   } finally {
     clearTimeout(timeout)
@@ -294,7 +305,7 @@ async function openCopy(): Promise<void> {
     filesThatDidNotOpen: new Set(),
     readFailuresByFiles: new Map(),
     filesNotAsDescribed: new Set(),
-    lastFailure: null,
+    failures: [],
   }
   let hasOpenCopy = false
   let prepared: PreparedPair | undefined
@@ -307,12 +318,14 @@ async function openCopy(): Promise<void> {
     if (hasOpenCopy) return
     if (!prepared) {
       if (await openStoredPair(attempts)) return
-      throw attempts.lastFailure ?? new CopyError('would-not-open', 'The stored files were gone')
+      throw (
+        attempts.failedOpening ?? new StorageError('storage-failed', 'The stored files were gone')
+      )
     }
   } catch (error) {
     const failure = storageFailure(error)
     if (hasOpenCopy) return reportFailure(failure, 'older-data')
-    if (attempts.lastFailure?.failedFiles) throw attempts.lastFailure
+    if (attempts.failedOpening) throw attempts.failedOpening
     if (!(failure instanceof StorageError)) throw failure
     reportFailure(failure, 'from-memory')
     prepared = {
@@ -320,7 +333,8 @@ async function openCopy(): Promise<void> {
       isInMemory: true,
     }
   }
-  if (attempts.lastFailure) reportFailure(attempts.lastFailure, 'from-memory')
+  for (const failure of attempts.failures)
+    reportFailure(failure, prepared.isInMemory ? 'from-memory' : 'from-storage')
   return openPreparedPair(prepared)
 }
 

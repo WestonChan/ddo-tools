@@ -28,6 +28,7 @@ export const COPY_RULES: Record<CopyProblem, CopyRule> = {
   'code-not-loaded': { ...reload, isSent: 'online' },
   'unsupported-browser': { secondTry: 'none', message: 'too-old', isSent: false },
   'storage-refused': { secondTry: 'memory', message: 'stopped', isSent: false },
+  'storage-failed': { secondTry: 'memory', message: 'stopped', isSent: true },
   'no-room': { secondTry: 'memory', message: 'stopped', isSent: true },
 }
 

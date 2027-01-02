@@ -169,7 +169,7 @@ export function storageFailure(error: unknown): CopyError {
       ? 'no-room'
       : name === 'SecurityError' || name === 'NotAllowedError'
         ? 'storage-refused'
-        : 'would-not-open'
+        : 'storage-failed'
   return new StorageError(problem, errorText(error), { cause: error })
 }
 

@@ -37,6 +37,7 @@ const tries: Record<CopyProblem, number> = {
   'other-answer-shapes': 1,
   'unknown-format': 1,
   'code-not-loaded': 1,
+  'storage-failed': 1,
   'no-room': 1,
   'storage-refused': 1,
   'page-was-closed': 0,
@@ -134,7 +135,11 @@ it.each(Object.keys(COPY_PROBLEM_CAUSES) as CopyProblem[])(
       try {
         const pending = startAnswerSource()
         const isLoss = problem === 'answer-failed' || problem === 'answer-too-slow'
-        if (problem === 'storage-refused' || problem === 'no-room') {
+        if (
+          problem === 'storage-refused' ||
+          problem === 'no-room' ||
+          problem === 'storage-failed'
+        ) {
           workers[0].tellPage({
             kind: 'copy-failure',
             problem,

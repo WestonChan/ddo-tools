@@ -29,6 +29,7 @@ const expected: Record<CopyProblem, string[]> = {
     'Update the browser, or use a current Chrome, Edge, Firefox or Safari.',
   ],
   'storage-refused': stopped,
+  'storage-failed': stopped,
   'no-room': stopped,
   'copy-unreachable': download,
   'download-damaged': download,

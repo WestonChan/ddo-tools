@@ -12,6 +12,8 @@ export interface DownloadProgress {
   isInMemory?: true
 }
 
+export type CopyRecovery = 'older-data' | 'from-memory' | 'from-storage'
+
 export type MessageFromCopy =
   | ({ kind: 'downloading' } & DownloadProgress)
   | { kind: 'checking' }
@@ -20,7 +22,7 @@ export type MessageFromCopy =
       kind: 'copy-failure'
       problem: CopyProblem
       detail: string
-      outcome: 'older-data' | 'from-memory'
+      outcome: CopyRecovery
     }
   | { kind: 'opened'; version: CopyVersion }
   | { kind: 'not-opened'; problem: CopyProblem; detail: string; failedFiles?: string }

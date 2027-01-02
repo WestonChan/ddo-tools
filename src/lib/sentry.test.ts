@@ -281,7 +281,9 @@ describe('reportAnswererToSentry', () => {
     'reports %s according to its rule',
     (problem) => {
       const outcome =
-        problem === 'no-room' || problem === 'storage-refused' ? 'from-memory' : 'message'
+        problem === 'no-room' || problem === 'storage-refused' || problem === 'storage-failed'
+          ? 'from-memory'
+          : 'message'
       reportCopyFailure(new CopyError(problem, 'at /v1/items?q=visitorsearch'), outcome)
       if (problem === 'unsupported-browser' || problem === 'storage-refused') {
         expect(captureMessageSpy).not.toHaveBeenCalled()
