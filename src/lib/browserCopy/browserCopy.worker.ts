@@ -18,6 +18,9 @@ import {
   filesKey,
   forgetRefusedDownloads,
   StorageError,
+  StorageTimeout,
+  withStorageLock,
+  onStorageProgress,
   storageFailure,
   hasFilesOf,
   isSameVersion,
@@ -93,8 +96,9 @@ async function readStoredPair(description: PairDescription): Promise<VerifiedPai
   return api && database && { description, api, database }
 }
 
-async function openStoredPair(attempts: OpeningAttempts): Promise<'memory' | 'stored' | null> {
+async function openStoredPair(attempts: OpeningAttempts): Promise<'skip-update' | 'stored' | null> {
   const { next, current } = await readStoredPairs()
+  let stalledRead: StorageTimeout | undefined
   const recordFailure = (error: unknown): void => {
     attempts.failures.push(storageFailure(error))
   }
@@ -104,6 +108,10 @@ async function openStoredPair(attempts: OpeningAttempts): Promise<'memory' | 'st
     try {
       pair = await readStoredPair(description)
     } catch (error) {
+      if (error instanceof StorageTimeout) {
+        stalledRead = error
+        continue
+      }
       const failure = storageFailure(error)
       attempts.failures.push(failure)
       attempts.readFailuresByFiles.set(filesKey(description), failure)
@@ -130,19 +138,26 @@ async function openStoredPair(attempts: OpeningAttempts): Promise<'memory' | 'st
     }
     const outcome = next && description === current ? 'older-data' : 'from-storage'
     for (const failure of attempts.failures) reportFailure(failure, outcome)
+    if (stalledRead) {
+      reportFailure(stalledRead, outcome)
+      reportOpened(description, false)
+      return 'skip-update'
+    }
     return finishStoredOpening(description)
   }
+  if (stalledRead) throw stalledRead
   return null
 }
 
-async function finishStoredOpening(description: PairDescription): Promise<'memory' | 'stored'> {
+async function finishStoredOpening(
+  description: PairDescription,
+): Promise<'skip-update' | 'stored'> {
+  reportOpened(description, false)
   try {
     await keepOpenedPair(description)
-    reportOpened(description, false)
   } catch (error) {
     reportFailure(storageFailure(error), 'from-storage')
-    reportOpened(description, false)
-    return 'memory'
+    return 'skip-update'
   }
   return 'stored'
 }
@@ -210,6 +225,7 @@ async function downloadUpdate(
   }
   await requireRoomFor(description)
   const readFailed = (error: unknown): null => {
+    if (error instanceof StorageTimeout) throw error
     const failure = storageFailure(error)
     if (attempts.readFailuresByFiles.get(files)?.problem !== failure.problem) {
       attempts.readFailuresByFiles.set(files, failure)
@@ -259,6 +275,17 @@ async function preparePublishedPair(
   }
 }
 
+let sharing: BroadcastChannel | undefined
+let lastProgress = performance.now()
+onStorageProgress(() => {
+  sharing?.postMessage('storage-progress')
+  const now = performance.now()
+  if (now - lastProgress >= STALLED_DOWNLOAD_LIMIT_MS / 4) {
+    tellPage({ kind: 'storage-progress' })
+    lastProgress = now
+  }
+})
+
 async function shareDownload(
   attempts: OpeningAttempts,
   hasOpenCopy: boolean,
@@ -266,36 +293,30 @@ async function shareDownload(
   if (!globalThis.BroadcastChannel)
     throw new StorageError('storage-refused', 'BroadcastChannel unavailable')
   const channel = new BroadcastChannel(DOWNLOAD_LOCK)
-  const waiting = new AbortController()
-  let timeout: ReturnType<typeof setTimeout> | undefined
-  const limitWait = (): void => {
-    clearTimeout(timeout)
-    timeout = setTimeout(() => waiting.abort(), STALLED_DOWNLOAD_LIMIT_MS)
-  }
-  channel.onmessage = ({ data }: MessageEvent<DownloadProgress>) => {
-    limitWait()
-    if (!hasOpenCopy) showDownload(data)
+  const listen = (renew: () => void): void => {
+    channel.onmessage = ({ data }: MessageEvent<DownloadProgress | 'storage-progress'>) => {
+      renew()
+      if (!hasOpenCopy && data !== 'storage-progress') showDownload(data)
+    }
   }
   const prepare = (): Promise<PreparedPair | undefined> => {
     channel.onmessage = null
-    clearTimeout(timeout)
+    sharing = channel
     if (!hasOpenCopy) tellPage({ kind: 'checking' })
     return preparePublishedPair(attempts, hasOpenCopy, (progress) => {
       if (!hasOpenCopy) showDownload(progress)
       channel.postMessage(progress)
     })
   }
-  limitWait()
   try {
-    return await navigator.locks.request(DOWNLOAD_LOCK, { signal: waiting.signal }, prepare)
-  } catch (error) {
-    if (!waiting.signal.aborted) throw error
-    const failure = new StorageError('storage-failed', `Timed out waiting for ${DOWNLOAD_LOCK}`)
+    return await withStorageLock(DOWNLOAD_LOCK, 'exclusive', prepare, listen)
+  } catch (failure) {
+    if (!(failure instanceof StorageTimeout && failure.operation === DOWNLOAD_LOCK)) throw failure
     if (hasOpenCopy) reportFailure(failure, 'older-data')
     else attempts.failures.push(failure)
     return await prepare()
   } finally {
-    clearTimeout(timeout)
+    sharing = undefined
     channel.close()
   }
 }
@@ -310,10 +331,10 @@ async function openCopy(): Promise<void> {
   let hasOpenCopy = false
   let prepared: PreparedPair | undefined
   try {
-    if (self.name === 'click') await forgetRefusedDownloads()
     const opened = await openStoredPair(attempts)
-    if (opened === 'memory') return
+    if (opened === 'skip-update') return
     hasOpenCopy = opened === 'stored'
+    if (self.name === 'click') await forgetRefusedDownloads()
     prepared = await shareDownload(attempts, hasOpenCopy)
     if (hasOpenCopy) return
     if (!prepared) {
@@ -325,8 +346,7 @@ async function openCopy(): Promise<void> {
   } catch (error) {
     const failure = storageFailure(error)
     if (hasOpenCopy) return reportFailure(failure, 'older-data')
-    if (attempts.failedOpening) throw attempts.failedOpening
-    if (!(failure instanceof StorageError)) throw failure
+    if (!(failure instanceof StorageError)) throw attempts.failedOpening ?? failure
     reportFailure(failure, 'from-memory')
     prepared = {
       pair: await downloadPair(await publishedDescription(), showDownload),

@@ -17,6 +17,7 @@ export type CopyRecovery = 'older-data' | 'from-memory' | 'from-storage'
 export type MessageFromCopy =
   | ({ kind: 'downloading' } & DownloadProgress)
   | { kind: 'checking' }
+  | { kind: 'storage-progress' }
   | { kind: 'opening' }
   | {
       kind: 'copy-failure'

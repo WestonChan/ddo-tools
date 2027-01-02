@@ -40,7 +40,9 @@ A newer stored pair may open on restart. The reset and the check for late answer
 
 Cache Storage holds verified files under `browser-copy`. One record names a pair only after both files have passed SHA-256 verification and been stored. A trial write tests for room for both files and the record before downloading.
 
-**Waiting for another tab.** Tabs share a download lock and broadcast progress, including downloads to memory. Each update renews the wait. After 20 seconds without progress a waiting tab cancels its lock request and checks for the files itself. Waiting uses no extra attempt and sends no failure report. Each tab releases the lock before opening the API. A tab with an open copy keeps answering during an update.
+**Waiting for another tab.** Tabs share a download lock and broadcast download and storage progress, including downloads to memory. Each update renews the wait. After 20 seconds without progress a waiting tab cancels its lock request and checks for the files itself. Each tab releases the download lock before opening the API.
+
+**Waiting for storage.** Each lock request and each separate cache operation has a 20-second limit. A blocked stored-files lock still allows reads verified against the published hashes. Writes always require the exclusive lock. If no stored pair can be read, the worker can open a verified download in memory. A timeout reports `storage-failed` with the stalled operation and uses no extra attempt. The worker announces an open pair before tidying the record, so the page keeps answering even if cleanup stalls.
 
 | At opening | What happens |
 | --- | --- |
