@@ -4,7 +4,7 @@ import type { CopyVersion, MessageFromCopy } from './copyMessages'
 import { CopyError, errorText } from './copyProblems'
 import { reportAnswerer } from './copyReport'
 import { startCopyWorker, type CopyAttempt } from './copyWorker'
-import { clearClosedPageMark, hasClosedPageMark, markCopyAsRunning } from './runningMark'
+import { markCopyAsRunning } from './runningMark'
 import { forgetRefusedDownloads } from './storedCopy'
 
 const OPENING_SILENCE_LIMIT_MS = 30_000
@@ -29,8 +29,6 @@ export async function startBrowserCopy({
   wasRequested?: boolean
 }): Promise<AnswerSource> {
   try {
-    if (wasRequested) clearClosedPageMark()
-    else if (hasClosedPageMark()) throw new CopyError('page-was-closed', 'Waiting for a click')
     requireBrowserFeatures()
     if (wasRequested) await forgetRefusedDownloads()
     const { worker, version, stop } = await openedCopy(attempt)
@@ -74,7 +72,7 @@ async function openedCopy(attempt: CopyAttempt): Promise<OpenedCopy> {
   } catch (error) {
     throw new CopyError('code-not-loaded', errorText(error))
   }
-  let stopMarking = (): void => {}
+  const stopMarking = markCopyAsRunning()
   const stop = (): void => {
     worker.terminate()
     stopMarking()
@@ -100,8 +98,6 @@ async function openedCopy(attempt: CopyAttempt): Promise<OpenedCopy> {
             reportAnswerer({ kind: 'opening-copy', download: { receivedBytes, totalBytes } })
           }
           if (data.kind === 'opening') {
-            stopMarking()
-            stopMarking = markCopyAsRunning()
             reportAnswerer({ kind: 'opening-copy', download: null })
           }
           if (data.kind === 'opened') resolve({ worker, version: data.version, stop })

@@ -10,7 +10,7 @@ import {
   subscribeToAnswerer,
   subscribeToCopyFailures,
 } from './copyReport'
-import { markCopyAsRunning } from './runningMark'
+import { countClosedPages, markCopyAsRunning } from './runningMark'
 
 vi.mock('./storedCopy', () => ({ forgetRefusedDownloads: vi.fn() }))
 
@@ -201,9 +201,27 @@ it('does not send a retry that has gone offline during the connection pause', as
   }
 })
 
+it('starts the duplicate of a running page and clears the count after five working minutes', async () => {
+  const stop = markCopyAsRunning()
+  const { workers, outcomes, done } = opening()
+  try {
+    expect(workers).toHaveLength(1)
+    expect(outcomes).toEqual(['second-try'])
+    workers[0].tellPage(opened)
+    await startAnswerSource()
+    await vi.advanceTimersByTimeAsync(300000)
+    expect(countClosedPages()).toBe(1)
+  } finally {
+    done()
+    stop()
+  }
+})
+
 it('keeps the mark through reconnect and joins ten clicks to one worker', async () => {
   const workers = startedWorkers()
   const stop = markCopyAsRunning()
+  expect(countClosedPages()).toBe(1)
+  window.dispatchEvent(new Event('pageshow'))
   const client = new CopyQueryClient()
   const reset = vi.spyOn(client, 'resetQueries')
   const unsubscribe = chooseCopySource(client)

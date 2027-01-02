@@ -10,6 +10,7 @@ import {
   reportCopyFailure,
   subscribeToCopyFailures,
 } from './copyReport'
+import { countClosedPages } from './runningMark'
 import { startBrowserCopy } from './startBrowserCopy'
 
 vi.mock('./storedCopy', () => ({ forgetRefusedDownloads: vi.fn() }))
@@ -228,20 +229,11 @@ it('refuses requests when an open copy fails, and says that the copy was lost', 
   )
 })
 
-it('waits for a click after the browser closed a page whose copy was opening', async () => {
-  void start()
-  startedWorkers[0].tellPage({ kind: 'opening' })
-  startedWorkers = []
-  for (let visit = 0; visit < 2; visit++) {
-    resetPersistedStateForTests()
-    await expectCopyProblem(start(), 'page-was-closed', 'click')
-    expect(startedWorkers).toEqual([])
-  }
-  const source = startBrowserCopy({ onCopyLost, wasRequested: true })
-  await vi.waitFor(() => expect(startedWorkers).toHaveLength(1))
+it('marks the page as soon as the worker starts, before the download', async () => {
+  const source = start()
+  expect(countClosedPages()).toBe(1)
   startedWorkers[0].tellPage({ kind: 'opened', version })
   await source
-  expect(currentAnswerer()).toEqual({ kind: 'copy', version })
 })
 
 it.each<{

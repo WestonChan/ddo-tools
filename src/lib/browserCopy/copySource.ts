@@ -1,7 +1,8 @@
 import { chooseAnswerSource, startAnswerSource, type AnswerSource } from '../api'
 import type { CopyQueryClient } from './CopyQueryClient'
 import { startBrowserCopy } from './startBrowserCopy'
-import type { CopyError } from './copyProblems'
+import { countClosedPages, clearClosedPages, resumeClosedPage } from './runningMark'
+import { CopyError } from './copyProblems'
 import type { CopyAttempt } from './copyWorker'
 import { currentAnswerer, reportAnswerer, reportCopyFailure } from './copyReport'
 import { COPY_RULES } from './copyRules'
@@ -16,6 +17,7 @@ export function restartCopy(): void {
 }
 
 export function chooseCopySource(queryClient: CopyQueryClient): () => void {
+  let isFirstOpening = true
   let hasTriedAgain = false
   let renewal: ReturnType<typeof setTimeout> | undefined
 
@@ -47,9 +49,20 @@ export function chooseCopySource(queryClient: CopyQueryClient): () => void {
 
   async function open(attempt: CopyAttempt, wasRequested: boolean): Promise<AnswerSource> {
     try {
+      if (isFirstOpening) {
+        isFirstOpening = false
+        const count = countClosedPages()
+        if (count === 2) throw new CopyError('page-was-closed', 'Waiting for a click')
+        if (count === 1) {
+          hasTriedAgain = true
+          reportCopyFailure(new CopyError('page-was-closed', ''), 'second-try')
+        }
+      }
+      if (wasRequested) resumeClosedPage()
       const source = await startBrowserCopy({ attempt, wasRequested, onCopyLost })
       renewal = setTimeout(() => {
         hasTriedAgain = false
+        clearClosedPages()
       }, WORKING_COPY_MS)
       return source
     } catch (error) {
