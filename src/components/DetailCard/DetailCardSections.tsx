@@ -27,7 +27,7 @@ export interface DetailCardDefinition {
 }
 
 type DetailCardSectionFolding =
-  | { heading?: string; foldSummary?: never; briefEntryLimit?: number }
+  | { heading?: ReactNode; foldSummary?: never; briefEntryLimit?: number }
   | {
       heading: string
       foldSummary: { open: ReactNode; closed: ReactNode }
@@ -36,6 +36,7 @@ type DetailCardSectionFolding =
 
 export type DetailCardSectionDefinition<Entry> = DetailCardSectionFolding & {
   key: string
+  instanceKey?: string
   entries: readonly Entry[]
   FullView: ComponentType<{ entries: readonly Entry[] }>
   BriefView?: ComponentType<{ entries: readonly Entry[] }>
