@@ -4,8 +4,6 @@ import { ampersandMarkSvg } from '../lib/ampersandMarkSvg'
 
 export function useAccentColoredFavicon(): void {
   useEffect(() => {
-    let currentFaviconBlobUrl: string | null = null
-
     function readCssVariable(variableName: string, fallbackValue: string): string {
       const value = getComputedStyle(document.documentElement).getPropertyValue(variableName).trim()
       return value || fallbackValue
@@ -16,8 +14,6 @@ export function useAccentColoredFavicon(): void {
         fillColor: readCssVariable('--accent', ACCENT_PRESETS[0].ramp[400]),
         size: 64,
       })
-      const faviconBlob = new Blob([faviconSvg], { type: 'image/svg+xml' })
-      const faviconBlobUrl = URL.createObjectURL(faviconBlob)
       let faviconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
       if (!faviconLink) {
         faviconLink = document.createElement('link')
@@ -25,10 +21,7 @@ export function useAccentColoredFavicon(): void {
         faviconLink.type = 'image/svg+xml'
         document.head.appendChild(faviconLink)
       }
-      const previousFaviconBlobUrl = currentFaviconBlobUrl
-      faviconLink.href = faviconBlobUrl
-      currentFaviconBlobUrl = faviconBlobUrl
-      if (previousFaviconBlobUrl) URL.revokeObjectURL(previousFaviconBlobUrl)
+      faviconLink.href = `data:image/svg+xml,${encodeURIComponent(faviconSvg)}`
     }
 
     redrawFavicon()
@@ -41,9 +34,6 @@ export function useAccentColoredFavicon(): void {
       attributeFilter: ['style'],
     })
 
-    return () => {
-      rootStyleObserver.disconnect()
-      if (currentFaviconBlobUrl) URL.revokeObjectURL(currentFaviconBlobUrl)
-    }
+    return () => rootStyleObserver.disconnect()
   }, [])
 }
