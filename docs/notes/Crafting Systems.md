@@ -13,6 +13,10 @@ The data lives in ddo-data's files and is served by its API. The three disconnec
 file used to describe (sockets on items, augments as entities, prose `crafting_*` rows) are one
 model now:
 
+This note states no counts of the data, because they change with it. To count something, build
+the database in ddo-data (`cargo run -p ddo-etl -- build --data data --out ddo.db`) and query it,
+for example `sqlite3 ddo.db 'SELECT COUNT(*) FROM crafting_recipes'`.
+
 1. **Systems, stations, recipe groups, recipes.**
    - A crafting system links the stations it is crafted at (each stored once). System-level unlock lines state what unlocks it. Recipes also carry their own unlocks.
    - Each system breaks into recipe groups. A group either fills a slot on an item and names its socket label, or is a whole-item action, such as Catalyst Crafting's "Item upgrade".
