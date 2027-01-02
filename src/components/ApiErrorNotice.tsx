@@ -33,6 +33,7 @@ export function ApiErrorNotice({
   if (error instanceof CopyError)
     return (
       <CopyProblemNotice
+        key={error.problem}
         problem={error.problem}
         wasReported={wasReported}
         restart={restartCopy}

@@ -1,4 +1,4 @@
-import type { JSX, ReactNode } from 'react'
+import { useState, type JSX, type ReactNode } from 'react'
 import { COPY_MESSAGES, COPY_RULES } from '../lib/browserCopy/copyRules'
 import type { CopyProblem } from '../lib/browserCopy/copyProblems'
 import { githubIssueUrls } from '../lib/githubIssue'
@@ -23,6 +23,9 @@ export function CopyProblemNotice({
 }: CopyProblemNoticeProps): JSX.Element {
   const { message } = COPY_RULES[problem]
   const { heading, hint, button } = COPY_MESSAGES[message]
+  const [wasInitiallyReported] = useState(wasReported)
+  const hasLateConfirmation = message === 'stopped' && wasReported && !wasInitiallyReported
+  const shownHint = message === 'stopped' && wasReported ? COPY_MESSAGES.stopped.reportedHint : hint
   const reportUrl =
     message === 'stopped' && !wasReported
       ? githubIssueUrls(new Error(heading), 'bug', `Game data error: ${problem}`, undefined, [
@@ -39,7 +42,18 @@ export function CopyProblemNotice({
   return (
     <StatusNotice
       heading={heading}
-      hint={message === 'stopped' && wasReported ? COPY_MESSAGES.stopped.reportedHint : hint}
+      hint={
+        hasLateConfirmation ? (
+          <span style={{ display: 'grid' }}>
+            <span aria-hidden="true" style={{ gridArea: '1 / 1', visibility: 'hidden' }}>
+              {hint}
+            </span>
+            <span style={{ gridArea: '1 / 1' }}>{shownHint}</span>
+          </span>
+        ) : (
+          shownHint
+        )
+      }
       isCompact={isCompact}
       actions={
         (button || reportUrl || additionalActions) && (
@@ -49,10 +63,12 @@ export function CopyProblemNotice({
                 {button}
               </button>
             )}
-            {reportUrl && (
+            {(reportUrl || hasLateConfirmation) && (
               <a
                 className="btn-ghost-sm"
-                href={reportUrl}
+                href={reportUrl ?? undefined}
+                aria-hidden={hasLateConfirmation || undefined}
+                style={hasLateConfirmation ? { visibility: 'hidden' } : undefined}
                 target="_blank"
                 rel="noopener noreferrer"
               >

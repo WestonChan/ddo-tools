@@ -87,6 +87,8 @@ it('keeps Retry in place and removes the report link after confirmation', () => 
   rerender(<CopyProblemNotice {...props} wasReported />)
   expect(screen.getByText('We have been told about it.')).toBeVisible()
   expect(screen.getByRole('button')).toBe(retry)
+  expect(screen.getByText('Report a bug')).not.toBeVisible()
+  expect(screen.getByText('If it keeps happening, report it.')).not.toBeVisible()
   expect(screen.queryByRole('link')).toBeNull()
 })
 
