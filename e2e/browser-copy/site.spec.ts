@@ -249,6 +249,19 @@ for (const { name, reported, prepare } of CASES_WITHOUT_COPY) {
   })
 }
 
+test('a 500 costs only the item detail and leaves the list', async ({ page, published }) => {
+  const answers = answersNaming('Plate from the copy')
+  const detail = answers.find(({ path }) => path.endsWith(capturedArmor.slug))!
+  detail.status = 500
+  detail.body = '{}'
+  published.publish(standInPair({ apiCommit: 'partial', answers }))
+  await page.goto(ITEM_ADDRESS)
+  await expect(page.getByText('The game-data service had a problem.')).toBeVisible({
+    timeout: 15000,
+  })
+  await expectItemNamed(page, 'Plate from the copy')
+})
+
 test('a copy that fails half-way leaves the whole visit to the server', async ({
   page,
   published,

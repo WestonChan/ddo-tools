@@ -25,9 +25,9 @@ afterEach(() => {
 
 function ask(
   pathAndQuery: string,
-  { isOnScreen = () => true, signal }: { isOnScreen?: () => boolean; signal?: AbortSignal } = {},
+  { isOnScreen = () => true }: { isOnScreen?: () => boolean } = {},
 ): Promise<Response> {
-  return answerFromCopy(SITE + pathAndQuery, { signal }, isOnScreen)
+  return answerFromCopy(SITE + pathAndQuery, {}, isOnScreen)
 }
 
 function askedPaths(): string[] {
@@ -107,31 +107,29 @@ describe('the order of the questions', () => {
   })
 })
 
-describe('a request that is aborted', () => {
-  it('leaves the queue and rejects as fetch does', async () => {
-    void ask('/v1/running')
-    const abortController = new AbortController()
-    const aborted = ask('/v1/aborted', { signal: abortController.signal })
-    void ask('/v1/next')
-    abortController.abort()
-    await expect(aborted).rejects.toBe(abortController.signal.reason)
-    worker.answerLastQuestion()
-    expect(askedPaths()).toEqual(['/v1/running', '/v1/next'])
-    await expect(ask('/v1/late', { signal: abortController.signal })).rejects.toBe(
-      abortController.signal.reason,
-    )
-  })
+it('hands on a 500 and asks the same worker the next question', async () => {
+  const failed = ask('/v1/items')
+  const next = ask('/v1/feats')
+  worker.answerLastQuestion({ status: 500 })
+  expect((await failed).status).toBe(500)
+  worker.answerLastQuestion()
+  expect((await next).status).toBe(200)
+  expect(askedPaths()).toEqual(['/v1/items', '/v1/feats'])
+  expect(onFailure).not.toHaveBeenCalled()
+})
 
-  it('rejects at once while the copy works on it, and the next one waits for the copy', async () => {
-    const abortController = new AbortController()
-    const aborted = ask('/v1/running', { signal: abortController.signal })
-    void ask('/v1/next')
-    abortController.abort()
-    await expect(aborted).rejects.toBe(abortController.signal.reason)
-    expect(askedPaths()).toEqual(['/v1/running'])
-    worker.answerLastQuestion({ status: 308, location: '/v1/renamed', body: '' })
-    expect(askedPaths()).toEqual(['/v1/running', '/v1/next'])
-  })
+it('gives each question its own minute of ticks even across a ten minute sleep', async () => {
+  const answers = [ask('/v1/items'), ask('/v1/feats')]
+  for (const answer of answers) {
+    vi.advanceTimersByTime(30_000)
+    vi.setSystemTime(Date.now() + 600_000)
+    vi.advanceTimersByTime(29_000)
+    expect(onFailure).not.toHaveBeenCalled()
+    worker.answerLastQuestion()
+    expect((await answer).ok).toBe(true)
+  }
+  vi.advanceTimersByTime(60_000)
+  expect(onFailure).not.toHaveBeenCalled()
 })
 
 describe('a copy that fails', () => {
@@ -148,16 +146,14 @@ describe('a copy that fails', () => {
       detail: 'RuntimeError: unreachable',
     },
     {
-      name: 'takes longer than 10 seconds',
-      fail: () => vi.advanceTimersByTime(10_000),
+      name: 'has no answer at 60 seconds',
+      fail: () => {
+        vi.advanceTimersByTime(59_999)
+        expect(onFailure).not.toHaveBeenCalled()
+        vi.advanceTimersByTime(1)
+      },
       problem: 'answer-too-slow',
       detail: '/v1/running',
-    },
-    {
-      name: 'answers that its database failed',
-      fail: () => worker.answerLastQuestion({ status: 500, body: '{"error":"internal error"}' }),
-      problem: 'answer-failed',
-      detail: '500 for /v1/running',
     },
     {
       name: 'has its worker stop',
@@ -182,24 +178,5 @@ describe('a copy that fails', () => {
     worker.stop('again')
     vi.advanceTimersByTime(60_000)
     expect(onFailure).toHaveBeenCalledOnce()
-  })
-
-  it('is not one that answers within 10 seconds each time', () => {
-    for (let answer = 0; answer < 4; answer++) {
-      void ask(`/v1/items/${answer}`)
-      vi.advanceTimersByTime(9_000)
-      worker.answerLastQuestion()
-    }
-    vi.advanceTimersByTime(60_000)
-    expect(onFailure).not.toHaveBeenCalled()
-  })
-
-  it('does not ask the server for what was aborted', async () => {
-    const abortController = new AbortController()
-    const aborted = ask('/v1/running', { signal: abortController.signal }).catch(() => 'aborted')
-    abortController.abort()
-    worker.stop('out of memory')
-    expect(await aborted).toBe('aborted')
-    expect(answerWithoutCopy).not.toHaveBeenCalled()
   })
 })

@@ -6,7 +6,9 @@ export type AnswerSource = (
 
 type AnswerRequest = (url: string, request: RequestInit) => Promise<Response>
 
-export const answerFromServer: AnswerSource = (url, request) => fetch(url, request)
+export const SERVER_TIMEOUT_MS = 30_000
+export const answerFromServer: AnswerSource = (url, request) =>
+  fetch(url, { ...request, signal: AbortSignal.timeout(SERVER_TIMEOUT_MS) })
 
 let startChosenSource: () => AnswerSource | Promise<AnswerSource> = () => answerFromServer
 let startedSource: AnswerSource | Promise<AnswerSource> | null = null

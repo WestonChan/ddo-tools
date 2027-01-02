@@ -2,9 +2,8 @@ import type { AnswerSource } from '../api/answerSource'
 import type { MessageFromCopy, QuestionForCopy } from './copyMessages'
 import { CopyError } from './copyProblems'
 
-const ANSWER_LIMIT_MS = 10_000
+const ANSWER_LIMIT_SECONDS = 60
 const REDIRECT_LIMIT = 5
-const FIRST_FAILURE_STATUS = 500
 
 interface PendingRequest {
   url: string
@@ -19,7 +18,7 @@ interface PendingRequest {
 interface AskedQuestion {
   pendingRequest: PendingRequest
   questionNumber: number
-  limitTimer: ReturnType<typeof setTimeout>
+  limitTimer: ReturnType<typeof setInterval>
 }
 
 export function answersFromCopy(
@@ -45,10 +44,11 @@ export function answersFromCopy(
   function askCopy(pendingRequest: PendingRequest): void {
     const { pathname, search } = pendingRequest.copyUrl
     const questionNumber = ++questionCount
-    const limitTimer = setTimeout(
-      () => leaveToServer(new CopyError('answer-too-slow', pathname)),
-      ANSWER_LIMIT_MS,
-    )
+    let elapsedSeconds = 0
+    const limitTimer = setInterval(() => {
+      if (++elapsedSeconds >= ANSWER_LIMIT_SECONDS)
+        leaveToServer(new CopyError('answer-too-slow', pathname))
+    }, 1_000)
     askedQuestion = { pendingRequest, questionNumber, limitTimer }
     worker.postMessage({
       questionNumber,
@@ -58,7 +58,7 @@ export function answersFromCopy(
 
   function takeAskedRequest(): PendingRequest[] {
     if (!askedQuestion) return []
-    clearTimeout(askedQuestion.limitTimer)
+    clearInterval(askedQuestion.limitTimer)
     const { pendingRequest } = askedQuestion
     askedQuestion = null
     return [pendingRequest]
@@ -69,13 +69,7 @@ export function answersFromCopy(
     location,
     body,
   }: Extract<MessageFromCopy, { kind: 'answered' }>): void {
-    if (status >= FIRST_FAILURE_STATUS) {
-      const failedPath = askedQuestion?.pendingRequest.copyUrl.pathname
-      leaveToServer(new CopyError('answer-failed', `${status} for ${failedPath}`))
-      return
-    }
     for (const pendingRequest of takeAskedRequest()) {
-      if (pendingRequest.request.signal?.aborted) continue
       if (location === null) {
         const headers = { 'content-type': 'application/json' }
         pendingRequest.answer(new Response(body, { status, headers }))
@@ -99,7 +93,7 @@ export function answersFromCopy(
     waitingRequests = []
     onFailure(error)
     for (const { url, request, isAnswerOnScreen, answer } of unansweredRequests) {
-      if (!request.signal?.aborted) answer(answerWithoutCopy(url, request, isAnswerOnScreen))
+      answer(answerWithoutCopy(url, request, isAnswerOnScreen))
     }
   }
 
@@ -115,12 +109,7 @@ export function answersFromCopy(
 
   return (url, request, isAnswerOnScreen) => {
     if (hasFailed) return answerWithoutCopy(url, request, isAnswerOnScreen)
-    const { signal } = request
     return new Promise((answer, reject) => {
-      if (signal?.aborted) {
-        reject(signal.reason)
-        return
-      }
       const pendingRequest: PendingRequest = {
         url,
         request,
@@ -130,10 +119,6 @@ export function answersFromCopy(
         answer,
         reject,
       }
-      signal?.addEventListener('abort', () => {
-        waitingRequests = waitingRequests.filter((waiting) => waiting !== pendingRequest)
-        reject(signal.reason)
-      })
       waitingRequests.push(pendingRequest)
       askNext()
     })

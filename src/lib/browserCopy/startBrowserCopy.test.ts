@@ -133,8 +133,7 @@ it.each<{ name: string; fail: (worker: StandInCopyWorker) => void }>([
     name: 'a worker that stops',
     fail: (worker) => worker.stop('Uncaught "/v1/items?q=my+search": out of memory'),
   },
-  { name: 'an answer that takes too long', fail: () => vi.advanceTimersByTime(10_000) },
-  { name: 'a failed answer', fail: (worker) => worker.answerLastQuestion({ status: 500 }) },
+  { name: 'an answer that takes too long', fail: () => vi.advanceTimersByTime(60_000) },
 ])('never puts what a visitor searched for into a report: $name', async ({ fail }) => {
   const source = start()
   startedWorkers[0].tellPage({ kind: 'opened', version })

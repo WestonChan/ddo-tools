@@ -46,7 +46,6 @@ describe('fetchApiJson with a chosen answer source', () => {
     expect(answerSource).toHaveBeenCalledExactlyOnceWith(
       apiUrl('/v1/items', { q: 'ring' }),
       {
-        signal: expect.any(AbortSignal),
         headers: { accept: 'application/json' },
         cache: 'reload',
       },
@@ -88,30 +87,35 @@ describe('fetchApiJson with a chosen answer source', () => {
     })
   })
 
-  it('starts the 30 seconds of a request only once its source has started', async () => {
+  it('lets another source take longer than 30 seconds to start and to answer', async () => {
     vi.useFakeTimers()
     refuseServerRequests()
     const finishStarting = chooseSlowlyStartedSource()
     const answered = fetchApiJson('/v1/items').catch((error: unknown) => error)
     await vi.advanceTimersByTimeAsync(120_000)
-    finishStarting((_url, { signal }) =>
-      signal?.aborted
-        ? Promise.reject(signal.reason)
-        : Promise.resolve(Response.json({ total: 1 })),
+    finishStarting(
+      (_url, { signal }) =>
+        new Promise((resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason))
+          setTimeout(() => resolve(Response.json({ total: 1 })), 59_000)
+        }),
     )
+    await vi.advanceTimersByTimeAsync(59_000)
     expect(await answered).toEqual({ total: 1 })
   })
 
-  it('ends a request the chosen source has not answered in 30 seconds', async () => {
-    vi.useFakeTimers()
-    refuseServerRequests()
-    const neverAnswer: AnswerSource = (_url, { signal }) =>
-      new Promise((_resolve, reject) => {
-        signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
-      })
-    chooseAnswerSource(() => neverAnswer)
+  it('ends a server request at 30 seconds', async () => {
+    const controller = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+        }),
+    )
     const error = apiErrorOf(fetchApiJson('/v1/items'))
-    await vi.advanceTimersByTimeAsync(30_000)
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(30_000)
+    controller.abort(new DOMException('timed out', 'TimeoutError'))
     expect((await error).kind).toBe(API_TIMEOUT_ERROR)
   })
 })
