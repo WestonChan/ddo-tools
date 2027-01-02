@@ -682,6 +682,7 @@ test('an unreadable update beside working data costs just one replacement downlo
   page,
   context,
 }) => {
+  test.setTimeout(60_000)
   const site = await publishedSite(context, firstPair)
   await openCopy(page)
   site.publish(newerPair)
@@ -694,15 +695,18 @@ test('an unreadable update beside working data costs just one replacement downlo
     await expectUpdateCheckToEnd(page, site)
     expect(site.requestCount('latest.json')).toBe(count)
     expect(site.requestCount(newerPair.description.database.file)).toBe(1)
+    const failures = (await openedCopy(page)).messages.filter(
+      (message) => message.kind === 'copy-failure',
+    )
+    expect(failures).toEqual([
+      {
+        kind: 'copy-failure',
+        problem: 'would-not-open',
+        outcome: 'older-data',
+        detail: expect.stringContaining('NotReadableError'),
+      },
+    ])
   }
-  expect((await openedCopy(page)).messages).toContainEqual(
-    expect.objectContaining({
-      kind: 'copy-failure',
-      problem: 'would-not-open',
-      outcome: 'older-data',
-      detail: expect.stringContaining('NotReadableError'),
-    }),
-  )
   await context.unroute(COPY_WORKER_ADDRESS)
   expect((await reopenCopy(page)).outcome).toEqual(opened(newerPair))
 })

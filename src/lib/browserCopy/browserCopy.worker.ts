@@ -24,7 +24,7 @@ import {
   setPairThatNeverOpenedAside,
   storeNextPair,
 } from './storedCopy'
-import type { VerifiedPair } from './verifiedFile'
+import type { VerifiedFile, VerifiedPair } from './verifiedFile'
 
 const canTryAgain = self.name === 'first' || self.name === 'click'
 const shouldReload = self.name === 'reload'
@@ -143,16 +143,10 @@ async function finishStoredOpening(description: PairDescription): Promise<'memor
 async function downloadPair(
   description: PairDescription,
   showProgress: ShowProgress,
-  destination: 'memory' | 'storage',
+  stored?: { api: VerifiedFile | null; database: VerifiedFile | null },
 ): Promise<VerifiedPair> {
-  const readFailed = (error: unknown): null => {
-    reportFailure(storageFailure(error), 'from-memory')
-    return null
-  }
-  const storedApi =
-    destination === 'memory' ? null : await readStoredFile(description.api).catch(readFailed)
-  const storedDatabase =
-    destination === 'memory' ? null : await readStoredFile(description.database).catch(readFailed)
+  const storedApi = stored?.api
+  const storedDatabase = stored?.database
   const totalBytes =
     (storedApi ? 0 : description.api.bytes) + (storedDatabase ? 0 : description.database.bytes)
   let receivedBytes = 0
@@ -161,11 +155,11 @@ async function downloadPair(
     showProgress({
       receivedBytes,
       totalBytes,
-      ...(destination === 'memory' ? { isInMemory: true as const } : {}),
+      ...(stored ? {} : { isInMemory: true as const }),
     })
   }
   if (totalBytes > 0) countReceivedBytes(0)
-  const cache = shouldReload ? 'reload' : destination
+  const cache = shouldReload ? 'reload' : stored ? 'storage' : 'memory'
   return {
     description,
     api: storedApi ?? (await downloadPublishedFile(description.api, countReceivedBytes, cache)),
@@ -208,7 +202,18 @@ async function downloadUpdate(
     return
   }
   await requireRoomFor(description)
-  return downloadPair(description, showProgress, 'storage')
+  const readFailed = (error: unknown): null => {
+    const failure = storageFailure(error)
+    if (attempts.readFailuresByFiles.get(files)?.problem !== failure.problem) {
+      attempts.readFailuresByFiles.set(files, failure)
+      reportFailure(failure, hasOpenCopy ? 'older-data' : 'from-memory')
+    }
+    return null
+  }
+  return downloadPair(description, showProgress, {
+    api: await readStoredFile(description.api).catch(readFailed),
+    database: await readStoredFile(description.database).catch(readFailed),
+  })
 }
 
 interface PreparedPair {
@@ -240,7 +245,7 @@ async function preparePublishedPair(
     if (!downloaded && !(failure instanceof StorageError)) throw failure
     reportFailure(failure, 'from-memory')
     return {
-      pair: downloaded ?? (await downloadPair(description, showProgress, 'memory')),
+      pair: downloaded ?? (await downloadPair(description, showProgress)),
       isInMemory: true,
     }
   }
@@ -311,7 +316,7 @@ async function openCopy(): Promise<void> {
     if (!(failure instanceof StorageError)) throw failure
     reportFailure(failure, 'from-memory')
     prepared = {
-      pair: await downloadPair(await publishedDescription(), showDownload, 'memory'),
+      pair: await downloadPair(await publishedDescription(), showDownload),
       isInMemory: true,
     }
   }
