@@ -892,30 +892,58 @@ it.each(['pane', 'hover'] as const)(
   },
 )
 
-it.each(['pane', 'hover'] as const)('links the event location on the %s vendor card', (variant) => {
-  vi.useFakeTimers()
-  const source = toVendor({
-    ...galrias,
-    ...exchange.vendor!,
-    quest: null,
-    event: { slug: anniversary.slug, name: anniversary.name },
-  })
-  render(
-    <HoverCardProvider>
-      {cardForVariant(
-        variant,
-        <SourceDetailCard source={source} />,
-        <SourceHoverCard source={source} />,
-      )}
-    </HoverCardProvider>,
+function checkItemOpener(
+  dialog: HTMLElement,
+  item: { slug: Slug; name: string },
+  onOpenItem: OpenItem,
+): void {
+  fireEvent.click(within(dialog).getByRole('button', { name: item.name }))
+  expect(onOpenItem).toHaveBeenCalledExactlyOnceWith(item.slug, item.name)
+  expect(navigateMock).not.toHaveBeenCalled()
+}
+
+for (const variant of ['pane', 'hover'] as const) {
+  it.each([
+    { kind: 'quest', label: 'Quest', absent: 'Event', vendor: galrias, place: relic },
+    {
+      kind: 'event',
+      label: 'Event',
+      absent: 'Quest',
+      vendor: {
+        ...galrias,
+        ...exchange.vendor!,
+        quest: null,
+        event: { slug: anniversary.slug, name: anniversary.name },
+      },
+      place: anniversary,
+    },
+  ])(
+    `links the $kind location on the ${variant} vendor card and opens its item with the caller`,
+    ({ kind, label, absent, vendor, place }) => {
+      vi.useFakeTimers()
+      const source = toVendor(vendor)
+      const onOpenItem = vi.fn()
+      navigateMock.mockClear()
+      render(
+        <HoverCardProvider>
+          {cardForVariant(
+            variant,
+            <SourceDetailCard source={source} onOpenItem={onOpenItem} />,
+            <SourceHoverCard source={source} onOpenItem={onOpenItem} />,
+          )}
+        </HoverCardProvider>,
+      )
+      expect(screen.queryByText(absent)).toBeNull()
+      const fact = screen.getByText(label).parentElement!
+      fireEvent.click(within(fact).getByRole('button', { name: place.name }))
+      const dialog = screen.getByRole('dialog')
+      expect(dialog).toHaveAttribute('data-kind', kind)
+      expect(dialog.querySelector('.detail-card__name')).toHaveTextContent(place.name)
+      const item = place.items.find((row) => !row.vendor)!
+      checkItemOpener(dialog, item, onOpenItem)
+    },
   )
-  expect(screen.queryByText('Quest')).toBeNull()
-  const fact = screen.getByText('Event').parentElement!
-  fireEvent.click(within(fact).getByRole('button', { name: anniversary.name }))
-  const dialog = screen.getByRole('dialog')
-  expect(dialog).toHaveAttribute('data-kind', 'event')
-  expect(dialog.querySelector('.detail-card__name')).toHaveTextContent(anniversary.name)
-})
+}
 
 it('shows neither place for Steps Obliss', () => {
   render(<SourceDetailCard source={toVendor(stepsVendor as ApiVendorDetail)} />)
@@ -937,10 +965,7 @@ it('opens the vendor from the heading over quest offers', () => {
   const dialog = screen.getByRole('dialog')
   expect(dialog).toHaveAttribute('data-kind', 'vendor')
   expect(dialog.querySelector('.detail-card__name')).toHaveTextContent(galrias.name)
-  const [item] = galrias.items
-  fireEvent.click(within(dialog).getByRole('button', { name: item.name }))
-  expect(onOpenItem).toHaveBeenCalledExactlyOnceWith(item.slug, item.name)
-  expect(navigateMock).not.toHaveBeenCalled()
+  checkItemOpener(dialog, galrias.items[0], onOpenItem)
 })
 
 it('keeps both vendor folds independent on a quest hover card without duplicate keys', () => {
