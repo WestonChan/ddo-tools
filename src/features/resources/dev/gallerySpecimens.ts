@@ -1,5 +1,6 @@
 import { GALLERY_CARDS, GALLERY_REFERENCES, type GalleryReference } from './galleryReferences'
 import { EMPTY_ITEM_FILTERS, type ItemListFilters } from '../queries/itemList'
+import type { CopyProblem } from '../../../lib/browserCopy/copyProblems'
 import type { Slug, ApiQueryParameters } from '../../../lib/api'
 import type { ItemMatch } from '../queries/items'
 import type { SourceDetail } from '../queries/sources'
@@ -54,6 +55,14 @@ export type GallerySpecimen =
       title: string
       branch: string
       scrolledItemSlug: Slug
+    }
+  | {
+      section: 'status'
+      kind: 'copy-problem'
+      title: string
+      branch: string
+      problem: CopyProblem
+      wasReported: boolean
     }
   | {
       section: 'status'
@@ -703,6 +712,54 @@ export const GALLERY_SPECIMENS: readonly GallerySpecimen[] = [
     branch: 'The rule owner request failed, with Retry',
     target: 'itemRule',
     state: 'failed',
+  },
+  {
+    section: 'status',
+    kind: 'copy-problem',
+    title: 'Game data download failed',
+    branch: 'The connection failed before the download finished',
+    problem: 'download-stopped',
+    wasReported: false,
+  },
+  {
+    section: 'status',
+    kind: 'copy-problem',
+    title: 'Game data stopped working, report sent',
+    branch: 'The automatic report arrived',
+    problem: 'worker-stopped',
+    wasReported: true,
+  },
+  {
+    section: 'status',
+    kind: 'copy-problem',
+    title: 'Game data stopped working, report unconfirmed',
+    branch: 'The visitor can report the problem',
+    problem: 'worker-stopped',
+    wasReported: false,
+  },
+  {
+    section: 'status',
+    kind: 'copy-problem',
+    title: 'Repeated page closures',
+    branch: 'The browser closed the page twice while loading game data',
+    problem: 'page-was-closed',
+    wasReported: false,
+  },
+  {
+    section: 'status',
+    kind: 'copy-problem',
+    title: 'Site update',
+    branch: 'The page needs a reload to read the published data',
+    problem: 'other-answer-shapes',
+    wasReported: false,
+  },
+  {
+    section: 'status',
+    kind: 'copy-problem',
+    title: 'Unsupported browser',
+    branch: 'The browser lacks a feature needed to open game data',
+    problem: 'unsupported-browser',
+    wasReported: false,
   },
   ...GALLERY_CARDS,
   ...GALLERY_REFERENCES,

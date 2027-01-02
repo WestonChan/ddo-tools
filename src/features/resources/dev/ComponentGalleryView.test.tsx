@@ -15,6 +15,7 @@ import { describe, it, expect, vi, afterEach, beforeEach, type MockInstance } fr
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react'
 import { HoverCardProvider, ROW_CARD_OPEN_DELAY_MS } from '../../../components'
+import { COPY_MESSAGES } from '../../../lib/browserCopy/copyRules'
 import { cardNameIn } from '../../../test/cardNameIn'
 import { matchingFacts } from '../../../test/matchingFacts'
 import { render as renderWithQueryClient } from '../../../test/renderWithQueryClient'
@@ -964,7 +965,7 @@ describe('gallery specimens', () => {
         expect(
           specimen.section === 'folds'
             ? ['fold', 'scrolled-enchantments']
-            : ['item-definition-status'],
+            : ['item-definition-status', 'copy-problem'],
         ).toContain(specimen.kind)
       else if (specimen.itemSlug !== null)
         expect(() => galleryItemBySlug(specimen.itemSlug!)).not.toThrow()
@@ -1166,6 +1167,22 @@ describe('ComponentGalleryView', () => {
           <ComponentGalleryView />
         </HoverCardProvider>,
       ).container
+    })
+    it('exhibits every game data message and both report states in Loading and errors', () => {
+      const status = within(container.querySelector('#status')!.closest('section')!)
+      for (const message of Object.values(COPY_MESSAGES)) {
+        const hints =
+          'reportedHint' in message ? [message.hint, message.reportedHint] : [message.hint]
+        for (const hint of hints) {
+          const specimens = status
+            .queryAllByText(message.heading)
+            .filter((heading) =>
+              within(heading.closest<HTMLElement>('[role=status]')!).queryByText(hint),
+            )
+          expect(specimens, hint).toHaveLength(1)
+          expect(specimens[0]).toBeVisible()
+        }
+      }
     })
     it('exhibits every item definition status with the production text in both variants', () => {
       for (const target of new Set(Object.values(COST_LINE_TARGETS))) {

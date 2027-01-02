@@ -1,21 +1,27 @@
 import { CopyError, errorText, type CopyProblem } from './copyProblems'
-import { readPairDescription, type PairDescription, type PublishedFile } from './pairDescription'
+import {
+  readPublishedDescription,
+  type PairDescription,
+  type PublishedFile,
+} from './pairDescription'
 import { PUBLISHED_COPY_ADDRESS } from './readableCopy'
 import { verifiedFile, type VerifiedFile } from './verifiedFile'
 
-const STALLED_DOWNLOAD_LIMIT_MS = 20_000
+export const STALLED_DOWNLOAD_LIMIT_MS = 20_000
 
 export function publishedAddress(file: string): string {
   return PUBLISHED_COPY_ADDRESS + file
 }
 
-export async function fetchPublishedDescription(): Promise<PairDescription> {
+export async function fetchPublishedDescription(
+  cache: 'no-cache' | 'reload' = 'no-cache',
+): Promise<PairDescription> {
   const answer = await untilStalled('copy-unreachable', async (signal) => {
-    const response = await fetch(publishedAddress('latest.json'), { cache: 'no-cache', signal })
+    const response = await fetch(publishedAddress('latest.json'), { cache, signal })
     if (!response.ok) throw new Error(`latest.json answered ${response.status}`)
     return response.text()
   })
-  const { description, refusal } = readPairDescription(parsedJson(answer))
+  const { description, refusal } = readPublishedDescription(parsedJson(answer))
   if (description) return description
   throw new CopyError(refusal, `The published description was ${answer.slice(0, 200)}`)
 }
@@ -31,9 +37,12 @@ function parsedJson(text: string): unknown {
 export async function downloadPublishedFile(
   published: PublishedFile,
   countReceivedBytes: (byteCount: number) => void,
+  destination: 'storage' | 'memory' | 'reload' = 'storage',
 ): Promise<VerifiedFile> {
+  const cache =
+    destination === 'storage' ? 'no-store' : destination === 'memory' ? 'force-cache' : 'reload'
   const contents = await untilStalled('download-stopped', async (signal, noteArrival) => {
-    const response = await fetch(publishedAddress(published.file), { cache: 'no-store', signal })
+    const response = await fetch(publishedAddress(published.file), { cache, signal })
     if (response.status === 404) throw new CopyError('file-missing', `${published.file} is gone`)
     if (!response.ok || !response.body) {
       throw new Error(`${published.file} answered ${response.status}`)

@@ -15,6 +15,7 @@ import { useRef, useState, type JSX, type ReactNode } from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import {
   ApiErrorNotice,
+  CopyProblemNotice,
   HoverCardPreview,
   HoverCardKeys,
   HoverCardProvider,
@@ -222,6 +223,12 @@ export function GallerySections({
                       <GalleryReferenceSpecimen specimen={specimen} />
                     ) : specimen.section === 'source-cards' ? (
                       <SourceSpecimen specimen={specimen} />
+                    ) : 'kind' in specimen && specimen.kind === 'copy-problem' ? (
+                      <CopyProblemNotice
+                        problem={specimen.problem}
+                        wasReported={specimen.wasReported}
+                        restart={() => {}}
+                      />
                     ) : 'kind' in specimen ? (
                       <ItemDefinitionStatusSpecimen specimen={specimen} />
                     ) : (

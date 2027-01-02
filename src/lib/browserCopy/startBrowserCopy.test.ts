@@ -3,10 +3,16 @@ import type { AnswerSource } from '../api/answerSource'
 import { resetPersistedStateForTests } from '../persistedState'
 import { StandInCopyWorker } from '../../test/standInCopyWorker'
 import type { CopyProblem } from './copyProblems'
-import { currentAnswerer, reportAnswerer, subscribeToAnswerer } from './copyReport'
+import {
+  currentAnswerer,
+  reportAnswerer,
+  subscribeToAnswerer,
+  reportCopyFailure,
+  subscribeToCopyFailures,
+} from './copyReport'
+import { countClosedPages } from './runningMark'
 import { startBrowserCopy } from './startBrowserCopy'
 
-const answerWithoutCopy: AnswerSource = () => Promise.resolve(Response.json('the server'))
 const onCopyLost = vi.fn()
 const version = { apiCommit: '18e528f', builtAt: '2026-12-25T02:32:35Z' }
 
@@ -30,26 +36,28 @@ beforeEach(() => {
 })
 
 afterEach(() => {
-  reportAnswerer({ kind: 'server', problem: null, detail: null })
+  reportAnswerer({ kind: 'chosen-api' })
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
 
 function start(): Promise<AnswerSource> {
-  return startBrowserCopy({ answerWithoutCopy, onCopyLost })
+  return startBrowserCopy({ onCopyLost })
 }
 
-async function expectServerToAnswer(
+async function expectCopyProblem(
   source: Promise<AnswerSource>,
   problem: CopyProblem,
   detail: string,
 ): Promise<void> {
-  expect(await source).toBe(answerWithoutCopy)
-  expect(currentAnswerer()).toEqual({
-    kind: 'server',
-    problem,
-    detail: expect.stringContaining(detail),
-  })
+  const reported = vi.fn()
+  const stop = subscribeToCopyFailures(reported)
+  await source.catch((error) => reportCopyFailure(error, 'message'))
+  stop()
+  expect(reported).toHaveBeenCalledWith(
+    expect.objectContaining({ problem, detail: expect.stringContaining(detail) }),
+  )
+  expect(currentAnswerer().kind).not.toBe('no-copy')
   expect(startedWorkers.every(({ isTerminated }) => isTerminated)).toBe(true)
   expect(onCopyLost).not.toHaveBeenCalled()
 }
@@ -66,7 +74,6 @@ it('answers from the copy once it is open, and reports each step on the way', as
   const answerFromCopy = await source
   unsubscribe()
   expect(reported).toEqual([
-    { kind: 'opening-copy', download: null },
     { kind: 'opening-copy', download },
     { kind: 'opening-copy', download: null },
     { kind: 'copy', version },
@@ -80,33 +87,89 @@ it.each([
   ['Worker', 'Worker'],
   ['WebAssembly', 'WebAssembly'],
   ['DecompressionStream', 'DecompressionStream'],
-  ['BroadcastChannel', 'BroadcastChannel'],
-  ['caches', 'Cache Storage'],
-])('leaves a browser without %s to the server, by name', async (globalName, featureName) => {
+])('names what is missing in a browser without %s', async (globalName, featureName) => {
   vi.stubGlobal(globalName, undefined)
-  await expectServerToAnswer(start(), 'unsupported-browser', featureName)
+  await expectCopyProblem(start(), 'unsupported-browser', featureName)
 })
 
-it('leaves a browser without locks or hashes to the server, by name', async () => {
-  vi.stubGlobal('navigator', {})
+it('names what is missing in a browser without hashes', async () => {
   vi.stubGlobal('crypto', {})
-  await expectServerToAnswer(start(), 'unsupported-browser', 'Web Locks, Web Crypto')
+  await expectCopyProblem(start(), 'unsupported-browser', 'Web Crypto')
 })
 
-it('leaves the answers to the server when the worker says why it did not open', async () => {
+it('leaves storage to the worker and reports memory and background failures', async () => {
+  vi.stubGlobal('navigator', {})
+  vi.stubGlobal('BroadcastChannel', undefined)
+  vi.stubGlobal('caches', undefined)
+  const reported = vi.fn()
+  const stop = subscribeToCopyFailures(reported)
+  try {
+    const source = start()
+    const [worker] = startedWorkers
+    worker.tellPage({
+      kind: 'copy-failure',
+      problem: 'no-room',
+      outcome: 'from-memory',
+      detail: 'full',
+    })
+    worker.tellPage({ kind: 'opened', version: { ...version, isInMemory: true } })
+    await source
+    expect(currentAnswerer()).toEqual({ kind: 'copy', version: { ...version, isInMemory: true } })
+    expect(reported).toHaveBeenCalledWith({
+      problem: 'no-room',
+      outcome: 'from-memory',
+      detail: 'full',
+    })
+  } finally {
+    stop()
+  }
+})
+
+it('reports a failed update while the stored pair keeps answering', async () => {
+  const reported = vi.fn()
+  const stop = subscribeToCopyFailures(reported)
+  try {
+    const source = start()
+    const [worker] = startedWorkers
+    worker.tellPage({ kind: 'opened', version })
+    await source
+    worker.tellPage({
+      kind: 'copy-failure',
+      problem: 'download-stopped',
+      outcome: 'older-data',
+      detail: 'failed /file?q=searchword',
+    })
+    expect(currentAnswerer()).toEqual({ kind: 'copy', version })
+    expect(reported).toHaveBeenCalledWith({
+      problem: 'download-stopped',
+      outcome: 'older-data',
+      detail: 'failed /file',
+    })
+  } finally {
+    stop()
+  }
+})
+
+it('refuses requests when the worker says why it did not open', async () => {
   const source = start()
   startedWorkers[0].tellPage({
     kind: 'not-opened',
-    problem: 'storage-refused',
-    detail: 'SecurityError: The operation is insecure.',
+    problem: 'would-not-open',
+    detail: 'Cannot open this copy',
   })
-  await expectServerToAnswer(source, 'storage-refused', 'The operation is insecure.')
+  await expectCopyProblem(source, 'would-not-open', 'Cannot open this copy')
 })
 
-it('leaves the answers to the server when the worker stops or cannot start', async () => {
+it('offers a reload when the worker script does not load', async () => {
+  const source = start()
+  startedWorkers[0].dispatchEvent(new Event('error'))
+  await expectCopyProblem(source, 'code-not-loaded', 'worker')
+})
+
+it('refuses requests when the worker stops or cannot start', async () => {
   const source = start()
   startedWorkers[0].stop('Script error')
-  await expectServerToAnswer(source, 'worker-stopped', 'Script error')
+  await expectCopyProblem(source, 'worker-stopped', 'Script error')
 
   vi.stubGlobal(
     'Worker',
@@ -116,7 +179,7 @@ it('leaves the answers to the server when the worker stops or cannot start', asy
       }
     },
   )
-  await expectServerToAnswer(start(), 'worker-stopped', 'Not allowed here')
+  await expectCopyProblem(start(), 'code-not-loaded', 'Not allowed here')
 })
 
 it.each<{ name: string; fail: (worker: StandInCopyWorker) => void }>([
@@ -133,19 +196,26 @@ it.each<{ name: string; fail: (worker: StandInCopyWorker) => void }>([
     name: 'a worker that stops',
     fail: (worker) => worker.stop('Uncaught "/v1/items?q=my+search": out of memory'),
   },
-  { name: 'an answer that takes too long', fail: () => vi.advanceTimersByTime(10_000) },
-  { name: 'a failed answer', fail: (worker) => worker.answerLastQuestion({ status: 500 }) },
+  { name: 'an answer that takes too long', fail: () => vi.advanceTimersByTime(60_000) },
 ])('never puts what a visitor searched for into a report: $name', async ({ fail }) => {
   const source = start()
   startedWorkers[0].tellPage({ kind: 'opened', version })
   const answerFromCopy = await source
-  void answerFromCopy('https://site.example/v1/items?q=my+search&limit=50', {}, () => true)
+  const request = answerFromCopy(
+    'https://site.example/v1/items?q=my+search&limit=50',
+    {},
+    () => true,
+  )
+  const reported = vi.fn()
+  const stop = subscribeToCopyFailures(reported)
+  onCopyLost.mockImplementationOnce((error) => reportCopyFailure(error, 'second-try'))
   fail(startedWorkers[0])
-  expect(currentAnswerer()).toMatchObject({
-    kind: 'server',
-    detail: expect.stringContaining('/v1/items'),
-  })
-  expect(JSON.stringify(currentAnswerer())).not.toMatch(/my.search|limit=/)
+  stop()
+  await expect(request).rejects.toMatchObject({ name: 'CopyError' })
+  expect(reported).toHaveBeenCalledWith(
+    expect.objectContaining({ detail: expect.stringContaining('/v1/items') }),
+  )
+  expect(JSON.stringify(reported.mock.calls)).not.toMatch(/my.search|limit=/)
 })
 
 it('never puts a query string of an opening that failed into a report', async () => {
@@ -155,7 +225,7 @@ it('never puts a query string of an opening that failed into a report', async ()
     problem: 'would-not-open',
     detail: 'TypeError: https://site.example/copy.js?token=secret did not load',
   })
-  await expectServerToAnswer(source, 'would-not-open', 'copy.js did not load')
+  await expectCopyProblem(source, 'would-not-open', 'copy.js did not load')
 })
 
 it('goes on naming the open copy when the worker tells of another download', async () => {
@@ -169,7 +239,7 @@ it('goes on naming the open copy when the worker tells of another download', asy
 it('waits as long as something arrives, and 30 seconds after the last sign', async () => {
   const source = start()
   let hasSettled = false
-  void source.then(() => {
+  void source.catch(() => {
     hasSettled = true
   })
   for (let receivedBytes = 1; receivedBytes <= 10; receivedBytes++) {
@@ -179,38 +249,29 @@ it('waits as long as something arrives, and 30 seconds after the last sign', asy
   await vi.advanceTimersByTimeAsync(29_000)
   expect(hasSettled).toBe(false)
   await vi.advanceTimersByTimeAsync(1_000)
-  await expectServerToAnswer(source, 'opening-too-slow', '30 seconds')
+  await expectCopyProblem(source, 'opening-too-slow', '30 seconds')
 })
 
-it('hands over to the server when an open copy fails, and says that the copy was lost', async () => {
+it('refuses requests when an open copy fails, and says that the copy was lost', async () => {
   const source = start()
   startedWorkers[0].tellPage({ kind: 'opened', version })
   const answerFromCopy = await source
   const answered = answerFromCopy('https://site.example/v1/items', {}, () => true)
   expect(onCopyLost).not.toHaveBeenCalled()
   startedWorkers[0].stop('out of memory')
-  expect(await (await answered).json()).toBe('the server')
+  await expect(answered).rejects.toMatchObject({ problem: 'worker-stopped' })
   expect(onCopyLost).toHaveBeenCalledOnce()
   expect(startedWorkers[0].isTerminated).toBe(true)
-  expect(currentAnswerer()).toEqual({
-    kind: 'server',
-    problem: 'worker-stopped',
-    detail: 'out of memory',
-  })
+  expect(onCopyLost).toHaveBeenCalledWith(
+    expect.objectContaining({ problem: 'worker-stopped', message: 'out of memory' }),
+  )
 })
 
-it('leaves one visit to the server after the browser closed a page whose copy was opening', async () => {
-  void start()
-  startedWorkers[0].tellPage({ kind: 'opening' })
-  resetPersistedStateForTests()
-  startedWorkers = []
-  await expectServerToAnswer(start(), 'page-was-closed', 'The next visit tries the copy again')
-  expect(startedWorkers).toEqual([])
-
-  resetPersistedStateForTests()
+it('marks the page as soon as the worker starts, before the download', async () => {
   const source = start()
+  expect(countClosedPages()).toBe(1)
   startedWorkers[0].tellPage({ kind: 'opened', version })
-  expect(await source).not.toBe(answerWithoutCopy)
+  await source
 })
 
 it.each<{
@@ -221,7 +282,7 @@ it.each<{
     name: 'does not open',
     fail: (worker, source) => {
       worker.tellPage({ kind: 'not-opened', problem: 'would-not-open', detail: 'RuntimeError' })
-      return source
+      return expect(source).rejects.toMatchObject({ problem: 'would-not-open' })
     },
   },
   {

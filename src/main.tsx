@@ -13,11 +13,9 @@ import {
   chooseAnswerSource,
   shouldRetryQuery,
   startAnswerSource,
-  type AnswerSource,
 } from './lib/api'
+import { chooseCopySource } from './lib/browserCopy/copySource'
 import { CopyQueryClient } from './lib/browserCopy/CopyQueryClient'
-import { errorText } from './lib/browserCopy/copyProblems'
-import { reportAnswerer } from './lib/browserCopy/copyReport'
 import { loadAppFonts } from './lib/appFonts'
 import { reloadOnStaleChunk } from './lib/staleChunkReload'
 import { StartupFontGate } from './app/StartupFontGate'
@@ -34,6 +32,7 @@ const fontsReady = loadAppFonts()
 const queryClient = new CopyQueryClient({
   defaultOptions: {
     queries: {
+      networkMode: import.meta.env.VITE_API_URL ? 'online' : 'always',
       staleTime: Infinity,
       refetchOnWindowFocus: false,
       retry: shouldRetryQuery,
@@ -41,21 +40,10 @@ const queryClient = new CopyQueryClient({
   },
 })
 
-async function startCopySource(): Promise<AnswerSource> {
-  try {
-    const { startBrowserCopy } = await import('./lib/browserCopy/startBrowserCopy')
-    return await startBrowserCopy({
-      answerWithoutCopy: answerFromServer,
-      onCopyLost: () => void queryClient.resetQueries(),
-    })
-  } catch (error) {
-    reportAnswerer({ kind: 'server', problem: 'code-not-loaded', detail: errorText(error) })
-    return answerFromServer
-  }
-}
-
-if (!import.meta.env.VITE_API_URL) {
-  chooseAnswerSource(startCopySource)
+if (import.meta.env.VITE_API_URL) {
+  chooseAnswerSource(() => answerFromServer)
+} else {
+  chooseCopySource(queryClient)
   void fontsReady.finally(startAnswerSource)
 }
 

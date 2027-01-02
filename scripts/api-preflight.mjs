@@ -30,13 +30,15 @@ export async function checkApi(origin, minimumSchema, expectedCommit) {
 }
 
 export async function checkPublishedCopy(publishedAddress, readableAnswerShapes, expectedCommit) {
-  const description = await fetchedJson(
+  const { readPublishedDescription } = await import('../src/lib/browserCopy/pairDescription.ts')
+  const published = await fetchedJson(
     new URL('latest.json', publishedAddress),
     'The published copy',
   )
-  if (description.answer_shapes !== readableAnswerShapes) {
+  const { description, refusal } = readPublishedDescription(published, readableAnswerShapes)
+  if (!description) {
     throw new Error(
-      `The published copy has answer shapes ${description.answer_shapes}, and this site reads ${readableAnswerShapes}. Capture src/lib/api/openapi/v1.json again, or start with --api`,
+      `The published copy was refused (${refusal}) with answer shapes ${published?.answer_shapes}, and this site reads ${readableAnswerShapes}. Capture src/lib/api/openapi/v1.json again, or start with --api`,
     )
   }
   requireCommit(description, expectedCommit)

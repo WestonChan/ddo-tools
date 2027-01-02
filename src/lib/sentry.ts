@@ -2,9 +2,13 @@ import * as Sentry from '@sentry/react'
 import { COPY_PROBLEM_CAUSES, type CopyProblem } from './browserCopy/copyProblems'
 import {
   currentAnswerer,
+  confirmCopyReport,
+  subscribeToCopyFailures,
+  type CopyFailure,
   subscribeToAnswerer,
   type GameDataAnswerer,
 } from './browserCopy/copyReport'
+import { COPY_RULES } from './browserCopy/copyRules'
 import { isRecord } from './isRecord'
 import { cssWithoutUrlDetails, textWithoutUrlDetails } from './urlWithoutQueryOrFragment'
 
@@ -186,28 +190,64 @@ export function lastSentryEventReference(): SentryEventReference {
   }
 }
 
-const LOST_CONNECTION_PROBLEMS: readonly CopyProblem[] = [
-  'copy-unreachable',
-  'download-stopped',
-  'code-not-loaded',
-]
-
 export function reportAnswererToSentry(): () => void {
+  const sent = new Set<string>()
+  const pending = new Map<string, CopyFailure>()
+  function send(failure: CopyFailure): void {
+    const { problem, detail, outcome } = failure
+    const { isSent } = COPY_RULES[problem]
+    const key = problem + ':' + outcome
+    if (!isSent || sent.has(key)) return
+    if (navigator.onLine === false) {
+      if (isSent !== 'online') pending.set(key, failure)
+      return
+    }
+    sent.add(key)
+    try {
+      Sentry.captureMessage(
+        `The game data copy failed because ${COPY_PROBLEM_CAUSES[problem]} (${outcome})`,
+        {
+          level: 'error',
+          fingerprint: ['game-data-copy', problem],
+          tags: { copy_problem: problem, copy_outcome: outcome },
+          extra: { detail },
+        },
+      )
+    } catch {}
+  }
+  function flushPending(): void {
+    if (navigator.onLine === false) return
+    pending.forEach(send)
+    pending.clear()
+  }
+  const stopConfirming = Sentry.getClient()?.on('afterSendEvent', (event, response) => {
+    const status = response?.statusCode
+    const problem = event.tags?.copy_problem
+    if (
+      status &&
+      status >= 200 &&
+      status < 300 &&
+      typeof problem === 'string' &&
+      Object.hasOwn(COPY_RULES, problem)
+    )
+      confirmCopyReport(problem as CopyProblem)
+  })
+  window.addEventListener('online', flushPending)
+  const stopReporting = subscribeToCopyFailures(send)
   let taggedKind: GameDataAnswerer['kind'] | null = null
   const sendAnswerer = (): void => {
     const answerer = currentAnswerer()
     try {
       if (answerer.kind !== taggedKind) Sentry.setTag('game_data_from', answerer.kind)
       taggedKind = answerer.kind
-      if (answerer.kind !== 'server' || !answerer.problem) return
-      if (LOST_CONNECTION_PROBLEMS.includes(answerer.problem)) return
-      Sentry.captureMessage(`The server answers because ${COPY_PROBLEM_CAUSES[answerer.problem]}`, {
-        level: 'warning',
-        tags: { copy_problem: answerer.problem },
-        extra: { detail: answerer.detail },
-      })
     } catch {}
   }
   sendAnswerer()
-  return subscribeToAnswerer(sendAnswerer)
+  const stopTagging = subscribeToAnswerer(sendAnswerer)
+  return () => {
+    stopTagging()
+    stopConfirming?.()
+    stopReporting()
+    window.removeEventListener('online', flushPending)
+  }
 }

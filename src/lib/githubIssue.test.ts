@@ -138,7 +138,7 @@ describe('githubIssueUrls', () => {
 })
 
 describe('the game data line of every report', () => {
-  afterEach(() => reportAnswerer({ kind: 'server', problem: null, detail: null }))
+  afterEach(() => reportAnswerer({ kind: 'chosen-api' }))
 
   it.each<{ answerer: GameDataAnswerer; line: string }>([
     {
@@ -152,14 +152,21 @@ describe('the game data line of every report', () => {
       line: 'from the copy in this browser, commit 18e528f, data of 2026-12-25',
     },
     {
-      answerer: { kind: 'server', problem: 'unsupported-browser', detail: 'WebAssembly' },
-      line: 'from the server, because this browser lacks something the copy needs (WebAssembly)',
+      answerer: { kind: 'no-copy', problem: 'unsupported-browser', detail: 'WebAssembly' },
+      line: 'from nowhere, because this browser lacks something the copy needs (WebAssembly)',
     },
     {
-      answerer: { kind: 'server', problem: 'answer-failed', detail: 'x'.repeat(5_000) },
-      line: `from the server, because the copy failed while answering (${'x'.repeat(200)})`,
+      answerer: { kind: 'no-copy', problem: 'answer-failed', detail: 'x'.repeat(5_000) },
+      line: `from nowhere, because the copy failed while answering (${'x'.repeat(200)})`,
     },
-    { answerer: { kind: 'server', problem: null, detail: null }, line: 'from the server' },
+    {
+      answerer: {
+        kind: 'copy',
+        version: { apiCommit: 'first', builtAt: 'today', isInMemory: true },
+      },
+      line: 'from the copy in this browser, commit first, data of today, kept only while this page is open',
+    },
+    { answerer: { kind: 'chosen-api' }, line: 'from the API this site was built with' },
     {
       answerer: { kind: 'opening-copy', download: null },
       line: 'from nowhere yet, the copy in this browser was still being opened',

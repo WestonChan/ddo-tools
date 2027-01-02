@@ -32,7 +32,7 @@ export async function openedApi({
     const { openGameDataApi } = (await import(
       /* @vite-ignore */ moduleAddress
     )) as GameDataApiModule
-    return await openGameDataApi(description, database)
+    return openGameDataApi(description, database)
   } finally {
     URL.revokeObjectURL(moduleAddress)
   }

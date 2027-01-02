@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { capturedRejection } from '../../test/capturedAnswer'
 import { browserCopyDescription as latest } from '../../test/browserCopyDescription'
+import published from './fixtures/earlierPair.json'
 import type { CopyProblem } from './copyProblems'
 import { downloadPublishedFile, fetchPublishedDescription } from './publishedPair'
 
@@ -35,6 +37,28 @@ function problemOf(download: Promise<unknown>): Promise<CopyProblem | 'none'> {
   )
 }
 
+it.each([
+  ['memory', 'force-cache'],
+  ['storage', 'no-store'],
+  ['reload', 'reload'],
+] as const)('fetches files for %s with %s', async (destination, cache) => {
+  const request = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(capturedRejection('src/lib/api/fixtures/missing-item.json'))
+  await problemOf(downloadPublishedFile(latest.api, vi.fn(), destination))
+  expect(request).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ cache }))
+})
+
+it('bypasses the cache for the description and files on retry', async () => {
+  const request = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValueOnce(Response.json(latest))
+    .mockResolvedValueOnce(capturedRejection('src/lib/api/fixtures/missing-item.json'))
+  await fetchPublishedDescription('reload')
+  await problemOf(downloadPublishedFile(latest.api, vi.fn(), 'reload'))
+  expect(request.mock.calls.map(([, options]) => options?.cache)).toEqual(['reload', 'reload'])
+})
+
 describe('downloadPublishedFile', () => {
   it('gives up after 20 seconds without a byte, however long the bytes before took', async () => {
     const sendBytes = answerSlowly()
@@ -62,6 +86,11 @@ describe('downloadPublishedFile', () => {
 })
 
 describe('fetchPublishedDescription', () => {
+  it('selects an earlier pair from the published file', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(published))
+    expect(await fetchPublishedDescription()).toEqual(published.earlier_pairs[0])
+  })
+
   it('asks the host whether its description is still current', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(latest))
     expect(await fetchPublishedDescription()).toEqual(latest)

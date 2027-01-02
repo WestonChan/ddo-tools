@@ -1,70 +1,93 @@
 # The copy of the game data in the browser
 
-The site downloads the game-data API and its database once, keeps both in the browser, and answers its own requests from them. The live API answers only when that cannot work. Built in [ddo-tools#92](https://github.com/WestonChan/ddo-tools/issues/92), 2026-12-25; the reasons are in [architecture.md](architecture.md), under "Game data answered in the browser".
+The site downloads the game-data API and its database, opens them in a worker and answers from them. If the copy fails, the page explains what happened and what the visitor can do. See [the design record](architecture.md#game-data-answered-in-the-browser-2026-12-25) and [ddo-data#173](https://github.com/WestonChan/ddo-data/issues/173).
 
-`ddo-data` publishes the copy after every deploy: a small `latest.json`, the API compiled for browsers, and the database without the tables the API never reads. Its `docs/browser-api.md` has the format. The address and what this site can read are in [`src/lib/browserCopy/readableCopy.ts`](../src/lib/browserCopy/readableCopy.ts).
+`ddo-data` publishes a description (`latest.json`), the API compiled for browsers and a database trimmed to the tables the API reads. Its `docs/browser-api.md` describes the format. [readableCopy.ts](../src/lib/browserCopy/readableCopy.ts) names the address, format and answer shapes this release reads.
 
 ## Who answers a request
 
-Every request for game data goes through `fetchApiJson`, which asks the one `AnswerSource` chosen in [`src/main.tsx`](../src/main.tsx). A query does not know who answers, and lint refuses `fetch` and `XMLHttpRequest` anywhere else in `src/`, except where [`publishedPair.ts`](../src/lib/browserCopy/publishedPair.ts) downloads the copy.
+[main.tsx](../src/main.tsx) chooses the source for every call to `fetchApiJson`. Until a source is chosen, requests fail locally.
 
-- **`VITE_API_URL` is set:** that API, always. The copy never starts.
-- **Otherwise:** the copy, in production and under `npm run dev`. It starts once the fonts have settled, or at the first request, whichever comes first. The page is drawn without waiting for it.
-- **The copy cannot open, or fails later:** the server, for the rest of that opening of the site. An answer of 500 or above counts as a failure; a 4xx is an answer. The answers already shown are asked again, so two versions never mix. The next opening tries the copy again.
+- With `VITE_API_URL` set at build time, the browser asks that API and never starts the copy. Queries wait for a connection. Each request has 30 seconds, including reading the body.
+- With it unset, the code to start the copy loads with the page. The copy starts when the fonts settle or at the first request, whichever comes first. The shell can render meanwhile. An open or readable stored copy answers even offline. Neither Vercel nor the development and preview servers forward `/v1/` to an API.
+- The worker takes one question at a time. Visible requests go first in order, then prefetches newest first. Each question has 60 one-second ticks. Time in the queue and time while the page is frozen do not count. This is a judgement call. No real phone has been timed.
+- A response, including a 500, belongs to that request alone. The usual API error notice and query retry rules apply. The copy follows redirects itself and treats a redirect loop as an unreadable answer.
 
-Errors and retries follow the same rules whoever answers: `fetchApiJson` turns an answer into an error, and the query client decides what is tried again. Redirects are followed by whoever answers, by the browser for the server and by `copyAnswers.ts` for the copy.
+## When the copy fails
 
-While the server answers, a request made offline waits for the connection, and one that failed is asked again when it returns (`CopyQueryClient` sets this per query). The copy is asked whether there is a connection or not.
+[copyRules.ts](../src/lib/browserCopy/copyRules.ts) assigns each [cause](../src/lib/browserCopy/copyProblems.ts) a second try, a message and a reporting rule. The visitor sees a message only when the copy cannot recover. The site takes the wording and actions from that table wherever it would show an API error.
 
-The copy answers one request at a time. Those for what is on screen go first, in order; prefetches follow, newest first.
+| What happened | What the site does | What the visitor sees if it still fails |
+| --- | --- | --- |
+| The description was unreachable or a download stopped | When online, wait two seconds and try past the browser cache. A returning connection starts a new run for these two causes | Check the connection and Retry |
+| A file is missing or damaged | Read the description and files past the browser cache immediately | Check the connection and Retry |
+| The description is malformed | Read it again past the cache immediately | The game data stopped working. Retry |
+| The files would not open | Try the verified files in a fresh worker | The game data stopped working. Retry |
+| Opening went silent for 30 seconds, the worker stopped, a call threw or a question used its 60 ticks | Start a fresh worker | The game data stopped working. Retry |
+| The browser closed the page twice in a row | Wait for a click, even through reloads | Close other tabs or apps, then **Try again** |
+| The format or answers do not match, or the worker script did not load | Wait for a click | The site has been updated. **Reload**, then try later if needed |
+| The browser lacks an essential feature | Stop | Update or change browsers |
+
+When the game data stops working, the notice offers **Report a bug** with the hint “If the problem continues, please report a bug.” Once [Sentry](sentry.md#game-data-errors) confirms delivery for this cause on this page, the hint reads “An error report was sent automatically.” A late confirmation changes the hint and removes the report link while keeping Retry in place. The **Game data** line in a bug report says who answered or why nothing could.
+
+**One second try covers the whole run.** [copySource.ts](../src/lib/browserCopy/copySource.ts) normally starts with two attempts on a fresh page. After one unexpected closure the automatic opening already uses the second try. A failed download then shows the message immediately. A retry click, a reconnect after a connection failure or five minutes of a working copy restores the second try. While opening, requests wait on one promise through both attempts and any pause. If a working copy is lost, the worker stops. With a try left the page selects the new source and resets all queries before the old requests reject. If this replacement fails to open, the visitor gets the message immediately. With no try left, shown answers stay and new requests show the error. A click replaces all answers and then runs the caller's retry action. Several clicks during opening share one worker.
+
+A newer stored pair may open on restart. The reset and the check for late answers from the old source keep versions separate. Another tab keeps its own worker and answers. The copy never reloads the page on its own. The existing one-time reload for a missing page view is unchanged.
+
+**Consecutive closures.** The tab marks a running worker in session storage from startup, including the download. After one unexpected closure the next page counts it and starts the copy by itself. After two it waits for **Try again**. That click leaves the count at one, so another immediate closure blocks again. A clean leave, closing while hidden or five minutes of working data clears the count. Hiding and showing the tab preserves the count. A duplicated tab inherits the mark. A running mark counts as one more closure. With session storage refused the site cannot count closures, so a browser that reopens crashed pages itself could repeat the attempt.
 
 ## What is kept
 
-Both files are in Cache Storage under `browser-copy`, with one record that names them. A file is stored only after its SHA-256 matched the description, and only the record makes files a copy, so a download that stops half-way leaves nothing that could be used. Before a download the worker stores random bytes of the same size and deletes them, so a browser without the room downloads nothing, and gets the copy on the first visit that has it. No storage estimate is read, because browsers report them wrongly.
+Cache Storage holds verified files under `browser-copy`. One record names a pair only after both files have passed SHA-256 verification and been stored. A trial write tests for room for both files and the record before downloading.
+
+**Waiting for another tab.** Tabs share a download lock and broadcast download and storage progress, including downloads to memory. Each update renews the wait. After 20 seconds without progress a waiting tab cancels its lock request and checks for the files itself. Each tab releases the download lock before opening the API.
+
+**Waiting for storage.** Each lock request and each separate cache operation has a 20-second limit. A blocked stored-files lock still allows reads verified against the published hashes. Writes always require the exclusive lock. If no stored pair can be read, the worker can open a verified download in memory. A timeout reports `storage-failed` with the stalled operation and uses no extra attempt. The worker announces an open pair before tidying the record, so the page keeps answering even if cleanup stalls.
 
 | At opening | What happens |
 | --- | --- |
-| A stored copy | It answers. `latest.json` is read once in the background, and anything newer is downloaded beside it and used from the next opening |
-| Nothing stored | The files are downloaded, with a line above the page while something waits for them |
-| Only one file changed | Only that file is downloaded |
-| A newer copy that does not open | The older one answers, and those files are not tried again |
-| A copy that opened before and now does not | Its files stay and are tried again next time. This time a newer published copy is used if there is one, otherwise the server answers |
-| Too little room | The stored copy goes on answering; without one, the server does |
-| A missing or altered stored file | It is downloaded again |
-| A stored file that cannot be read | Its files stay. They are downloaded again once; when that is not possible or does not help, the server answers and the next visit tries again |
-| No connection | The stored copy answers |
+| A stored copy | It answers immediately, including offline. The worker checks for an update in the background. A failed check leaves the open data alone |
+| Nothing stored | Show progress while something waits for the files. Only downloads intended for storage promise “Your next visit will be faster.” |
+| Only one file changed | Download just that file |
+| A newer pair will not open but an older one works | Use the second try if available, then fall back to the older pair |
+| A first pair will not open | Keep the files for the second try. Only two consecutive opening failures for the same two file hashes set an unproven pair aside. A retry click clears the refusal. Different files can always be tried |
+| A previously working pair will not open | Keep its files and try a newer pair if available |
+| A stored file is missing or damaged | Download it again |
+| A stored file cannot be read | Replace it once and remember the failed read with the pair’s hashes. A working older copy keeps answering without repeated replacement downloads. Opening the pair successfully clears the record |
+| Stored files still cannot be read after a new download | With no working copy, open the verified download from memory |
+| An update will not fit beside a working copy | Keep answering from the working copy |
 
-Safari deletes what a site stored after about seven days without a visit. That is the "nothing stored" case.
+**Memory only.** Missing or refused Cache Storage, Web Locks or broadcast channels, and too little room for the files, do not spend the second try. The worker uses the files it has already downloaded or downloads them directly into memory. It releases the download once the stored files read back correctly, and releases each packed file as the API consumes it. The report says “kept only while this page is open”. Each tab holds its own copy and skips background updates. Each new opening reads the description again and may download about 9 MB.
 
-## When the server answers instead
-
-The reasons are one closed list, `COPY_PROBLEM_CAUSES` in [`copyProblems.ts`](../src/lib/browserCopy/copyProblems.ts). "Report a bug" writes who answered and why into every report. Sentry gets the tag `game_data_from` on every event, and a warning with the tag `copy_problem` for each copy that failed, except when the cause is only a lost connection. A query string is cut from every reason before it reaches either, because it holds what the visitor searched for.
-
-**A phone that runs out of memory** closes the page without telling it. While the copy is in use and the page is on screen, a mark is kept for that tab; found at the next opening, it means the browser closed the page. The server then answers that one opening, so the page cannot reload for ever. A duplicated tab carries the mark along and reads the same way, so these counts overstate lost memory a little.
+Hashed files for memory use `force-cache`, so the browser can reuse even a stale entry after verification. Private windows and small caches may discard it. Files for storage use `no-store`. A retry that bypasses the cache uses `reload` for both the description and files. A normal description check uses `no-cache`. No real phone has been tested.
 
 ## When the API's answers change shape
 
-`latest.json` carries `answer_shapes`, a fingerprint of the documented parameters and answers. The site opens a copy only when it equals `READABLE_ANSWER_SHAPES`, and `readableCopy.test.ts` recomputes that value from `src/lib/api/openapi/v1.json`. So a change to the served document needs a site release, additive changes included. The session that changes `ddo-data` makes that release and lands it with the data; the rule, and how to tell whether a change needs it, is in [`ddo-data/AGENTS.md`](https://github.com/WestonChan/ddo-data/blob/main/AGENTS.md#landing-with-the-site), under "Landing with the site". In this order:
+`latest.json` carries `answer_shapes`, a fingerprint of the documented parameters and answers. The reader checks the top pair, then `earlier_pairs` newest first, and takes the first complete description in a supported format with matching answers. Older descriptions may omit the list. If none fits, the top pair's refusal explains why. A stored pair in an unreadable shape stays unused and the site looks for a readable download.
 
-1. **Prepare this repo, without landing it.** Run `ddo-api` from the `ddo-data` branch and capture from it: `node scripts/capture-api-fixtures.mjs --api http://127.0.0.1:8089`. Read the diff of `openapi/v1.json`, change `types.ts` and the mappers to match, then set `READABLE_ANSWER_SHAPES` to the value the failing test prints. The value stands for "someone looked at the types", which no test can check. A draft pull request of this branch shows a red Published Copy run until step 2 is done, because the published copy still has the old shape.
-2. **Land `ddo-data`.** Wait until its Deploy and "Publish the browser API" runs are both green.
-3. **Land this repo at once,** then run the Published Copy workflow by hand.
+The site opens a copy only when its fingerprint equals `READABLE_ANSWER_SHAPES`, and `readableCopy.test.ts` recomputes that value from `src/lib/api/openapi/v1.json`. So a change to the served document needs a site release, additive changes included. The session that changes `ddo-data` makes that release and lands it with the data; the rule, and how to tell whether a change needs it, is in [`ddo-data/AGENTS.md`](https://github.com/WestonChan/ddo-data/blob/main/AGENTS.md#landing-with-the-site), under "Landing with the site". In this order:
 
-Between 2 and 3 a visitor with a copy keeps it, with the older data. A first visit is answered by the live API in the new shape, which the released site may not be able to read, and by nothing once that API is switched off ([ddo-data#173](https://github.com/WestonChan/ddo-data/issues/173)). So step 3 never waits for another task.
+1. **Prepare this repo, without landing it.** Run `ddo-api` from the `ddo-data` branch and capture from it: `node scripts/capture-api-fixtures.mjs --api http://127.0.0.1:8089`. Read the diff of `openapi/v1.json`, change `types.ts` and the mappers to match, then set `READABLE_ANSWER_SHAPES` to the value the failing test prints. Update the earlier entry in the shared example `src/lib/browserCopy/fixtures/earlierPair.json` to the same fingerprint. The value stands for "someone looked at the types", which no test can check. A draft pull request of this branch shows a red Published Copy run until step 2 is done, because the published copy still has the old shape.
+2. **Land `ddo-data`.** Wait for a green dataset build and browser API publish. Check that `latest.json` names this site's shape at the top or in `earlier_pairs`. Landing the site before that leaves first visits with “The site has been updated.” and no data.
+3. **Land this repo at once,** then run Published Copy by hand. Between landings the older release can still download its last compatible pair. Publishing retains up to five earlier shapes.
+
+## Bringing the backup back while the server still runs
+
+First confirm that the follower in `ddo-data` has deployed the matching dataset. Follow its `docs/browser-api.md`. Revert this site's changes for [ddo-data#173](https://github.com/WestonChan/ddo-data/issues/173) from newest to oldest, including the address check so it leaves before the address returns. Keep the version moving up. Deploy the resulting site together.
 
 ## The daily check
 
-The [Published Copy](../.github/workflows/published-copy.yml) workflow opens the site with the really published copy every day, on pull requests that touch this code, and by hand. It refuses every request to the live API. It is not part of CI, so an outage of GitHub Pages cannot turn CI red.
+The [Published Copy](../.github/workflows/published-copy.yml) workflow opens the site with the published copy every day, on pull requests that touch this code, and by hand. It refuses every request to the live API. It is not part of CI, so an outage of GitHub Pages cannot turn CI red.
 
 The check runs on Ubuntu in Chromium and Playwright's WebKit. GitHub did not always have a Mac free for WebKit, so the run went red without the WebKit job ever starting. On Linux as on the Mac, Playwright's WebKit is a separate build from Safari.
 
-- **"Visitors keep older data, or ask the server…":** the published answers changed shape and the site has not followed. Do the steps above.
+- **"Visitors keep older data…":** the top pair differs from this release. The daily check looks only at the top pair even if an earlier one works. Do the steps above.
 - **Anything else:** the published copy does not work in that browser. Compare with the last green run of "Publish the browser API" in `ddo-data`.
 
 ## Working on it
 
-- `npm run dev` downloads the copy once per address, about 9 MB, so once for each new port. To start clean, delete the site's storage in the browser's developer tools.
-- `npm run test:e2e` never uses the copy: its server answers `/v1/` from the captures and refuses any address they do not hold, so no browser test can reach the live site.
-- `npm run test:e2e:copy` opens the built site with a small stand-in pair ([`e2e/standInPair.ts`](../e2e/standInPair.ts)), with every other address blocked.
+- `npm run dev` normally stores one copy per address, so each new port starts fresh. To start clean, delete the site's storage in the browser's developer tools.
+- The ordinary `npm run test:e2e` site selects its test server, which answers `/v1/` from the captures and refuses any address they do not hold.
+- `npm run test:e2e:copy` opens the built site with a small stand-in pair ([`e2e/standInPair.ts`](../e2e/standInPair.ts)), and checks that no request goes to `/v1/`.
 - `npx playwright test --config playwright.browser-copy.config.ts --project=published-chromium` is the daily check on this machine.
 - GitHub Pages wraps every file in gzip on its way, which `fetch` removes. Measure a download against `bytes` in the description, never against `Content-Length`.

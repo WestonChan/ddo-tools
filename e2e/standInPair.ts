@@ -31,10 +31,7 @@ export function answersFromCaptures(captureFiles: string[]): StandInAnswer[] {
   })
 }
 
-export function answerTo(
-  pathAndQuery: string,
-  answers: StandInAnswer[],
-): StandInAnswer | undefined {
+function answerTo(pathAndQuery: string, answers: StandInAnswer[]): StandInAnswer | undefined {
   const parse = (address: string): URL => new URL(address, 'https://stand-in.invalid')
   const asked = parse(pathAndQuery)
   return answers.find(({ path }) => {
@@ -129,7 +126,10 @@ export class PublishedSite {
     this.publishedPair = publishedPair
   }
 
-  publish(pair: StandInPair): void {
+  private earlierPairs: StandInPair[] = []
+
+  publish(pair: StandInPair, earlierPairs: StandInPair[] = []): void {
+    this.earlierPairs = earlierPairs
     this.publishedPair = pair
   }
 
@@ -182,10 +182,16 @@ export class PublishedSite {
   }
 
   private contentsOf(file: string): Buffer | undefined {
-    const { description, contentsByFile } = this.publishedPair
-    return file === DESCRIPTION_FILE
-      ? Buffer.from(JSON.stringify(description))
-      : contentsByFile.get(file)
+    const pairs = [this.publishedPair, ...this.earlierPairs]
+    if (file !== DESCRIPTION_FILE)
+      return pairs.find((pair) => pair.contentsByFile.has(file))?.contentsByFile.get(file)
+    const earlier_pairs = this.earlierPairs.map((pair) => pair.description)
+    return Buffer.from(
+      JSON.stringify({
+        ...this.publishedPair.description,
+        earlier_pairs: earlier_pairs.length ? earlier_pairs : undefined,
+      }),
+    )
   }
 }
 

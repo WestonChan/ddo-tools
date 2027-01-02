@@ -1,3 +1,4 @@
+import { CopyError } from '../browserCopy/copyProblems'
 import { describe, expect, it } from 'vitest'
 import {
   API_HTTP_ERROR,
@@ -9,6 +10,9 @@ import {
 import { shouldRetryQuery } from './retry'
 
 describe('default query retry', () => {
+  it('does not retry a copy problem', () => {
+    expect(shouldRetryQuery(0, new CopyError('worker-stopped', 'Stopped'))).toBe(false)
+  })
   it('never retries a response contract mismatch', () => {
     const error = new ApiError(API_RESPONSE_ERROR, 0, 'Invalid envelope')
     expect([0, 1, 2, 3].map((failureCount) => shouldRetryQuery(failureCount, error))).toEqual([

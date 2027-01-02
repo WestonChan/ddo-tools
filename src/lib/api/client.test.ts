@@ -323,6 +323,22 @@ describe('fetchApiJson', () => {
     expect(isApiError(err) && err.kind).toBe(API_TIMEOUT_ERROR)
   })
 
+  it.each(['TimeoutError', 'AbortError'])(
+    'recognises %s while reading a server body',
+    async (name) => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.error(new DOMException('timed out', name))
+            },
+          }),
+        ),
+      )
+      await expect(fetchApiJson('/v1/items')).rejects.toMatchObject({ kind: API_TIMEOUT_ERROR })
+    },
+  )
+
   it('describes unknown errors generically', () => {
     expect(apiErrorDescription(new Error('boom')).heading).toMatch(/went wrong/)
   })
@@ -367,7 +383,7 @@ describe('apiErrorDescription', () => {
       expected: [
         'server',
         'The game-data service had a problem.',
-        'Retry in a moment. If it keeps happening, report it.',
+        'Retry in a moment. If the problem continues, please report a bug.',
         true,
         true,
       ],

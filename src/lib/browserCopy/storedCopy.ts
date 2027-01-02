@@ -1,7 +1,7 @@
 import { isRecord } from '../isRecord'
 import { CopyError, errorText } from './copyProblems'
 import { readPairDescription, type PairDescription, type PublishedFile } from './pairDescription'
-import { publishedAddress } from './publishedPair'
+import { publishedAddress, STALLED_DOWNLOAD_LIMIT_MS } from './publishedPair'
 import { verifiedFile, type VerifiedFile, type VerifiedPair } from './verifiedFile'
 
 const CACHE_NAME = 'browser-copy'
@@ -28,8 +28,14 @@ export async function readStoredPairs(): Promise<StoredPairs> {
 
 export async function readStoredFile(published: PublishedFile): Promise<VerifiedFile | null> {
   return withStoredFiles('shared', async (cache) => {
-    const stored = await cache.match(publishedAddress(published.file))
-    return stored ? verifiedFile(published, new Uint8Array(await stored.arrayBuffer())) : null
+    const stored = await waitForStorage('Cache.match', () =>
+      cache.match(publishedAddress(published.file)),
+    )
+    if (!stored) return null
+    const bytes = await waitForStorage('Response.arrayBuffer', () => stored.arrayBuffer())
+    return waitForStorage('stored file verification', () =>
+      verifiedFile(published, new Uint8Array(bytes)),
+    )
   })
 }
 
@@ -37,8 +43,10 @@ export async function requireRoomFor({ api, database }: PairDescription): Promis
   await withStoredFiles('exclusive', async (cache) => {
     await deleteUnnamedFiles(cache, await readRecords(cache))
     const neededBytes = api.bytes + database.bytes + RECORDS_ROOM_BYTES
-    await cache.put(TRIAL_ADDRESS, new Response(incompressibleBytes(neededBytes)))
-    await cache.delete(TRIAL_ADDRESS)
+    await waitForStorage('Cache.put', () =>
+      cache.put(TRIAL_ADDRESS, new Response(incompressibleBytes(neededBytes))),
+    )
+    await waitForStorage('Cache.delete', () => cache.delete(TRIAL_ADDRESS))
   })
 }
 
@@ -50,15 +58,19 @@ function incompressibleBytes(byteCount: number): Blob {
 
 export async function storeNextPair(
   { description, api, database }: VerifiedPair,
-  replacedReadFailure: string | null,
+  replacedReadFailure: string | undefined,
 ): Promise<void> {
   await withStoredFiles('exclusive', async (cache) => {
-    await cache.put(publishedAddress(description.api.file), new Response(api))
-    await cache.put(publishedAddress(description.database.file), new Response(database))
+    await waitForStorage('Cache.put', () =>
+      cache.put(publishedAddress(description.api.file), new Response(api)),
+    )
+    await waitForStorage('Cache.put', () =>
+      cache.put(publishedAddress(description.database.file), new Response(database)),
+    )
     const pairs = { ...(await readRecords(cache)), next: description }
     await writeRecords(
       cache,
-      replacedReadFailure === null
+      replacedReadFailure === undefined
         ? pairs
         : withRefusedDownload(pairs, description, replacedReadFailure),
     )
@@ -72,12 +84,14 @@ export async function renameStoredPair(description: PairDescription): Promise<vo
 }
 
 export async function keepOpenedPair(opened: PairDescription): Promise<void> {
-  await changeStoredPairs((pairs) => ({
-    ...(pairs.next && isSameVersion(pairs.next, opened)
-      ? { current: opened, next: null }
-      : { current: pairs.current, next: pairs.next }),
-    refusedDownloads: pairs.refusedDownloads.filter(({ files }) => files !== filesKey(opened)),
-  }))
+  await changeStoredPairs((pairs) => {
+    const isNext = pairs.next && isSameVersion(pairs.next, opened)
+    const refusedDownloads = pairs.refusedDownloads.filter(
+      ({ files }) => files !== filesKey(opened),
+    )
+    if (!isNext && refusedDownloads.length === pairs.refusedDownloads.length) return pairs
+    return { ...pairs, ...(isNext ? { current: opened, next: null } : {}), refusedDownloads }
+  })
 }
 
 export async function dropStoredPair(dropped: PairDescription): Promise<void> {
@@ -100,6 +114,7 @@ function withRefusedDownload(
   description: PairDescription,
   detail: string,
 ): StoredPairs {
+  if (downloadRefusal(pairs, description) !== null) return pairs
   const refusedDownload = { files: filesKey(description), detail }
   return { ...pairs, refusedDownloads: [...pairs.refusedDownloads, refusedDownload] }
 }
@@ -134,31 +149,140 @@ function pairsWithout(pairs: StoredPairs, dropped: PairDescription): StoredPairs
 }
 
 async function changeStoredPairs(changed: (pairs: StoredPairs) => StoredPairs): Promise<void> {
-  await withStoredFiles('exclusive', async (cache) =>
-    writeRecords(cache, changed(await readRecords(cache))),
-  )
+  await withStoredFiles('exclusive', async (cache) => {
+    const previous = await readRecords(cache)
+    const next = changed(previous)
+    if (next !== previous) await writeRecords(cache, next)
+  })
 }
+
+export class StorageError extends CopyError {}
+
+export class StorageTimeout extends StorageError {
+  readonly operation: string
+
+  constructor(operation: string) {
+    super('storage-failed', `Timed out waiting for ${operation}`)
+    this.operation = operation
+  }
+}
+
+let reportProgress: (() => void) | undefined
+
+export function onStorageProgress(report: () => void): void {
+  reportProgress = report
+}
+
+function waitForStorage<Result>(
+  operation: string,
+  start: (signal: AbortSignal, finish: () => void, renew: () => void) => Promise<Result>,
+): Promise<Result> {
+  const waiting = new AbortController()
+  let timeout: ReturnType<typeof setTimeout>
+  const finish = (): void => clearTimeout(timeout)
+  return new Promise<Result>((resolve, reject) => {
+    const renew = (): void => {
+      reportProgress?.()
+      finish()
+      timeout = setTimeout(() => {
+        const failure = new StorageTimeout(operation)
+        reject(failure)
+        waiting.abort(failure)
+      }, STALLED_DOWNLOAD_LIMIT_MS)
+    }
+    renew()
+    start(waiting.signal, finish, renew).then(resolve, reject)
+  }).finally(() => {
+    finish()
+    reportProgress?.()
+  })
+}
+
+export function withStorageLock<Result>(
+  name: string,
+  mode: LockMode,
+  work: () => Promise<Result>,
+  whileWaiting?: (renew: () => void) => void,
+): Promise<Result> {
+  return waitForStorage(name, (signal, finish, renew) => {
+    whileWaiting?.(renew)
+    return new Promise<Result>((resolve, reject) => {
+      navigator.locks
+        .request(name, { mode, signal }, () => {
+          if (signal.aborted) throw signal.reason
+          finish()
+          const result = work()
+          resolve(result)
+          return result
+        })
+        .catch(reject)
+    })
+  })
+}
+
+let blockedLock: StorageTimeout | undefined
 
 async function withStoredFiles<Result>(
   mode: LockMode,
   work: (cache: Cache) => Promise<Result>,
 ): Promise<Result> {
-  return navigator.locks.request(STORED_FILES_LOCK, { mode }, async () => {
+  const workInCache = async (): Promise<Result> => {
     try {
-      return await work(await caches.open(CACHE_NAME))
+      return await work(await waitForStorage('CacheStorage.open', () => caches.open(CACHE_NAME)))
     } catch (error) {
-      const isRoomLacking = error instanceof Error && error.name === 'QuotaExceededError'
-      throw new CopyError(isRoomLacking ? 'no-room' : 'storage-refused', errorText(error), {
-        cause: error,
-      })
+      throw storageFailure(error)
+    }
+  }
+  if (blockedLock) {
+    if (mode === 'shared') return workInCache()
+    throw blockedLock
+  }
+  try {
+    if (!navigator.locks || !globalThis.caches)
+      throw new StorageError('storage-refused', 'Cache Storage or Web Locks unavailable')
+    return await withStorageLock(STORED_FILES_LOCK, mode, workInCache)
+  } catch (error) {
+    if (error instanceof StorageTimeout && error.operation === STORED_FILES_LOCK) {
+      blockedLock = error
+      if (mode === 'shared') return workInCache()
+    }
+    throw storageFailure(error)
+  }
+}
+
+export function storageFailure(error: unknown): CopyError {
+  if (error instanceof CopyError) return error
+  const name = error instanceof Error ? error.name : ''
+  const problem =
+    name === 'QuotaExceededError'
+      ? 'no-room'
+      : name === 'SecurityError' || name === 'NotAllowedError'
+        ? 'storage-refused'
+        : 'storage-failed'
+  return new StorageError(problem, errorText(error), { cause: error })
+}
+
+export async function forgetRefusedDownloads(): Promise<void> {
+  await withStoredFiles('exclusive', async (cache) => {
+    const records = await storedRecords(cache)
+    if (records && Array.isArray(records.refusedDownloads) && records.refusedDownloads.length) {
+      await saveRecords(cache, { ...records, refusedDownloads: [] })
     }
   })
 }
 
+async function storedRecords(cache: Cache): Promise<Record<string, unknown> | null> {
+  const stored = await waitForStorage('Cache.match', () => cache.match(RECORDS_ADDRESS))
+  if (!stored) return null
+  const records: unknown = await waitForStorage('Response.json', () =>
+    stored.json().catch(() => null),
+  )
+  return isRecord(records) ? records : null
+}
+
 async function readRecords(cache: Cache): Promise<StoredPairs> {
-  const stored = await cache.match(RECORDS_ADDRESS)
-  const records: unknown = await stored?.json().catch(() => null)
-  if (!isRecord(records)) return { current: null, next: null, refusedDownloads: [] }
+  const records = await storedRecords(cache)
+  if (!records) return { current: null, next: null, refusedDownloads: [] }
   return {
     current: readPairDescription(records.current).description,
     next: readPairDescription(records.next).description,
@@ -176,8 +300,17 @@ function isRefusedDownload(candidate: unknown): candidate is RefusedDownload {
   )
 }
 
+async function saveRecords(
+  cache: Cache,
+  records: StoredPairs | Record<string, unknown>,
+): Promise<void> {
+  await waitForStorage('Cache.put', () =>
+    cache.put(RECORDS_ADDRESS, new Response(JSON.stringify(records))),
+  )
+}
+
 async function writeRecords(cache: Cache, pairs: StoredPairs): Promise<void> {
-  await cache.put(RECORDS_ADDRESS, new Response(JSON.stringify(pairs)))
+  await saveRecords(cache, pairs)
   await deleteUnnamedFiles(cache, pairs)
 }
 
@@ -185,7 +318,8 @@ async function deleteUnnamedFiles(cache: Cache, pairs: StoredPairs): Promise<voi
   const namedAddresses = [pairs.current, pairs.next].flatMap((pair) =>
     pair ? [publishedAddress(pair.api.file), publishedAddress(pair.database.file)] : [],
   )
-  for (const request of await cache.keys()) {
-    if (![RECORDS_ADDRESS, ...namedAddresses].includes(request.url)) await cache.delete(request)
+  for (const request of await waitForStorage('Cache.keys', () => cache.keys())) {
+    if (![RECORDS_ADDRESS, ...namedAddresses].includes(request.url))
+      await waitForStorage('Cache.delete', () => cache.delete(request))
   }
 }

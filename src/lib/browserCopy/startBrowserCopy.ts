@@ -2,9 +2,9 @@ import type { AnswerSource } from '../api/answerSource'
 import { answersFromCopy } from './copyAnswers'
 import type { CopyVersion, MessageFromCopy } from './copyMessages'
 import { CopyError, errorText } from './copyProblems'
-import { reportAnswerer } from './copyReport'
-import { startCopyWorker } from './copyWorker'
-import { markCopyAsRunning, takeClosedPageMark } from './runningMark'
+import { reportAnswerer, reportCopyFailure } from './copyReport'
+import { startCopyWorker, type CopyAttempt } from './copyWorker'
+import { markCopyAsRunning } from './runningMark'
 
 const OPENING_SILENCE_LIMIT_MS = 30_000
 
@@ -12,50 +12,28 @@ const NEEDED_BROWSER_FEATURES: Record<string, () => unknown> = {
   Workers: () => globalThis.Worker,
   WebAssembly: () => globalThis.WebAssembly,
   DecompressionStream: () => globalThis.DecompressionStream,
-  BroadcastChannel: () => globalThis.BroadcastChannel,
-  'Cache Storage': () => globalThis.caches,
-  'Web Locks': () => navigator.locks,
   'Web Crypto': () => crypto.subtle,
 }
 
 export async function startBrowserCopy({
-  answerWithoutCopy,
   onCopyLost,
+  attempt = 'first',
+  wasRequested = false,
 }: {
-  answerWithoutCopy: AnswerSource
-  onCopyLost: () => void
+  onCopyLost: (error: CopyError) => void
+  attempt?: CopyAttempt
+  wasRequested?: boolean
 }): Promise<AnswerSource> {
-  reportAnswerer({ kind: 'opening-copy', download: null })
   try {
-    refuseAfterClosedPage()
     requireBrowserFeatures()
-    const { worker, version, stop } = await openedCopy()
+    const { worker, version, stop } = await openedCopy(wasRequested ? 'click' : attempt)
     reportAnswerer({ kind: 'copy', version })
-    return answersFromCopy(worker, {
-      answerWithoutCopy,
-      onFailure: (error) => {
-        stop()
-        reportServerAnswers(error)
-        onCopyLost()
-      },
+    return answersFromCopy(worker, (error) => {
+      stop()
+      onCopyLost(error)
     })
   } catch (error) {
-    reportServerAnswers(error)
-    return answerWithoutCopy
-  }
-}
-
-function reportServerAnswers(error: unknown): void {
-  reportAnswerer({
-    kind: 'server',
-    problem: error instanceof CopyError ? error.problem : 'worker-stopped',
-    detail: errorText(error),
-  })
-}
-
-function refuseAfterClosedPage(): void {
-  if (takeClosedPageMark()) {
-    throw new CopyError('page-was-closed', 'The next visit tries the copy again')
+    throw error instanceof CopyError ? error : new CopyError('worker-stopped', errorText(error))
   }
 }
 
@@ -74,9 +52,18 @@ interface OpenedCopy {
   stop: () => void
 }
 
-async function openedCopy(): Promise<OpenedCopy> {
-  const worker = startCopyWorker()
-  let stopMarking = (): void => {}
+async function openedCopy(attempt: CopyAttempt): Promise<OpenedCopy> {
+  let worker: Worker
+  try {
+    worker = startCopyWorker(attempt)
+  } catch (error) {
+    throw new CopyError('code-not-loaded', errorText(error))
+  }
+  const stopMarking = markCopyAsRunning()
+  worker.addEventListener('message', ({ data }: MessageEvent<MessageFromCopy>) => {
+    if (data.kind === 'copy-failure')
+      reportCopyFailure(new CopyError(data.problem, data.detail), data.outcome)
+  })
   const stop = (): void => {
     worker.terminate()
     stopMarking()
@@ -98,16 +85,18 @@ async function openedCopy(): Promise<OpenedCopy> {
         ({ data }: MessageEvent<MessageFromCopy>) => {
           limitSilence()
           if (data.kind === 'downloading') {
-            const { receivedBytes, totalBytes } = data
-            reportAnswerer({ kind: 'opening-copy', download: { receivedBytes, totalBytes } })
+            const { receivedBytes, totalBytes, isInMemory } = data
+            reportAnswerer({
+              kind: 'opening-copy',
+              download: { receivedBytes, totalBytes, isInMemory },
+            })
           }
-          if (data.kind === 'opening') {
-            stopMarking()
-            stopMarking = markCopyAsRunning()
+          if (data.kind === 'opening' || data.kind === 'checking') {
             reportAnswerer({ kind: 'opening-copy', download: null })
           }
           if (data.kind === 'opened') resolve({ worker, version: data.version, stop })
-          if (data.kind === 'not-opened') reject(new CopyError(data.problem, data.detail))
+          if (data.kind === 'not-opened')
+            reject(new CopyError(data.problem, data.detail, { failedFiles: data.failedFiles }))
         },
         { signal: openingListeners.signal },
       )
@@ -115,7 +104,11 @@ async function openedCopy(): Promise<OpenedCopy> {
         'error',
         (event) => {
           event.preventDefault()
-          reject(new CopyError('worker-stopped', event.message))
+          reject(
+            event.message
+              ? new CopyError('worker-stopped', event.message)
+              : new CopyError('code-not-loaded', 'The worker script did not load'),
+          )
         },
         { signal: openingListeners.signal },
       )

@@ -1,11 +1,11 @@
-import { currentAnswerRequest } from './answerSource'
+import { CopyError } from '../browserCopy/copyProblems'
+import { currentAnswerRequest, SERVER_TIMEOUT_MS } from './answerSource'
 import type { ApiPage, ApiQueryParameters } from './types'
 
 export const API_BASE_URL: string = (
   import.meta.env.VITE_API_URL || window.location.origin
 ).replace(/\/$/, '')
 
-const API_TIMEOUT_MS = 30_000
 const HTTP_ERROR_BODY_MAX_LENGTH = 300
 export const WHOLE_LIST_PAGE_LIMIT = 10_000
 
@@ -72,24 +72,35 @@ export function apiUrl(path: string, queryParameters?: ApiQueryParameters): stri
   return queryString ? `${url}?${queryString}` : url
 }
 
+function isTimeout(error: unknown): boolean {
+  return (
+    (error instanceof DOMException || error instanceof Error) &&
+    (error.name === 'AbortError' || error.name === 'TimeoutError')
+  )
+}
+
 export async function fetchApiJson<T>(
   path: string,
   queryParameters?: ApiQueryParameters,
   cache?: RequestCache,
 ): Promise<T> {
-  const answerRequest = currentAnswerRequest()
-  const requestAnswer = answerRequest instanceof Promise ? await answerRequest : answerRequest
-  const abortController = new AbortController()
-  const abortTimer = setTimeout(() => abortController.abort(), API_TIMEOUT_MS)
+  const { send, isCurrent } = currentAnswerRequest()
+  const requireCurrentSource = (): void => {
+    if (!isCurrent())
+      throw new ApiError(API_RESPONSE_ERROR, 0, `The answer source changed while reading ${path}`)
+  }
   const url = apiUrl(path, queryParameters)
   try {
-    const response = await requestAnswer(url, {
-      signal: abortController.signal,
+    const response = await send(url, {
       headers: { accept: 'application/json' },
       ...(cache ? { cache } : {}),
     })
     if (!response.ok) {
-      const errorBodyText = await response.text().catch(() => '')
+      const errorBodyText = await response.text().catch((error: unknown) => {
+        if (isTimeout(error)) throw error
+        return ''
+      })
+      requireCurrentSource()
       const errorBodyCharacters = Array.from(errorBodyText)
       const errorBodyPreview =
         errorBodyCharacters.length > HTTP_ERROR_BODY_MAX_LENGTH
@@ -103,27 +114,29 @@ export async function fetchApiJson<T>(
         { responseErrorText: responseErrorTextFromBody(errorBodyText) },
       )
     }
+    let answer: T
     try {
-      return (await response.json()) as T
+      answer = (await response.json()) as T
     } catch (error) {
+      if (isTimeout(error)) throw error
       throw new ApiError(API_RESPONSE_ERROR, 0, `Invalid response for ${path}: body is not JSON`, {
         cause: error,
       })
     }
+    requireCurrentSource()
+    return answer
   } catch (err) {
-    if (err instanceof ApiError) throw err
-    if (err instanceof DOMException && err.name === 'AbortError') {
+    if (err instanceof ApiError || err instanceof CopyError) throw err
+    if (isTimeout(err)) {
       throw new ApiError(
         API_TIMEOUT_ERROR,
         0,
-        `Request timed out after ${API_TIMEOUT_MS / 1000}s: ${path}`,
+        `Request timed out after ${SERVER_TIMEOUT_MS / 1000}s: ${path}`,
       )
     }
     throw new ApiError(API_NETWORK_ERROR, 0, err instanceof Error ? err.message : 'Network error', {
       cause: err,
     })
-  } finally {
-    clearTimeout(abortTimer)
   }
 }
 
@@ -241,7 +254,7 @@ export function apiErrorDescription(
         return {
           kind: 'server',
           heading: 'The game-data service had a problem.',
-          hint: 'Retry in a moment. If it keeps happening, report it.',
+          hint: 'Retry in a moment. If the problem continues, please report a bug.',
           canRetry: true,
           canReport: true,
         }

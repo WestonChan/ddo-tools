@@ -1,3 +1,4 @@
+import { CopyError } from '../browserCopy/copyProblems'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { capturedRejection } from '../../test/capturedAnswer'
 import {
@@ -38,6 +39,39 @@ async function apiErrorOf(request: Promise<unknown>): Promise<ApiError> {
 }
 
 describe('fetchApiJson with a chosen answer source', () => {
+  it('refuses before any source is chosen without fetching', async () => {
+    refuseServerRequests()
+    vi.resetModules()
+    const client = await import('./client')
+    await expect(client.fetchApiJson('/v1/items')).rejects.toThrow()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+  it('refuses a body still being read when the source is replaced', async () => {
+    let finishBody: () => void = () => {}
+    const response = new Response(
+      new ReadableStream({
+        start(controller) {
+          finishBody = () => {
+            controller.enqueue(new TextEncoder().encode('{"version":"first"}'))
+            controller.close()
+          }
+        },
+      }),
+    )
+    chooseAnswerSource(() => () => Promise.resolve(response))
+    const pending = fetchApiJson('/v1/version')
+    await vi.waitFor(() => expect(response.bodyUsed).toBe(true))
+    chooseAnswerSource(() => () => Promise.resolve(Response.json({ version: 'second' })))
+    await expect(fetchApiJson('/v1/version')).resolves.toEqual({ version: 'second' })
+    finishBody()
+    await expect(pending).rejects.toMatchObject({ kind: 'api-response' })
+  })
+
+  it('passes on the copy problem itself', async () => {
+    const failure = new CopyError('no-room', 'Quota')
+    chooseAnswerSource(() => () => Promise.reject(failure))
+    await expect(fetchApiJson('/v1/items')).rejects.toBe(failure)
+  })
   it('asks the chosen source, and not the server, for the same address and headers', async () => {
     refuseServerRequests()
     const answerSource = vi.fn<AnswerSource>(() => Promise.resolve(Response.json({ total: 3 })))
@@ -46,7 +80,6 @@ describe('fetchApiJson with a chosen answer source', () => {
     expect(answerSource).toHaveBeenCalledExactlyOnceWith(
       apiUrl('/v1/items', { q: 'ring' }),
       {
-        signal: expect.any(AbortSignal),
         headers: { accept: 'application/json' },
         cache: 'reload',
       },
@@ -88,30 +121,35 @@ describe('fetchApiJson with a chosen answer source', () => {
     })
   })
 
-  it('starts the 30 seconds of a request only once its source has started', async () => {
+  it('lets another source take longer than 30 seconds to start and to answer', async () => {
     vi.useFakeTimers()
     refuseServerRequests()
     const finishStarting = chooseSlowlyStartedSource()
     const answered = fetchApiJson('/v1/items').catch((error: unknown) => error)
     await vi.advanceTimersByTimeAsync(120_000)
-    finishStarting((_url, { signal }) =>
-      signal?.aborted
-        ? Promise.reject(signal.reason)
-        : Promise.resolve(Response.json({ total: 1 })),
+    finishStarting(
+      (_url, { signal }) =>
+        new Promise((resolve, reject) => {
+          signal?.addEventListener('abort', () => reject(signal.reason))
+          setTimeout(() => resolve(Response.json({ total: 1 })), 59_000)
+        }),
     )
+    await vi.advanceTimersByTimeAsync(59_000)
     expect(await answered).toEqual({ total: 1 })
   })
 
-  it('ends a request the chosen source has not answered in 30 seconds', async () => {
-    vi.useFakeTimers()
-    refuseServerRequests()
-    const neverAnswer: AnswerSource = (_url, { signal }) =>
-      new Promise((_resolve, reject) => {
-        signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
-      })
-    chooseAnswerSource(() => neverAnswer)
+  it('ends a server request at 30 seconds', async () => {
+    const controller = new AbortController()
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(controller.signal)
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+        }),
+    )
     const error = apiErrorOf(fetchApiJson('/v1/items'))
-    await vi.advanceTimersByTimeAsync(30_000)
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(30_000)
+    controller.abort(new DOMException('timed out', 'TimeoutError'))
     expect((await error).kind).toBe(API_TIMEOUT_ERROR)
   })
 })

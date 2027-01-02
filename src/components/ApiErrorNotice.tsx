@@ -1,5 +1,9 @@
-import type { JSX, ReactNode } from 'react'
+import { useSyncExternalStore, type JSX, type ReactNode } from 'react'
 import { API_BASE_URL, apiErrorDescription } from '../lib/api'
+import { CopyError } from '../lib/browserCopy/copyProblems'
+import { subscribeToAnswerer, wasCopyReported } from '../lib/browserCopy/copyReport'
+import { restartCopy } from '../lib/browserCopy/copySource'
+import { CopyProblemNotice } from './CopyProblemNotice'
 import { githubIssueUrls } from '../lib/githubIssue'
 import { StatusNotice } from './StatusNotice'
 
@@ -22,6 +26,22 @@ export function ApiErrorNotice({
   heading,
   isCompact = false,
 }: ApiErrorNoticeProps): JSX.Element {
+  const wasReported = useSyncExternalStore(
+    subscribeToAnswerer,
+    () => error instanceof CopyError && wasCopyReported(error.problem),
+  )
+  if (error instanceof CopyError)
+    return (
+      <CopyProblemNotice
+        key={error.problem}
+        problem={error.problem}
+        wasReported={wasReported}
+        restart={restartCopy}
+        onRetry={onRetry}
+        additionalActions={additionalActions}
+        isCompact={isCompact}
+      />
+    )
   const description = apiErrorDescription(error, { missingResourceName })
   const reportedError = error instanceof Error ? error : new Error(String(error))
   const reportUrl = description.canReport

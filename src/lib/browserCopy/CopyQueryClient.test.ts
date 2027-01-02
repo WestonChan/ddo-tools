@@ -8,7 +8,6 @@ import {
 import { answerFromServer, chooseAnswerSource, type AnswerSource } from '../api/answerSource'
 import { fetchApiJson } from '../api/client'
 import { CopyQueryClient } from './CopyQueryClient'
-import { reportAnswerer } from './copyReport'
 
 const isOnScreenByPath = new Map<string, () => boolean>()
 const answerSource = vi.fn<AnswerSource>((url, _request, isAnswerOnScreen) => {
@@ -21,7 +20,6 @@ afterEach(() => {
   isOnScreenByPath.clear()
   answerSource.mockClear()
   onlineManager.setOnline(true)
-  reportAnswerer({ kind: 'server', problem: null, detail: null })
 })
 
 function isOnScreen(path: string): boolean | undefined {
@@ -75,9 +73,9 @@ it('hands on what the query function is given and returns, and leaves a skipped 
   ).toBe(skipToken)
 })
 
-function mountedQueryClient(): CopyQueryClient {
+function mountedQueryClient(networkMode: 'online' | 'always'): CopyQueryClient {
   const queryClient = new CopyQueryClient({
-    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+    defaultOptions: { queries: { staleTime: Infinity, retry: false, networkMode } },
   })
   queryClient.mount()
   return queryClient
@@ -93,7 +91,7 @@ const pagesOptions = {
 
 it('holds a further page back while the server answers and is offline, and asks for that page alone', async () => {
   askForPage.mockClear()
-  const queryClient = mountedQueryClient()
+  const queryClient = mountedQueryClient('online')
   const observer = new InfiniteQueryObserver(queryClient, pagesOptions)
   const stopShowing = observer.subscribe(() => {})
   await vi.waitFor(() => expect(observer.getCurrentResult().data?.pages).toEqual([0]))
@@ -112,9 +110,8 @@ it('holds a further page back while the server answers and is offline, and asks 
 
 it('asks an open copy without waiting for a connection, and nothing again when it returns', async () => {
   askForPage.mockClear()
-  reportAnswerer({ kind: 'copy', version: { apiCommit: '18e528f', builtAt: '2026-12-25' } })
   onlineManager.setOnline(false)
-  const queryClient = mountedQueryClient()
+  const queryClient = mountedQueryClient('always')
   const observer = new InfiniteQueryObserver(queryClient, pagesOptions)
   const stopShowing = observer.subscribe(() => {})
   await vi.waitFor(() => expect(observer.getCurrentResult().data?.pages).toEqual([0]))

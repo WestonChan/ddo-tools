@@ -15,10 +15,14 @@ const captures = Object.entries(manifest).map(([file, capture]) => {
 
 const { values } = parseArgs({
   options: {
-    api: { type: 'string', default: 'https://ddo-data.fly.dev' },
+    api: { type: 'string' },
     file: { type: 'string', multiple: true },
   },
 })
+if (!values.api)
+  throw new Error(
+    'An API address is required. Run node scripts/capture-api-fixtures.mjs --api http://127.0.0.1:8089',
+  )
 for (const file of values.file ?? []) {
   if (!Object.hasOwn(manifest, file)) throw new Error(`Unknown capture: ${file}`)
 }

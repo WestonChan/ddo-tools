@@ -10,7 +10,7 @@ test('the published copy gives the answers this site was written for', async ({ 
   expect(response.status()).toBe(200)
   expect(
     readPairDescription(await response.json()).refusal,
-    'Visitors keep older data, or ask the server, until this site reads the published copy: capture openapi/v1.json again and follow the order in docs/browser-copy.md',
+    'Visitors keep older data until this site reads the published copy: capture openapi/v1.json again and follow the order in docs/browser-copy.md',
   ).toBeNull()
 })
 

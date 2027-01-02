@@ -4,6 +4,7 @@ export const COPY_PROBLEM_CAUSES = {
     'a page that had the copy open was not closed in the usual way, as when memory runs out',
   'unsupported-browser': 'this browser lacks something the copy needs',
   'storage-refused': 'this browser did not let the site store the copy',
+  'storage-failed': 'browser storage failed or stopped responding',
   'no-room': 'this browser had too little room to keep the copy',
   'copy-unreachable': 'the published copy could not be reached',
   'malformed-description': 'the description of the published copy could not be read',
@@ -24,11 +25,17 @@ export type CopyProblem = keyof typeof COPY_PROBLEM_CAUSES
 
 export class CopyError extends Error {
   readonly problem: CopyProblem
+  readonly failedFiles?: string
 
-  constructor(problem: CopyProblem, detail: string, options?: ErrorOptions) {
+  constructor(
+    problem: CopyProblem,
+    detail: string,
+    options?: ErrorOptions & { failedFiles?: string },
+  ) {
     super(detail, options)
     this.name = 'CopyError'
     this.problem = problem
+    this.failedFiles = options?.failedFiles
   }
 }
 

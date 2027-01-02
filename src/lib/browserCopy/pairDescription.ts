@@ -1,5 +1,5 @@
-import { isRecord } from '../isRecord'
-import { READABLE_ANSWER_SHAPES, READABLE_COPY_FORMAT } from './readableCopy'
+import { isRecord } from '../isRecord.ts'
+import { READABLE_ANSWER_SHAPES, READABLE_COPY_FORMAT } from './readableCopy.ts'
 
 export interface PublishedFile {
   file: string
@@ -25,12 +25,28 @@ export type ReadPairDescription =
 const PUBLISHED_FILE_NAME = /^[\w-]+\.bin$/
 const SHA256 = /^[0-9a-f]{64}$/
 
-export function readPairDescription(candidate: unknown): ReadPairDescription {
+export function readPublishedDescription(
+  candidate: unknown,
+  readableShapes = READABLE_ANSWER_SHAPES,
+): ReadPairDescription {
+  const top = readPairDescription(candidate, readableShapes)
+  if (top.description || !isRecord(candidate) || !Array.isArray(candidate.earlier_pairs)) return top
+  for (const earlier of candidate.earlier_pairs) {
+    const pair = readPairDescription(earlier, readableShapes)
+    if (pair.description) return pair
+  }
+  return top
+}
+
+export function readPairDescription(
+  candidate: unknown,
+  readableShapes = READABLE_ANSWER_SHAPES,
+): ReadPairDescription {
   if (!isRecord(candidate) || typeof candidate.format !== 'number')
     return refused('malformed-description')
   if (candidate.format !== READABLE_COPY_FORMAT) return refused('unknown-format')
   if (!hasPairFields(candidate)) return refused('malformed-description')
-  if (candidate.answer_shapes !== READABLE_ANSWER_SHAPES) return refused('other-answer-shapes')
+  if (candidate.answer_shapes !== readableShapes) return refused('other-answer-shapes')
   return { description: candidate, refusal: null }
 }
 

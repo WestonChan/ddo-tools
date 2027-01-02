@@ -54,17 +54,32 @@ async function changeWorkerScope(context: BrowserContext, script: string): Promi
   })
 }
 
-async function startCopy(page: Page): Promise<void> {
+async function startCopy(
+  page: Page,
+  attempt: 'first' | 'retry' | 'click' = 'first',
+): Promise<void> {
   if (!page.url().endsWith('/')) await page.goto('/')
-  await page.evaluate(async (modulePath) => {
-    const copyWindow = window as unknown as CopyWindow
-    const { startCopyWorker } = (await import(modulePath)) as typeof copyWorkerModule
-    copyWindow.messagesFromCopy = []
-    copyWindow.copyWorker = startCopyWorker()
-    copyWindow.copyWorker.addEventListener('message', ({ data }) => {
-      copyWindow.messagesFromCopy.push(data as MessageFromCopy)
-    })
-  }, COPY_WORKER_MODULE)
+  await page.evaluate(
+    async ({ modulePath, attempt }) => {
+      const copyWindow = window as unknown as CopyWindow
+      const { startCopyWorker } = (await import(modulePath)) as typeof copyWorkerModule
+      const previous = copyWindow.messagesFromCopy?.find((message) => message.kind === 'not-opened')
+      copyWindow.messagesFromCopy = []
+      copyWindow.copyWorker = startCopyWorker(
+        attempt === 'retry' && previous?.failedFiles
+          ? { failedFiles: previous.failedFiles }
+          : attempt,
+      )
+      copyWindow.copyWorker.addEventListener('message', ({ data }) => {
+        copyWindow.messagesFromCopy.push(data as MessageFromCopy)
+      })
+    },
+    { modulePath: COPY_WORKER_MODULE, attempt },
+  )
+}
+
+function messagesFromCopy(page: Page): Promise<MessageFromCopy[]> {
+  return page.evaluate(() => (window as unknown as CopyWindow).messagesFromCopy)
 }
 
 async function openedCopy(page: Page): Promise<OpenedCopy> {
@@ -73,7 +88,7 @@ async function openedCopy(page: Page): Promise<OpenedCopy> {
   let messages: MessageFromCopy[] = []
   await expect
     .poll(async () => {
-      messages = await page.evaluate(() => (window as unknown as CopyWindow).messagesFromCopy)
+      messages = await messagesFromCopy(page)
       return messages.some(isOutcome)
     })
     .toBe(true)
@@ -261,6 +276,20 @@ test('a pair for another release of the site is not downloaded, and the stored o
   expect(await commitAnsweredBy(page)).toBe('first')
 })
 
+test('a first visit downloads the readable earlier pair and a later visit reuses it', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, pairOfOtherRelease)
+  site.publish(pairOfOtherRelease, [firstPair])
+  expect((await openCopy(page)).outcome).toEqual(opened(firstPair))
+  expect(site.requestedFiles.sort()).toEqual([...filesOf(firstPair), 'latest.json'].sort())
+  site.forgetRequests()
+  expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+  await expectUpdateCheckToEnd(page, site)
+  expect(site.requestedFiles).toEqual(['latest.json'])
+})
+
 test('with nothing stored, a pair for another release of the site is refused', async ({
   page,
   context,
@@ -341,18 +370,7 @@ for (const { name, contents, problem } of [
   })
 }
 
-test('a file that is gone makes the description be read again, once', async ({ page, context }) => {
-  const site = await publishedSite(context, newerPair)
-  const earlierDescription = Buffer.from(JSON.stringify(firstPair.description))
-  site.serveOnceInstead('latest.json', earlierDescription)
-  expect((await openCopy(page)).outcome).toEqual(opened(newerPair))
-  expect(site.requestCount('latest.json')).toBe(2)
-})
-
-test('a file that stays gone is reported after the second description', async ({
-  page,
-  context,
-}) => {
+test('a file that stays gone is reported after one description', async ({ page, context }) => {
   const site = await publishedSite(context, {
     description: firstPair.description,
     contentsByFile: new Map(),
@@ -361,7 +379,7 @@ test('a file that stays gone is reported after the second description', async ({
     kind: 'not-opened',
     problem: 'file-missing',
   })
-  expect(site.requestCount('latest.json')).toBe(2)
+  expect(site.requestCount('latest.json')).toBe(1)
 })
 
 for (const [damage, contents] of [
@@ -400,15 +418,47 @@ test('a newer pair that will not open leaves the working one, and is not tried a
   await expectUpdateCheckToEnd(page, site)
   expect(await storedFiles(page)).toEqual(filesOf(firstPair, unopenablePair))
 
-  const expectWorkingPairAlone = async (): Promise<void> => {
-    site.forgetRequests()
-    expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
-    await expectUpdateCheckToEnd(page, site)
-    expect(site.requestedFiles).toEqual(['latest.json'])
-    expect(await storedFiles(page)).toEqual(filesOf(firstPair))
-  }
-  await expectWorkingPairAlone()
-  await expectWorkingPairAlone()
+  site.forgetRequests()
+  expect((await reopenCopy(page)).outcome).toMatchObject({
+    kind: 'not-opened',
+    problem: 'would-not-open',
+  })
+  await startCopy(page, 'retry')
+  const fallback = await openedCopy(page)
+  expect(fallback.outcome).toEqual(opened(firstPair))
+  expect(fallback.messages).toContainEqual(
+    expect.objectContaining({
+      kind: 'copy-failure',
+      problem: 'would-not-open',
+      outcome: 'older-data',
+    }),
+  )
+  await expectUpdateCheckToEnd(page, site)
+  expect(await storedFiles(page)).toEqual(filesOf(firstPair))
+  site.forgetRequests()
+  expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+  await expectUpdateCheckToEnd(page, site)
+  expect(site.requestedFiles).toEqual(['latest.json'])
+  expect(
+    (await openedCopy(page)).messages.filter((message) => message.kind === 'copy-failure'),
+  ).toEqual([])
+  expect(await storedFiles(page)).toEqual(filesOf(firstPair))
+})
+
+test('a first pair survives one failed opening and opens in the second worker without a download', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, firstPair)
+  await changeWorkerScope(context, FAIL_FIRST_OPENING)
+  expect((await openCopy(page)).outcome).toEqual(failedForLackOfMemory)
+  expect(await storedFiles(page)).toEqual(filesOf(firstPair))
+  await context.unroute(COPY_WORKER_ADDRESS)
+  site.forgetRequests()
+  await startCopy(page, 'retry')
+  expect((await openedCopy(page)).outcome).toEqual(opened(firstPair))
+  await expectUpdateCheckToEnd(page, site)
+  expect(site.requestedFiles).toEqual(['latest.json'])
 })
 
 test('a first pair that will not open says why, and is not downloaded again', async ({
@@ -421,12 +471,28 @@ test('a first pair that will not open says why, and is not downloaded again', as
     problem: 'would-not-open',
     detail: expect.stringContaining('The stand-in copy does not open'),
   }
-  expect((await openCopy(page)).outcome).toEqual(wouldNotOpen)
+  expect((await openCopy(page)).outcome).toMatchObject(wouldNotOpen)
+  expect(await storedFiles(page)).toEqual(filesOf(unopenablePair))
+  site.forgetRequests()
+  await startCopy(page, 'retry')
+  expect((await openedCopy(page)).outcome).toMatchObject(wouldNotOpen)
+  expect(site.requestCount(unopenablePair.description.api.file)).toBe(0)
   expect(await storedFiles(page)).toEqual([])
   site.forgetRequests()
-  expect((await reopenCopy(page)).outcome).toEqual(wouldNotOpen)
+  expect((await reopenCopy(page)).outcome).toMatchObject(wouldNotOpen)
   expect(site.requestedFiles).toEqual(['latest.json'])
 })
+
+async function expectWaitingTab(secondTab: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      secondTab.evaluate(async () => {
+        const { pending = [] } = await navigator.locks.query()
+        return pending.length
+      }),
+    )
+    .toBe(1)
+}
 
 test('two tabs opened at once download one copy, and both show it arriving', async ({
   page,
@@ -438,14 +504,7 @@ test('two tabs opened at once download one copy, and both show it arriving', asy
   await startCopy(page)
   await expect.poll(() => site.requestCount(databaseFile)).toBe(1)
   await startCopy(secondTab)
-  await expect
-    .poll(() =>
-      secondTab.evaluate(async () => {
-        const { pending = [] } = await navigator.locks.query()
-        return pending.length
-      }),
-    )
-    .toBe(1)
+  await expectWaitingTab(secondTab)
   releaseDatabase()
   expect((await openedCopy(page)).outcome).toEqual(opened(firstPair))
   const secondCopy = await openedCopy(secondTab)
@@ -455,6 +514,182 @@ test('two tabs opened at once download one copy, and both show it arriving', asy
   expect(site.requestCount(firstPair.description.api.file)).toBe(1)
   expect(await commitAnsweredBy(page)).toBe('first')
   expect(await commitAnsweredBy(secondTab)).toBe('first')
+})
+
+test('a waiting tab sees a memory download before the next file arrives', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, firstPair)
+  const { api, database } = firstPair.description
+  const releaseApi = site.holdBack(api.file)
+  const releaseDatabase = site.holdBack(database.file)
+  await page.goto('/')
+  await leaveNoRoom(page)
+  await startCopy(page)
+  await expect.poll(() => site.requestCount(api.file)).toBe(1)
+  const second = await context.newPage()
+  await startCopy(second)
+  await expectWaitingTab(second)
+  releaseApi()
+  await expect
+    .poll(() => messagesFromCopy(second))
+    .toContainEqual({
+      kind: 'downloading',
+      isInMemory: true,
+      receivedBytes: api.bytes,
+      totalBytes: api.bytes + database.bytes,
+    })
+  releaseDatabase()
+  for (const tab of [page, second])
+    expect((await openedCopy(tab)).outcome).toEqual(inMemory(firstPair))
+})
+
+for (const visit of ['first', 'returning', 'retry']) {
+  for (const blocked of ['shared', 'exclusive', 'CacheStorage.open'] as const) {
+    test(`a ${visit} visit answers despite a stalled ${blocked} operation`, async ({
+      page,
+      context,
+    }) => {
+      test.setTimeout(65_000)
+      const site = await publishedSite(context, firstPair)
+      if (visit !== 'first') {
+        expect((await openCopy(page)).outcome).toEqual(opened(firstPair))
+        await page.evaluate(async () => {
+          await navigator.locks.request('browser-copy-stored-files', () => {})
+          const copyWindow = window as unknown as CopyWindow
+          copyWindow.copyWorker.terminate()
+        })
+        site.forgetRequests()
+      }
+      const hasStoredFiles = visit !== 'first' && blocked !== 'CacheStorage.open'
+      if (blocked === 'CacheStorage.open') {
+        await changeWorkerScope(
+          context,
+          'CacheStorage.prototype.open = () => new Promise(() => {})',
+        )
+      } else {
+        const holder = await context.newPage()
+        await holder.goto('/')
+        await holder.evaluate(
+          (mode) =>
+            new Promise<void>((held) => {
+              void navigator.locks.request('browser-copy-stored-files', { mode }, () => {
+                held()
+                return new Promise<void>(() => {})
+              })
+            }),
+          blocked,
+        )
+        if (hasStoredFiles) site.isReachable = false
+      }
+      await startCopy(page, visit === 'retry' ? 'click' : 'first')
+      const timeout = hasStoredFiles && blocked === 'shared' ? 5000 : 26000
+      await expect
+        .poll(() => messagesFromCopy(page), { timeout })
+        .toContainEqual(hasStoredFiles ? opened(firstPair) : inMemory(firstPair))
+      expect(await commitAnsweredBy(page)).toBe('first')
+      await expect
+        .poll(
+          async () =>
+            (await messagesFromCopy(page)).filter((message) => message.kind === 'copy-failure'),
+          {
+            timeout: 26000,
+          },
+        )
+        .toEqual([
+          {
+            kind: 'copy-failure',
+            problem: 'storage-failed',
+            outcome: hasStoredFiles ? 'from-storage' : 'from-memory',
+            detail: expect.stringContaining(
+              blocked === 'CacheStorage.open' ? blocked : 'browser-copy-stored-files',
+            ),
+          },
+        ])
+      expect(site.requestCount(databaseFile)).toBe(hasStoredFiles ? 0 : 1)
+    })
+  }
+}
+
+test('slow storage that keeps making progress can take longer than the opening limit', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(95_000)
+  const site = await publishedSite(context, firstPair)
+  await changeWorkerScope(
+    context,
+    `
+    const match = Cache.prototype.match
+    Cache.prototype.match = async function(...args) {
+      await new Promise(resolve => setTimeout(resolve, 8000))
+      return match.apply(this, args)
+    }
+  `,
+  )
+  await startCopy(page)
+  await expect
+    .poll(() => messagesFromCopy(page), { timeout: 14500 })
+    .toContainEqual({ kind: 'storage-progress' })
+  await expect
+    .poll(() => messagesFromCopy(page), { timeout: 75_000 })
+    .toContainEqual(opened(firstPair))
+  expect((await messagesFromCopy(page)).filter(({ kind }) => kind === 'copy-failure')).toEqual([])
+  expect(site.requestCount(databaseFile)).toBe(1)
+})
+
+test('a tab makes its own download when another never releases the lock', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(60000)
+  const site = await publishedSite(context, firstPair)
+  await page.goto('/')
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        void navigator.locks.request('browser-copy-download', () => {
+          resolve()
+          return new Promise(() => {})
+        })
+      }),
+  )
+  const second = await context.newPage()
+  await startCopy(second)
+  await expectWaitingTab(second)
+  await expect.poll(() => site.requestCount('latest.json'), { timeout: 25000 }).toBe(1)
+  const { messages, outcome } = await openedCopy(second)
+  expect(outcome).toEqual(opened(firstPair))
+  expect(messages.filter((message) => message.kind === 'copy-failure')).toEqual([
+    expect.objectContaining({
+      problem: 'storage-failed',
+      outcome: 'from-storage',
+      detail: expect.stringContaining('browser-copy-download'),
+    }),
+  ])
+})
+
+test('another tab can open while the first tab is still unpacking', async ({ page, context }) => {
+  const site = await publishedSite(context, firstPair)
+  await changeWorkerScope(
+    context,
+    `
+    Blob.prototype.stream=function(){
+      return new ReadableStream({start(){}})
+    }`,
+  )
+  await startCopy(page)
+  await expect.poll(() => messagesFromCopy(page)).toContainEqual({ kind: 'opening' })
+  await context.unroute(COPY_WORKER_ADDRESS)
+  await expect
+    .poll(() =>
+      page.evaluate(async () => (await navigator.locks.query()).held?.map((lock) => lock.name)),
+    )
+    .not.toContain('browser-copy-download')
+  const second = await context.newPage()
+  expect((await openCopy(second)).outcome).toEqual(opened(firstPair))
+  expect(site.requestCount(databaseFile)).toBe(1)
 })
 
 test('a tab opened while another downloads a newer copy answers from the stored one', async ({
@@ -481,13 +716,18 @@ test('a browser of the build’s oldest targets stores and opens the copy', asyn
   expect((await openCopy(page)).outcome).toEqual(opened(firstPair))
 })
 
-const unreadableFiles = (isReadableAfter: 'the first read' | 'a new download' | 'never'): string =>
+const unreadableFiles = (
+  isReadableAfter: 'the first read' | 'a new download' | 'never',
+  suffix = '.bin',
+): string =>
   `let isUnreadable = true
-  const readBody = Response.prototype.arrayBuffer
-  Response.prototype.arrayBuffer = function () {
-    if (!isUnreadable) return readBody.call(this)
+  const match = Cache.prototype.match
+  Cache.prototype.match = async function (address, ...options) {
+    const response = await match.call(this,address,...options)
+    if (!response || !isUnreadable || !address.endsWith('${suffix}')) return response
     isUnreadable = ${isReadableAfter !== 'the first read'}
-    return Promise.reject(new DOMException('The file could not be read', 'NotReadableError'))
+    response.arrayBuffer=()=>Promise.reject(new DOMException('The file could not be read', 'NotReadableError'))
+    return response
   }
   const storeFile = Cache.prototype.put
   Cache.prototype.put = function (address, response) {
@@ -495,11 +735,142 @@ const unreadableFiles = (isReadableAfter: 'the first read' | 'a new download' | 
     return storeFile.call(this, address, response)
   }`
 
-const failedToRead = {
-  kind: 'not-opened',
-  problem: 'would-not-open',
-  detail: 'NotReadableError: The file could not be read',
+function inMemory(pair: StandInPair): MessageFromCopy {
+  const message = opened(pair)
+  if (message.kind !== 'opened') throw new Error('Expected an open copy')
+  return { ...message, version: { ...message.version, isInMemory: true } }
 }
+
+test('an interrupted download and one failed opening leave the files for the next visit', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, firstPair)
+  site.serveOnceInstead(databaseFile, Buffer.from('short'))
+  expect((await openCopy(page)).outcome).toMatchObject({ problem: 'download-stopped' })
+  await changeWorkerScope(context, FAIL_FIRST_OPENING)
+  await startCopy(page, 'retry')
+  expect((await openedCopy(page)).outcome).toEqual(failedForLackOfMemory)
+  await context.unroute(COPY_WORKER_ADDRESS)
+  site.forgetRequests()
+  expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+  await expectUpdateCheckToEnd(page, site)
+  expect(site.requestedFiles).toEqual(['latest.json'])
+})
+
+test('an older opening failure cannot hide a verified download that storage loses', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, firstPair)
+  await openCopy(page)
+  site.forgetRequests()
+  site.publish(newerPair)
+  await changeWorkerScope(
+    context,
+    FAIL_FIRST_OPENING +
+      `
+    const match = Cache.prototype.match
+    Cache.prototype.match = function(address,...options) {
+      if (address.endsWith('/${newerPair.description.database.file}')) return Promise.resolve(undefined)
+      return match.call(this,address,...options)
+    }`,
+  )
+  expect((await reopenCopy(page)).outcome).toEqual(inMemory(newerPair))
+  expect(await commitAnsweredBy(page)).toBe('newer')
+  expect(site.requestedFiles).toEqual(['latest.json', newerPair.description.database.file])
+})
+
+test('a stalled update read leaves the previous pair available offline', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(65_000)
+  const site = await publishedSite(context, firstPair)
+  await openCopy(page)
+  site.publish(newerPair)
+  await reopenCopy(page)
+  await expectUpdateCheckToEnd(page, site)
+  await page.reload()
+  site.isReachable = false
+  await changeWorkerScope(
+    context,
+    `
+    const match = Cache.prototype.match
+    Cache.prototype.match = function(address, ...options) {
+      if (address.endsWith('/${newerPair.description.database.file}')) return new Promise(() => {})
+      return match.call(this, address, ...options)
+    }
+  `,
+  )
+  await startCopy(page)
+  await expect
+    .poll(() => messagesFromCopy(page), { timeout: 26000 })
+    .toContainEqual(opened(firstPair))
+  expect(await commitAnsweredBy(page)).toBe('first')
+  expect((await messagesFromCopy(page)).filter(({ kind }) => kind === 'copy-failure')).toEqual([
+    expect.objectContaining({
+      problem: 'storage-failed',
+      outcome: 'older-data',
+      detail: expect.stringContaining('Cache.match'),
+    }),
+  ])
+  expect(await storedFiles(page)).toEqual(filesOf(firstPair, newerPair))
+})
+
+test('an unreadable update beside working data costs just one replacement download', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(60_000)
+  const site = await publishedSite(context, firstPair)
+  await openCopy(page)
+  site.publish(newerPair)
+  await reopenCopy(page)
+  await expectUpdateCheckToEnd(page, site)
+  await changeWorkerScope(context, unreadableFiles('never', newerPair.description.database.file))
+  site.forgetRequests()
+  for (const count of [1, 2, 3]) {
+    expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+    await expectUpdateCheckToEnd(page, site)
+    expect(site.requestCount('latest.json')).toBe(count)
+    expect(site.requestCount(newerPair.description.database.file)).toBe(1)
+    const failures = (await openedCopy(page)).messages.filter(
+      (message) => message.kind === 'copy-failure',
+    )
+    expect(failures).toEqual([
+      {
+        kind: 'copy-failure',
+        problem: 'storage-failed',
+        outcome: 'older-data',
+        detail: expect.stringContaining('NotReadableError'),
+      },
+    ])
+  }
+  await context.unroute(COPY_WORKER_ADDRESS)
+  expect((await reopenCopy(page)).outcome).toEqual(opened(newerPair))
+})
+
+test('an unexpected storage error is reported while the verified pair opens in memory', async ({
+  page,
+  context,
+}) => {
+  await publishedSite(context, firstPair)
+  await changeWorkerScope(
+    context,
+    "Cache.prototype.put = () => {throw new Error('unexpected write error')}",
+  )
+  const { messages, outcome } = await openCopy(page)
+  expect(outcome).toEqual(inMemory(firstPair))
+  expect(messages).toContainEqual(
+    expect.objectContaining({
+      kind: 'copy-failure',
+      problem: 'storage-failed',
+      outcome: 'from-memory',
+      detail: expect.stringContaining('unexpected write error'),
+    }),
+  )
+})
 
 test('one failed read of a stored file costs no download', async ({ page, context }) => {
   const site = await publishedSite(context, firstPair)
@@ -508,6 +879,12 @@ test('one failed read of a stored file costs no download', async ({ page, contex
   await changeWorkerScope(context, unreadableFiles('the first read'))
   const { messages, outcome } = await reopenCopy(page)
   expect(outcome).toEqual(opened(firstPair))
+  expect(messages.filter((message) => message.kind === 'copy-failure')).toEqual([
+    expect.objectContaining({
+      problem: 'storage-failed',
+      outcome: 'from-storage',
+    }),
+  ])
   expect(messages.map(({ kind }) => kind)).not.toContain('downloading')
   expect(site.requestedFiles).toEqual(['latest.json'])
 })
@@ -520,7 +897,10 @@ test('a failed read without a connection keeps the pair for the next visit', asy
   await openCopy(page)
   site.isReachable = false
   await changeWorkerScope(context, unreadableFiles('never'))
-  expect((await reopenCopy(page)).outcome).toEqual(failedToRead)
+  expect((await reopenCopy(page)).outcome).toMatchObject({
+    kind: 'not-opened',
+    problem: 'copy-unreachable',
+  })
   expect(await storedFiles(page)).toEqual(filesOf(firstPair))
   await context.unroute(COPY_WORKER_ADDRESS)
   expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
@@ -539,7 +919,7 @@ test('stored files that cannot be read are replaced by a download on that visit'
   expect(await commitAnsweredBy(page)).toBe('first')
 })
 
-test('files that a download does not make readable are downloaded once, and tried on every visit', async ({
+test('files still unreadable after a download open from memory without another download', async ({
   page,
   context,
 }) => {
@@ -547,9 +927,8 @@ test('files that a download does not make readable are downloaded once, and trie
   await openCopy(page)
   site.forgetRequests()
   await changeWorkerScope(context, unreadableFiles('never'))
-  expect((await reopenCopy(page)).outcome).toEqual(failedToRead)
-  expect((await reopenCopy(page)).outcome).toEqual(failedToRead)
-  expect((await reopenCopy(page)).outcome).toEqual(failedToRead)
+  expect((await reopenCopy(page)).outcome).toEqual(inMemory(firstPair))
+  expect(await commitAnsweredBy(page)).toBe('first')
   expect(site.requestCount(firstPair.description.database.file)).toBe(1)
   expect(await storedFiles(page)).toEqual(filesOf(firstPair))
 
@@ -577,22 +956,38 @@ test('files that could not be read, and are then lost, are downloaded again', as
   expect(site.requestedFiles).toEqual(['latest.json'])
 })
 
-test('storage that refuses the site is reported as that, before any download', async ({
-  page,
-  context,
-}) => {
+test('storage that refuses the site leaves the copy in memory', async ({ page, context }) => {
   const site = await publishedSite(context, firstPair)
   await changeWorkerScope(
     context,
     `CacheStorage.prototype.open = () =>
       Promise.reject(new DOMException('The operation is insecure.', 'SecurityError'))`,
   )
-  expect((await openCopy(page)).outcome).toEqual({
-    kind: 'not-opened',
-    problem: 'storage-refused',
-    detail: 'SecurityError: The operation is insecure.',
-  })
-  expect(site.requestedFiles).toEqual([])
+  expect((await openCopy(page)).outcome).toEqual(inMemory(firstPair))
+  expect(site.requestedFiles).toEqual(['latest.json', ...filesOf(firstPair)])
+  expect(await storedFiles(page)).toEqual([])
+})
+
+test('running out of room while writing opens the verified pair in memory once', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, firstPair)
+  await changeWorkerScope(
+    context,
+    `const put=Cache.prototype.put
+ Cache.prototype.put=function(address, response){
+   if(address.endsWith('.bin'))throw new DOMException('No more room','QuotaExceededError')
+   return put.call(this,address,response)
+ }`,
+  )
+  const { outcome, messages } = await openCopy(page)
+  expect(outcome).toEqual(inMemory(firstPair))
+  expect(messages).toContainEqual(
+    expect.objectContaining({ kind: 'copy-failure', problem: 'no-room', outcome: 'from-memory' }),
+  )
+  expect(site.requestedFiles).toEqual(['latest.json', ...filesOf(firstPair)])
+  expect(await commitAnsweredBy(page)).toBe('first')
 })
 
 const FAIL_FIRST_OPENING = `const UnpackingStream = DecompressionStream
@@ -607,6 +1002,7 @@ const failedForLackOfMemory = {
   kind: 'not-opened',
   problem: 'would-not-open',
   detail: 'RangeError: Array buffer allocation failed',
+  failedFiles: `${firstPair.description.api.sha256} ${firstPair.description.database.sha256}`,
 }
 
 test('a pair that opened here before survives a failed opening, and opens on the next visit', async ({
@@ -656,8 +1052,17 @@ test('a newer pair replaces one that opened before and now fails', async ({ page
   await openCopy(page)
   site.publish(newerPair)
   await changeWorkerScope(context, FAIL_FIRST_OPENING)
-  expect((await reopenCopy(page)).outcome).toEqual(opened(newerPair))
-  expect(await storedFiles(page)).toEqual(filesOf(newerPair))
+  const { outcome, messages } = await reopenCopy(page)
+  expect(outcome).toEqual(opened(newerPair))
+  expect(messages.filter((message) => message.kind === 'copy-failure')).toEqual([
+    {
+      kind: 'copy-failure',
+      problem: 'would-not-open',
+      outcome: 'from-storage',
+      detail: failedForLackOfMemory.detail,
+    },
+  ])
+  await expect.poll(() => storedFiles(page)).toEqual(filesOf(newerPair))
 })
 
 async function setQuota(page: Page, quotaSize?: number): Promise<void> {
@@ -675,19 +1080,16 @@ async function limitRoom(page: Page, additionalBytes: number | null): Promise<vo
   await setQuota(page, additionalBytes === null ? undefined : usage + additionalBytes)
 }
 
-const noRoom = { kind: 'not-opened', problem: 'no-room' }
-
-test('a browser with too little room downloads nothing, until it has room', async ({
-  page,
-  context,
-}) => {
+test('a browser with too little room uses memory until it has room', async ({ page, context }) => {
   const site = await publishedSite(context, firstPair)
   await page.goto('/')
-  await limitRoom(page, 1_000)
-  expect((await openCopy(page)).outcome).toMatchObject(noRoom)
-  expect((await reopenCopy(page)).outcome).toMatchObject(noRoom)
-  expect(new Set(site.requestedFiles)).toEqual(new Set(['latest.json']))
-
+  await limitRoom(page, 1000)
+  expect((await openCopy(page)).outcome).toEqual(inMemory(firstPair))
+  expect(await storedFiles(page)).toEqual([])
+  expect(site.requestedFiles).toEqual(['latest.json', ...filesOf(firstPair)])
+  site.publish(newerPair)
+  expect((await reopenCopy(page)).outcome).toEqual(inMemory(newerPair))
+  site.publish(firstPair)
   await limitRoom(page, null)
   expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
 })
@@ -703,6 +1105,11 @@ test('a newer pair without room beside the stored one is not downloaded, until t
   await limitRoom(page, 1_000)
   expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
   await expectUpdateCheckToEnd(page, site)
+  await expect
+    .poll(async () => (await openedCopy(page)).messages)
+    .toContainEqual(
+      expect.objectContaining({ kind: 'copy-failure', problem: 'no-room', outcome: 'older-data' }),
+    )
   expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
   await expectUpdateCheckToEnd(page, site)
   expect(new Set(site.requestedFiles)).toEqual(new Set(['latest.json']))
@@ -761,9 +1168,26 @@ for (const { fault, breakNextPair } of [
     expect(await storedFiles(page)).toEqual(filesOf(firstPair, unopenablePair))
     await breakNextPair(page)
     await leaveNoRoom(page)
-    expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+    const expectWorkingPair = async (): Promise<void> => {
+      const first = await reopenCopy(page)
+      if (fault === 'does not open') {
+        expect(first.outcome).toMatchObject({ problem: 'would-not-open' })
+        await startCopy(page, 'retry')
+      }
+      expect((await openedCopy(page)).outcome).toEqual(opened(firstPair))
+      expect(await commitAnsweredBy(page)).toBe('first')
+    }
+    await expectWorkingPair()
     await expectUpdateCheckToEnd(page, site)
-    expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
-    expect(await commitAnsweredBy(page)).toBe('first')
+    await expect
+      .poll(async () => (await openedCopy(page)).messages)
+      .toContainEqual(
+        expect.objectContaining({
+          kind: 'copy-failure',
+          problem: 'no-room',
+          outcome: 'older-data',
+        }),
+      )
+    await expectWorkingPair()
   })
 }
