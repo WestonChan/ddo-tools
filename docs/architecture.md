@@ -2267,8 +2267,8 @@ A single-machine deploy means a few seconds of downtime; accepted.
   (`apiGet`, `ApiError`, `describeApiError`) and **hand-written** response types. Deviation from the
   plan: `openapi-typescript` was dropped because the API's OpenAPI bodies are generic `Value`
   schemas, which would have generated `unknown` for every field. Revisit if V4 gains typed
-  `ToSchema` bodies. `VITE_API_URL` selects the deployment; unset meant
-  `https://ddo-data.fly.dev` until the shared cache below, and means the site's own address since.
+  `ToSchema` bodies. The site originally read the public API directly. Today
+  `VITE_API_URL` selects an explicit API and an unset value selects the browser copy.
 - `features/resources/queries/items.ts` is fetchers + pure mappers; `useItems.ts` is the hook layer
   (`useItemRows` fetches the whole list once, search and row filters stay client-side; stat/pack
   id-sets and slot candidates are lazy `useQueries`). `<ApiGate>` replaces `DatabaseGate`.
@@ -2285,7 +2285,7 @@ A single-machine deploy means a few seconds of downtime; accepted.
 
 #### Shared cache in front of the API (2026-12-23)
 
-[ddo-tools#182](https://github.com/WestonChan/ddo-tools/issues/182). The API is one 256 MB machine, and it ran out of memory on 2026-12-23. The site now asks `ddo-tools.com/v1/…`, which a rewrite in `vercel.json` passes on to `ddo-data.fly.dev/v1/…`, and Vercel keeps the answers near the visitor. While an answer is stored, the next visitor in the same region gets it without a request to the API. Vercel stores per region and promises no minimum time: it may drop a rarely requested answer early.
+[ddo-tools#182](https://github.com/WestonChan/ddo-tools/issues/182). The site used to forward requests for game data to the public API through Vercel. While an answer was stored, the next visitor in the same region could use it. Vercel stores per region and promises no minimum time: it may drop a rarely requested answer early.
 
 - **The API decides what may be stored** (`cache_policy.rs` in `ddo-data`). Every successful answer but `/v1/version` carries `Vercel-CDN-Cache-Control: public, max-age=86400, stale-while-revalidate=604800` and the tag `game-data`. Errors and the version are never stored. A rule in `vercel.json` would have stored those too.
 - **Lifetime.** One day fresh, then up to seven days of showing the old copy while a new one loads. The long second part is what keeps pages up when the API is down: tried on a copy with a hanging API, `stale-if-error` alone answered 503 after 35 seconds, while an old copy answered in a quarter of a second. An address that is not stored in the visitor's region still fails then, with the usual notice.
