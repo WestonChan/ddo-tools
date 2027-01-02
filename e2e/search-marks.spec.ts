@@ -335,13 +335,20 @@ test('a search note hides when its marked word fits but the ellipsis after it do
     }, ellipsisShare)
   }
 
-  await endRowPastMark(1.25)
-  await expect(note).toHaveCSS('visibility', 'visible')
+  async function expectShownWithRoomForEllipsis(): Promise<void> {
+    const room = await endRowPastMark(1.15)
+    expect(room.roomPastMark).toBeGreaterThan(room.ellipsisWidth + 0.5)
+    expect(room.clippedWidth).toBeGreaterThan(1)
+    await expect(note).toHaveCSS('visibility', 'visible')
+  }
+
+  await expectShownWithRoomForEllipsis()
   const gap = await endRowPastMark(0.5)
   expect(gap.roomPastMark).toBeGreaterThan(1)
   expect(gap.roomPastMark).toBeLessThan(gap.ellipsisWidth - 1)
   expect(gap.clippedWidth).toBeGreaterThan(1)
   await expect(note).toHaveCSS('visibility', 'hidden')
+  await expectShownWithRoomForEllipsis()
 })
 
 async function expectReadableMarks(container: Locator): Promise<void> {
