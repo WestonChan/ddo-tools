@@ -5,7 +5,7 @@ import {
   subscribeToAnswerer,
   type GameDataAnswerer,
 } from './browserCopy/copyReport'
-import { urlWithoutQueryOrFragment } from './urlWithoutQueryOrFragment'
+import { textWithoutUrlDetails } from './urlWithoutQueryOrFragment'
 
 const identifyingFieldNamesToDeny = ['forwarded', '-ip', 'remote-', 'via', '-user']
 
@@ -17,12 +17,57 @@ const restrictiveDataCollection = {
     response: { deny: identifyingFieldNamesToDeny },
   },
   httpBodies: [],
-  urlQueryParams: { deny: identifyingFieldNamesToDeny },
+  urlQueryParams: false,
   genAI: { inputs: false, outputs: false },
   databaseQueryData: false,
   queues: false,
   graphQL: { document: false, variables: false },
 } satisfies Sentry.BrowserOptions['dataCollection']
+
+function jsonWithoutUrlDetails(json: string): unknown {
+  return JSON.parse(json, (key, field: unknown) => {
+    if (key === 'url.query' || key === 'url.fragment' || key === 'query_string') return undefined
+    if (typeof field === 'string') return textWithoutUrlDetails(field)
+    if (!field || typeof field !== 'object' || Array.isArray(field)) return field
+    return Object.fromEntries(
+      Object.entries(field).map(([name, content]) => [textWithoutUrlDetails(name), content]),
+    )
+  })
+}
+
+const createPrivateTransport: NonNullable<Sentry.BrowserOptions['transport']> = (options) => {
+  const transport = Sentry.makeFetchTransport(options)
+  return {
+    flush: transport.flush,
+    async send(envelope) {
+      const [headers, items] = envelope
+      const cleanItems = items.map(([itemHeaders, payload]) => {
+        const cleanHeaders = jsonWithoutUrlDetails(
+          JSON.stringify(itemHeaders),
+        ) as typeof itemHeaders
+        if (payload instanceof Uint8Array) {
+          throw new Error('Cannot check binary Sentry data for private URLs')
+        }
+        if (typeof payload !== 'string') {
+          return [cleanHeaders, jsonWithoutUrlDetails(JSON.stringify(payload))]
+        }
+        const body =
+          itemHeaders.type === 'replay_recording'
+            ? payload
+                .split('\n')
+                .map((line) => JSON.stringify(jsonWithoutUrlDetails(line)))
+                .join('\n')
+            : textWithoutUrlDetails(payload)
+        cleanHeaders.length = new TextEncoder().encode(body).length
+        return [cleanHeaders, body]
+      })
+      return transport.send([
+        jsonWithoutUrlDetails(JSON.stringify(headers)),
+        cleanItems,
+      ] as typeof envelope)
+    },
+  }
+}
 
 export function initializeSentry(): void {
   const dsn = import.meta.env.SENTRY_DSN
@@ -46,11 +91,9 @@ export function initializeSentry(): void {
       dsn,
       environment: import.meta.env.MODE,
       ...tracingAndReplay,
+      transport: createPrivateTransport,
       dataCollection: restrictiveDataCollection,
       beforeSend(event) {
-        if (event.request?.url) {
-          event.request.url = urlWithoutQueryOrFragment(event.request.url)
-        }
         if (event.request) {
           delete event.request.headers
         }

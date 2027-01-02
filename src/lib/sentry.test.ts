@@ -95,6 +95,7 @@ describe('initializeSentry', () => {
         dataCollection: expect.objectContaining({
           userInfo: false,
           cookies: false,
+          urlQueryParams: false,
           httpBodies: [],
           databaseQueryData: false,
           queues: false,
@@ -159,6 +160,7 @@ describe('initializeSentry', () => {
         expect(replaySpy).toHaveBeenCalledExactlyOnceWith({
           maskAllText: true,
           maskAllInputs: true,
+          useCompression: false,
           blockAllMedia: false,
         })
         expect(Sentry.addIntegration).toHaveBeenCalledOnce()
