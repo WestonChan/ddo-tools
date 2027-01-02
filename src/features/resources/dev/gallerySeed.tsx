@@ -46,6 +46,8 @@ import {
   GALLERY_AUGMENT_DETAILS,
   GALLERY_FAILED_SET_OPTION,
   GALLERY_SLOT_EXAMPLES,
+  GALLERY_SELLER_QUEST,
+  GALLERY_PLACE_VENDORS,
   GALLERY_ITEMS,
   GALLERY_LONG_UPGRADE,
   GALLERY_SETS,
@@ -187,6 +189,7 @@ function questDetailFor(quest: Item['quests'][number]): QuestDetail {
     epicLevel: quest.epicLevel,
     isRaid: quest.isRaid,
     augments: [],
+    vendorOffers: [],
     items: GALLERY_ITEMS.filter((item) =>
       item.quests.some((candidate) => candidate.slug === quest.slug),
     ).map((item) => ({
@@ -254,19 +257,20 @@ export function galleryCardEntries(): GalleryCardEntry[] {
       queryKey: effectDetailQueryOptions(effect.slug).queryKey,
       data: effect,
     })),
-    ...GALLERY_ITEMS.flatMap((item) =>
-      item.quests.map((quest) => ({
-        kind: 'quest' as const,
-        renderPair: () => (
-          <>
-            <QuestDetailCard questSlug={quest.slug} />
-            <QuestHoverCard questSlug={quest.slug} />
-          </>
-        ),
-        queryKey: questDetailQueryOptions(quest.slug).queryKey,
-        data: questDetailFor(quest),
-      })),
-    ),
+    ...[
+      ...GALLERY_ITEMS.flatMap((item) => item.quests.map(questDetailFor)),
+      GALLERY_SELLER_QUEST,
+    ].map((quest) => ({
+      kind: 'quest' as const,
+      renderPair: () => (
+        <>
+          <QuestDetailCard questSlug={quest.slug} />
+          <QuestHoverCard questSlug={quest.slug} />
+        </>
+      ),
+      queryKey: questDetailQueryOptions(quest.slug).queryKey,
+      data: quest,
+    })),
     ...[
       ...GALLERY_ITEMS.flatMap(sourceReferences),
       ...GALLERY_CRAFTING_SYSTEMS.map(({ slug, name }) => ({
@@ -284,7 +288,7 @@ export function galleryCardEntries(): GalleryCardEntry[] {
       ),
     ]
       .map(({ kind, slug, name }) => gallerySourceDetail(kind, slug, name))
-      .concat(GALLERY_WORKSHOP)
+      .concat(GALLERY_WORKSHOP, GALLERY_PLACE_VENDORS)
       .map((source) => ({
         kind: source.kind,
         queryKey: sourceDetailQueryOptions(source.kind, source.slug).queryKey,

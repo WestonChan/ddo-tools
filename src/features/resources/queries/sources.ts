@@ -16,7 +16,14 @@ import {
   type ApiItemListDefinition,
   type ApiItemRuleDefinition,
 } from '../../../lib/api'
-import { sourceItems, sourceAugments, type SourceItem, type SourceAugment } from './placeLoot'
+import {
+  placeLoot,
+  type VendorOffers,
+  sourceItems,
+  sourceAugments,
+  type SourceItem,
+  type SourceAugment,
+} from './placeLoot'
 import { toEntityReference, type EntityReference } from './entityReferences'
 import { toCraftingSystemRecipe, type Recipe } from './recipes'
 
@@ -56,6 +63,7 @@ export interface SourceDetail {
   augmentCount: number | null
   items: SourceItem[]
   augments: SourceAugment[]
+  vendorOffers: VendorOffers[]
   quests: SourceQuest[]
   recipes: Recipe[]
   itemLists: ItemListDefinition[]
@@ -76,6 +84,7 @@ function sourceDetail(kind: SourceDetailKind, slug: Slug, name: string): SourceD
     augmentCount: null,
     items: [],
     augments: [],
+    vendorOffers: [],
     quests: [],
     recipes: [],
     itemLists: [],
@@ -255,8 +264,7 @@ export function toEvent(
     ...sourceDetail('event', response.slug, response.name),
     itemCount: response.item_count,
     augmentCount: response.augment_count,
-    items: sourceItems(response.items, path),
-    augments: sourceAugments(response.augments, path),
+    ...placeLoot(response, path),
   }
 }
 

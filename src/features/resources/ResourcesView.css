@@ -592,6 +592,7 @@
   text-transform: uppercase;
 }
 
+.detail-card__section > .section-label .resources-hover-anchor,
 .resources-set-tier-heading .resources-hover-anchor {
   --focus-ring-proxy-top: calc(-1 * var(--space-1-5));
   --focus-ring-proxy-bottom: calc(-1 * var(--space-1));

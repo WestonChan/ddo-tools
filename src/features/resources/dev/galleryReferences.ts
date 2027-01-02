@@ -3,6 +3,7 @@ import { GALLERY_FILTER_EFFECTS, GALLERY_SOCKET_TYPES } from './galleryFilters'
 import type { CardKind, CardReference } from '../components/detail/cardReferences'
 import {
   GALLERY_ITEMS,
+  GALLERY_SELLER_QUEST,
   GALLERY_SETS,
   GALLERY_AUGMENT_DETAILS,
   GREEN_STEEL_AUGMENT,
@@ -143,6 +144,7 @@ const enchantmentExamples = [
 ] satisfies { title: string; card: CardReference<'enchantment'> }[]
 
 const additionalExamples = [
+  { title: 'Quest with sellers', card: { kind: 'quest', slug: GALLERY_SELLER_QUEST.slug } },
   ...['legacy-craftable-ring', 'unverified-note', 'noted-damage'].map((slug) => {
     const item = galleryItemBySlug(gallerySlug(slug))
     return { title: item.name, card: { kind: 'item' as const, slug: item.slug } }

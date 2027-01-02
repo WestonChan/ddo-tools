@@ -58,6 +58,7 @@ it('keeps header facts and sections in reading order', () => {
       'rule-conditions',
       'items',
       'augments',
+      'vendor-offers',
       'recipes',
       'found-on',
       'sources',

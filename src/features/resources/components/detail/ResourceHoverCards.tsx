@@ -13,6 +13,7 @@ import { damageExpression } from './structuredRows'
 import { useItemDetailDefinition } from './ItemDetailCard'
 import { useItemCardContent } from './useItemCardContent'
 
+import type { CardSections } from './cardSections'
 import type { CardListRow } from './CardListRow'
 import type { ResourceDefinition } from './ResourceCard'
 import type { CardFacts } from './cardFacts'
@@ -84,9 +85,31 @@ function itemRow(
 
 function augmentRow(
   augment: QuestDetail['augments'][number],
+  onOpenItem: OpenItem,
   owner: ItemDefinitionOwner | null = null,
 ): ComponentProps<typeof CardListRow> {
-  return { ...augment, owner, card: { kind: 'augment', slug: augment.slug } }
+  return { ...augment, owner, onOpenItem, card: { kind: 'augment', slug: augment.slug } }
+}
+
+function lootSections(
+  loot: Pick<QuestDetail, 'items' | 'augments' | 'vendorOffers'>,
+  openItem: OpenItem,
+  owner: ItemDefinitionOwner | null = null,
+): CardSections {
+  return {
+    items: loot.items.map((item) => itemRow(item, openItem, owner)),
+    augments: loot.augments.map((augment) => augmentRow(augment, openItem, owner)),
+    'vendor-offers': loot.vendorOffers.map(({ vendor, items, augments }) => {
+      const seller = { kind: 'vendor' as const, slug: vendor.slug }
+      return {
+        vendor: { ...seller, name: vendor.name, onOpenItem: openItem },
+        rows: [
+          ...items.map((item) => itemRow(item, openItem, seller)),
+          ...augments.map((augment) => augmentRow(augment, openItem, seller)),
+        ],
+      }
+    }),
+  }
 }
 
 export function useQuestDetailDefinition({
@@ -116,18 +139,12 @@ export function useQuestDetailDefinition({
       ),
     })
   const quest = questQuery.data
-  const uniqueItems = [...new Map(quest.items.map((item) => [item.slug, item])).values()]
-  const facts = questFacts(quest)
-  const sections = {
-    items: uniqueItems.map((item) => itemRow(item, openItem)),
-    augments: quest.augments.map((augment) => augmentRow(augment)),
-  }
   return {
     kind: 'quest',
     itemsHeading: 'Drops here',
     name: quest.name,
-    facts,
-    sections,
+    facts: questFacts(quest),
+    sections: lootSections(quest, openItem),
   }
 }
 
@@ -225,8 +242,7 @@ export function useSourceDetailDefinition(props: SourceDetailCardProps): Resourc
             card: { ...definition, owner, onOpenItem: openItem },
           }))
         : [],
-    items: source.items.map((item) => itemRow(item, openItem, owner)),
-    augments: source.augments.map((augment) => augmentRow(augment, owner)),
+    ...lootSections(source, openItem, owner),
     recipes: source.recipes.map((recipe) => ({
       recipe,
       owner,
@@ -235,7 +251,10 @@ export function useSourceDetailDefinition(props: SourceDetailCardProps): Resourc
   }
   return {
     kind: source.kind,
-    itemsHeading: source.kind === 'questChain' || source.kind === 'saga' ? 'Rewards' : 'Items',
+    itemsHeading:
+      source.kind === 'event' || source.kind === 'questChain' || source.kind === 'saga'
+        ? 'Rewards'
+        : 'Items',
     name: source.name,
     facts: sourceFacts(source),
     sections,
@@ -291,7 +310,7 @@ export function useSetDetailDefinition({
   const sections = {
     'set-bonuses': setTiers(set.tiers, set.name),
     items: set.items.map((item) => itemRow(item, openItem)),
-    augments: set.augments.map((augment) => augmentRow(augment)),
+    augments: set.augments.map((augment) => augmentRow(augment, openItem)),
   }
   return {
     kind: 'set',

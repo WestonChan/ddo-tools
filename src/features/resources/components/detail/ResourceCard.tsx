@@ -1,3 +1,4 @@
+import { ReferenceName } from './ReferenceName'
 import { countLabel } from './countLabel'
 import type { Slug, ApiQueryParameters } from '../../../../lib/api'
 import type { ItemMatch } from '../../queries/items'
@@ -69,6 +70,26 @@ function cardSections(card: ResourceDefinition): DetailCardSectionContent[] {
     const entries = card.sections[key]
     if (!entries?.length) continue
     const declaration = CARD_SECTIONS[key]
+    if (key === 'vendor-offers') {
+      const { view, briefEntryLimit } = CARD_SECTIONS[key]
+      for (const { vendor, rows } of card.sections[key]!) {
+        sections.push(
+          detailCardSection({
+            key,
+            instanceKey: vendor.slug,
+            heading: (
+              <ReferenceName card={vendor} hasInlineText>
+                {vendor.name}
+              </ReferenceName>
+            ),
+            entries: rows,
+            briefEntryLimit,
+            ...SHARED_VIEWS[view],
+          }),
+        )
+      }
+      continue
+    }
     if (key === 'cost-to-craft') {
       const [{ picks, lines }] = card.sections[key]!
       const pickSummary = countLabel(picks.length, 'pick')

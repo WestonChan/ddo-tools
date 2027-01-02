@@ -17,6 +17,7 @@ import {
   ItemSourcesView,
 } from './ResourceCardViews'
 
+import type { CardReference } from './cardReferences'
 import type { OWN_LAYOUT_SECTIONS } from './ownLayoutSections'
 
 type EntryFields<Value> = Value extends string | number | boolean | bigint | symbol
@@ -87,6 +88,7 @@ const sections = {
   'rule-conditions': { heading: 'Any item that is', FullView: RuleAlternativesView },
   items: { heading: 'Items', view: 'list', briefEntryLimit: 5 },
   augments: { heading: 'Augments', view: 'list', briefEntryLimit: 5 },
+  'vendor-offers': { view: 'list', briefEntryLimit: 5 },
   recipes: { heading: 'Recipes', FullView: SourceRecipesView, briefEntryLimit: 5 },
   'found-on': { heading: 'Found on', view: 'counts' },
   sources: { heading: 'Obtained from', FullView: ItemSourcesView, briefEntryLimit: 3 },
@@ -104,5 +106,7 @@ type View<Key extends SectionKey> = (typeof sections)[Key] extends {
     ? Component
     : never
 export type CardSections = {
-  [Key in SectionKey]?: ComponentProps<View<Key>>['entries']
+  [Key in SectionKey]?: Key extends 'vendor-offers'
+    ? readonly { vendor: CardReference<'vendor'>; rows: ComponentProps<View<Key>>['entries'] }[]
+    : ComponentProps<View<Key>>['entries']
 }

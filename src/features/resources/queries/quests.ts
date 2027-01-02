@@ -8,7 +8,7 @@ import {
   type ApiQuestDetail,
 } from '../../../lib/api'
 
-import { sourceItems, sourceAugments } from './placeLoot'
+import { placeLoot, type VendorOffers } from './placeLoot'
 import type { AugmentSummary } from './items'
 
 export interface QuestDetail {
@@ -19,6 +19,7 @@ export interface QuestDetail {
   level: number | null
   epicLevel: number | null
   isRaid: boolean
+  vendorOffers: VendorOffers[]
   augments: Pick<AugmentSummary, 'slug' | 'name' | 'minimumLevel'>[]
   items: Array<{ slug: Slug; name: string; slot: string; minimumLevel: number | null }>
 }
@@ -33,21 +34,23 @@ export function toQuestDetail(
     items: 'array',
     augments: 'array',
   })
+  const { items, augments, vendorOffers } = placeLoot(apiQuest, path)
   return {
     slug: apiQuest.slug,
+    vendorOffers,
     name: apiQuest.name,
     pack: nullableApiName(apiQuest.pack, path, 'pack'),
     patron: nullableApiName(apiQuest.patron ?? null, path, 'patron'),
     level: apiQuest.level,
     epicLevel: apiQuest.epic_level,
     isRaid: apiQuest.is_raid,
-    items: sourceItems(apiQuest.items, path).map(({ slug, name, slot, minimumLevel }) => ({
+    items: items.map(({ slug, name, slot, minimumLevel }) => ({
       slug,
       name,
       slot,
       minimumLevel,
     })),
-    augments: sourceAugments(apiQuest.augments, path).map(({ slug, name, minimumLevel }) => ({
+    augments: augments.map(({ slug, name, minimumLevel }) => ({
       slug,
       name,
       minimumLevel,
