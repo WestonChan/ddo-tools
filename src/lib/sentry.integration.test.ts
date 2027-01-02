@@ -55,6 +55,7 @@ it('keeps page and request queries and fragments out of every Sentry envelope', 
     Sentry.getClient()?.getIntegrationByName<ReturnType<typeof Sentry.replayIntegration>>('Replay')
   expect(replay?.getReplayId()).toBeTruthy()
   sheet.sheet!.insertRule('.e{background:url("/e.png?q=Ring;ruleMarker");color:#fed}')
+  link.setAttribute('style', 'background:url(/changed.png?q=Ring;changedMarker);color:#bbb')
   history.pushState(null, '', nextPage)
   const requestFinished = new Promise<void>((resolve) => {
     Sentry.getClient()?.on('spanEnd', (span) => {
@@ -128,6 +129,7 @@ it('keeps page and request queries and fragments out of every Sentry envelope', 
   expect(recording).toContain('/d.png')
   expect(recording).toContain('/c.png')
   expect(recording).toContain('/inline.png);color:#abc')
+  expect(recording).toContain('/changed.png);color:#bbb')
 
   expect(sent.match(/\w*Marker|\?q=|\?other=|limit=10|\/empty[?#]/g)).toBeNull()
   expect(sent).toContain('color:#fff')

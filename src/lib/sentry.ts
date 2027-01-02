@@ -44,7 +44,7 @@ function fieldContext(
   if (context === 'attributes') {
     return key === '_cssText' || key === 'style' ? 'css' : 'envelope'
   }
-  if (key === 'attributes') return 'attributes'
+  if (key === 'attributes' && isRecord(parent.attributes)) return 'attributes'
   if (key === 'textContent' && parent.isStyle === true) return 'css'
   if (key === 'rule' || key === 'replace' || key === 'replaceSync') return 'css'
   if (key === 'value' && typeof parent.property === 'string') return 'css'
