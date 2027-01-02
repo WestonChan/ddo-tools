@@ -159,8 +159,11 @@ async function changeStoredPairs(changed: (pairs: StoredPairs) => StoredPairs): 
 export class StorageError extends CopyError {}
 
 export class StorageTimeout extends StorageError {
-  constructor(readonly operation: string) {
+  readonly operation: string
+
+  constructor(operation: string) {
     super('storage-failed', `Timed out waiting for ${operation}`)
+    this.operation = operation
   }
 }
 
