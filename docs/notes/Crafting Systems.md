@@ -9,16 +9,17 @@ ddo-data's `data/README.md` under "Crafting systems", and what the API serves is
 
 ## Current state — one shared model, filled from the wiki
 
+This note gives no current totals, because they change with the data. To count something, build
+the database in ddo-data (`cargo run -p ddo-etl -- build --data data --out ddo.db`) and query it,
+for example `sqlite3 ddo.db 'SELECT COUNT(*) FROM crafting_recipes'`. The tables are defined in
+ddo-data's `crates/ddo-model/src/schema.rs`.
+
 The data lives in ddo-data's files and is served by its API. The three disconnected shapes this
 file used to describe (sockets on items, augments as entities, prose `crafting_*` rows) are one
 model now:
 
-This note states no counts of the data, because they change with it. To count something, build
-the database in ddo-data (`cargo run -p ddo-etl -- build --data data --out ddo.db`) and query it,
-for example `sqlite3 ddo.db 'SELECT COUNT(*) FROM crafting_recipes'`.
-
 1. **Systems, stations, recipe groups, recipes.**
-   - A crafting system links the stations it is crafted at (each stored once). System-level unlock lines state what unlocks it. Recipes also carry their own unlocks.
+   - A crafting system links the stations it is crafted at (each stored once) and can state what unlocks it; recipes also carry their own unlocks.
    - Each system breaks into recipe groups. A group either fills a slot on an item and names its socket label, or is a whole-item action, such as Catalyst Crafting's "Item upgrade".
    - Recipes belong to a recipe group. "Recipe group" replaced the earlier "step" (ddo-data#105), because many systems' slots have no order.
 2. **Costs.**
@@ -142,7 +143,7 @@ enough to model how crafting works for each system; no per-system tables.
    serves the names it prints.
 5. Cannith fold-in (D-CS10, ddo-data#71).
 
-- ✅ Phase 4h — A tier's base properties belong to the recipe group (ddo-data#66). Every option in the group shares them. Thunder-Forged's recipe groups carry effect lines (ddo-data#70). Its Tier 1, 2 and 3 groups give an off-hand Orb Bonus of +10, +11 and +12 respectively while blocking (reader R14, ddo-data#46). The Tier 0 orb itself carries +9. The Tier 0 recipe group and the Blinding Fear option give none.
+- ✅ Phase 4h — A tier's base properties belong to the recipe group (ddo-data#66). Every option in the group shares them. Thunder-Forged is the only system whose recipe groups carry effect lines so far (ddo-data#70). Its Tier 1, 2 and 3 groups give an off-hand Orb Bonus of +10, +11 and +12 respectively while blocking (reader R14, ddo-data#46). The Tier 0 orb itself carries +9. The Tier 0 recipe group and the Blinding Fear option give none.
 
 ## ⚠ Still open (deliberately)
 
