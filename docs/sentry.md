@@ -18,11 +18,11 @@ The `game_data_from` tag is `chosen-api`, `opening-copy`, `copy` or `no-copy`. [
 | `second-try` | Tried again automatically |
 | `message` | Showed the visitor a message |
 | `older-data` | Kept a working pair after an update failed |
-| `from-memory` | Used memory because there was no room |
+| `from-memory` | Used memory when the files could not be stored or read back |
 
 Each cause and outcome is sent at most once per page load, even across repeated clicks. A failed second try can therefore send two events. An outage can use the monthly allowance quickly. Failure details lose URL queries and fragments before capture and pass through the same cleaning transport as other events.
 
-Unsupported browsers and refused storage send no copy error. When `navigator.onLine` is false, the site drops connection, interrupted download and code-loading failures. Other causes wait in memory until the connection returns. Closing the page loses those events. A browser can claim to be online while Sentry is unreachable.
+Unsupported browsers and unavailable or refused storage send no copy error. A full disk sends `no-room`. An unreadable file or unexpected storage error sends `would-not-open` with the error detail. When `navigator.onLine` is false, the site drops connection, interrupted download and code-loading failures. Other causes wait in memory until the connection returns. Closing the page loses those events. A browser can claim to be online while Sentry is unreachable.
 
 Only a 2xx response to an event for this cause on this page confirms delivery. Until then a stopped copy offers **Report a bug**. A missing DSN, blocked request, empty response or 429 leaves that option available. The page cannot detect a server-side filter discarding an accepted event.
 
