@@ -3,7 +3,8 @@ import { Link, useLocation } from '@tanstack/react-router'
 import { ErrorScreen, LoadingSkeleton, WireframePlaceholder } from '../components'
 import { useActiveCharacterSummary } from '../features/character'
 import { LandingView } from '../features/landing'
-import { urlWithoutQueryOrFragment, githubIssueUrls } from '../lib/githubIssue'
+import { githubIssueUrls } from '../lib/githubIssue'
+import { urlWithoutQueryOrFragment } from '../lib/urlWithoutQueryOrFragment'
 import './routeComponents.css'
 
 export function DamageCalculatorView(): JSX.Element {

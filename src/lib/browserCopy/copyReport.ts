@@ -1,3 +1,4 @@
+import { textWithoutUrlDetails } from '../urlWithoutQueryOrFragment'
 import type { CopyVersion, DownloadProgress } from './copyMessages'
 import { COPY_PROBLEM_CAUSES, type CopyProblem } from './copyProblems'
 
@@ -10,8 +11,6 @@ export type GameDataAnswerer =
   | { kind: 'opening-copy'; download: DownloadProgress | null }
   | { kind: 'copy'; version: CopyVersion }
 
-const QUERY_STRING = /\?[^\s"')]*/g
-
 const listeners = new Set<() => void>()
 
 let answerer: GameDataAnswerer = { kind: 'server', problem: null, detail: null }
@@ -23,13 +22,12 @@ export function currentAnswerer(): GameDataAnswerer {
 export function reportAnswerer(nextAnswerer: GameDataAnswerer): void {
   answerer =
     nextAnswerer.kind === 'server'
-      ? { ...nextAnswerer, detail: withoutQueryStrings(nextAnswerer.detail) }
+      ? {
+          ...nextAnswerer,
+          detail: nextAnswerer.detail && textWithoutUrlDetails(nextAnswerer.detail),
+        }
       : nextAnswerer
   listeners.forEach((listener) => listener())
-}
-
-function withoutQueryStrings(detail: string | null): string | null {
-  return detail && detail.replace(QUERY_STRING, '')
 }
 
 export function subscribeToAnswerer(listener: () => void): () => void {

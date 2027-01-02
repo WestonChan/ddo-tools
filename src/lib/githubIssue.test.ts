@@ -1,28 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { reportAnswerer, type GameDataAnswerer } from './browserCopy/copyReport'
-import { REPOSITORY_URL, githubIssueUrls, urlWithoutQueryOrFragment } from './githubIssue'
-
-describe('urlWithoutQueryOrFragment', () => {
-  it('keeps origin + pathname, strips query and hash', () => {
-    expect(urlWithoutQueryOrFragment('https://example.com/a/b?token=abc#frag')).toBe(
-      'https://example.com/a/b',
-    )
-  })
-
-  it('returns the URL unchanged when there is no query or hash', () => {
-    expect(urlWithoutQueryOrFragment('https://example.com/a/b')).toBe('https://example.com/a/b')
-  })
-
-  it('strips both query and hash when both present', () => {
-    expect(urlWithoutQueryOrFragment('https://example.com/?a=1&b=2#section')).toBe(
-      'https://example.com/',
-    )
-  })
-
-  it('falls back to a simple split when URL parsing fails', () => {
-    expect(urlWithoutQueryOrFragment('not-a-url?a=1#x')).toBe('not-a-url')
-  })
-})
+import { REPOSITORY_URL, githubIssueUrls } from './githubIssue'
 
 describe('githubIssueUrls', () => {
   it('truncates an oversized body to keep the complete new-issue URL below 8000 characters', () => {

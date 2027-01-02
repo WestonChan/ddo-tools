@@ -5,7 +5,7 @@ import {
   subscribeToAnswerer,
   type GameDataAnswerer,
 } from './browserCopy/copyReport'
-import { urlWithoutQueryOrFragment } from './githubIssue'
+import { urlWithoutQueryOrFragment } from './urlWithoutQueryOrFragment'
 
 const identifyingFieldNamesToDeny = ['forwarded', '-ip', 'remote-', 'via', '-user']
 
