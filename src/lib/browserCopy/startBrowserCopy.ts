@@ -2,10 +2,9 @@ import type { AnswerSource } from '../api/answerSource'
 import { answersFromCopy } from './copyAnswers'
 import type { CopyVersion, MessageFromCopy } from './copyMessages'
 import { CopyError, errorText } from './copyProblems'
-import { reportAnswerer } from './copyReport'
+import { reportAnswerer, reportCopyFailure } from './copyReport'
 import { startCopyWorker, type CopyAttempt } from './copyWorker'
 import { markCopyAsRunning } from './runningMark'
-import { forgetRefusedDownloads } from './storedCopy'
 
 const OPENING_SILENCE_LIMIT_MS = 30_000
 
@@ -13,9 +12,6 @@ const NEEDED_BROWSER_FEATURES: Record<string, () => unknown> = {
   Workers: () => globalThis.Worker,
   WebAssembly: () => globalThis.WebAssembly,
   DecompressionStream: () => globalThis.DecompressionStream,
-  BroadcastChannel: () => globalThis.BroadcastChannel,
-  'Cache Storage': () => globalThis.caches,
-  'Web Locks': () => navigator.locks,
   'Web Crypto': () => crypto.subtle,
 }
 
@@ -30,8 +26,7 @@ export async function startBrowserCopy({
 }): Promise<AnswerSource> {
   try {
     requireBrowserFeatures()
-    if (wasRequested) await forgetRefusedDownloads()
-    const { worker, version, stop } = await openedCopy(attempt)
+    const { worker, version, stop } = await openedCopy(wasRequested ? 'click' : attempt)
     reportAnswerer({ kind: 'copy', version })
     return answersFromCopy(worker, (error) => {
       stop()
@@ -44,15 +39,7 @@ export async function startBrowserCopy({
 
 function requireBrowserFeatures(): void {
   const missingFeatures = Object.entries(NEEDED_BROWSER_FEATURES)
-    .filter(([, feature]) => {
-      try {
-        return !feature()
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'SecurityError')
-          throw new CopyError('storage-refused', errorText(error))
-        throw error
-      }
-    })
+    .filter(([, feature]) => !feature())
     .map(([featureName]) => featureName)
   if (missingFeatures.length > 0) {
     throw new CopyError('unsupported-browser', missingFeatures.join(', '))
@@ -73,6 +60,10 @@ async function openedCopy(attempt: CopyAttempt): Promise<OpenedCopy> {
     throw new CopyError('code-not-loaded', errorText(error))
   }
   const stopMarking = markCopyAsRunning()
+  worker.addEventListener('message', ({ data }: MessageEvent<MessageFromCopy>) => {
+    if (data.kind === 'copy-failure')
+      reportCopyFailure(new CopyError(data.problem, data.detail), data.outcome)
+  })
   const stop = (): void => {
     worker.terminate()
     stopMarking()

@@ -209,6 +209,40 @@ test('recovers when a file disappears once', async ({ page, published }) => {
   expect(workers).toHaveLength(2)
 })
 
+for (const [name, script] of [
+  [
+    'storage refused',
+    "CacheStorage.prototype.open = async () => {throw new DOMException('Blocked','SecurityError')};",
+  ],
+  [
+    'no room',
+    "Cache.prototype.put = async () => {throw new DOMException('Full','QuotaExceededError')};",
+  ],
+  ['no cache storage', "Object.defineProperty(self,'caches',{value:undefined});"],
+  [
+    'refused locks',
+    "Object.defineProperty(navigator,'locks',{get(){throw new DOMException('Blocked','SecurityError')}});",
+  ],
+  [
+    'refused channel',
+    "self.BroadcastChannel=class {constructor(){throw new DOMException('Blocked','SecurityError')}};",
+  ],
+]) {
+  test(`answers from memory with ${name}`, async ({ page, published }) => {
+    await changeWorkers(page, script, 2)
+    const release = published.holdBack(firstPair.description.database.file)
+    await page.goto('/resources/items')
+    await expect(page.getByText(/^Downloading game data: .* MB\.$/)).toBeVisible()
+    release()
+    await expectItemNamed(page, 'Plate from the first copy')
+    expect(await reportedAnswerer(page)).toContain('kept only while this page is open')
+    expect(
+      await page.evaluate(async () => (await (await caches.open('browser-copy')).keys()).length),
+    ).toBe(0)
+    expect(published.requestCount('latest.json')).toBe(1)
+  })
+}
+
 const CASES_WITHOUT_COPY: {
   name: string
   heading: string
@@ -223,16 +257,6 @@ const CASES_WITHOUT_COPY: {
     reported: 'this browser lacks something the copy needs (DecompressionStream)',
     prepare: ({ page }) =>
       page.addInitScript(() => Reflect.deleteProperty(window, 'DecompressionStream')),
-  },
-  {
-    heading: 'The game data stopped working.',
-    name: 'the browser has too little room',
-    reported: 'this browser had too little room to keep the copy',
-    prepare: ({ page }) =>
-      changeWorkers(
-        page,
-        "Cache.prototype.put = async () => {throw new DOMException('Full','QuotaExceededError')};",
-      ),
   },
   {
     heading: 'The game data could not be downloaded.',
@@ -277,16 +301,6 @@ const CASES_WITHOUT_COPY: {
     reported: 'the part of the site that opens the copy did not load',
     prepare: ({ page }) =>
       page.route('**/assets/browserCopy.worker-*.js', (route) => route.abort(), { times: 1 }),
-  },
-  {
-    name: 'storage is refused',
-    heading: 'The game data stopped working.',
-    reported: 'this browser did not let the site store the copy',
-    prepare: ({ page }) =>
-      changeWorkers(
-        page,
-        "CacheStorage.prototype.open = async () => {throw new DOMException('Blocked','SecurityError')};",
-      ),
   },
   {
     name: 'the format changed',
@@ -478,7 +492,7 @@ for (const { width, address, awaited } of [
     await page.setViewportSize({ width, height: 800 })
     const releaseDatabase = published.holdBack(firstPair.description.database.file)
     await page.goto(address)
-    const line = page.getByText(/^Downloading game data: \d+\.\d of \d+\.\d MB\. Your next visit/)
+    const line = page.getByText(/^Downloading game data: \d+\.\d of \d+\.\d MB\.$/)
     await expect(line).toBeVisible()
     const lineBox = (await line.boundingBox())!
     const siteBox = (await page.locator('.app').boundingBox())!

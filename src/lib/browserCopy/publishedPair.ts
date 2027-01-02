@@ -37,8 +37,10 @@ function parsedJson(text: string): unknown {
 export async function downloadPublishedFile(
   published: PublishedFile,
   countReceivedBytes: (byteCount: number) => void,
-  cache: 'no-store' | 'reload' = 'no-store',
+  destination: 'storage' | 'memory' | 'reload' = 'storage',
 ): Promise<VerifiedFile> {
+  const cache =
+    destination === 'storage' ? 'no-store' : destination === 'memory' ? 'force-cache' : 'reload'
   const contents = await untilStalled('download-stopped', async (signal, noteArrival) => {
     const response = await fetch(publishedAddress(published.file), { cache, signal })
     if (response.status === 404) throw new CopyError('file-missing', `${published.file} is gone`)

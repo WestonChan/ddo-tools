@@ -159,6 +159,13 @@ describe('the game data line of every report', () => {
       answerer: { kind: 'no-copy', problem: 'answer-failed', detail: 'x'.repeat(5_000) },
       line: `from nowhere, because the copy failed while answering (${'x'.repeat(200)})`,
     },
+    {
+      answerer: {
+        kind: 'copy',
+        version: { apiCommit: 'first', builtAt: 'today', isInMemory: true },
+      },
+      line: 'from the copy in this browser, commit first, data of today, kept only while this page is open',
+    },
     { answerer: { kind: 'chosen-api' }, line: 'from the API this site was built with' },
     {
       answerer: { kind: 'opening-copy', download: null },

@@ -89,37 +89,77 @@ it.each([
   ['Worker', 'Worker'],
   ['WebAssembly', 'WebAssembly'],
   ['DecompressionStream', 'DecompressionStream'],
-  ['BroadcastChannel', 'BroadcastChannel'],
-  ['caches', 'Cache Storage'],
 ])('names what is missing in a browser without %s', async (globalName, featureName) => {
   vi.stubGlobal(globalName, undefined)
   await expectCopyProblem(start(), 'unsupported-browser', featureName)
 })
 
-it('names what is missing in a browser without locks or hashes', async () => {
-  vi.stubGlobal('navigator', {})
+it('names what is missing in a browser without hashes', async () => {
   vi.stubGlobal('crypto', {})
-  await expectCopyProblem(start(), 'unsupported-browser', 'Web Locks, Web Crypto')
+  await expectCopyProblem(start(), 'unsupported-browser', 'Web Crypto')
 })
 
-it('names a refusal to access cache storage even before the worker starts', async () => {
-  Object.defineProperty(globalThis, 'caches', {
-    configurable: true,
-    get() {
-      throw new DOMException('Blocked', 'SecurityError')
-    },
-  })
-  await expectCopyProblem(start(), 'storage-refused', 'Blocked')
+it('leaves storage to the worker and reports memory and background failures', async () => {
+  vi.stubGlobal('navigator', {})
+  vi.stubGlobal('BroadcastChannel', undefined)
+  vi.stubGlobal('caches', undefined)
+  const reported = vi.fn()
+  const stop = subscribeToCopyFailures(reported)
+  try {
+    const source = start()
+    const [worker] = startedWorkers
+    worker.tellPage({
+      kind: 'copy-failure',
+      problem: 'no-room',
+      outcome: 'from-memory',
+      detail: 'full',
+    })
+    worker.tellPage({ kind: 'opened', version: { ...version, isInMemory: true } })
+    await source
+    expect(currentAnswerer()).toEqual({ kind: 'copy', version: { ...version, isInMemory: true } })
+    expect(reported).toHaveBeenCalledWith({
+      problem: 'no-room',
+      outcome: 'from-memory',
+      detail: 'full',
+    })
+  } finally {
+    stop()
+  }
+})
+
+it('reports a failed update while the stored pair keeps answering', async () => {
+  const reported = vi.fn()
+  const stop = subscribeToCopyFailures(reported)
+  try {
+    const source = start()
+    const [worker] = startedWorkers
+    worker.tellPage({ kind: 'opened', version })
+    await source
+    worker.tellPage({
+      kind: 'copy-failure',
+      problem: 'download-stopped',
+      outcome: 'older-data',
+      detail: 'failed /file?q=searchword',
+    })
+    expect(currentAnswerer()).toEqual({ kind: 'copy', version })
+    expect(reported).toHaveBeenCalledWith({
+      problem: 'download-stopped',
+      outcome: 'older-data',
+      detail: 'failed /file',
+    })
+  } finally {
+    stop()
+  }
 })
 
 it('refuses requests when the worker says why it did not open', async () => {
   const source = start()
   startedWorkers[0].tellPage({
     kind: 'not-opened',
-    problem: 'storage-refused',
-    detail: 'SecurityError: The operation is insecure.',
+    problem: 'would-not-open',
+    detail: 'Cannot open this copy',
   })
-  await expectCopyProblem(source, 'storage-refused', 'The operation is insecure.')
+  await expectCopyProblem(source, 'would-not-open', 'Cannot open this copy')
 })
 
 it('offers a reload when the worker script does not load', async () => {

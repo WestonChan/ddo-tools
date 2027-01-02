@@ -36,6 +36,16 @@ function problemOf(download: Promise<unknown>): Promise<CopyProblem | 'none'> {
   )
 }
 
+it.each([
+  ['memory', 'force-cache'],
+  ['storage', 'no-store'],
+  ['reload', 'reload'],
+] as const)('fetches files for %s with %s', async (destination, cache) => {
+  const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 404 }))
+  await problemOf(downloadPublishedFile(latest.api, vi.fn(), destination))
+  expect(request).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ cache }))
+})
+
 it('bypasses the cache for the description and files on retry', async () => {
   const request = vi
     .spyOn(globalThis, 'fetch')

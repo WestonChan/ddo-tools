@@ -48,20 +48,12 @@ function incompressibleBytes(byteCount: number): Blob {
   return new Blob(Array.from({ length: repeatCount }, () => randomBytes)).slice(0, byteCount)
 }
 
-export async function storeNextPair(
-  { description, api, database }: VerifiedPair,
-  replacedReadFailure: string | null,
-): Promise<void> {
+export async function storeNextPair({ description, api, database }: VerifiedPair): Promise<void> {
   await withStoredFiles('exclusive', async (cache) => {
     await cache.put(publishedAddress(description.api.file), new Response(api))
     await cache.put(publishedAddress(description.database.file), new Response(database))
     const pairs = { ...(await readRecords(cache)), next: description }
-    await writeRecords(
-      cache,
-      replacedReadFailure === null
-        ? pairs
-        : withRefusedDownload(pairs, description, replacedReadFailure),
-    )
+    await writeRecords(cache, pairs)
   })
 }
 
@@ -143,15 +135,20 @@ async function withStoredFiles<Result>(
   mode: LockMode,
   work: (cache: Cache) => Promise<Result>,
 ): Promise<Result> {
-  return navigator.locks.request(STORED_FILES_LOCK, { mode }, async () => {
-    try {
-      return await work(await caches.open(CACHE_NAME))
-    } catch (error) {
-      const isRoomLacking = error instanceof Error && error.name === 'QuotaExceededError'
-      throw new CopyError(isRoomLacking ? 'no-room' : 'storage-refused', errorText(error), {
-        cause: error,
-      })
-    }
+  try {
+    return await navigator.locks.request(STORED_FILES_LOCK, { mode }, async () =>
+      work(await caches.open(CACHE_NAME)),
+    )
+  } catch (error) {
+    throw storageFailure(error)
+  }
+}
+
+export function storageFailure(error: unknown): CopyError {
+  if (error instanceof CopyError) return error
+  const isRoomLacking = error instanceof Error && error.name === 'QuotaExceededError'
+  return new CopyError(isRoomLacking ? 'no-room' : 'storage-refused', errorText(error), {
+    cause: error,
   })
 }
 

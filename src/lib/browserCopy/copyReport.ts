@@ -72,8 +72,8 @@ export function subscribeToAnswerer(listener: () => void): () => void {
 export function currentAnswererText(): string {
   switch (answerer.kind) {
     case 'copy': {
-      const { apiCommit, builtAt } = answerer.version
-      return `from the copy in this browser, commit ${apiCommit.slice(0, COMMIT_SHOWN_LENGTH)}, data of ${builtAt.slice(0, DATE_SHOWN_LENGTH)}`
+      const { apiCommit, builtAt, isInMemory } = answerer.version
+      return `from the copy in this browser, commit ${apiCommit.slice(0, COMMIT_SHOWN_LENGTH)}, data of ${builtAt.slice(0, DATE_SHOWN_LENGTH)}${isInMemory ? ', kept only while this page is open' : ''}`
     }
     case 'opening-copy':
       return 'from nowhere yet, the copy in this browser was still being opened'

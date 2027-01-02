@@ -3,6 +3,7 @@ import type { CopyProblem } from './copyProblems'
 export interface CopyVersion {
   apiCommit: string
   builtAt: string
+  isInMemory?: true
 }
 
 export interface DownloadProgress {
@@ -13,6 +14,12 @@ export interface DownloadProgress {
 export type MessageFromCopy =
   | ({ kind: 'downloading' } & DownloadProgress)
   | { kind: 'opening' }
+  | {
+      kind: 'copy-failure'
+      problem: CopyProblem
+      detail: string
+      outcome: 'older-data' | 'from-memory'
+    }
   | { kind: 'opened'; version: CopyVersion }
   | { kind: 'not-opened'; problem: CopyProblem; detail: string }
   | {
