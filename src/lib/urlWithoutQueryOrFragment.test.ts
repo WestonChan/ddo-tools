@@ -33,10 +33,20 @@ describe('textWithoutUrlDetails', () => {
     expect(textWithoutUrlDetails(css)).toBe(css)
   })
 
-  it('keeps the CSS around an address with a query', () => {
-    expect(textWithoutUrlDetails('.a{background:url(/x.png?q=privateMarker);color:#fff}')).toBe(
-      '.a{background:url(/x.png);color:#fff}',
+  it.each([';color:#fff', ',#fff', ',url(/b.png)'])(
+    'keeps the CSS following an address with a query: %s',
+    (following) => {
+      expect(textWithoutUrlDetails(`.a{background:url(/x.png?q=privateMarker)${following}}`)).toBe(
+        `.a{background:url(/x.png)${following}}`,
+      )
+    },
+  )
+
+  it('keeps commas in paths and strips everything after the first query or fragment delimiter', () => {
+    expect(textWithoutUrlDetails('https://example.org/a,b#privateMarker')).toBe(
+      'https://example.org/a,b',
     )
+    expect(textWithoutUrlDetails('/v1/items?q=before),afterMarker')).toBe('/v1/items')
   })
 
   it('removes the whole query even when its value contains parentheses and apostrophes', () => {
