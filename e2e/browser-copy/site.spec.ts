@@ -217,6 +217,14 @@ const CASES_WITHOUT_COPY: {
       page.route('**/assets/startBrowserCopy-*.js', (route) => route.abort('failed')),
   },
   {
+    name: 'the worker script does not load',
+    heading: 'The game data could not be downloaded.',
+    button: 'Reload',
+    reported: 'the part of the site that opens the copy did not load',
+    prepare: ({ page }) =>
+      page.route('**/assets/browserCopy.worker-*.js', (route) => route.abort(), { times: 1 }),
+  },
+  {
     name: 'storage is refused',
     heading: 'This browser does not let the site keep its game data.',
     reported: 'this browser did not let the site store the copy',
@@ -280,6 +288,33 @@ for (const { name, reported, heading, button = 'Retry', prepare } of CASES_WITHO
     expect(visits).toHaveLength(button === 'Reload' ? 1 : 0)
   })
 }
+
+test('Retry opens the same files after a transient opening failure', async ({
+  page,
+  published,
+}) => {
+  await changeFirstWorker(page, "URL.createObjectURL = () => {throw new Error('Cannot open now')};")
+  await page.goto('/resources/items')
+  await expect(page.getByText('The game data stopped working.')).toBeVisible()
+  expect(await reportedAnswerer(page)).toContain('Cannot open now')
+  await page.getByRole('button', { name: 'Retry', exact: true }).click()
+  await expectItemNamed(page, 'Plate from the first copy')
+  expect(published.requestCount(firstPair.description.api.file)).toBe(2)
+})
+
+test('a redirect circle is an unreadable answer and leaves the list', async ({
+  page,
+  published,
+}) => {
+  const answers = answersNaming('Plate from the copy')
+  const detail = answers.find(({ path }) => path.endsWith(capturedArmor.slug))!
+  detail.status = 308
+  detail.location = detail.path
+  published.publish(standInPair({ apiCommit: 'circle', answers }))
+  await page.goto(ITEM_ADDRESS)
+  await expect(page.getByText('Something went wrong on our side.')).toBeVisible()
+  await expectItemNamed(page, 'Plate from the copy')
+})
 
 test('a silent opening lets the visitor try again', async ({ page, published }) => {
   await page.clock.install()

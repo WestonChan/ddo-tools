@@ -5,6 +5,7 @@ import { CopyError, errorText } from './copyProblems'
 import { reportAnswerer, reportCopyFailure } from './copyReport'
 import { startCopyWorker } from './copyWorker'
 import { clearClosedPageMark, hasClosedPageMark, markCopyAsRunning } from './runningMark'
+import { forgetRefusedDownloads } from './storedCopy'
 
 const OPENING_SILENCE_LIMIT_MS = 30_000
 
@@ -29,6 +30,7 @@ export async function startBrowserCopy({
     if (wasRequested) clearClosedPageMark()
     else if (hasClosedPageMark()) throw new CopyError('page-was-closed', 'Waiting for a click')
     requireBrowserFeatures()
+    if (wasRequested) await forgetRefusedDownloads()
     const { worker, version, stop } = await openedCopy()
     reportAnswerer({ kind: 'copy', version })
     return answersFromCopy(worker, (error) => {
@@ -68,7 +70,12 @@ interface OpenedCopy {
 }
 
 async function openedCopy(): Promise<OpenedCopy> {
-  const worker = startCopyWorker()
+  let worker: Worker
+  try {
+    worker = startCopyWorker()
+  } catch (error) {
+    throw new CopyError('code-not-loaded', errorText(error))
+  }
   let stopMarking = (): void => {}
   const stop = (): void => {
     worker.terminate()
@@ -108,7 +115,11 @@ async function openedCopy(): Promise<OpenedCopy> {
         'error',
         (event) => {
           event.preventDefault()
-          reject(new CopyError('worker-stopped', event.message))
+          reject(
+            event.message
+              ? new CopyError('worker-stopped', event.message)
+              : new CopyError('code-not-loaded', 'The worker script did not load'),
+          )
         },
         { signal: openingListeners.signal },
       )

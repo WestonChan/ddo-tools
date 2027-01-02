@@ -63,7 +63,7 @@ describe('the answers', () => {
     for (let redirect = 0; redirect < 6; redirect++) {
       worker.answerLastQuestion({ status: 308, location: '/v1/items/a', body: '' })
     }
-    expect(await circling).toBeInstanceOf(TypeError)
+    expect(await circling).toMatchObject({ kind: 'api-response' })
     expect(worker.questions).toHaveLength(6)
     expect(onFailure).not.toHaveBeenCalled()
     void ask('/v1/feats')

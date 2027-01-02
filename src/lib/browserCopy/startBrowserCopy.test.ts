@@ -6,6 +6,8 @@ import type { CopyProblem } from './copyProblems'
 import { currentAnswerer, reportAnswerer, subscribeToAnswerer } from './copyReport'
 import { startBrowserCopy } from './startBrowserCopy'
 
+vi.mock('./storedCopy', () => ({ forgetRefusedDownloads: vi.fn() }))
+
 const onCopyLost = vi.fn()
 const version = { apiCommit: '18e528f', builtAt: '2026-12-25T02:32:35Z' }
 
@@ -114,6 +116,12 @@ it('refuses requests when the worker says why it did not open', async () => {
   await expectCopyProblem(source, 'storage-refused', 'The operation is insecure.')
 })
 
+it('offers a reload when the worker script does not load', async () => {
+  const source = start()
+  startedWorkers[0].dispatchEvent(new Event('error'))
+  await expectCopyProblem(source, 'code-not-loaded', 'worker')
+})
+
 it('refuses requests when the worker stops or cannot start', async () => {
   const source = start()
   startedWorkers[0].stop('Script error')
@@ -127,7 +135,7 @@ it('refuses requests when the worker stops or cannot start', async () => {
       }
     },
   )
-  await expectCopyProblem(start(), 'worker-stopped', 'Not allowed here')
+  await expectCopyProblem(start(), 'code-not-loaded', 'Not allowed here')
 })
 
 it.each<{ name: string; fail: (worker: StandInCopyWorker) => void }>([
@@ -224,6 +232,7 @@ it('waits for a click after the browser closed a page whose copy was opening', a
     expect(startedWorkers).toEqual([])
   }
   const source = startBrowserCopy({ onCopyLost, wasRequested: true })
+  await vi.waitFor(() => expect(startedWorkers).toHaveLength(1))
   startedWorkers[0].tellPage({ kind: 'opened', version })
   await source
   expect(currentAnswerer()).toEqual({ kind: 'copy', version })

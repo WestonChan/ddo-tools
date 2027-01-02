@@ -1,4 +1,4 @@
-import type { AnswerSource } from '../api/answerSource'
+import { API_RESPONSE_ERROR, ApiError, type AnswerSource } from '../api'
 import type { MessageFromCopy, QuestionForCopy } from './copyMessages'
 import { CopyError } from './copyProblems'
 
@@ -6,7 +6,6 @@ const ANSWER_LIMIT_SECONDS = 60
 const REDIRECT_LIMIT = 5
 
 interface PendingRequest {
-  url: string
   isAnswerOnScreen: () => boolean
   copyUrl: URL
   redirectCount: number
@@ -75,7 +74,13 @@ export function answersFromCopy(
           redirectCount: pendingRequest.redirectCount + 1,
         })
       } else {
-        pendingRequest.reject(new TypeError(`${pendingRequest.url} redirects too often`))
+        pendingRequest.reject(
+          new ApiError(
+            API_RESPONSE_ERROR,
+            0,
+            `${pendingRequest.copyUrl.pathname} redirects too often`,
+          ),
+        )
       }
     }
     askNext()
@@ -105,7 +110,6 @@ export function answersFromCopy(
     if (failure) return Promise.reject(failure)
     return new Promise((answer, reject) => {
       const pendingRequest: PendingRequest = {
-        url,
         isAnswerOnScreen,
         copyUrl: new URL(url),
         redirectCount: 0,

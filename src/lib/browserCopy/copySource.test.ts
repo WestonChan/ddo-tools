@@ -6,6 +6,8 @@ import { chooseCopySource, restartCopy } from './copySource'
 import { currentAnswerer, reportAnswerer } from './copyReport'
 import { markCopyAsRunning } from './runningMark'
 
+vi.mock('./storedCopy', () => ({ forgetRefusedDownloads: vi.fn() }))
+
 afterEach(() => {
   vi.unstubAllGlobals()
   reportAnswerer({ kind: 'chosen-api' })
@@ -40,8 +42,7 @@ it('keeps the mark through reconnect and joins ten clicks to one worker', async 
   await startAnswerSource()
   expect(workers).toHaveLength(0)
   for (let click = 0; click < 10; click++) restartCopy()
-  await vi.dynamicImportSettled()
-  expect(workers).toHaveLength(1)
+  await vi.waitFor(() => expect(workers).toHaveLength(1))
   expect(reset).toHaveBeenCalledOnce()
   workers[0].tellPage({ kind: 'opened', version: { apiCommit: 'first', builtAt: 'today' } })
   await startAnswerSource()
@@ -57,7 +58,7 @@ it('resets before rejecting pending questions only on the first loss, even acros
   const unsubscribe = chooseCopySource(client)
   const open = async (index: number): Promise<void> => {
     void startAnswerSource()
-    await vi.dynamicImportSettled()
+    await vi.waitFor(() => expect(workers).toHaveLength(index + 1))
     workers[index].tellPage({
       kind: 'opened',
       version: { apiCommit: String(index), builtAt: 'today' },

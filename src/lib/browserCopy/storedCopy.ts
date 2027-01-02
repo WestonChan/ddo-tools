@@ -155,10 +155,24 @@ async function withStoredFiles<Result>(
   })
 }
 
-async function readRecords(cache: Cache): Promise<StoredPairs> {
+export async function forgetRefusedDownloads(): Promise<void> {
+  await withStoredFiles('exclusive', async (cache) => {
+    const records = await storedRecords(cache)
+    if (records && Array.isArray(records.refusedDownloads) && records.refusedDownloads.length) {
+      await saveRecords(cache, { ...records, refusedDownloads: [] })
+    }
+  })
+}
+
+async function storedRecords(cache: Cache): Promise<Record<string, unknown> | null> {
   const stored = await cache.match(RECORDS_ADDRESS)
   const records: unknown = await stored?.json().catch(() => null)
-  if (!isRecord(records)) return { current: null, next: null, refusedDownloads: [] }
+  return isRecord(records) ? records : null
+}
+
+async function readRecords(cache: Cache): Promise<StoredPairs> {
+  const records = await storedRecords(cache)
+  if (!records) return { current: null, next: null, refusedDownloads: [] }
   return {
     current: readPairDescription(records.current).description,
     next: readPairDescription(records.next).description,
@@ -176,8 +190,15 @@ function isRefusedDownload(candidate: unknown): candidate is RefusedDownload {
   )
 }
 
+async function saveRecords(
+  cache: Cache,
+  records: StoredPairs | Record<string, unknown>,
+): Promise<void> {
+  await cache.put(RECORDS_ADDRESS, new Response(JSON.stringify(records)))
+}
+
 async function writeRecords(cache: Cache, pairs: StoredPairs): Promise<void> {
-  await cache.put(RECORDS_ADDRESS, new Response(JSON.stringify(pairs)))
+  await saveRecords(cache, pairs)
   await deleteUnnamedFiles(cache, pairs)
 }
 
