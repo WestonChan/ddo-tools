@@ -64,12 +64,14 @@ export async function renameStoredPair(description: PairDescription): Promise<vo
 }
 
 export async function keepOpenedPair(opened: PairDescription): Promise<void> {
-  await changeStoredPairs((pairs) => ({
-    ...(pairs.next && isSameVersion(pairs.next, opened)
-      ? { current: opened, next: null }
-      : { current: pairs.current, next: pairs.next }),
-    refusedDownloads: pairs.refusedDownloads.filter(({ files }) => files !== filesKey(opened)),
-  }))
+  await changeStoredPairs((pairs) => {
+    const isNext = pairs.next && isSameVersion(pairs.next, opened)
+    const refusedDownloads = pairs.refusedDownloads.filter(
+      ({ files }) => files !== filesKey(opened),
+    )
+    if (!isNext && refusedDownloads.length === pairs.refusedDownloads.length) return pairs
+    return { ...pairs, ...(isNext ? { current: opened, next: null } : {}), refusedDownloads }
+  })
 }
 
 export async function dropStoredPair(dropped: PairDescription): Promise<void> {
@@ -126,9 +128,11 @@ function pairsWithout(pairs: StoredPairs, dropped: PairDescription): StoredPairs
 }
 
 async function changeStoredPairs(changed: (pairs: StoredPairs) => StoredPairs): Promise<void> {
-  await withStoredFiles('exclusive', async (cache) =>
-    writeRecords(cache, changed(await readRecords(cache))),
-  )
+  await withStoredFiles('exclusive', async (cache) => {
+    const previous = await readRecords(cache)
+    const next = changed(previous)
+    if (next !== previous) await writeRecords(cache, next)
+  })
 }
 
 async function withStoredFiles<Result>(
