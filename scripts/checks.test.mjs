@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { ChildProcess, spawnSync } from 'node:child_process'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -33,7 +33,7 @@ function isProcessRunning(pid) {
 }
 
 function killIfRunning(pid) {
-  if (!pid || !isProcessRunning(pid)) return
+  if (!pid || (process.platform !== 'win32' && !isProcessRunning(pid))) return
   try {
     process.kill(pid, 'SIGKILL')
   } catch (error) {
@@ -48,6 +48,33 @@ async function hasProcessStoppedWithin(limitMs, pid) {
     await wait(20)
   }
   return true
+}
+
+const processTimeoutMs = 10_000
+
+async function startCheckTree(context, checks) {
+  const controller = new AbortController()
+  let pending
+  let pids
+  context.after(async () => {
+    if (!pending) return
+    controller.abort()
+    try {
+      await context.waitFor(() => pending, { timeout: processTimeoutMs })
+    } finally {
+      const knownPids = pids ?? (await loggedPids().catch(() => []))
+      for (const pid of knownPids) killIfRunning(pid)
+    }
+  })
+  const out = await temporaryReport(context)
+  const loggedPids = async () => {
+    const output = await readFile(join(out, `${checks[0].name}.log`), 'utf8')
+    assert.match(output, /^\d+( \d+)*\n$/)
+    return output.trim().split(' ').map(Number)
+  }
+  pending = verifyChecks({ root: process.cwd(), out, signal: controller.signal, checks })
+  pids = await context.waitFor(loggedPids, { timeout: processTimeoutMs })
+  return { controller, pending, pids }
 }
 
 test('records exit status and output, blocks dependents and still runs independent checks', async (context) => {
@@ -111,34 +138,52 @@ test('a cancelled run records failure and does not start its next check', async 
   assert.ok(report.checks.every(({ status }) => status === 'cancelled'))
 })
 
+test('cancellation keeps polling after EPERM on SIGTERM and the first poll', async (context) => {
+  const {
+    controller,
+    pending,
+    pids: [checkPid],
+  } = await startCheckTree(context, [
+    nodeCheck('live', 'console.log(process.pid); setTimeout(() => {}, 30000)'),
+  ])
+  assert.ok(process.kill(checkPid, 0))
+  const signalTarget = process.platform === 'win32' ? ChildProcess.prototype : process
+  const { kill } = signalTarget
+  const signals = []
+  context.mock.method(signalTarget, 'kill', function (...args) {
+    if (args[0] === -checkPid || this.pid === checkPid) {
+      signals.push(args.at(-1))
+      if (signals.length <= 2) throw Object.assign(new Error('kill EPERM'), { code: 'EPERM' })
+    }
+    return kill.apply(this, args)
+  })
+  const started = Date.now()
+  controller.abort()
+  const report = await pending
+  assert.ok(Date.now() - started >= 5000)
+  assert.deepEqual(signals.slice(0, 3), ['SIGTERM', 0, 0])
+  assert.equal(signals.at(-1), 'SIGKILL')
+  assert.equal(report.checks[0].status, 'cancelled')
+  assert.throws(() => process.kill(checkPid, 0), { code: 'ESRCH' })
+})
+
 test(
   'cancellation terminates descendants even after their parent exits',
   { skip: process.platform === 'win32' },
   async (context) => {
-    const out = await temporaryReport(context)
-    const controller = new AbortController()
-    let descendantPid
-    context.after(() => killIfRunning(descendantPid))
     const descendant =
       'process.on("SIGTERM", () => {}); console.log(process.pid); setInterval(() => {}, 1000)'
-    const pending = verifyChecks({
-      root: process.cwd(),
-      out,
-      signal: controller.signal,
-      checks: [
-        nodeCheck(
-          'parent',
-          `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(descendant)}], { stdio: 'inherit' }); setInterval(() => {}, 1000)`,
-        ),
-        nodeCheck('next', 'throw new Error("must not run")'),
-      ],
-    })
-    for (let attempt = 0; attempt < 100; attempt++) {
-      const output = await readFile(join(out, 'parent.log'), 'utf8').catch(() => '')
-      descendantPid = Number(output.trim()) || undefined
-      if (descendantPid) break
-      await wait(20)
-    }
+    const {
+      controller,
+      pending,
+      pids: [descendantPid],
+    } = await startCheckTree(context, [
+      nodeCheck(
+        'parent',
+        `require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(descendant)}], { stdio: 'inherit' }); setInterval(() => {}, 1000)`,
+      ),
+      nodeCheck('next', 'throw new Error("must not run")'),
+    ])
     assert.ok(descendantPid, 'the descendant must be ready before cancellation')
     assert.ok(isProcessRunning(descendantPid), 'the descendant must be running before cancellation')
     controller.abort()
@@ -161,8 +206,6 @@ for (const hasLiveSibling of [false, true]) {
       : 'cancellation returns promptly when only a zombie remains',
     { skip: process.platform === 'win32' },
     async (context) => {
-      const out = await temporaryReport(context)
-      const controller = new AbortController()
       const script = `
         if (fork // die $!) { sleep 30; exit }
         my $zombie = fork // die $!;
@@ -178,24 +221,16 @@ for (const hasLiveSibling of [false, true]) {
         print "$$ $zombie $sibling\\n";
         sleep 30;
       `
-      const pending = verifyChecks({
-        root: process.cwd(),
-        out,
-        signal: controller.signal,
-        checks: [
-          { name: 'tree', command: ['perl', '-MPOSIX', '-e', script, hasLiveSibling ? '1' : '0'] },
-        ],
+      const {
+        controller,
+        pending,
+        pids: [, zombiePid, siblingPid],
+      } = await startCheckTree(context, [
+        { name: 'tree', command: ['perl', '-MPOSIX', '-e', script, hasLiveSibling ? '1' : '0'] },
+      ])
+      await context.waitFor(() => assert.match(processState(zombiePid), /^Z/), {
+        timeout: processTimeoutMs,
       })
-      const [parentPid, zombiePid, siblingPid] = await context.waitFor(async () => {
-        const output = await readFile(join(out, 'tree.log'), 'utf8')
-        assert.match(output, /^\d+ \d+ \d+\n$/)
-        return output.trim().split(' ').map(Number)
-      })
-      context.after(() => {
-        killIfRunning(parentPid)
-        killIfRunning(siblingPid)
-      })
-      await context.waitFor(() => assert.match(processState(zombiePid), /^Z/))
       if (hasLiveSibling) assert.ok(isProcessRunning(siblingPid))
       const started = Date.now()
       controller.abort()

@@ -22,7 +22,8 @@ async function stopProcessTree(child) {
       process.kill(-child.pid, signalName)
       return true
     } catch (error) {
-      if (error.code === 'ESRCH' || (error.code === 'EPERM' && hasTreeEnded())) return false
+      if (error.code === 'ESRCH') return false
+      if (error.code === 'EPERM') return !hasTreeEnded()
       throw error
     }
   }
