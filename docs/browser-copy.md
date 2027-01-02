@@ -44,13 +44,13 @@ The reasons are one closed list, `COPY_PROBLEM_CAUSES` in [`copyProblems.ts`](..
 
 ## When the API's answers change shape
 
-`latest.json` carries `answer_shapes`, a fingerprint of the documented parameters and answers. The site opens a copy only when it equals `READABLE_ANSWER_SHAPES`, and `readableCopy.test.ts` recomputes that value from `src/lib/api/openapi/v1.json`. So a change to the served document needs a site release, additive changes included. In this order:
+`latest.json` carries `answer_shapes`, a fingerprint of the documented parameters and answers. The site opens a copy only when it equals `READABLE_ANSWER_SHAPES`, and `readableCopy.test.ts` recomputes that value from `src/lib/api/openapi/v1.json`. So a change to the served document needs a site release, additive changes included. The session that changes `ddo-data` makes that release and lands it with the data; the rule, and how to tell whether a change needs it, is in [`ddo-data/AGENTS.md`](https://github.com/WestonChan/ddo-data/blob/main/AGENTS.md#landing-with-the-site), under "Landing with the site". In this order:
 
-1. **Prepare this repo, without landing it.** Run `ddo-api` from the `ddo-data` branch and capture from it: `node scripts/capture-api-fixtures.mjs --api http://127.0.0.1:8089`. Read the diff of `openapi/v1.json`, change `types.ts` and the mappers to match, then set `READABLE_ANSWER_SHAPES` to the value the failing test prints. The value stands for "someone looked at the types", which no test can check.
+1. **Prepare this repo, without landing it.** Run `ddo-api` from the `ddo-data` branch and capture from it: `node scripts/capture-api-fixtures.mjs --api http://127.0.0.1:8089`. Read the diff of `openapi/v1.json`, change `types.ts` and the mappers to match, then set `READABLE_ANSWER_SHAPES` to the value the failing test prints. The value stands for "someone looked at the types", which no test can check. A draft pull request of this branch shows a red Published Copy run until step 2 is done, because the published copy still has the old shape.
 2. **Land `ddo-data`.** Wait until its Deploy and "Publish the browser API" runs are both green.
 3. **Land this repo at once,** then run the Published Copy workflow by hand.
 
-Between 2 and 3 nobody is without data: a visitor with a copy keeps it, with the older data, and a first visit is answered by the server.
+Between 2 and 3 a visitor with a copy keeps it, with the older data. A first visit is answered by the live API in the new shape, which the released site may not be able to read, and by nothing once that API is switched off ([ddo-data#173](https://github.com/WestonChan/ddo-data/issues/173)). So step 3 never waits for another task.
 
 ## The daily check
 
