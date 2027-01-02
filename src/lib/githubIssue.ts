@@ -1,5 +1,6 @@
 import { currentAnswererText } from './browserCopy/copyReport'
 import type { SentryEventReference } from './sentry'
+import { urlWithoutQueryOrFragment } from './urlWithoutQueryOrFragment'
 
 export const REPOSITORY_URL = 'https://github.com/WestonChan/ddo-tools'
 const MAX_NEW_ISSUE_URL_LENGTH = 7999
@@ -8,15 +9,6 @@ const MAX_ISSUE_TITLE_LENGTH = 200
 export interface IssueUrls {
   searchUrl: string
   newIssueUrl: string
-}
-
-export function urlWithoutQueryOrFragment(url: string): string {
-  try {
-    const parsedUrl = new URL(url)
-    return parsedUrl.origin + parsedUrl.pathname
-  } catch {
-    return url.split(/[?#]/, 1)[0] ?? url
-  }
 }
 
 const USER_REPORT_BODY_TEMPLATE = `**Describe the bug**
