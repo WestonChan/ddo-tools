@@ -51,11 +51,11 @@ it('keeps the bound through every sequence of up to six page events', () => {
       sessionStorage.setItem(key, saved)
       resetPersistedStateForTests()
       let expected = count
-      const blocked = count === 2
-      if (event === 'click' && blocked) {
+      const isBlocked = count === 2
+      if (event === 'click' && isBlocked) {
         resumeClosedPage()
         expected = 1
-      } else if (!blocked) {
+      } else if (!isBlocked) {
         if (event === 'hidden' || event === 'shown') {
           visibility = event === 'hidden' ? 'hidden' : 'visible'
           document.dispatchEvent(new Event('visibilitychange'))
@@ -77,7 +77,7 @@ it('keeps the bound through every sequence of up to six page events', () => {
         visibility = 'visible'
         if (expected < 2) window.dispatchEvent(new Event('pageshow'))
       }
-      if (event === 'click' && blocked) window.dispatchEvent(new Event('pageshow'))
+      if (event === 'click' && isBlocked) window.dispatchEvent(new Event('pageshow'))
       checked++
       visit(path + event + ' ', depth + 1, expected)
     }
