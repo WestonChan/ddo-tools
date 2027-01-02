@@ -1,4 +1,4 @@
-import { expect, test as base, type Locator, type Page } from '@playwright/test'
+import { expect, test as base, type Locator, type Page, type Worker } from '@playwright/test'
 import capturedArmor from '../../src/features/resources/queries/fixtures/item-beholder-plate-armor.json' with { type: 'json' }
 import { answersNaming, pairNaming } from './namedPairs'
 import {
@@ -142,14 +142,14 @@ test('two tabs opened at once both answer from one download', async ({
 
 const damagedDatabase = Buffer.alloc(firstPair.description.database.bytes, 'x')
 
-async function changeFirstWorker(page: Page, script: string): Promise<void> {
+async function changeWorkers(page: Page, script: string, times = 1): Promise<void> {
   await page.route(
     '**/assets/browserCopy.worker-*.js',
     async (route) => {
       const response = await route.fetch()
       await route.fulfill({ response, body: `${script}\n${await response.text()}` })
     },
-    { times: 1 },
+    { times },
   )
 }
 
@@ -173,7 +173,7 @@ const CASES_WITHOUT_COPY: {
     name: 'the browser has too little room',
     reported: 'this browser had too little room to keep the copy',
     prepare: ({ page }) =>
-      changeFirstWorker(
+      changeWorkers(
         page,
         "Cache.prototype.put = async () => {throw new DOMException('Full','QuotaExceededError')};",
       ),
@@ -229,7 +229,7 @@ const CASES_WITHOUT_COPY: {
     heading: 'This browser does not let the site keep its game data.',
     reported: 'this browser did not let the site store the copy',
     prepare: ({ page }) =>
-      changeFirstWorker(
+      changeWorkers(
         page,
         "CacheStorage.prototype.open = async () => {throw new DOMException('Blocked','SecurityError')};",
       ),
@@ -293,7 +293,7 @@ test('Retry opens the same files after a transient opening failure', async ({
   page,
   published,
 }) => {
-  await changeFirstWorker(page, "URL.createObjectURL = () => {throw new Error('Cannot open now')};")
+  await changeWorkers(page, "URL.createObjectURL = () => {throw new Error('Cannot open now')};")
   await page.goto('/resources/items')
   await expect(page.getByText('The game data stopped working.')).toBeVisible()
   expect(await reportedAnswerer(page)).toContain('Cannot open now')
@@ -328,6 +328,40 @@ test('a silent opening lets the visitor try again', async ({ page, published }) 
   await page.getByRole('button', { name: 'Retry', exact: true }).click()
   await expectItemNamed(page, 'Plate from the first copy')
 })
+
+for (const loss of ['worker stopped', 'answer too slow']) {
+  test(`Retry recovers after two lost copies: ${loss}`, async ({ page }) => {
+    await page.clock.install()
+    const stopped = loss === 'worker stopped'
+    await changeWorkers(
+      page,
+      `self.addEventListener('message', event => {
+        event.stopImmediatePropagation()
+        self.hasQuestion = true
+        ${stopped ? "throw new Error('Worker stopped')" : ''}
+      });`,
+      2,
+    )
+    const workers: Worker[] = []
+    page.on('worker', (worker) => workers.push(worker))
+    await page.goto('/resources/items')
+    for (const index of [0, 1]) {
+      await expect.poll(() => workers.length).toBeGreaterThan(index)
+      if (!stopped) {
+        await expect.poll(() => workers[index].evaluate('self.hasQuestion')).toBe(true)
+        await page.clock.runFor(60_000)
+      }
+    }
+    await expect(page.getByText('The game data stopped working.')).toBeVisible()
+    expect(await reportedAnswerer(page)).toContain(
+      stopped
+        ? 'the background script that holds the copy stopped'
+        : 'the copy took too long to answer',
+    )
+    await page.getByRole('button', { name: 'Retry', exact: true }).click()
+    await expectItemNamed(page, 'Plate from the first copy')
+  })
+}
 
 test('a 500 costs only the item detail and leaves the list', async ({ page, published }) => {
   const answers = answersNaming('Plate from the copy')
