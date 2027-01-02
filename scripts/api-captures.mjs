@@ -347,12 +347,18 @@ export const manifest = {
   'src/features/resources/queries/fixtures/set-the-legendary-deserts-starless-nights.json':
     '/v1/sets/the-legendary-deserts-starless-nights',
   'src/features/resources/queries/fixtures/quest-death-house.json': '/v1/quests/death-house',
+  'src/features/resources/queries/fixtures/quest-a-relic-of-a-sovereign-past.json':
+    '/v1/quests/a-relic-of-a-sovereign-past',
+  'src/features/resources/queries/fixtures/quest-ruins-of-myth-drannor.json':
+    '/v1/quests/ruins-of-myth-drannor',
   'src/features/resources/queries/fixtures/quests-page-raids.json':
     '/v1/quests?is_raid=true&q=Caught%20in%20the%20Web&limit=2',
   'src/features/resources/queries/fixtures/sets-null-icon-page.json':
     '/v1/sets?q=Conduit%20of%20the%20Titans&limit=1',
   'src/features/resources/queries/fixtures/adventure-pack-magic-of-myth-drannor.json':
     '/v1/adventure-packs/magic-of-myth-drannor?items_limit=200',
+  'src/features/resources/queries/fixtures/adventure-pack-vecna-unleashed.json':
+    '/v1/adventure-packs/vecna-unleashed',
   'src/features/resources/queries/fixtures/crafting-system-slave-lords-crafting.json':
     '/v1/crafting-systems/slave-lords-crafting',
   'src/features/resources/queries/fixtures/crafting-system-stone-of-change.json':
@@ -454,6 +460,10 @@ export const manifest = {
   'src/features/resources/queries/fixtures/set-devoted-heart.json': '/v1/sets/devoted-heart',
   'src/features/resources/queries/fixtures/event-treasure-of-crystal-cove.json':
     '/v1/events/treasure-of-crystal-cove',
+  'src/features/resources/queries/fixtures/event-anniversary-party.json':
+    '/v1/events/anniversary-party',
+  'src/features/resources/queries/fixtures/event-snowpeaks-festival.json':
+    '/v1/events/snowpeaks-festival',
   'src/features/resources/queries/fixtures/item-barbettes-bracers.json':
     '/v1/items/barbettes-bracers',
   'src/features/resources/queries/fixtures/quest-chain-the-lost-seekers.json':
@@ -467,4 +477,6 @@ export const manifest = {
   'src/lib/api/fixtures/optional-buffs.json': '/v1/optional-buffs?limit=50',
   'src/test/fixtures/vendor-morten-edgewright.json': '/v1/vendors/morten-edgewright',
   'src/features/resources/queries/fixtures/vendor-steps-obliss.json': '/v1/vendors/steps-obliss',
+  'src/features/resources/queries/fixtures/vendor-galrias-the-smith.json':
+    '/v1/vendors/galrias-the-smith',
 }
