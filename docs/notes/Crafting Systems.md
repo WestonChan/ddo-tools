@@ -14,34 +14,34 @@ file used to describe (sockets on items, augments as entities, prose `crafting_*
 model now:
 
 1. **Systems, stations, recipe groups, recipes.**
-   - 53 crafting systems. A system links the stations it is crafted at (97 stations, each stored once) and states what unlocks it (30 system-level unlock lines; recipes also carry their own unlocks).
-   - Each system breaks into recipe groups (240). 195 fill a slot on an item and name its socket label. 45 are whole-item actions, such as Catalyst Crafting's "Item upgrade".
-   - Recipes (3,758) belong to a recipe group. "Recipe group" replaced the earlier "step" (ddo-data#105), because many systems' slots have no order.
+   - A crafting system links the stations it is crafted at (each stored once). System-level unlock lines state what unlocks it. Recipes also carry their own unlocks.
+   - Each system breaks into recipe groups. A group either fills a slot on an item and names its socket label, or is a whole-item action, such as Catalyst Crafting's "Item upgrade".
+   - Recipes belong to a recipe group. "Recipe group" replaced the earlier "step" (ddo-data#105), because many systems' slots have no order.
 2. **Costs.**
    - A recipe group holds the cost lines all its recipes share, stored once; a recipe holds only its own.
    - The API serves each recipe its whole cost, its own lines then its group's, and never the split.
    - A cost line says which items it accepts: an ingredient; a currency; a named item (The Blood Stone in a Catalyst recipe); an item list, any one of the items it names (Epic or Legendary Demon Scale Armor, two items); or an item rule, any item that fits it (Attuned Weapons: an Attuned item whose category is Weapon).
-   - There are 4 lists and 6 rules, each stored once and served with the system or vendor that asks for it.
-3. **Ingredients are shared.** 417 ingredients, one entry each, used by name from every system that needs them. The 17 that stood for "an item of some kind" became item lists and rules (ddo-data#105).
-4. **An item's slots come in three kinds** (ddo-data#105). One classification, by slot type, decides every slot's kind, and a HARD check gives every one of the 265 slot types exactly one:
-   - **Augment sockets:** the standard colours, Sun and Moon (9 types).
-   - **Crafting slots:** what a player modifies through a crafting system (202 types). A recipe group fills the slot, or the slot mirrors one: Dinosaur Bone's four artifact accessory slots. Dinosaur Bone's and Lamordia's augment-taking slots are crafting slots, not augment sockets. Legacy ToEE upgrade slots have no system and stay read-only until ddo-data#113 removes legacy items.
-   - **Random effects:** rolled when the item drops (54 types, flagged `is_rolled_on_drop`), such as Prismatic Cloak's variants.
+   - Each item list or rule is stored once and served with the system or vendor that asks for it.
+3. **Ingredients are shared.** Each ingredient has one entry, used by name from every system that needs it. The 17 that stood for "an item of some kind" became item lists and rules (ddo-data#105).
+4. **An item's slots come in three kinds** (ddo-data#105). One classification, by slot type, decides every slot's kind, and a HARD check gives every slot type exactly one kind:
+   - **Augment sockets:** the standard colours, Sun and Moon.
+   - **Crafting slots:** what a player modifies through a crafting system. A recipe group fills the slot, or the slot mirrors one: Dinosaur Bone's four artifact accessory slots. Dinosaur Bone's and Lamordia's augment-taking slots are crafting slots, not augment sockets. Legacy ToEE upgrade slots have no system and stay read-only until ddo-data#113 removes legacy items.
+   - **Random effects:** rolled when the item drops (flagged `is_rolled_on_drop`), such as Prismatic Cloak's variants.
 5. **What goes in a slot.**
-   - A crafting slot with fixed choices offers its own socket option set (462 sets, each stored once and shared by the items that carry it). Recipes price those options; they never add options from other items' sets (ddo-data#105).
+   - A crafting slot with fixed choices offers its own socket option set, stored once and shared by the items that carry it. Recipes price those options; they never add options from other items' sets (ddo-data#105).
    - Augment-taking slots offer the augments that fit them.
    - Each kind's choices are listed by that kind's list route, with the same filters as everything else:
      - `/v1/augments?slot=`;
      - `/v1/crafting-systems/{system}/options` and `/augments`;
      - `/v1/random-effects`.
 6. **Slot order** (ddo-data#105). A system states whether an item's slots must be filled in their listed order:
-   - `sequential` (10), such as Vaults of the Artificers' Tier 2 before Tier 3;
-   - `any` (43), such as Dinosaur Bone's Claw and Fang.
+   - `sequential`, such as Vaults of the Artificers' Tier 2 before Tier 3;
+   - `any`, such as Dinosaur Bone's Claw and Fang.
    - A system none of whose items carries or can gain two of its slots needs no statement: it serves `any`.
-   - The other 18 are stated from a wiki read, or the maintainer's in-game knowledge where the wiki is silent, each with a citation.
+   - The other systems' slot orders are stated from a wiki read, or the maintainer's in-game knowledge where the wiki is silent, each with a citation.
 7. **Sources and making recipes.**
-   - 1,855 crafted-item sources: a crafted item is sourced to its crafting system and takes the system's pack. No pack is stored on an item; packs through ingredients are ddo-data#83.
-   - Every crafted item is linked to the recipe or recipes that make it (1,843 items, 1,849 links), or records why it has none (ddo-data#105).
+   - A crafted item is sourced to its crafting system and takes the system's pack. No pack is stored on an item; packs through ingredients are ddo-data#83.
+   - Every crafted item is linked to the recipe or recipes that make it, or records why it has none (ddo-data#105).
 8. **Upgrade choices and recipes.** Where a slot's recipe group has recipes, each choice an item offers is linked to the recipe that makes it for that item, or records why none is known (ddo-data#112). Groups with no recipes yet, such as Essence Crafting's, have neither. Items share sets of choices, so a link names the item, not the set.
 
 Not yet built:
@@ -73,7 +73,7 @@ enough to model how crafting works for each system; no per-system tables.
   options that grant sockets, and Vaults of the Artificers as a system with its own recipes.
   Fountain of Necrotic Might and the epic altars follow in ddo-data#69. Upgrade *states* never
   become synthesized `items` rows.
-- 📋 **D-CS6 — The augment-side tier split** (Phase 4h, ddo-data#67). Slave Lords has 91
+- 📋 **D-CS6 — The augment-side tier split** (Phase 4h, ddo-data#67). Slave Lords has
   one-to-one augment pairs that differ only in amount between Heroic and Legendary
   (Intelligence +5 / +13); whether that is one augment whose value follows the item's grade is
   decided there.
@@ -138,7 +138,7 @@ enough to model how crafting works for each system; no per-system tables.
    serves the names it prints.
 5. Cannith fold-in (D-CS10, ddo-data#71).
 
-- ✅ Phase 4h — A tier's base properties belong to the recipe group (ddo-data#66). Every option in the group shares them. Thunder-Forged is the only system whose recipe groups carry effect lines so far (ddo-data#70). Its Tier 1, 2 and 3 groups give an off-hand Orb Bonus of +10, +11 and +12 respectively while blocking (reader R14, ddo-data#46). The Tier 0 orb itself carries +9. The Tier 0 recipe group and the Blinding Fear option give none.
+- ✅ Phase 4h — A tier's base properties belong to the recipe group (ddo-data#66). Every option in the group shares them. Thunder-Forged's recipe groups carry effect lines (ddo-data#70). Its Tier 1, 2 and 3 groups give an off-hand Orb Bonus of +10, +11 and +12 respectively while blocking (reader R14, ddo-data#46). The Tier 0 orb itself carries +9. The Tier 0 recipe group and the Blinding Fear option give none.
 
 ## ⚠ Still open (deliberately)
 
