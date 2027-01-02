@@ -12,8 +12,6 @@ import {
 } from './copyReport'
 import { countClosedPages, markCopyAsRunning } from './runningMark'
 
-vi.mock('./storedCopy', () => ({ forgetRefusedDownloads: vi.fn() }))
-
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
@@ -31,19 +29,17 @@ function startedWorkers(): StandInCopyWorker[] {
       }
     },
   )
-  vi.stubGlobal('caches', {})
-  vi.stubGlobal('navigator', { locks: {} })
   return workers
 }
 
 const tries: Record<CopyProblem, number> = {
-  'unsupported-browser': 1,
+  'unsupported-browser': 0,
   'other-answer-shapes': 1,
   'unknown-format': 1,
   'code-not-loaded': 1,
   'no-room': 1,
   'storage-refused': 1,
-  'page-was-closed': 1,
+  'page-was-closed': 0,
   'copy-unreachable': 2,
   'download-stopped': 2,
   'download-damaged': 2,
@@ -90,14 +86,70 @@ function fail(worker: StandInCopyWorker, problem: CopyProblem): void {
   worker.tellPage({ kind: 'not-opened', problem, detail: 'failed' })
 }
 
+async function failAttempt(worker: StandInCopyWorker, problem: CopyProblem): Promise<void> {
+  switch (problem) {
+    case 'code-not-loaded':
+      worker.dispatchEvent(new Event('error'))
+      break
+    case 'opening-too-slow':
+      await vi.advanceTimersByTimeAsync(30_000)
+      break
+    case 'worker-stopped':
+      worker.stop('lost')
+      break
+    case 'answer-failed':
+    case 'answer-too-slow': {
+      worker.tellPage(opened)
+      await startAnswerSource()
+      const request = expect(fetchApiJson('/v1/items')).rejects.toMatchObject({ problem })
+      await vi.advanceTimersByTimeAsync(0)
+      if (problem === 'answer-failed')
+        worker.tellPage({
+          kind: 'could-not-answer',
+          questionNumber: worker.questions[0].questionNumber,
+          detail: 'failed',
+        })
+      else await vi.advanceTimersByTimeAsync(60_000)
+      await request
+      break
+    }
+    default:
+      fail(worker, problem)
+  }
+}
+
 it.each(Object.keys(COPY_PROBLEM_CAUSES) as CopyProblem[])(
-  'keeps the opening pending until the last try for %s',
+  'uses the allowed starts and shows only a final failure for %s',
   async (problem) => {
-    for (const doesRecover of [false, true]) {
+    if (problem === 'unsupported-browser') vi.stubGlobal('WebAssembly', undefined)
+    if (problem === 'page-was-closed') {
+      const stop = markCopyAsRunning()
+      countClosedPages()
+      window.dispatchEvent(new Event('pageshow'))
+      countClosedPages()
+      stop()
+    }
+    for (const doesRecover of tries[problem] === 2 ? [false, true] : [false]) {
       const { workers, reset, outcomes, problems, done } = opening()
       try {
         const pending = startAnswerSource()
-        fail(workers[0], problem)
+        const isLoss = problem === 'answer-failed' || problem === 'answer-too-slow'
+        if (problem === 'storage-refused' || problem === 'no-room') {
+          workers[0].tellPage({
+            kind: 'copy-failure',
+            problem,
+            outcome: 'from-memory',
+            detail: 'cannot store',
+          })
+          workers[0].tellPage({ kind: 'opened', version: { ...opened.version, isInMemory: true } })
+          await pending
+          expect(outcomes).toEqual(['from-memory'])
+          expect(workers).toHaveLength(1)
+          expect(problems).toEqual([])
+          expect(currentAnswerer().kind).toBe('copy')
+          return
+        }
+        if (tries[problem] > 0) await failAttempt(workers[0], problem)
         const shouldWait = problem === 'download-stopped' || problem === 'copy-unreachable'
         if (shouldWait) {
           await vi.advanceTimersByTimeAsync(1999)
@@ -106,17 +158,16 @@ it.each(Object.keys(COPY_PROBLEM_CAUSES) as CopyProblem[])(
         }
         await vi.advanceTimersByTimeAsync(shouldWait ? 1 : 0)
         expect(workers).toHaveLength(tries[problem])
-        expect(startAnswerSource()).toBe(pending)
+        if (!isLoss) expect(startAnswerSource()).toBe(pending)
         if (tries[problem] === 2) {
           expect(problems).toEqual([])
           expect(outcomes).toEqual(['second-try'])
           if (doesRecover) workers[1].tellPage(opened)
-          else fail(workers[1], problem)
+          else await failAttempt(workers[1], problem)
         }
-        await pending
-        expect(problems).toEqual(doesRecover && tries[problem] === 2 ? [] : [problem])
-        expect(reset).not.toHaveBeenCalled()
-        if (tries[problem] === 1) break
+        await startAnswerSource()
+        expect(problems).toEqual(doesRecover ? [] : [problem])
+        expect(reset).toHaveBeenCalledTimes(isLoss ? 1 : 0)
       } finally {
         done()
       }

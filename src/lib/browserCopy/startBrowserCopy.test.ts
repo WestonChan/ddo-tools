@@ -13,8 +13,6 @@ import {
 import { countClosedPages } from './runningMark'
 import { startBrowserCopy } from './startBrowserCopy'
 
-vi.mock('./storedCopy', () => ({ forgetRefusedDownloads: vi.fn() }))
-
 const onCopyLost = vi.fn()
 const version = { apiCommit: '18e528f', builtAt: '2026-12-25T02:32:35Z' }
 
