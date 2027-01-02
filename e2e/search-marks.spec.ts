@@ -285,6 +285,65 @@ test('note space goes to marked names first without moving the baseline or chang
   }
 })
 
+test('a search note hides when its marked word fits but the ellipsis after it does not', async ({
+  page,
+}) => {
+  const item = diplomacy.items.find((row) => row.name === "Cardinal's Gloves")!
+  await page.route('**/v1/items?*', (route) =>
+    route.fulfill({
+      json:
+        new URL(route.request().url()).searchParams.get('q') === 'diplomacy'
+          ? { ...diplomacy, items: [item], total: 1 }
+          : initial,
+    }),
+  )
+  await page.goto('/resources/items')
+  await page.getByRole('searchbox', { name: 'Search items', exact: true }).fill('diplomacy')
+  const summary = page.locator('.resources-item-summary')
+  const note = summary.locator('.resources-item-reasons')
+  await expect(note.locator('mark')).toHaveCount(1)
+  await page.evaluate(() => document.fonts.ready)
+
+  function endRowPastMark(
+    ellipsisShare: number,
+  ): Promise<{ ellipsisWidth: number; roomPastMark: number; clippedWidth: number }> {
+    return summary.evaluate((element, share) => {
+      const row = element as HTMLElement
+      const name = row.querySelector('.resources-item-name')!
+      const note = row.querySelector('.resources-item-reasons')!
+      const source = row.querySelector('.resources-item-reason-source')!
+      const mark = source.querySelector('mark')!
+      const probe = document.createElement('span')
+      probe.textContent = '…'
+      source.append(probe)
+      const ellipsisWidth = probe.getBoundingClientRect().width
+      probe.remove()
+      row.style.width = `${name.getBoundingClientRect().width + ellipsisWidth}px`
+      const end = mark.getBoundingClientRect().right + ellipsisWidth * share
+      row.style.width = `${end - row.getBoundingClientRect().left}px`
+      const edge = Math.min(
+        source.getBoundingClientRect().right,
+        note.getBoundingClientRect().right,
+      )
+      const range = document.createRange()
+      range.selectNodeContents(source)
+      return {
+        ellipsisWidth,
+        roomPastMark: edge - mark.getBoundingClientRect().right,
+        clippedWidth: range.getBoundingClientRect().right - edge,
+      }
+    }, ellipsisShare)
+  }
+
+  await endRowPastMark(1.25)
+  await expect(note).toHaveCSS('visibility', 'visible')
+  const gap = await endRowPastMark(0.5)
+  expect(gap.roomPastMark).toBeGreaterThan(1)
+  expect(gap.roomPastMark).toBeLessThan(gap.ellipsisWidth - 1)
+  expect(gap.clippedWidth).toBeGreaterThan(1)
+  await expect(note).toHaveCSS('visibility', 'hidden')
+})
+
 async function expectReadableMarks(container: Locator): Promise<void> {
   const marks = container.locator('mark')
   await expect(marks.first()).toBeVisible()
