@@ -152,7 +152,11 @@ async function downloadPair(
   let receivedBytes = 0
   const countReceivedBytes = (byteCount: number): void => {
     receivedBytes += byteCount
-    showProgress({ receivedBytes, totalBytes })
+    showProgress({
+      receivedBytes,
+      totalBytes,
+      ...(destination === 'memory' ? { isInMemory: true as const } : {}),
+    })
   }
   if (totalBytes > 0) countReceivedBytes(0)
   const cache = shouldReload ? 'reload' : destination

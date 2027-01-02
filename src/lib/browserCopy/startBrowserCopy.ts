@@ -85,8 +85,11 @@ async function openedCopy(attempt: CopyAttempt): Promise<OpenedCopy> {
         ({ data }: MessageEvent<MessageFromCopy>) => {
           limitSilence()
           if (data.kind === 'downloading') {
-            const { receivedBytes, totalBytes } = data
-            reportAnswerer({ kind: 'opening-copy', download: { receivedBytes, totalBytes } })
+            const { receivedBytes, totalBytes, isInMemory } = data
+            reportAnswerer({
+              kind: 'opening-copy',
+              download: { receivedBytes, totalBytes, isInMemory },
+            })
           }
           if (data.kind === 'opening') {
             reportAnswerer({ kind: 'opening-copy', download: null })

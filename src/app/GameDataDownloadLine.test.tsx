@@ -48,7 +48,9 @@ it('shows how far the first download is while something waits for it', () => {
   report({ kind: 'opening-copy', download: null })
   expect(visibleLine()).toBeNull()
   reportDownload(0)
-  expect(visibleLine()).toBe('Downloading game data: 0.0 of 7.2 MB.')
+  expect(visibleLine()).toBe(
+    'Downloading game data: 0.0 of 7.2 MB. Your next visit will be faster.',
+  )
   reportDownload(3_249_999)
   expect(visibleLine()).toContain('3.2 of 7.2 MB')
   report({ kind: 'copy', version: { apiCommit: '18e528f', builtAt: '2026-12-25T02:32:35Z' } })
@@ -60,10 +62,24 @@ it('tells a screen reader once, not at every change', () => {
   report({ kind: 'opening-copy', download: null })
   expect(screen.getByRole('status')).toBeEmptyDOMElement()
   reportDownload(100_000)
-  expect(screen.getByRole('status')).toHaveTextContent(/^Downloading game data\.$/)
+  expect(screen.getByRole('status')).toHaveTextContent(
+    /^Downloading game data\. Your next visit will be faster\.$/,
+  )
   reportDownload(5_000_000)
-  expect(screen.getByRole('status')).toHaveTextContent(/^Downloading game data\.$/)
+  expect(screen.getByRole('status')).toHaveTextContent(
+    /^Downloading game data\. Your next visit will be faster\.$/,
+  )
   expect(document.querySelector('.game-data-download-line')).toHaveAttribute('aria-hidden', 'true')
+})
+
+it('makes no promise about the next visit when downloading to memory', () => {
+  renderShell(<WaitingList />)
+  report({
+    kind: 'opening-copy',
+    download: { receivedBytes: 0, totalBytes: 7_158_145, isInMemory: true },
+  })
+  expect(visibleLine()).toBe('Downloading game data: 0.0 of 7.2 MB.')
+  expect(screen.getByRole('status').textContent).toBe('Downloading game data.')
 })
 
 it('shows nothing on a page that waits for no game data', () => {

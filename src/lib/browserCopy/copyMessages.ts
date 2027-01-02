@@ -9,6 +9,7 @@ export interface CopyVersion {
 export interface DownloadProgress {
   receivedBytes: number
   totalBytes: number
+  isInMemory?: true
 }
 
 export type MessageFromCopy =

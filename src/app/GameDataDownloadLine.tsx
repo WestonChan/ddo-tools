@@ -14,15 +14,16 @@ export function GameDataDownloadLine(): JSX.Element | null {
 function AwaitedDownload({ download }: { download: DownloadProgress | null }): JSX.Element {
   const isGameDataAwaited = useIsFetching() > 0
   const downloadToShow = isGameDataAwaited ? download : null
+  const nextVisit = downloadToShow?.isInMemory ? '' : ' Your next visit will be faster.'
   return (
     <>
       <span role="status" className="sr-only">
-        {downloadToShow && 'Downloading game data.'}
+        {downloadToShow && `Downloading game data.${nextVisit}`}
       </span>
       {downloadToShow && (
         <p className="game-data-download-line" aria-hidden="true">
           Downloading game data: {megabytes(downloadToShow.receivedBytes)} of{' '}
-          {megabytes(downloadToShow.totalBytes)} MB.
+          {megabytes(downloadToShow.totalBytes)} MB.{nextVisit}
         </p>
       )}
     </>
