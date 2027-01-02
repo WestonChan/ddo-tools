@@ -1,6 +1,6 @@
 # The copy of the game data in the browser
 
-The site downloads the game-data API and its database, keeps them in the browser and answers from them. If the copy fails, the page explains what happened and what the visitor can do. See [the design record](architecture.md#game-data-answered-in-the-browser-2026-12-25) and [ddo-data#173](https://github.com/WestonChan/ddo-data/issues/173).
+The site downloads the game-data API and its database, opens them in a worker and answers from them. If the copy fails, the page explains what happened and what the visitor can do. See [the design record](architecture.md#game-data-answered-in-the-browser-2026-12-25) and [ddo-data#173](https://github.com/WestonChan/ddo-data/issues/173).
 
 `ddo-data` publishes a description (`latest.json`), the API compiled for browsers and a database trimmed to the tables the API reads. Its `docs/browser-api.md` describes the format. [readableCopy.ts](../src/lib/browserCopy/readableCopy.ts) names the address, format and answer shapes this release reads.
 
@@ -9,49 +9,52 @@ The site downloads the game-data API and its database, keeps them in the browser
 [main.tsx](../src/main.tsx) chooses the source for every call to `fetchApiJson`. Until a source is chosen, requests fail locally.
 
 - With `VITE_API_URL` set at build time, the browser asks that API and never starts the copy. Queries wait for a connection. Each request has 30 seconds, including reading the body.
-- With it unset, the copy starts when the fonts settle or at the first request, whichever comes first. The shell can render meanwhile. The copy answers even offline. Neither Vercel nor the development and preview servers forward `/v1/` to an API.
+- With it unset, the code to start the copy loads with the page. The copy starts when the fonts settle or at the first request, whichever comes first. The shell can render meanwhile. The copy answers even offline. Neither Vercel nor the development and preview servers forward `/v1/` to an API.
 - The worker takes one question at a time. Visible requests go first in order, then prefetches newest first. Each question has 60 one-second ticks. Time in the queue and time while the page is frozen do not count. This is a judgement call. No real phone has been timed.
 - A response, including a 500, belongs to that request alone. The usual API error notice and query retry rules apply. The copy follows redirects itself and treats a redirect loop as an unreadable answer.
 
 ## When the copy fails
 
-[copyNotices.ts](../src/lib/browserCopy/copyNotices.ts) assigns a message and actions to every cause in [copyProblems.ts](../src/lib/browserCopy/copyProblems.ts). `ApiErrorNotice` shows that message in place of the caller's heading.
+[copyRules.ts](../src/lib/browserCopy/copyRules.ts) assigns each [cause](../src/lib/browserCopy/copyProblems.ts) a second try, a message and a reporting rule. The visitor sees a message only when the copy cannot recover. The site takes the wording and actions from that table wherever it would show an API error.
 
-| Cause | What the visitor can do |
-| --- | --- |
-| Unsupported browser | Update or change browsers |
-| Storage refused or full | Allow storage or free space, then Retry |
-| Copy unreachable, interrupted or damaged download, missing file | Check the connection and Retry |
-| Site code or worker script did not load | Check the connection and Reload |
-| Page closed by the browser | Close other tabs or apps, then choose **Open the game data again** |
-| Unknown format or different answer shapes | Reload, then try later if the page and data still disagree |
-| Malformed description, failed or slow opening, stopped worker, failed or slow call | Retry or Report a bug |
+| What happened | What the site does | What the visitor sees if it still fails |
+| --- | --- | --- |
+| The description was unreachable or a download stopped | When online, wait two seconds and try past the browser cache. A returning connection starts a new run for these two causes | Check the connection and Retry |
+| A file is missing or damaged | Read the description and files past the browser cache immediately | Check the connection and Retry |
+| The description is malformed | Read it again past the cache immediately | The game data stopped working. Retry |
+| The files would not open | Try the verified files in a fresh worker | The game data stopped working. Retry |
+| Opening went silent for 30 seconds, the worker stopped, a call threw or a question used its 60 ticks | Start a fresh worker | The game data stopped working. Retry |
+| The browser closed the page twice in a row | Wait for a click, even through reloads | Close other tabs or apps, then **Try again** |
+| The format or answers do not match, or the worker script did not load | Wait for a click | The site has been updated. **Reload**, then try later if needed |
+| The browser lacks an essential feature | Stop | Update or change browsers |
 
-**A closed page needs a click.** While opening or using the copy in a visible tab, the page keeps a mark in session storage. Hiding the page, leaving normally or stopping the worker clears it. If the browser closes the page without notice, the next opening sees that mark and starts no worker. It stays through reloads and reconnects until the visitor clicks. A duplicated tab may inherit the mark too.
+For “The game data stopped working”, the hint offers **Report a bug** unless [Sentry](sentry.md#game-data-errors) confirmed a report for this cause on this page. Then it says “We have been told about it.” A late confirmation changes the hint and removes the report link while keeping Retry in place. The **Game data** line in a bug report says who answered or why nothing could.
 
-**A lost copy gets one automatic restart per page load.** Loss means the worker stopped, a call threw or a question used all 60 ticks. On the second loss, answers already shown stay and requests show the notice. A click starts the copy again without renewing that automatic restart. A returning connection separately retries only `copy-unreachable` and `download-stopped`. Queries never retry a copy failure themselves.
+**One second try covers the whole run.** [copySource.ts](../src/lib/browserCopy/copySource.ts) starts a run on page load, a retry click, or a qualifying reconnect. Five minutes of a working copy restores the second try. While opening, requests wait on one promise through both attempts and any pause. If a working copy is lost, the worker stops. With a try left the page selects the new source and resets all queries before the old requests reject. If this replacement fails to open, the visitor gets the message immediately. With no try left, shown answers stay and new requests show the error. A click replaces all answers and then runs the caller's retry action. Several clicks during opening share one worker.
 
-[copySource.ts](../src/lib/browserCopy/copySource.ts) coordinates restarts. The failed worker stops, the page selects the next source and resets all queries immediately. Requests join the same opening, including the caller's retry after a click. A late body from the previous source is refused. The new worker may open a newer stored pair, so the reset keeps two versions off the same page. Other tabs keep their own worker and answers. A click also clears the record of downloads that failed to open. Reload is a visitor action. The existing one-time reload for a missing site chunk is unchanged.
+A newer stored pair may open on restart. The reset and the check for late answers from the old source keep versions separate. Another tab keeps its own worker and answers. The copy never reloads the page on its own. The existing one-time reload for a missing page view is unchanged.
 
-The **Game data** line in bug reports says who answered or why nothing could. Sentry tags events with `game_data_from` and reports failures even on automatic restart, except for connection and code download problems. Reports strip query strings from copy failure details.
+**Consecutive closures.** The tab marks a running worker in session storage from startup, including the download. After one unexpected closure the next page counts it and starts the copy by itself. After two it waits for **Try again**. That click leaves the count at one, so another immediate closure blocks again. A clean leave, closing while hidden or five minutes of working data clears the count. Hiding and showing the tab preserves the count. A duplicated tab inherits the mark and counts a closure. With session storage refused the site cannot count closures, so a browser that reopens crashed pages itself could repeat the attempt.
 
 ## What is kept
 
-Both files are in Cache Storage under `browser-copy`, with one record that names them. A file is stored only after its SHA-256 matched the description, and only the record makes files a copy, so a download that stops half-way leaves nothing that could be used. Before a download the worker stores random bytes of the same size and deletes them, so a browser without the room downloads nothing, and gets the copy on the first visit that has it. No storage estimate is read, because browsers report them wrongly.
+Cache Storage holds verified files under `browser-copy`. One record names a pair only after both files have passed SHA-256 verification and been stored. A trial write of the same size tests for room before downloading. Tabs with storage share a download lock and progress updates.
 
 | At opening | What happens |
 | --- | --- |
-| A stored copy | It answers. `latest.json` is read once in the background, and anything newer is downloaded beside it and used from the next opening |
-| Nothing stored | The files are downloaded, with a line above the page while something waits for them |
-| Only one file changed | Only that file is downloaded |
-| A newer copy that does not open | The older one answers, and those files are set aside until a click clears the refusal |
-| A copy that opened before and now does not | Its files stay and are tried again next time. This time a newer published copy is used if there is one, otherwise the page shows the problem |
-| Too little room | The stored copy goes on answering; without one, the page asks the visitor to free space |
-| A missing or altered stored file | It is downloaded again |
-| A stored file that cannot be read | Its files stay. They are downloaded again once; when that is not possible or does not help, the page shows the problem and the next visit tries again |
-| No connection | The stored copy answers |
+| A stored copy | It answers immediately, including offline. The worker checks for an update in the background. A failed check leaves the open data alone |
+| Nothing stored | Download the files with a progress line while something waits for them |
+| Only one file changed | Download just that file |
+| A newer pair will not open but an older one works | Keep answering from the older one and set the newer files aside |
+| A first pair will not open | Keep the files for the second try. After two failures set them aside until a click clears the refusal or different files are published |
+| A previously working pair will not open | Keep its files and try a newer pair if available |
+| A stored file is missing or damaged | Download it again |
+| Stored files still cannot be read after a new download | Open the verified download from memory |
+| An update will not fit beside a working copy | Keep answering from the working copy |
 
-Safari deletes what a site stored after about seven days without a visit. That is the "nothing stored" case.
+**Memory only.** Missing or refused Cache Storage, Web Locks or broadcast channels, and too little room for the files, do not spend the second try. The worker uses the files it has already downloaded or downloads them directly into memory. It releases the packed files after opening. The report says “kept only while this page is open”. Each tab holds its own copy and skips background updates. Each new opening reads the description again and may download about 9 MB.
+
+Hashed files for memory use `force-cache`, so the browser can reuse even a stale entry after verification. Private windows and small caches may discard it. Files for storage use `no-store`. A retry that bypasses the cache uses `reload` for both the description and files. A normal description check uses `no-cache`. No real phone has been tested.
 
 ## When the API's answers change shape
 
@@ -78,7 +81,7 @@ The check runs on Ubuntu in Chromium and Playwright's WebKit. GitHub did not alw
 
 ## Working on it
 
-- `npm run dev` downloads the copy once per address, about 9 MB, so once for each new port. To start clean, delete the site's storage in the browser's developer tools.
+- `npm run dev` normally stores one copy per address, so each new port starts fresh. To start clean, delete the site's storage in the browser's developer tools.
 - The ordinary `npm run test:e2e` site selects its test server, which answers `/v1/` from the captures and refuses any address they do not hold.
 - `npm run test:e2e:copy` opens the built site with a small stand-in pair ([`e2e/standInPair.ts`](../e2e/standInPair.ts)), and checks that no request goes to `/v1/`.
 - `npx playwright test --config playwright.browser-copy.config.ts --project=published-chromium` is the daily check on this machine.

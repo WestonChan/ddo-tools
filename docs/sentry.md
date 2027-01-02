@@ -9,7 +9,22 @@ DDO Tools uses [Sentry](https://sentry.io) for automatic error capture in produc
 - **Source-map symbolication** — uploaded by `@sentry/vite-plugin` during CI builds; production stacks resolve to the original TypeScript source.
 - **GitHub-issue correlation** — clicks on the rail's "Report a bug" row include the most-recent Sentry event ID + replay ID in the issue body, so you can pivot from a user report into the Sentry dashboard.
 
-- **Who answered for game data** — `game_data_from` is `chosen-api`, `opening-copy`, `copy` or `no-copy`. A failed copy sends a warning tagged `copy_problem`, including when the page restarts it automatically. Connection failures, interrupted downloads and code that did not load are excluded. See [When the copy fails](browser-copy.md#when-the-copy-fails).
+## Game data errors
+
+The `game_data_from` tag is `chosen-api`, `opening-copy`, `copy` or `no-copy`. [Copy failures](browser-copy.md#when-the-copy-fails) are sent immediately at level **error**, including recovered failures, online download failures and failed background updates. The fingerprint `['game-data-copy', cause]` groups one issue per cause. The `copy_problem` tag names the cause. The `copy_outcome` tag and the event text say what the site did next.
+
+| Outcome | Action |
+| --- | --- |
+| `second-try` | Tried again automatically |
+| `message` | Showed the visitor a message |
+| `older-data` | Kept a working pair after an update failed |
+| `from-memory` | Used memory because there was no room |
+
+Each cause and outcome is sent at most once per page load, even across repeated clicks. A failed second try can therefore send two events. An outage can use the monthly allowance quickly. Failure details lose URL queries and fragments before capture and pass through the same cleaning transport as other events.
+
+Unsupported browsers and refused storage send no copy error. When `navigator.onLine` is false, the site drops connection, interrupted download and code-loading failures. Other causes wait in memory until the connection returns. Closing the page loses those events. A browser can claim to be online while Sentry is unreachable.
+
+Only a 2xx response to an event for this cause on this page confirms delivery. Until then a stopped copy offers **Report a bug**. A missing DSN, blocked request, empty response or 429 leaves that option available. The page cannot detect a server-side filter discarding an accepted event.
 
 ## One-time setup
 
@@ -57,11 +72,11 @@ The CI workflow ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) forw
 
 ## Environments
 
-[`initializeSentry()`](../src/lib/sentry.ts) skips `*.vercel.app` entirely. After each production deployment, an automated browser without WebAssembly opens the deployment address and would send the same warning every time. Anyone who opens that link also sends no warnings, errors, traces or replays.
+[`initializeSentry()`](../src/lib/sentry.ts) skips `*.vercel.app` entirely. Visitors on those preview links send no errors, traces or replays.
 
-On other hosts, including `ddo-tools.com` and localhost, browsers that report `navigator.webdriver` as true or include `Claude/` in their user agent still send errors and game data warnings. They send no load timings or session recordings, even when an error occurs. Sentry’s default session health reports are separate from recordings.
+On other hosts, including `ddo-tools.com` and localhost, browsers that report `navigator.webdriver` as true or include `Claude/` in their user agent still send errors, including game data errors. They send no load timings or session recordings, even when an error occurs. Sentry’s default session health reports are separate from recordings.
 
-Events carry Vite's mode as their Sentry environment: `development` from `npm run dev`, `production` from `npm run build`. The local `.env` holds the real DSN, so dev sessions report too; filter the Sentry issue list to `environment:production` to see only the live site.
+Events carry Vite's mode as their Sentry environment: `development` from `npm run dev`, `production` from `npm run build`. With a real DSN in `.env`, development sessions report too. Filter the Sentry issue list to `environment:production` to see only the live site.
 
 ## Sample rates
 
