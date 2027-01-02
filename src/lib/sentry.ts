@@ -79,7 +79,7 @@ const createPrivateTransport: NonNullable<Sentry.BrowserOptions['transport']> = 
       const [headers, items] = envelope
       const cleanItems = items.map(([itemHeaders, payload]) => {
         const cleanHeaders = envelopePartWithoutUrlDetails(itemHeaders) as typeof itemHeaders
-        if (payload instanceof Uint8Array) {
+        if (ArrayBuffer.isView(payload)) {
           throw new Error('Cannot check binary Sentry data for private URLs')
         }
         if (typeof payload !== 'string') {

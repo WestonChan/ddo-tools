@@ -1,28 +1,22 @@
 import * as Sentry from '@sentry/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 import { apiUrl } from './api'
 import { initializeSentry } from './sentry'
 
 vi.unmock('@sentry/react')
 
-afterEach(async () => {
-  await Sentry.close()
-  document.body.replaceChildren()
-  history.replaceState(null, '', '/')
-  vi.useRealTimers()
-  vi.unstubAllGlobals()
-  vi.unstubAllEnvs()
+const envelopes: string[] = []
+const minifiedCss = '.a{background:url(/x.png)}.b{color:#fff}'
+const captureFetch = vi.fn(async (_url: RequestInfo | URL, options?: RequestInit) => {
+  if (options?.body) envelopes.push(await new Response(options.body).text())
+  return new Response()
 })
+let replayParts: string[]
 
-it('keeps page and request queries and fragments out of every Sentry envelope', async () => {
-  const envelopes: string[] = []
+beforeAll(async () => {
   vi.stubEnv('SENTRY_DSN', 'https://key@sentry.invalid/1')
   vi.stubEnv('DEV', true)
   vi.stubGlobal('__SENTRY_BROWSER_BUNDLE__', true)
-  async function captureFetch(_url: RequestInfo | URL, options?: RequestInit): Promise<Response> {
-    if (options?.body) envelopes.push(await new Response(options.body).text())
-    return new Response()
-  }
   captureFetch.toString = () => 'function fetch() { [native code] }'
   vi.stubGlobal('fetch', captureFetch)
 
@@ -38,7 +32,6 @@ it('keeps page and request queries and fragments out of every Sentry envelope', 
   link.href = apiUrl('/v1/items', { q: 'Ring' }) + punctuation + 'firstRequestMarker'
   link.dataset.label = 'café'
   const style = document.createElement('style')
-  const minifiedCss = '.a{background:url(/x.png)}.b{color:#fff}'
   style.append(
     document.createTextNode(minifiedCss),
     document.createTextNode('.c{background:url("/c.png?q=Ring;cssMarker")}'),
@@ -105,6 +98,21 @@ it('keeps page and request queries and fragments out of every Sentry envelope', 
   await replay?.stop()
   await Sentry.flush()
 
+  const replayBody = envelopes.find((body) => body.includes('"type":"replay_event"'))
+  if (!replayBody) throw new Error('Sentry did not send a replay envelope')
+  replayParts = replayBody.split('\n')
+})
+
+afterAll(async () => {
+  await Sentry.close()
+  document.body.replaceChildren()
+  history.replaceState(null, '', '/')
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+it('keeps page and request queries and fragments out of every Sentry envelope', () => {
   const sent = envelopes.join('\n')
   const events = envelopes.filter((body) => body.includes('"type":"event"'))
   expect(events.some((body) => body.includes('"value":"Search failed"'))).toBe(true)
@@ -119,10 +127,9 @@ it('keeps page and request queries and fragments out of every Sentry envelope', 
   expect(spans).toContain('/resources/items')
   expect(spans).toContain('/v1/items')
 
-  const replayEnvelope = envelopes.find((body) => body.includes('"type":"replay_event"'))
-  expect(replayEnvelope).toContain('"urls":[')
-  const [, recordingHeader, segmentHeader, recording] =
-    replayEnvelope?.match(/({"type":"replay_recording".*})\n(.*)\n(.*)/) ?? []
+  const [, , event, recordingHeader, segmentHeader, recording] = replayParts
+  expect(event).toContain('"urls":[')
+  expect(JSON.parse(recordingHeader).type).toBe('replay_recording')
   expect(JSON.parse(recordingHeader).length).toBe(
     new TextEncoder().encode(segmentHeader + '\n' + recording).length,
   )
@@ -148,3 +155,25 @@ it('keeps page and request queries and fragments out of every Sentry envelope', 
   expect(sent).toContain("Failed at '/v1/items' (https://example.org/a)")
   expect(sent).toContain('GET /v1/items after navigation')
 })
+
+it.each(['TextEncoder', 'Uint8Array'])(
+  'refuses a binary recording from %s without sending any part of the replay envelope',
+  async (source) => {
+    const transport = Sentry.getClient()?.getTransport()
+    if (!transport) throw new Error('Sentry did not initialize its transport')
+    const [headers, eventHeader, event, recordingHeader, ...recording] = replayParts
+    const encoded = new TextEncoder().encode(recording.join('\n'))
+    const bytes = source === 'TextEncoder' ? encoded : new Uint8Array(encoded)
+    const requestsBefore = captureFetch.mock.calls.length
+    const delivery = transport.send([
+      JSON.parse(headers),
+      [
+        [JSON.parse(eventHeader), JSON.parse(event)],
+        [JSON.parse(recordingHeader), bytes],
+      ],
+    ])
+    await expect.soft(delivery).rejects.toThrow('Cannot check binary Sentry data for private URLs')
+    await transport.flush()
+    expect(captureFetch).toHaveBeenCalledTimes(requestsBefore)
+  },
+)
