@@ -298,7 +298,10 @@ vi.mock('../../queries/useItems', () => ({
       }),
       event: () => ({
         isPending: pendingHoverKind === 'source',
-        data: pendingHoverKind === 'source' ? undefined : toEvent(event),
+        data:
+          pendingHoverKind === 'source'
+            ? undefined
+            : toEvent(slug === anniversary.slug ? anniversary : event),
       }),
     })[kind](),
   useQuest: (slug: Slug) => ({
@@ -878,6 +881,37 @@ it.each(['pane', 'hover'] as const)(
     )
   },
 )
+
+it.each(['pane', 'hover'] as const)('links the event location on the %s vendor card', (variant) => {
+  vi.useFakeTimers()
+  const source = toVendor({
+    ...galrias,
+    ...exchange.vendor!,
+    quest: null,
+    event: { slug: anniversary.slug, name: anniversary.name },
+  })
+  render(
+    <HoverCardProvider>
+      {cardForVariant(
+        variant,
+        <SourceDetailCard source={source} />,
+        <SourceHoverCard source={source} />,
+      )}
+    </HoverCardProvider>,
+  )
+  expect(screen.queryByText('Quest')).toBeNull()
+  const fact = screen.getByText('Event').parentElement!
+  fireEvent.click(within(fact).getByRole('button', { name: anniversary.name }))
+  const dialog = screen.getByRole('dialog')
+  expect(dialog).toHaveAttribute('data-kind', 'event')
+  expect(dialog.querySelector('.detail-card__name')).toHaveTextContent(anniversary.name)
+})
+
+it('shows neither place for Steps Obliss', () => {
+  render(<SourceDetailCard source={toVendor(stepsVendor as ApiVendorDetail)} />)
+  expect(screen.queryByText('Event')).toBeNull()
+  expect(screen.queryByText('Quest')).toBeNull()
+})
 
 it('opens the vendor from the heading over quest offers', () => {
   vi.useFakeTimers()

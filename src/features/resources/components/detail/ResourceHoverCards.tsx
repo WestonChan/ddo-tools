@@ -256,12 +256,12 @@ export function useSourceDetailDefinition(props: SourceDetailCardProps): Resourc
         ? 'Rewards'
         : 'Items',
     name: source.name,
-    facts: sourceFacts(source),
+    facts: sourceFacts(source, props.onOpenItem),
     sections,
   }
 }
 
-function sourceFacts(source: SourceDetail): CardFacts {
+function sourceFacts(source: SourceDetail, onOpenItem?: OpenItem): CardFacts {
   switch (source.kind) {
     case 'adventurePack':
       return {
@@ -273,7 +273,12 @@ function sourceFacts(source: SourceDetail): CardFacts {
     case 'craftingSystem':
       return { pack: source.pack, npc: source.npc, ingredients: source.ingredientCount }
     case 'vendor':
-      return { pack: source.pack, location: source.location }
+      return {
+        pack: source.pack,
+        quest: source.quest ? [{ kind: 'quest', ...source.quest, onOpenItem }] : null,
+        event: source.event ? [{ kind: 'event', ...source.event, onOpenItem }] : null,
+        location: source.location,
+      }
     case 'event':
       return { items: source.itemCount, augments: source.augmentCount || null }
   }

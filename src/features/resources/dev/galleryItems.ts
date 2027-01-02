@@ -1151,6 +1151,8 @@ const GALLERY_CHEST_TEXT_ITEMS: readonly Item[] = [
     ],
   }),
 )
+const festival = itemSource('event', 'Event reward', 'gallery-festival', 'Gallery Festival')
+
 export const GALLERY_ITEMS: readonly Item[] = [
   ...GALLERY_SLOT_EXAMPLES.map((example) => example.item),
   FILLED_SOCKET_ITEM,
@@ -1518,7 +1520,7 @@ export const GALLERY_ITEMS: readonly Item[] = [
       itemSource('challengePack', 'Challenge rewards', null, 'Gallery Challenge', {
         isRareLoot: true,
       }),
-      itemSource('event', 'Event reward', 'gallery-festival', 'Gallery Festival'),
+      festival,
       itemSource('starter', null, null, 'Starting gear'),
     ],
   }),
@@ -1927,16 +1929,27 @@ export const GALLERY_SELLER_QUEST: QuestDetail = {
   vendorOffers: questOffers,
 }
 
-export const GALLERY_PLACE_VENDORS: SourceDetail[] = [...questOffers, ...festivalOffers].map(
-  ({ vendor, items, augments }) => ({
-    ...gallerySourceDetail('vendor', vendor.slug, vendor.name),
-    items,
-    augments,
-    itemLists: items.some((item) => item.price.some((line) => line.kind === 'item_list'))
-      ? [GALLERY_ITEM_LIST]
-      : [],
-  }),
-)
+export const GALLERY_PLACE_VENDORS: SourceDetail[] = [
+  ...questOffers.map((offers) => ({
+    ...offers,
+    quest: { slug: GALLERY_SELLER_QUEST.slug, name: GALLERY_SELLER_QUEST.name },
+    event: null,
+  })),
+  ...festivalOffers.map((offers) => ({
+    ...offers,
+    event: { slug: festival.slug!, name: festival.name },
+    quest: null,
+  })),
+].map(({ vendor, items, augments, quest, event }) => ({
+  ...gallerySourceDetail('vendor', vendor.slug, vendor.name),
+  quest,
+  event,
+  items,
+  augments,
+  itemLists: items.some((item) => item.price.some((line) => line.kind === 'item_list'))
+    ? [GALLERY_ITEM_LIST]
+    : [],
+}))
 
 export function gallerySourceDetail(
   kind: SourceDetail['kind'],
@@ -1949,7 +1962,7 @@ export function gallerySourceDetail(
     )
     return source ? [{ item, source }] : []
   })
-  const isFestival = kind === 'event' && slug === gallerySlug('gallery-festival')
+  const isFestival = kind === 'event' && slug === festival.slug
   const isPack = kind === 'adventurePack' && slug === gallerySlug('gallery-pack')
   const vendorOffers = isFestival ? festivalOffers : []
   const augments = isFestival
@@ -1985,6 +1998,8 @@ export function gallerySourceDetail(
     augmentCount: eventCount('augments'),
     pack: kind === 'questChain' ? 'Gallery Pack' : null,
     isFreeToPlay: kind === 'adventurePack' ? false : null,
+    quest: null,
+    event: null,
     npc: kind === 'vendor' ? 'Raam Lukress' : null,
     location: kind === 'vendor' ? 'Blue Water Inn' : null,
     ingredientCount: kind === 'craftingSystem' ? 4 : null,

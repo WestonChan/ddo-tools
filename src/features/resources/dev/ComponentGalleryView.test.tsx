@@ -1133,8 +1133,15 @@ describe('gallery queries', () => {
         const key = sourceDetailQueryOptions('vendor', vendor.slug).queryKey
         require('vendor', key)
         const seller = queryClient.getQueryData<SourceDetail>(key)
+        const location = 'kind' in place ? seller?.event : seller?.quest
+        expect(location).toEqual({ slug: place.slug, name: place.name })
         expect(seller?.items).toEqual(items)
         expect(seller?.augments).toEqual(augments)
+      }
+      if ('kind' in place && place.kind === 'vendor') {
+        if (place.quest) require('vendor quest', questDetailQueryOptions(place.quest.slug).queryKey)
+        if (place.event)
+          require('vendor event', sourceDetailQueryOptions('event', place.event.slug).queryKey)
       }
       if ('kind' in place && place.kind === 'event') {
         for (const kind of ['items', 'augments'] as const) {

@@ -30,6 +30,8 @@ it('keeps header facts and sections in reading order', () => {
       'craftingSystem',
       'freeToPlay',
       'npc',
+      'quest',
+      'event',
       'location',
       'ingredients',
       'pieces',

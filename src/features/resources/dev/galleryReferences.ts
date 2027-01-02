@@ -4,6 +4,7 @@ import type { CardKind, CardReference } from '../components/detail/cardReference
 import {
   GALLERY_ITEMS,
   GALLERY_SELLER_QUEST,
+  GALLERY_PLACE_VENDORS,
   GALLERY_SETS,
   GALLERY_AUGMENT_DETAILS,
   GREEN_STEEL_AUGMENT,
@@ -144,6 +145,12 @@ const enchantmentExamples = [
 ] satisfies { title: string; card: CardReference<'enchantment'> }[]
 
 const additionalExamples = [
+  ...GALLERY_PLACE_VENDORS.filter((vendor) => vendor.event || vendor.itemLists.length).map(
+    ({ slug, name, event }) => ({
+      title: event ? 'Vendor at an event' : 'Vendor in a quest',
+      card: { kind: 'vendor' as const, slug, name },
+    }),
+  ),
   { title: 'Quest with sellers', card: { kind: 'quest', slug: GALLERY_SELLER_QUEST.slug } },
   ...['legacy-craftable-ring', 'unverified-note', 'noted-damage'].map((slug) => {
     const item = galleryItemBySlug(gallerySlug(slug))

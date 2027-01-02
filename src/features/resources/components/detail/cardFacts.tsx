@@ -28,6 +28,8 @@ export const CARD_FACTS = {
   craftingSystem: { label: 'Crafting system', type: 'names' },
   freeToPlay: { label: 'Free to play', type: 'text' },
   npc: { label: 'NPC', type: 'text' },
+  quest: { label: 'Quest', type: 'names' },
+  event: { label: 'Event', type: 'names' },
   location: { label: 'Location', type: 'text' },
   ingredients: { label: 'Ingredients', type: 'number' },
   pieces: { label: 'Pieces', type: 'number' },

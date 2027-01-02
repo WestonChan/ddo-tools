@@ -14,6 +14,8 @@ import { apiFixture } from '../../../../test/apiFixture'
 import sword from '../../queries/fixtures/item-shining-reliquary-longsword.json'
 import verge from '../../queries/fixtures/item-cacophonic-verge.json'
 import dampened from '../../queries/fixtures/item-dampened-cacophonic-verge.json'
+import galrias from '../../queries/fixtures/vendor-galrias-the-smith.json'
+import relic from '../../queries/fixtures/quest-a-relic-of-a-sovereign-past.json'
 import vendor from '../../queries/fixtures/vendor-steps-obliss.json'
 import chain from '../../queries/fixtures/quest-chain-the-lost-seekers.json'
 import quest from '../../queries/fixtures/quest-death-house.json'
@@ -102,6 +104,15 @@ it.each([
     address: '/v1/quests/' + drop.slug,
     response: { ...quest, ...drop, items: [] },
     hasInlineText: false,
+  },
+  {
+    place: 'Galrias the Smith',
+    content: <SourceDetailCard source={toVendor(apiFixture(galrias) as ApiVendorDetail)} />,
+    target: galrias.quest,
+    kind: 'quest',
+    address: '/v1/quests/' + relic.slug,
+    response: relic,
+    hasInlineText: true,
   },
   {
     place: 'a quest chain',

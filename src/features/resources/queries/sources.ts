@@ -57,6 +57,8 @@ export interface SourceDetail {
   pack: string | null
   isFreeToPlay: boolean | null
   npc: string | null
+  quest: EntityReference | null
+  event: EntityReference | null
   location: string | null
   ingredientCount: number | null
   itemCount: number | null
@@ -78,6 +80,8 @@ function sourceDetail(kind: SourceDetailKind, slug: Slug, name: string): SourceD
     pack: null,
     isFreeToPlay: null,
     npc: null,
+    quest: null,
+    event: null,
     location: null,
     ingredientCount: null,
     itemCount: null,
@@ -242,6 +246,8 @@ export function toVendor(
     ...sourceDetail('vendor', response.slug, response.name),
     ...sourceItemDefinitions(response, path),
     pack: nullableApiName(response.pack ?? null, path, 'pack'),
+    quest: response.quest ? toEntityReference(response.quest, path, 'quest.') : null,
+    event: response.event ? toEntityReference(response.event, path, 'event.') : null,
     location: response.location,
     items: sourceItems(response.items, path),
     augments: sourceAugments(response.augments, path),
