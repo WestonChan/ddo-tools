@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs'
 import { expect, test as base, type Locator, type Page, type Worker } from '@playwright/test'
 import capturedArmor from '../../src/features/resources/queries/fixtures/item-beholder-plate-armor.json' with { type: 'json' }
 import { answersNaming, pairNaming } from './namedPairs'
@@ -153,6 +154,12 @@ async function changeWorkers(page: Page, script: string, times = 1): Promise<voi
   )
 }
 
+test('the built site loads copy startup with the page', () => {
+  expect(readdirSync('.verification/browser-copy-site/assets')).not.toContainEqual(
+    expect.stringMatching(/^startBrowserCopy-.*\.js$/),
+  )
+})
+
 const CASES_WITHOUT_COPY: {
   name: string
   heading: string
@@ -209,14 +216,6 @@ const CASES_WITHOUT_COPY: {
       published.publish(pairNaming('Closed plate', { apiModule: UNOPENABLE_API_MODULE })),
   },
   {
-    heading: 'The game data could not be downloaded.',
-    button: 'Reload',
-    name: 'its script does not load',
-    reported: 'the part of the site that opens the copy did not load',
-    prepare: ({ page }) =>
-      page.route('**/assets/startBrowserCopy-*.js', (route) => route.abort('failed')),
-  },
-  {
     name: 'the worker script does not load',
     heading: 'The game data could not be downloaded.',
     button: 'Reload',
@@ -269,6 +268,10 @@ const CASES_WITHOUT_COPY: {
 
 for (const { name, reported, heading, button = 'Retry', prepare } of CASES_WITHOUT_COPY) {
   test(`explains when ${name}`, async ({ page, published }) => {
+    const visits: string[] = []
+    page.on('request', (request) => {
+      if (request.isNavigationRequest()) visits.push(request.url())
+    })
     await prepare({ page, published })
     await page.goto('/resources/items')
     const notice = page.getByRole('status').filter({ hasText: heading })
@@ -280,12 +283,10 @@ for (const { name, reported, heading, button = 'Retry', prepare } of CASES_WITHO
     }
     published.isReachable = true
     published.publish(firstPair)
-    await page.unroute('**/assets/startBrowserCopy-*.js')
-    const visits: string[] = []
-    page.on('framenavigated', (frame) => visits.push(frame.url()))
+    expect(visits).toHaveLength(1)
     await notice.getByRole('button', { name: button, exact: true }).click()
     await expectItemNamed(page, 'Plate from the first copy')
-    expect(visits).toHaveLength(button === 'Reload' ? 1 : 0)
+    expect(visits).toHaveLength(button === 'Reload' ? 2 : 1)
   })
 }
 

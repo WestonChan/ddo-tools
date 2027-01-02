@@ -1,7 +1,7 @@
-import { chooseAnswerSource, startAnswerSource, type AnswerSource } from '../api'
+import { chooseAnswerSource, startAnswerSource } from '../api'
 import type { CopyQueryClient } from './CopyQueryClient'
-import { CopyError, errorText } from './copyProblems'
-import { currentAnswerer, reportAnswerer, reportCopyFailure } from './copyReport'
+import { startBrowserCopy } from './startBrowserCopy'
+import { currentAnswerer, reportAnswerer } from './copyReport'
 
 let restartOnClick: () => void = () => {}
 
@@ -18,19 +18,8 @@ export function chooseCopySource(queryClient: CopyQueryClient): () => void {
     restart(false)
   }
 
-  async function startCopySource(wasRequested: boolean): Promise<AnswerSource> {
-    try {
-      const { startBrowserCopy } = await import('./startBrowserCopy')
-      return await startBrowserCopy({ wasRequested, onCopyLost: restartAfterLoss })
-    } catch (error) {
-      const failure = new CopyError('code-not-loaded', errorText(error))
-      reportCopyFailure(failure)
-      return () => Promise.reject(failure)
-    }
-  }
-
   function choose(wasRequested: boolean): void {
-    chooseAnswerSource(() => startCopySource(wasRequested))
+    chooseAnswerSource(() => startBrowserCopy({ wasRequested, onCopyLost: restartAfterLoss }))
     reportAnswerer({ kind: 'opening-copy', download: null })
   }
 
