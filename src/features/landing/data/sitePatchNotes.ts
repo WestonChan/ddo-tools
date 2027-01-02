@@ -5,6 +5,10 @@ export interface PatchNote {
 
 export const SITE_PATCH_NOTES: readonly PatchNote[] = [
   {
+    date: '2027-01-01',
+    changes: ['Keep item searches out of error, speed and replay reports'],
+  },
+  {
     date: '2026-12-31',
     changes: [
       'Share or bookmark a filtered item list: its filters, search and include settings are in the page’s address',
