@@ -58,7 +58,13 @@ const tries: Record<CopyProblem, number> = {
 
 const opened = { kind: 'opened', version: { apiCommit: 'first', builtAt: 'today' } } as const
 
-function opening() {
+function opening(): {
+  workers: StandInCopyWorker[]
+  reset: CopyQueryClient['resetQueries']
+  outcomes: string[]
+  problems: string[]
+  done: () => void
+} {
   vi.useFakeTimers()
   const workers = startedWorkers()
   const client = new CopyQueryClient()
@@ -71,7 +77,7 @@ function opening() {
     const state = currentAnswerer()
     if (state.kind === 'no-copy') problems.push(state.problem)
   })
-  const done = () => {
+  const done = (): void => {
     unsubscribe()
     stopEvents()
     stopState()
@@ -87,28 +93,28 @@ function fail(worker: StandInCopyWorker, problem: CopyProblem): void {
 it.each(Object.keys(COPY_PROBLEM_CAUSES) as CopyProblem[])(
   'keeps the opening pending until the last try for %s',
   async (problem) => {
-    for (const recovers of [false, true]) {
+    for (const doesRecover of [false, true]) {
       const { workers, reset, outcomes, problems, done } = opening()
       try {
         const pending = startAnswerSource()
         fail(workers[0], problem)
-        const wait = problem === 'download-stopped' || problem === 'copy-unreachable'
-        if (wait) {
+        const shouldWait = problem === 'download-stopped' || problem === 'copy-unreachable'
+        if (shouldWait) {
           await vi.advanceTimersByTimeAsync(1999)
           expect(workers).toHaveLength(1)
           expect(currentAnswerer().kind).toBe('opening-copy')
         }
-        await vi.advanceTimersByTimeAsync(wait ? 1 : 0)
+        await vi.advanceTimersByTimeAsync(shouldWait ? 1 : 0)
         expect(workers).toHaveLength(tries[problem])
         expect(startAnswerSource()).toBe(pending)
         if (tries[problem] === 2) {
           expect(problems).toEqual([])
           expect(outcomes).toEqual(['second-try'])
-          if (recovers) workers[1].tellPage(opened)
+          if (doesRecover) workers[1].tellPage(opened)
           else fail(workers[1], problem)
         }
         await pending
-        expect(problems).toEqual(recovers && tries[problem] === 2 ? [] : [problem])
+        expect(problems).toEqual(doesRecover && tries[problem] === 2 ? [] : [problem])
         expect(reset).not.toHaveBeenCalled()
         if (tries[problem] === 1) break
       } finally {
