@@ -22,7 +22,7 @@ import {
 } from './storedCopy'
 import type { VerifiedPair } from './verifiedFile'
 
-const isSecondTry = self.name === 'retry' || self.name === 'reload'
+const canTryAgain = self.name === 'first' || self.name === 'click'
 const shouldReload = self.name === 'reload'
 const DOWNLOAD_LOCK = 'browser-copy-download'
 
@@ -44,7 +44,10 @@ async function openPair(pair: VerifiedPair): Promise<void> {
   try {
     answerQuestionsWith(await openedApi(pair))
   } catch (error) {
-    throw new CopyError('would-not-open', errorText(error), { cause: error })
+    throw new CopyError('would-not-open', errorText(error), {
+      cause: error,
+      failedFiles: filesKey(pair.description),
+    })
   }
 }
 
@@ -86,7 +89,6 @@ async function readStoredPair(description: PairDescription): Promise<VerifiedPai
 
 async function openStoredPair(attempts: OpeningAttempts): Promise<'memory' | 'stored' | null> {
   const { next, current } = await readStoredPairs()
-  let failedNext: PairDescription | null = null
   const storageFailures: CopyError[] = []
   const recordFailure = (error: unknown): void => {
     storageFailures.push(storageFailure(error))
@@ -112,18 +114,12 @@ async function openStoredPair(attempts: OpeningAttempts): Promise<'memory' | 'st
       if (!(error instanceof CopyError)) throw error
       attempts.lastFailure = error
       attempts.filesThatDidNotOpen.add(filesKey(description))
-      if (isSecondTry)
+      if (canTryAgain && description === next && current) throw error
+      if (self.name === filesKey(description))
         await setPairThatNeverOpenedAside(description, error.message).catch(recordFailure)
-      else if (description === next) failedNext = description
       continue
     }
-    if (attempts.lastFailure) {
-      reportFailure(attempts.lastFailure, 'older-data')
-      if (failedNext)
-        await setPairThatNeverOpenedAside(failedNext, attempts.lastFailure.message).catch(
-          recordFailure,
-        )
-    }
+    if (attempts.lastFailure) reportFailure(attempts.lastFailure, 'older-data')
     for (const failure of storageFailures) reportFailure(failure, 'older-data')
     try {
       await keepOpenedPair(description)
@@ -277,5 +273,6 @@ openCopy().catch((error: unknown) =>
     kind: 'not-opened',
     problem: error instanceof CopyError ? error.problem : 'would-not-open',
     detail: errorText(error),
+    ...(error instanceof CopyError && error.failedFiles ? { failedFiles: error.failedFiles } : {}),
   }),
 )

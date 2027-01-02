@@ -60,8 +60,15 @@ async function startCopy(page: Page, isSecondTry = false): Promise<void> {
     async ({ modulePath, isSecondTry }) => {
       const copyWindow = window as unknown as CopyWindow
       const { startCopyWorker } = (await import(modulePath)) as typeof copyWorkerModule
+      const previous = copyWindow.messagesFromCopy?.find((message) => message.kind === 'not-opened')
       copyWindow.messagesFromCopy = []
-      copyWindow.copyWorker = startCopyWorker(isSecondTry ? 'retry' : 'first')
+      copyWindow.copyWorker = startCopyWorker(
+        isSecondTry
+          ? previous?.failedFiles
+            ? { failedFiles: previous.failedFiles }
+            : 'retry'
+          : 'first',
+      )
       copyWindow.copyWorker.addEventListener('message', ({ data }) => {
         copyWindow.messagesFromCopy.push(data as MessageFromCopy)
       })
@@ -406,24 +413,31 @@ test('a newer pair that will not open leaves the working one, and is not tried a
   await expectUpdateCheckToEnd(page, site)
   expect(await storedFiles(page)).toEqual(filesOf(firstPair, unopenablePair))
 
-  const expectWorkingPairAlone = async (failures: number): Promise<void> => {
-    site.forgetRequests()
-    const { outcome, messages } = await reopenCopy(page)
-    expect(outcome).toEqual(opened(firstPair))
-    await expectUpdateCheckToEnd(page, site)
-    expect(site.requestedFiles).toEqual(['latest.json'])
-    expect(
-      messages.filter(
-        (message) =>
-          message.kind === 'copy-failure' &&
-          message.problem === 'would-not-open' &&
-          message.outcome === 'older-data',
-      ),
-    ).toHaveLength(failures)
-    expect(await storedFiles(page)).toEqual(filesOf(firstPair))
-  }
-  await expectWorkingPairAlone(1)
-  await expectWorkingPairAlone(0)
+  site.forgetRequests()
+  expect((await reopenCopy(page)).outcome).toMatchObject({
+    kind: 'not-opened',
+    problem: 'would-not-open',
+  })
+  await startCopy(page, true)
+  const fallback = await openedCopy(page)
+  expect(fallback.outcome).toEqual(opened(firstPair))
+  expect(fallback.messages).toContainEqual(
+    expect.objectContaining({
+      kind: 'copy-failure',
+      problem: 'would-not-open',
+      outcome: 'older-data',
+    }),
+  )
+  await expectUpdateCheckToEnd(page, site)
+  expect(await storedFiles(page)).toEqual(filesOf(firstPair))
+  site.forgetRequests()
+  expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+  await expectUpdateCheckToEnd(page, site)
+  expect(site.requestedFiles).toEqual(['latest.json'])
+  expect(
+    (await openedCopy(page)).messages.filter((message) => message.kind === 'copy-failure'),
+  ).toEqual([])
+  expect(await storedFiles(page)).toEqual(filesOf(firstPair))
 })
 
 test('a first pair survives one failed opening and opens in the second worker without a download', async ({
@@ -452,15 +466,15 @@ test('a first pair that will not open says why, and is not downloaded again', as
     problem: 'would-not-open',
     detail: expect.stringContaining('The stand-in copy does not open'),
   }
-  expect((await openCopy(page)).outcome).toEqual(wouldNotOpen)
+  expect((await openCopy(page)).outcome).toMatchObject(wouldNotOpen)
   expect(await storedFiles(page)).toEqual(filesOf(unopenablePair))
   site.forgetRequests()
   await startCopy(page, true)
-  expect((await openedCopy(page)).outcome).toEqual(wouldNotOpen)
+  expect((await openedCopy(page)).outcome).toMatchObject(wouldNotOpen)
   expect(site.requestCount(unopenablePair.description.api.file)).toBe(0)
   expect(await storedFiles(page)).toEqual([])
   site.forgetRequests()
-  expect((await reopenCopy(page)).outcome).toEqual(wouldNotOpen)
+  expect((await reopenCopy(page)).outcome).toMatchObject(wouldNotOpen)
   expect(site.requestedFiles).toEqual(['latest.json'])
 })
 
@@ -538,6 +552,23 @@ function inMemory(pair: StandInPair): MessageFromCopy {
   if (message.kind !== 'opened') throw new Error('Expected an open copy')
   return { ...message, version: { ...message.version, isInMemory: true } }
 }
+
+test('an interrupted download and one failed opening leave the files for the next visit', async ({
+  page,
+  context,
+}) => {
+  const site = await publishedSite(context, firstPair)
+  site.serveOnceInstead(databaseFile, Buffer.from('short'))
+  expect((await openCopy(page)).outcome).toMatchObject({ problem: 'download-stopped' })
+  await changeWorkerScope(context, FAIL_FIRST_OPENING)
+  await startCopy(page, true)
+  expect((await openedCopy(page)).outcome).toEqual(failedForLackOfMemory)
+  await context.unroute(COPY_WORKER_ADDRESS)
+  site.forgetRequests()
+  expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+  await expectUpdateCheckToEnd(page, site)
+  expect(site.requestedFiles).toEqual(['latest.json'])
+})
 
 test('one failed read of a stored file costs no download', async ({ page, context }) => {
   const site = await publishedSite(context, firstPair)
@@ -663,6 +694,7 @@ const failedForLackOfMemory = {
   kind: 'not-opened',
   problem: 'would-not-open',
   detail: 'RangeError: Array buffer allocation failed',
+  failedFiles: `${firstPair.description.api.sha256} ${firstPair.description.database.sha256}`,
 }
 
 test('a pair that opened here before survives a failed opening, and opens on the next visit', async ({
@@ -819,7 +851,16 @@ for (const { fault, breakNextPair } of [
     expect(await storedFiles(page)).toEqual(filesOf(firstPair, unopenablePair))
     await breakNextPair(page)
     await leaveNoRoom(page)
-    expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
+    const expectWorkingPair = async (): Promise<void> => {
+      const first = await reopenCopy(page)
+      if (fault === 'does not open') {
+        expect(first.outcome).toMatchObject({ problem: 'would-not-open' })
+        await startCopy(page, true)
+      }
+      expect((await openedCopy(page)).outcome).toEqual(opened(firstPair))
+      expect(await commitAnsweredBy(page)).toBe('first')
+    }
+    await expectWorkingPair()
     await expectUpdateCheckToEnd(page, site)
     await expect
       .poll(async () => (await openedCopy(page)).messages)
@@ -830,7 +871,6 @@ for (const { fault, breakNextPair } of [
           outcome: 'older-data',
         }),
       )
-    expect((await reopenCopy(page)).outcome).toEqual(opened(firstPair))
-    expect(await commitAnsweredBy(page)).toBe('first')
+    await expectWorkingPair()
   })
 }

@@ -38,6 +38,7 @@ export function chooseCopySource(queryClient: CopyQueryClient): () => void {
     }
     hasTriedAgain = true
     reportCopyFailure(error, 'second-try')
+    if (error.failedFiles) return { failedFiles: error.failedFiles }
     return secondTry === 'worker' ? 'retry' : 'reload'
   }
 
@@ -55,6 +56,7 @@ export function chooseCopySource(queryClient: CopyQueryClient): () => void {
         if (count === 2) throw new CopyError('page-was-closed', 'Waiting for a click')
         if (count === 1) {
           hasTriedAgain = true
+          attempt = 'retry'
           reportCopyFailure(new CopyError('page-was-closed', ''), 'second-try')
         }
       }

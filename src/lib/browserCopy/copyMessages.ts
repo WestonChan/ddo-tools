@@ -22,7 +22,7 @@ export type MessageFromCopy =
       outcome: 'older-data' | 'from-memory'
     }
   | { kind: 'opened'; version: CopyVersion }
-  | { kind: 'not-opened'; problem: CopyProblem; detail: string }
+  | { kind: 'not-opened'; problem: CopyProblem; detail: string; failedFiles?: string }
   | {
       kind: 'answered'
       questionNumber: number

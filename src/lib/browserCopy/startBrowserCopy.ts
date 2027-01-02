@@ -95,7 +95,8 @@ async function openedCopy(attempt: CopyAttempt): Promise<OpenedCopy> {
             reportAnswerer({ kind: 'opening-copy', download: null })
           }
           if (data.kind === 'opened') resolve({ worker, version: data.version, stop })
-          if (data.kind === 'not-opened') reject(new CopyError(data.problem, data.detail))
+          if (data.kind === 'not-opened')
+            reject(new CopyError(data.problem, data.detail, { failedFiles: data.failedFiles }))
         },
         { signal: openingListeners.signal },
       )

@@ -24,11 +24,17 @@ export type CopyProblem = keyof typeof COPY_PROBLEM_CAUSES
 
 export class CopyError extends Error {
   readonly problem: CopyProblem
+  readonly failedFiles?: string
 
-  constructor(problem: CopyProblem, detail: string, options?: ErrorOptions) {
+  constructor(
+    problem: CopyProblem,
+    detail: string,
+    options?: ErrorOptions & { failedFiles?: string },
+  ) {
     super(detail, options)
     this.name = 'CopyError'
     this.problem = problem
+    this.failedFiles = options?.failedFiles
   }
 }
 
