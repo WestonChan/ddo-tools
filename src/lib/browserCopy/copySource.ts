@@ -10,10 +10,18 @@ export function restartCopy(): void {
 }
 
 export function chooseCopySource(queryClient: CopyQueryClient): () => void {
-  async function startCopySource(wasRequested = false): Promise<AnswerSource> {
+  let hasRestartedAfterLoss = false
+
+  function restartAfterLoss(): void {
+    if (hasRestartedAfterLoss) return
+    hasRestartedAfterLoss = true
+    restart(false)
+  }
+
+  async function startCopySource(wasRequested: boolean): Promise<AnswerSource> {
     try {
       const { startBrowserCopy } = await import('./startBrowserCopy')
-      return await startBrowserCopy({ wasRequested, onCopyLost: () => {} })
+      return await startBrowserCopy({ wasRequested, onCopyLost: restartAfterLoss })
     } catch (error) {
       const failure = new CopyError('code-not-loaded', errorText(error))
       reportCopyFailure(failure)

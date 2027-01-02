@@ -84,11 +84,14 @@ export async function fetchApiJson<T>(
   queryParameters?: ApiQueryParameters,
   cache?: RequestCache,
 ): Promise<T> {
-  const answerRequest = currentAnswerRequest()
-  const requestAnswer = answerRequest instanceof Promise ? await answerRequest : answerRequest
+  const { send, isCurrent } = currentAnswerRequest()
+  const requireCurrentSource = (): void => {
+    if (!isCurrent())
+      throw new ApiError(API_RESPONSE_ERROR, 0, `The answer source changed while reading ${path}`)
+  }
   const url = apiUrl(path, queryParameters)
   try {
-    const response = await requestAnswer(url, {
+    const response = await send(url, {
       headers: { accept: 'application/json' },
       ...(cache ? { cache } : {}),
     })
@@ -97,6 +100,7 @@ export async function fetchApiJson<T>(
         if (isTimeout(error)) throw error
         return ''
       })
+      requireCurrentSource()
       const errorBodyCharacters = Array.from(errorBodyText)
       const errorBodyPreview =
         errorBodyCharacters.length > HTTP_ERROR_BODY_MAX_LENGTH
@@ -110,14 +114,17 @@ export async function fetchApiJson<T>(
         { responseErrorText: responseErrorTextFromBody(errorBodyText) },
       )
     }
+    let answer: T
     try {
-      return (await response.json()) as T
+      answer = (await response.json()) as T
     } catch (error) {
       if (isTimeout(error)) throw error
       throw new ApiError(API_RESPONSE_ERROR, 0, `Invalid response for ${path}: body is not JSON`, {
         cause: error,
       })
     }
+    requireCurrentSource()
+    return answer
   } catch (err) {
     if (err instanceof ApiError || err instanceof CopyError) throw err
     if (isTimeout(err)) {

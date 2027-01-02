@@ -307,29 +307,45 @@ test('a 500 costs only the item detail and leaves the list', async ({ page, publ
   await expectItemNamed(page, 'Plate from the copy')
 })
 
-test('a copy that fails half-way shows Retry and keeps the list until the click', async ({
-  page,
-  published,
-}) => {
-  const listAnswers = answersNaming('Plate from the failing copy').filter(
-    ({ path }) => !path.endsWith(capturedArmor.slug),
+for (const hasAlreadyRestarted of [false, true]) {
+  test(
+    hasAlreadyRestarted
+      ? 'a second loss keeps the list until Retry'
+      : 'the first loss opens a newer stored copy and replaces the list',
+    async ({ page, published }) => {
+      const listAnswers = answersNaming('Plate from the failing copy').filter(
+        ({ path }) => !path.endsWith(capturedArmor.slug),
+      )
+      published.publish(standInPair({ apiCommit: 'failing', answers: listAnswers }))
+      await answersFrom(page, 'Plate from the failing copy')
+      published.publish(newerPair)
+      published.forgetRequests()
+      if (hasAlreadyRestarted) {
+        const worker = page.workers().find((worker) => worker.url().includes('browserCopy.worker'))!
+        await worker.evaluate(() => {
+          setTimeout(() => {
+            throw new Error('Worker stopped')
+          }, 0)
+        })
+      } else {
+        await answersFrom(page, 'Plate from the failing copy')
+      }
+      await expectUpdateCheckToEnd(page, published)
+      await page.getByRole('row', { name: /Plate from/ }).click()
+      if (hasAlreadyRestarted) {
+        const details = page.getByRole('region', { name: 'Item details', exact: true })
+        await expect(details.getByText('The game data stopped working.')).toBeVisible()
+        await expectItemNamed(page, 'Plate from the failing copy')
+        expect(await reportedAnswerer(page)).toContain('because the copy failed while answering')
+        await details.getByRole('button', { name: 'Retry', exact: true }).click()
+      }
+      await expect(openItemNamed(page, 'Plate from the newer copy')).toBeVisible()
+      await expectItemNamed(page, 'Plate from the newer copy')
+      await expect(page.getByText('Plate from the failing copy')).toHaveCount(0)
+      await expect(page.getByText('The game data stopped working.')).toHaveCount(0)
+    },
   )
-  published.publish(standInPair({ apiCommit: 'failing', answers: listAnswers }))
-  await answersFrom(page, 'Plate from the failing copy')
-  published.publish(newerPair)
-  published.forgetRequests()
-  await answersFrom(page, 'Plate from the failing copy')
-  await expectUpdateCheckToEnd(page, published)
-  await page.getByRole('row', { name: /Plate from/ }).click()
-  const details = page.getByRole('region', { name: 'Item details', exact: true })
-  await expect(details.getByText('The game data stopped working.')).toBeVisible()
-  await expectItemNamed(page, 'Plate from the failing copy')
-  expect(await reportedAnswerer(page)).toContain('because the copy failed while answering')
-  await details.getByRole('button', { name: 'Retry', exact: true }).click()
-  await expect(openItemNamed(page, 'Plate from the newer copy')).toBeVisible()
-  await expectItemNamed(page, 'Plate from the newer copy')
-  await expect(page.getByText('Plate from the failing copy')).toHaveCount(0)
-})
+}
 
 for (const { width, address, awaited } of [
   { width: 1440, address: '/resources/items', awaited: 'a list' },

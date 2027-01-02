@@ -46,6 +46,27 @@ describe('fetchApiJson with a chosen answer source', () => {
     await expect(client.fetchApiJson('/v1/items')).rejects.toThrow()
     expect(fetch).not.toHaveBeenCalled()
   })
+  it('refuses a body still being read when the source is replaced', async () => {
+    let finishBody: () => void = () => {}
+    const response = new Response(
+      new ReadableStream({
+        start(controller) {
+          finishBody = () => {
+            controller.enqueue(new TextEncoder().encode('{"version":"first"}'))
+            controller.close()
+          }
+        },
+      }),
+    )
+    chooseAnswerSource(() => () => Promise.resolve(response))
+    const pending = fetchApiJson('/v1/version')
+    await vi.waitFor(() => expect(response.bodyUsed).toBe(true))
+    chooseAnswerSource(() => () => Promise.resolve(Response.json({ version: 'second' })))
+    await expect(fetchApiJson('/v1/version')).resolves.toEqual({ version: 'second' })
+    finishBody()
+    await expect(pending).rejects.toMatchObject({ kind: 'api-response' })
+  })
+
   it('passes on the copy problem itself', async () => {
     const failure = new CopyError('no-room', 'Quota')
     chooseAnswerSource(() => () => Promise.reject(failure))
