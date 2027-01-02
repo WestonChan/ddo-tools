@@ -14,19 +14,19 @@ const download = [
 ]
 const mismatch = [
   'The site has been updated.',
-  'Reload the page to get the game data. If that does not help, try again in a few minutes.',
+  'Reload the page to get the game data. If reloading does not help, try again in a few minutes.',
   'Reload',
 ]
 const stopped = [
   'The game data stopped working.',
-  'If it keeps happening, report it.',
+  'If the problem continues, please report a bug.',
   'Retry',
   'Report a bug',
 ]
 const expected: Record<CopyProblem, string[]> = {
   'unsupported-browser': [
     'This browser cannot open the game data.',
-    'Update it, or use a current Chrome, Edge, Firefox or Safari.',
+    'Update the browser, or use a current Chrome, Edge, Firefox or Safari.',
   ],
   'storage-refused': stopped,
   'no-room': stopped,
@@ -36,7 +36,7 @@ const expected: Record<CopyProblem, string[]> = {
   'download-stopped': download,
   'code-not-loaded': mismatch,
   'page-was-closed': [
-    'This page keeps closing while it loads the game data.',
+    'This page keeps closing while loading the game data.',
     'Your device may be short of memory. Close other tabs or apps, then try again.',
     'Try again',
   ],
@@ -85,10 +85,10 @@ it('keeps Retry in place and removes the report link after confirmation', () => 
   const retry = screen.getByRole('button', { name: 'Retry' })
   expect(screen.getByRole('link')).toBeVisible()
   rerender(<CopyProblemNotice {...props} wasReported />)
-  expect(screen.getByText('We have been told about it.')).toBeVisible()
+  expect(screen.getByText('An error report was sent automatically.')).toBeVisible()
   expect(screen.getByRole('button')).toBe(retry)
   expect(screen.getByText('Report a bug')).not.toBeVisible()
-  expect(screen.getByText('If it keeps happening, report it.')).not.toBeVisible()
+  expect(screen.getByText('If the problem continues, please report a bug.')).not.toBeVisible()
   expect(screen.queryByRole('link')).toBeNull()
 })
 
@@ -117,7 +117,7 @@ it('claims delivery only after a matching 2xx response from Sentry', () => {
     expect(screen.getByRole('link')).toBeVisible()
     act(() => delivered({ tags }, { statusCode: 200 }))
     expect(screen.queryByRole('link')).toBeNull()
-    expect(screen.getByText('We have been told about it.')).toBeVisible()
+    expect(screen.getByText('An error report was sent automatically.')).toBeVisible()
   } finally {
     stop()
   }

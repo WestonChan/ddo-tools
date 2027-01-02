@@ -46,23 +46,23 @@ export const COPY_MESSAGES = {
   },
   stopped: {
     heading: 'The game data stopped working.',
-    hint: 'If it keeps happening, report it.',
-    reportedHint: 'We have been told about it.',
+    hint: 'If the problem continues, please report a bug.',
+    reportedHint: 'An error report was sent automatically.',
     button: 'Retry',
   },
   'keeps-closing': {
-    heading: 'This page keeps closing while it loads the game data.',
+    heading: 'This page keeps closing while loading the game data.',
     hint: 'Your device may be short of memory. Close other tabs or apps, then try again.',
     button: 'Try again',
   },
   reload: {
     heading: 'The site has been updated.',
-    hint: 'Reload the page to get the game data. If that does not help, try again in a few minutes.',
+    hint: 'Reload the page to get the game data. If reloading does not help, try again in a few minutes.',
     button: 'Reload',
   },
   'too-old': {
     heading: 'This browser cannot open the game data.',
-    hint: 'Update it, or use a current Chrome, Edge, Firefox or Safari.',
+    hint: 'Update the browser, or use a current Chrome, Edge, Firefox or Safari.',
     button: null,
   },
 } satisfies Record<CopyRule['message'], CopyMessage>

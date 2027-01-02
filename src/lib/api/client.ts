@@ -254,7 +254,7 @@ export function apiErrorDescription(
         return {
           kind: 'server',
           heading: 'The game-data service had a problem.',
-          hint: 'Retry in a moment. If it keeps happening, report it.',
+          hint: 'Retry in a moment. If the problem continues, please report a bug.',
           canRetry: true,
           canReport: true,
         }

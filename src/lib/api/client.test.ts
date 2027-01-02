@@ -383,7 +383,7 @@ describe('apiErrorDescription', () => {
       expected: [
         'server',
         'The game-data service had a problem.',
-        'Retry in a moment. If it keeps happening, report it.',
+        'Retry in a moment. If the problem continues, please report a bug.',
         true,
         true,
       ],
